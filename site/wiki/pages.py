@@ -18,8 +18,8 @@ MENU = (('updates/', 'nav.updates'), ('story/', 'nav.story'), ('people/', 'nav.p
         ('dex/', 'nav.dex'), ('moves/', 'nav.moves'), ('join/', 'nav.join'),
         ('code/', 'nav.code'))
 # Modules of the story adventure that draw its people; the website uses them unchanged.
-DRAWING = ('trainer_art.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js', 'gear_art.js', 'valley.js',
-           'world/watcher.js')
+DRAWING = ('trainer_art.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js', 'gear_art.js', 'face_marks.js',
+           'tide_folk_looks.js', 'valley.js', 'world/watcher.js')
 
 
 @dataclass

@@ -12,7 +12,8 @@ from world.regions import TILE, center
 
 HEAR = 5*TILE  # how near the murmur of a local is heard
 WATCH = 9*TILE  # who is nearer than this to an actor watches the scene
-MURMUR = (5, 45)  # seconds it stays, and before it comes back
+MURMUR = (5, 45)  # seconds it stays, and before it comes back: longer each time, up to
+PATIENT = 4  # times as long. It is a hint; who has heard it a few times wants to hear the birds
 
 
 def egg_playing(f):
@@ -81,7 +82,7 @@ class EggHints:
         """Whether an egg may begin: news and scenes of the stories come first."""
         news = self.order_told is not None and self.order_stage() > self.order_told
         return not (self.egg_scene or self.egg_stage() or self.fog_apart() or news
-                    or self.meal or self.five or self.race)
+                    or self.meal or self.five or self.race or self.race_until)
 
     def egg_seats(self, egg, i):
         """Seats whose leading partner counts when trainer i stands at the place, i first."""
@@ -143,6 +144,15 @@ class EggHints:
         p = self.players[i]
         return dist(p['pos'], center(*egg.at)) if p['region'] == egg.z else float('inf')
 
+    def egg_speaker(self, egg):
+        """Where the murmur is heard: over the resident of that name, or None while they are not near
+        the place. Anybody else stands at local_at."""
+        at = center(*egg.local_at)
+        for person in self.life.residents:
+            if person.shown[0] == egg.local[0]:
+                return person.pos if person.z == egg.z and dist(person.pos, at) <= HEAR else None
+        return at
+
     def egg_listen(self, near):
         """A local says something to themselves when nobody gets another hint: no partner suits in
         the party of a trainer who is here. The companion of somebody who plays alone never
@@ -155,14 +165,15 @@ class EggHints:
             return
         self.egg_murmur = None
         for egg in near:
+            said, times = self.egg_murmured.get(egg.id, (-999, 0))
             if (not egg.local or self.egg_seen(egg.id)
-                or self.now-self.egg_murmured.get(egg.id, -99) < sum(MURMUR)):
+                or self.now-said < MURMUR[0]+MURMUR[1]*min(times, PATIENT)):
                 continue
-            at = center(*egg.local_at)
-            if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
+            at = self.egg_speaker(egg)
+            if (at and any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
                     and not (self.solo and i) and self.egg_here(egg, i, i)
                     for i, p in enumerate(self.players))
                 and nobody(egg)):
-                self.egg_murmured[egg.id] = self.now
-                self.egg_murmur = (egg, self.now+MURMUR[0])
+                self.egg_murmured[egg.id] = (self.now, times+1)
+                self.egg_murmur = (egg, self.now+MURMUR[0], egg.local[1+times % (len(egg.local)-1)])
                 return

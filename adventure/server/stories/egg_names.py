@@ -31,8 +31,8 @@ def looks():
 
 @lru_cache(None)
 def outfits():
-    tables = re.findall(r'(?:OUTFIT_LOOKS|COSTUMES)(?: = |, )\{(.*?)^\}', source('trainer_art.js', 'outfit_art.js'), re.S | re.M)
-    return {name for table in tables for name in re.findall(r'^  (\w+): ?\{', table, re.M)}
+    tables = re.findall(r'(?:OUTFIT_LOOKS|COSTUMES|FOLK_LOOKS)(?: = |, )\{(.*?)^\}', source('trainer_art.js', 'outfit_art.js', 'tide_folk_looks.js'), re.S | re.M)
+    return {name for table in tables for name in re.findall(r'^  (\w+): ?(?:\{|wear\()', table, re.M)}
 
 
 @lru_cache(None)

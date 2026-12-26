@@ -427,6 +427,8 @@ class FieldSkills:
             for k in self.caches.keys()-caches[i].keys():
                 if 'reward' in BY_ID[k]:
                     self.stow(i, *BY_ID[k]['reward'])
-        self.pushed = {k: tuple(xy) for k, xy in v.get('pushed') or []
+        # What was pushed stays pushed, but it lies where the map of today has it: the cell in an old
+        # save may be open ground, or a road, since the map was drawn again.
+        self.pushed = {k: tuple(BY_ID[k]['to']) for k, _ in v.get('pushed') or []
                        if k in valid and BY_ID[k]['kind'] == 'strength'}
         self.habitats = {k: t for k, t in v.get('habitats') or [] if k in valid}

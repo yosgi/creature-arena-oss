@@ -18,6 +18,7 @@ from battle.encounter import member
 from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
 from creatures.roster import PARTNERS
+from field.both import Both
 from field.capture import Capture, Captures
 from field.catalog import WORLD  # noqa: F401  (the transport reads it from here)
 from field.cues import cue_for
@@ -36,6 +37,7 @@ from field.settle import Settling
 from field.somebody import Somebody
 from field.together import Together
 from field.walking import Walking
+from field.way import READING, Way
 from field.wild_moves import WildMoves
 from stories import scenes
 from stories.registry import RULES, hooks
@@ -45,7 +47,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Placing, Somebody, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Way, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -60,23 +62,34 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.events, self.cooldown = [None, None], [0, 0]
         # Until then aggressive wild partners do not attack (field/wild_moves.py).
         self.grace = [0, 0]
+        self.unseen = [0, 0]  # until when the picture of each may still be dark, see arrival
         self.attacked = {}  # region: the species that attacked there last, and when
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
+        self.closed = [None, None]  # a result closed before the friend's, see go_on_after_battle
         self.changes = [0, 0]
         self.books = []
         self.wild = {}
         self.local = [dict() for _ in MAPS]
         self.walk_to = [None, None]
+        self.finishing = [None, None]  # (what for, since when, last asked), see last_step
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
         self.init_dialogue()
+        self.init_both()
+        self.init_way()
         self.init_story_partners()
         self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.arrived = [-9, -9]  # when this trainer was last brought along to another map
+        self.brought_from = [None, None]  # the map the friend brought this trainer from
         self.stood_clear = [False, False]  # has been away from the exits since then
+        self.mat_tried = [False, False]  # already asked the door by walking against it
+        self.stick = [None, None]  # direction in which the page says the stick is held
+        self.push_ticket = [0, 0]  # the last ticket when they began to push it
+        self.held_in = [None, None]  # map this trainer was last seen on
+        self.held_way = [None, None]  # direction held since they came there
         self.exit_from = [None, None]  # last place clear of an exit
         self.pressed_at = [0, 0]  # last time this trainer did anything
         self.back_until = [0, 0]  # turning back from an exit until then
@@ -97,6 +110,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # The latest partner each seat received (catch, befriend...); the client shows the reward
         # from it.
         self.gains = [None, None]
+        self.caught_news = [None, None]
         self.gain_serial = Random().randrange(1<<20)
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None, None]
@@ -128,21 +142,52 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.notices[i] = [self.now, text, cue or cue_for(text)]
 
     def act(self, i, action, value):
+        was = self.by_hand, self.hand_page
+        self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself
+        try:
+            self.carry_out(i, action, value)
+            if action == 'goal':
+                self.set_off(i)
+        finally:
+            self.by_hand, self.hand_page = was
+
+    def carry_out(self, i, action, value):
         if type(action) is not str:
             return
         if action == 'title':
             return self.title_report(i, value)
+        goal = action == 'goal'
+        if goal:  # "go now" in the journal: from here on the same as pressing it on the map
+            way = self.goal_way(i)
+            if not way:
+                return
+            action, value = way
+            self.begin_way(i)
         if action == 'heard':
             return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
+        menu = (action == 'here' and isinstance(value, list) and len(value) == 2 and value[0] == 'menu'
+                and type(value[1]) is bool)
         # The client sends its settings and an idle stick by itself.
-        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
+        if action not in ('run', 'timingMode') and not menu and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
             self.pressed_at[i] = self.now
+            if not goal and action not in READING:
+                self.end_way(i)
+        if action == 'axis':
+            self.feel_stick(i, value)
         if action == 'here':
+            self.notice_arrivals()  # or the next step would count this arrival after the report
+            if value == ['seen', self.players[i]['region']]:
+                self.unseen[i] = 0  # their picture has opened
+            elif menu:
+                self.menus[i] = self.now if value[1] else None
             return  # reading or in a menu
         if self.held(i):
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)
+        if self.presses_past(i, action):
+            return
+        action, value = self.bookmark(i, action, value)
         if any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':
@@ -204,12 +249,22 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return  # walking back from a refused exit; a held stick must not cut that short
         if action == 'axis':
             # Optional third number: 1 when a touch stick is pushed all the way, which makes this
-            # movement a run.
+            # movement a run; -1 when the page wants the trainer to stop (a menu opens).
             if (isinstance(value, list) and len(value) in (2, 3)
                 and all(type(n) in (int, float) and -1 <= n <= 1 for n in value)):
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
+                if ((dx or dy) and self.panel[i] and self.panel[i][1] > self.push_ticket[i]
+                        and self.now >= self.title_until[i]):  # under the title card they walk on (stroll)
+                    return  # a talk began while they walked: their page has yet to show it
+                stop = len(value) == 3 and value[2] < 0
+                if (not (dx or dy) and not stop and self.walk_to[i]
+                        and math.dist(self.walk_to[i][0], p['pos']) <= 3*TILE):
+                    self.axis[i] = None  # letting go of the stick does not take back what was just pressed
+                    return
+                if not stop and self.last_step(i):
+                    return  # the button was pressed at the door with the stick still held
                 self.stroll(i)
                 length = max(1, math.hypot(dx, dy))
                 if dx or dy:
@@ -219,7 +274,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             if (isinstance(value, list) and len(value) == 2
                 and all(type(n) is int and 0 <= n < WIDTH*TILE for n in value)):
                 self.stroll(i)
-                self.paths[i] = route(p['pos'], self.beside_somebody(i, value), z,
+                self.paths[i] = route(p['pos'], self.beside_somebody(i, value), z, travel=goal,
                                       blocked=self.walls(i, z))
         elif action == 'approach' and type(value) is int:
             m = self.local[z].get(value)
@@ -233,7 +288,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         elif action == 'lead':
             if (type(value) is int and 0 <= value < len(self.books[i])
                 and not self.books[i][value].get('released')):
-                if value not in self.party[i] and len(self.party[i]) < 6:
+                if (value not in self.party[i] and len(self.party[i]) < 6
+                    and value not in self.away(i)):
                     self.party[i].append(value)
                 self.manage(i, ['lead', value])
         elif (action in ('throw', 'challenge') and type(value) is int
@@ -272,6 +328,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_placing()
         self.tick_dialogue()
         self.tick_cards()
+        self.tick_caught()
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not rolling and not any(p['moving'] for p in self.players):
             return False

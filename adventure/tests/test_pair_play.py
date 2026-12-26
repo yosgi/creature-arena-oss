@@ -11,7 +11,7 @@ from stories import valley
 from stories.homeland import solve
 from stories.meadow import MEADOW
 from stories.ranch import CHOICE, EVIDENCE, FRAUD, PAID, RANCH
-from stories.ranch_life import BLANKET, KITE, KITE_KID, LETTER, WEAVER, WOOL
+from stories.ranch_life import CARRY, KITE, KITE_KID, LETTER, WEAVER, WOOL
 from rooms import saves
 from test_mounts import put
 from test_saves import restored, room
@@ -92,11 +92,12 @@ class Finds(unittest.TestCase):
             f.share(0, '沙沙')
             self.assertEqual(heard, f.notices[1] is not None)
 
-    def meet(self, n):
+    def meet(self, n, gap=1, idle=2):
         f = self.f
         z, x, y = f.life.post(n)
         for i in (0, 1):
-            put(f, i, z, x+i, y+1)
+            put(f, i, z, x+i*gap, y+1)
+        f.pressed_at[1] = f.now-idle
         f.life.speak(f, 0, n, False)
         return f.life.talk
 
@@ -108,6 +109,17 @@ class Finds(unittest.TestCase):
         self.assertEqual(mine['text'], other['text'])
         f.act(1, 'bye', None)
         self.assertIsNone(self.meet(n)[1])  # the same words do not stop the friend twice
+
+    def test_small_talk_stops_only_a_friend_who_stands_there_with_nothing_to_do(self):
+        f = self.f
+        f.tide_story['active'] = False
+        n = next(n for n in range(len(PEOPLE)) if n not in GOODS)
+        self.assertIsNone(self.meet(n, gap=5)[1])  # on the same picture, yet not in the talk
+        self.assertIsNone(self.meet(n, idle=.2)[1])  # a key was just pressed: they are doing something
+        self.assertFalse(f.busy(1))
+        f.act(1, 'axis', [1, 0])
+        self.assertIsNotNone(f.axis[1])  # and can go on
+        self.assertIsNotNone(self.meet(n)[1])  # not lost: they hear it when they stand beside it
 
     def test_a_shop_opens_for_one_and_greets_the_other(self):
         mine, other = self.meet(3)
@@ -228,7 +240,7 @@ class Choices(unittest.TestCase):
     def test_blanket_and_letter(self):
         f = self.f
         f.flags.update({**{k: '1' for k in WOOL}, KITE: '1'})
-        for key, flag, cmd, item in ((WEAVER, BLANKET, 'lamb', 'snack'),
+        for key, flag, cmd, item in ((WEAVER, CARRY, 'lamb', 'snack'),
                                      (KITE_KID, LETTER, 'fly', 'bait')):
             f.life.bags[0][item] = f.life.bags[1][item] = 0
             stand(f, key, gap=0)
@@ -276,7 +288,7 @@ class Choices(unittest.TestCase):
         f.act(0, 'site', WEAVER)
         self.assertIsNone(f.joint(0))
         f.act(0, 'resolve', [f.panel[0][1], 'ewe'])
-        self.assertEqual('ewe', f.flags[BLANKET])
+        self.assertEqual('ewe:0', f.flags[CARRY])
 
 
 class OneBox(unittest.TestCase):

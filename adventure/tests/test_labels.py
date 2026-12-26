@@ -91,11 +91,106 @@ class Labels(unittest.TestCase):
           out(L.taken().slice(-2).map(box=>hit(box,keeper[0])))""")
         self.assertEqual([False, False], got)
 
+    def test_a_hint_below_leaves_what_stands_above_free(self):
+        """A door above, water below or a large creature at hand: under the feet first, and still there
+        when somebody else's hint has taken that place."""
+        got = node("""
+          const row=(x,below,key='F')=>({text:key+' 查看\\n灯塔下的电龙',x,y:150,up:0,tag:true,id:key,below}), boxes=(...rows)=>{
+            L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+boxes.n++*9,[]); L.placeHints(c,rows,9); return L.taken() }
+          boxes.n=1
+          const [free]=boxes(row(200,false),null), [under]=boxes(row(200,true),null), two=boxes(row(200,true),row(224,true,'K'))
+          out([free[3]<150,under[1]>150,two.every(b=>b[1]>150),hit(...two)])""")
+        self.assertEqual([True, True, True, False], got)
+
+    def test_a_hint_keeps_off_a_house_and_a_bubble_does_not(self):
+        """Before a house: under the feet, also when one walks up to it; over the head again behind it."""
+        got = node("""
+          let t=performance.now()
+          const at=(feet,more=[])=>{ L.begin(0,0,{x:0,y:0,w:400,h:300},t+=.6,[]); L.person(132,feet,0,14).forEach(L.keepFree); more.forEach(L.keepFree); L.building([80,40,190,140])
+            L.placeHints(c,[{text:'F 对话\\n石花',x:132,y:feet,up:0,tag:true,id:1},null],9); return L.taken().at(-1) }
+          const free=q=>!hit(q,[80,40,190,140]), out1=[]
+          for(const feet of [260,240,220,190,170,150,146]) out1.push(free(at(feet)))
+          const over=at(260)[3]<260, wall=at(150,[[0,154,400,300]])
+          const two=[150,150].map(feet=>{ L.begin(0,0,{x:0,y:0,w:400,h:300},t+=.6,[]); L.person(132,feet,0,14).forEach(L.keepFree); L.building([80,40,190,140]); L.building([60,168,200,290])
+            L.placeHints(c,[{text:'F 对话\\n石花',x:132,y:feet,up:0,tag:true,id:1},null],9); return L.taken().at(-1)[1]>feet })
+          L.begin(0,0,{x:0,y:0,w:400,h:300},t+=9,[]); L.building([80,40,190,140]); const bubble=L.above('b',132,120,60,20)
+          out([out1,over,wall[3]<150,bubble[1],two])""")
+        self.assertEqual([[True]*7, True, True, 100, [True, True]], got)
+
+    def test_the_hint_at_a_door_is_under_the_feet_wherever_one_stops(self):
+        """Walking up to the house one stops above the middle of the door cell (5,4) or below it."""
+        got = node("""
+          const at=feet=>{ const front=L.houseFront([5,4],feet); if(!front) return null
+            L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+feet*9,[]); L.keepFree(front)
+            L.placeHints(c,[{text:'E 进门\\n船底屋',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9)
+            return L.taken().at(-1)[1]>feet }
+          out([90,97,101,108,115,126].map(at))""")
+        self.assertEqual([None, True, True, True, True, True], got)
+
+    def test_a_partner_behind_does_not_send_the_hint_at_a_door_to_the_roof(self):
+        """It walks up right behind and stops, near or not so near; and a friend who passes below."""
+        got = node("""
+          let t=performance.now(); const feet=150, tops=[]
+          const show=(...boxes)=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},t+=.1,[]); L.person(132,feet,0,14).forEach(L.keepFree); L.keepFree(L.houseFront([5,5],feet)); boxes.forEach(L.keepFree)
+            L.placeHints(c,[{text:'E 进门\\n船底屋',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9); return L.taken().at(-1)[1]>feet }
+          for(const gap of [70,50,40,26,12,26,40,50]) tops.push(show(L.partner(132,feet+gap)))
+          const wall=[0,feet+4,400,260]; tops.push(show(wall),show())
+          out(tops)""")
+        self.assertEqual([True]*8+[False, True], got)
+
+    DOOR = """
+      const feet=150, sign=[104,feet-70,160,feet-54,L.FACE]
+      let t=performance.now()
+      // The box of the hint at a door for somebody at (132, feet); still: who stands there, by their feet.
+      const at=(boxes=[],still=[])=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},t+=.1,[]); L.person(132,feet,0,14).forEach(L.keepFree)
+        L.keepFree(L.houseFront([5,5],feet)); L.keepFree(sign); boxes.forEach(L.keepFree); still.forEach(p=>L.standing(...p))
+        L.placeHints(c,[{text:'F 进门\\n潮汐道馆',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9); return L.taken().at(-1) }
+      const moves=list=>list.filter((q,i)=>i&&(q[0]!==list[i-1][0]||q[1]!==list[i-1][1])).length
+    """
+
+    def test_the_hint_at_a_door_leaves_the_face_of_a_resident_free(self):
+        """Somebody stands at the lower left, the partner right behind. One step aside is enough, and the
+        hint stays there when they walk on."""
+        got = node(self.DOOR+"""
+          const behind=L.partner(132,feet+42), who=[107,feet+33], face=[97,feet-7,117,feet+21]
+          at(behind); const list=[]
+          for(let n=0;n<40;n++) list.push(at(behind,[who]))
+          const after=[]; for(let n=0;n<40;n++) after.push(at([...behind,L.resident(107-n,feet+33)]))
+          out([list.some(q=>hit(q,face)),list[0][1]>feet,moves([...list,...after]),Math.abs(list[0][0]+list[0][2]-264)/2<40])""")
+        self.assertEqual([False, True, 0, True], got)
+
+    def test_a_friend_behind_does_not_send_the_hint_at_a_door_over_the_sign(self):
+        """Wherever the friend stands behind, moving a little or not, the hint is under the feet of the first,
+        off both of them and off the name of the house."""
+        got = node(self.DOOR+"""
+          const bad=[]; let most=0
+          for(let dx=-48;dx<=48;dx+=6) for(let dy=20;dy<=60;dy+=5) {
+            t+=2; const list=[]
+            for(let n=0;n<40;n++) { const x=132+dx+(n%2), friend=L.person(x,feet+dy,0,14), q=at([...friend,...L.partner(x-16,feet+dy)]); list.push(q)
+              if(q[1]<feet||hit(q,sign)||friend.some(f=>hit(q,f))) bad.push([dx,dy,q]) }
+            most=Math.max(most,moves(list)) }
+          out([bad.slice(0,5),most])""")
+        self.assertEqual([], got[0])
+        self.assertLessEqual(got[1], 1)
+
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""
           const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
           out([L.sameHint(row(0,{prop:0}),row(30,{prop:0})),L.sameHint(row(0,{prop:0}),row(30,{prop:1})),L.sameHint(row(0),row(30))])""")
         self.assertEqual([True, False, True], got)
+
+    def test_a_short_text_stays_long_enough_to_be_read(self):
+        got = node("""
+          const zh='阁楼上还亮着。「有一颗星星动了。……哦，是渔船。」', en='The attic light is still on. “One of the stars just moved. ...Oh, it is a fishing boat.”'
+          out([T.readingTime('笃笃笃。'),T.readingTime(zh),T.readingTime(en),T.readingTime(zh+zh+zh+zh)])""")
+        self.assertEqual(3500, got[0])
+        self.assertTrue(all(4500 < ms < 7000 for ms in got[1:3]), got)
+        self.assertEqual(9000, got[3])
+
+    def test_the_text_box_rather_covers_a_house_than_a_trainer(self):
+        self.assertTrue(node("""
+          const house=[0,0,300,150,1], faces=[[100,160,120,181,18],[96,155,124,167,18]]
+          const top=T.bestTop([60,0,120,24],200,[house,[0,184,300,200,1],...faces]); out(top+24<=155)"""))
 
     def test_words_are_never_broken(self):
         got = node("""
@@ -233,26 +328,26 @@ class ChapterCard(unittest.TestCase):
     """web/field/card_place.js: a portrait phone, 390 x 844, showing 260 x 563 of the world."""
     RUN = """
       globalThis.document??={documentElement:{lang:'zh',classList:{contains:()=>false}}}
-      const {cardTop}=await import(url+'field/card_place.js'), S=[390,844], map=[1536,1152], box=[40,203,310,250]
-      const run=(x,y,seen,late,more=[])=>cardTop(box,S,{w:260,h:563,...seen},map,[...L.person(x,y,0,14),...L.person(x+24,y,0,14),...more],late)
+      const {cardTop}=await import(url+'field/card_place.js'), S=[390,844], box=[40,203,310,250]
+      const run=(x,y,seen,more=[])=>cardTop(box,S,{w:260,h:563,...seen},[...L.person(x,y,0,14),...L.person(x+24,y,0,14),...more])
       const clear=(top,seen,at)=>at.every(([x,y])=>{const k=1.5, a=(y-40-seen.y)*k, b=(y-seen.y)*k; return top+250<=a || top>=b})
     """
 
-    def test_it_makes_way_where_the_camera_cannot(self):
+    def test_it_makes_way_for_the_trainers(self):
         got = node(self.RUN+"""
-          const seen={x:600,y:0}, top=run(700,220,seen,false)
-          out([top!==null&&clear(top,seen,[[700,220],[724,220]]),top>=10&&top+250<=834])""")
+          const seen={x:600,y:0}, top=run(700,220,seen)
+          out([top!==203&&clear(top,seen,[[700,220],[724,220]]),top>=10&&top+250<=834])""")
         self.assertEqual([True, True], got)
 
-    def test_it_stays_where_nobody_is_or_the_camera_moves(self):
+    def test_it_stays_where_nobody_is(self):
         got = node(self.RUN+"""
-          out([run(700,110,{x:600,y:0},true),run(700,520,{x:600,y:300},false),run(700,520,{x:600,y:300},true)!==null])""")
-        self.assertEqual([None, None, True], got)
+          out([run(700,110,{x:600,y:0}),run(700,520,{x:600,y:300})!==203])""")
+        self.assertEqual([203, True], got)
 
     def test_it_does_not_hide_behind_the_buttons(self):
         got = node(self.RUN+"""
-          const seen={x:600,y:0}, card=[600+40/1.5,203/1.5,600+350/1.5,453/1.5], stick=[600,400,860,563]
-          const top=run(700,220,seen,true,[card,stick]);out([top+250<=600||top,clear(top,seen,[[700,220]])])""")
+          const seen={x:600,y:0}, stick=[600,400,860,563]
+          const top=run(700,220,seen,[stick]);out([top+250<=600||top,clear(top,seen,[[700,220]])])""")
         self.assertEqual([True, True], got)
 
 

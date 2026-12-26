@@ -12,6 +12,7 @@ import { state, me, send, present } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick, inTheDark } from './walking.js'
+import { walkHint } from './walk_hint.js'
 import * as timing from './timing.js'
 import { takePhoto } from './photo.js'
 import { turnAlbum } from './album.js'
@@ -47,6 +48,12 @@ export function pollPad(now) {
   if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
   padInput(p)
 }
+// The left stick, quantised to 16 directions, or null.
+function tilt(p) {
+  if (!(Math.hypot(p.x, p.y) > (padWalking ? 0.22 : 0.32))) return null
+  const angle = Math.round(Math.atan2(p.y, p.x) / (Math.PI / 8)) * (Math.PI / 8)
+  return [Math.round(Math.cos(angle) * 100) / 100, Math.round(Math.sin(angle) * 100) / 100]
+}
 function releasePad() {
   if (activePad === null) return
   activePad = null
@@ -78,8 +85,11 @@ if (!couchSeat) {
 }
 let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
 // 'primary' / 'chip' / 'extra' are the current keys of the action area (field.actionButton); others are
-// button ids.
-const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id) : $(id))
+// button ids. Joining a battle comes before everything else only while it has the large key.
+const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id)
+  : id === 'joinWild' && $(id)?.dataset.slot !== 'primary' ? null : $(id))
+// Answers the friend's question, unless it came only a moment ago: then the key still does what it did.
+export const acceptTrip = () => field.answerable() && tapIf('acceptTrip')
 export function tapIf(id, ignorePress = false) {
   const el = padEl(id)
   if (!el || !pad.visible(el)) {
@@ -121,10 +131,10 @@ function padBadges(on) {
     }
   // What A does is also shown above the player's head, so nobody has to look into a corner of a
   // split screen.
-  const act = [...next].find(([, key]) => key === 'A')?.[0]
+  const [act, main] = [...next].find(([, key]) => key === 'A') || []
   // Things to do while riding along (fishing, petting) stay on the button only.
   const label = act?.querySelector(':scope > span')
-  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
+  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName(main), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)
@@ -149,7 +159,7 @@ function padField(p) {
   const e = p.press
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
-    if (e.y && tapIf('acceptTrip')) return
+    if (e.y && acceptTrip()) return
     for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
@@ -166,7 +176,7 @@ function padField(p) {
   if (e.b) tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
+  if (e.y) acceptTrip() || tapIf('journalQuick')
   // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
   // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
@@ -219,6 +229,12 @@ export function recheckMenu() {
   menuDirty = true
 }
 addEventListener('resize', recheckMenu)
+// Whether Y answers a friend's question that lies in the open menu. The pages of the team and the clothes
+// use Y themselves: there the cursor goes to it.
+export function tripKey() {
+  const accept = $('acceptTrip')
+  return !!accept?.closest('dialog[open]') && pad.visible(accept) && field.menuPage() !== 'team' && !$('wardrobeLeft')
+}
 function padMenu(root, p) {
   watchPadMenu(root)
   if (!menuDirty && !p.nav && !Object.values(p.press).some(Boolean)) return
@@ -247,7 +263,7 @@ function padMenu(root, p) {
   const dlg = root.tagName === 'DIALOG' ? root : null
   // No help line in dialogues: A and B are on the buttons (.talkBack and .pad-focus in style.css).
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
-  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) || el.id === 'modes')
+  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) && !(dlg && el.closest('#requestBar')) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   if (dlg?.id === 'album' && (e.lt || e.lb ? turnAlbum(-1) : (e.rt || e.rb) && turnAlbum(1))) return
   if ((e.lt || e.rt) && turnPage(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
@@ -257,12 +273,14 @@ function padMenu(root, p) {
     field.turnMenu(e.rb ? 1 : -1)
     return beep(640, 0.04, 0, 0.04)
   }
+  const answers = tripKey()
+  if (e.y && answers && acceptTrip()) return
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (dlg && $('wardrobeLeft') && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   padBadges(false)
   const k = pad.keyName
   // No help line at the bottom of panels either: the keys are on their buttons.
-  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y']]) {
+  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y'], ...(answers ? [['acceptTrip', 'Y']] : [])]) {
     const el = $(id)
     if (!el || el.dataset.pad === k(key)) continue
     el.dataset.pad = k(key)
@@ -279,6 +297,7 @@ function padMenu(root, p) {
 
 }
 export function padInput(p) {
+  walkHint()
   if (p.nav || Object.values(p.press || {}).some(Boolean)) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
@@ -295,7 +314,7 @@ export function padInput(p) {
     return padMenu(root, p)
   }
   if (pause.hidden && !ui.querySelector('dialog[open]') && inTheDark()) {
-    if (padWalking) { padWalking = false; setStick(null); steer() }
+    if (padWalking) { const next = tilt(p); padWalking = !!next; setStick(next); steer() }
     if (!p.held?.lb) padSneakOff()
     watchPadMenu(null)
     padBadges(false)
@@ -361,15 +380,10 @@ export function padInput(p) {
   const free = !dlg && pause.hidden && $('stick') && !state.ready[me]
   if (free) {
     watchPadMenu(null)
-    const mag = Math.hypot(p.x, p.y)
-    // Quantised to 16 directions. This only updates stick, which steer sends every 88 ms. Starting
-    // and stopping are sent at once, at least 120 ms apart, so a jittering stick stays below the
-    // server's limit of 45 messages a second.
-    let next = null
-    if (mag > (padWalking ? 0.22 : 0.32)) {
-      const angle = Math.round(Math.atan2(p.y, p.x) / (Math.PI / 8)) * (Math.PI / 8)
-      next = [Math.round(Math.cos(angle) * 100) / 100, Math.round(Math.sin(angle) * 100) / 100]
-    }
+    // This only updates stick, which steer sends every 88 ms. Starting and stopping are sent at
+    // once, at least 120 ms apart, so a jittering stick stays below the server's limit of 45
+    // messages a second.
+    const next = tilt(p)
     if (next || padWalking) {
       const started = !!next !== padWalking
       setStick(next)

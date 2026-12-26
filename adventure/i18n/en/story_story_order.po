@@ -4,8 +4,8 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/story_order.py
-msgid "东边吹来的风，带着一股怪味。芦苇径那头，就是星落湖。"
-msgstr "The wind from the east carries a strange smell. At the far end of the Reed Trail lies Starfall Lake."
+msgid "芦苇径的路开了，一直往东，就是星落湖。"
+msgstr "The Reed Trail is open. Keep east and you reach Starfall Lake."
 
 #: server/stories/story_order.py
 msgid "湖东的雾桥能走了。黑衣人就是往那边撤的。"

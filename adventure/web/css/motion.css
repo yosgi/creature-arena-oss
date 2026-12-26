@@ -1,7 +1,7 @@
 /* Transitions of dialogs, results and notices. */
 /* Dialog transition: separate translate/scale do not override the transform used for layout. */
 :root { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
-html[data-couch="2"] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
+html[data-side=right] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
 .trainer-name-row { display:flex; align-items:center; gap:8px }
 .trainer-name-row input { flex:1; min-width:0 }
 .trainer-name-row button { flex:none; white-space:nowrap; padding-inline:12px }

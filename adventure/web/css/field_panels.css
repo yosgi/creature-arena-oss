@@ -113,6 +113,14 @@ header.wallet strong::before {
   border:1px solid #e9c379; background:#122f37; box-shadow:0 4px 15px #0e212470; font-size:14px;
 }
 #requestBar span { flex:1 }
+/* In the menu it is the first row, for the menu lies over everything else. */
+#fieldSheet #requestBar, body[data-half] #fieldSheet #requestBar {
+  position:relative; left:auto; right:auto; top:auto; transform:none; flex:none; width:auto; max-width:none; margin:0 0 8px; padding:6px 10px;
+}
+#fieldSheet #requestBar button { width:auto; min-height:38px; margin:0; padding:4px 12px }
+#requestBar.told { width:max-content; max-width:min(93*var(--vw),410px); padding:8px 16px; pointer-events:none }
+/* Presses that are left over from the talk buy nothing yet (buyRests in shop.js). */
+#fieldSheet.freshShop :is([data-buy], #purchase) { opacity:.55 }
 #requestBar button { padding:6px 12px; font-size:15px; min-height:46px }
 #requestBar #acceptTrip { min-width:76px }
 /* Only Y (keyboard, controller) or a tap accepts an invitation; touch and couch play (which has its

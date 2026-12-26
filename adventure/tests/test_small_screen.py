@@ -75,6 +75,23 @@ class FriendBeside(unittest.TestCase):
           out([top(s0.scene.trip.bay,box)-top(s0.scene.trip.bay,[])>5,top(bay,box)-top(bay,[])])""")
         self.assertEqual([True, 0], got)
 
+    def test_a_hint_leaves_the_picture_with_its_trainer(self):
+        """Damai runs home and the view goes with him: what the trainer could do does not stick to the edge."""
+        got = draw(game('ranch', ((13, 27), (14, 27))), """
+          const s0=D.view[0], at=[[324,660],[348,660]], trip=s0.scene.trip, W0=450, H0=270
+          const go=(split,runs)=>{const rows=[]; now+=9; const from=now
+            for(let n=0;n<700;n++){now+=1/50
+              const ranch={...trip.ranch,t:now,acts:runs&&n>50?{strap:{at:from+1,path:[[13,25],[45,25]],wait:1,speed:118}}:{}}
+              const s={...s0,players:s0.players.map((p,i)=>({...p,pos:at[i]})),scene:{...s0.scene,trip:{...trip,ranch}}}
+              W.frame(now,[{me:0,s}]); texts.length=0
+              W.drawView(canvas(),s,0,W0,H0,now,{split,pts:at,tags:['1P','2P'],prompts:['F 坐下','K 坐下来']})
+              const v=W.viewOf(0), inside=p=>p[0]>v.x-12&&p[0]<v.x+W0+12&&p[1]-16>v.y-12&&p[1]-16<v.y+H0+24
+              rows.push([inside(at[0]),inside(at[1]),...['坐下','坐下来'].map(w=>texts.some(q=>String(q[0]).includes(w)&&(w==='坐下来'||!String(q[0]).includes('坐下来'))))])}
+            return [rows.filter(r=>!r[0]).length>100,rows.filter(r=>!r[0]&&r[2]).length,rows.filter(r=>r[0]&&!r[2]).length,rows.filter(r=>!r[1]&&r[3]).length,rows[0],rows.at(-1)]}
+          out([go(false,true),go(true,true),go(false,false)])""")
+        for row, runs in zip(got, (True, True, False)):
+            self.assertEqual([runs, 0, 0, 0, [True]*4, [True]*4], row)
+
 
 class Seam(unittest.TestCase):
     def test_the_line_fades_with_the_distance_of_the_two_cameras(self):

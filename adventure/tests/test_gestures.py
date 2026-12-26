@@ -28,7 +28,7 @@ class Gestures(unittest.TestCase):
             if(!whole||Math.abs(x)>13||y<-18||y>0||y<-10.5+low&&Math.abs(x)<(g.low?5:8)&&![1,4].includes(face)) bad.push([name,face,h]) })
           for(let t=0;t<7;t+=.13)for(const face of [0,2,4,6]) {
             for(const [dx,dy] of [[30,-40],[-3,-15],[4,9],[-12,-20]])for(const both of [false,true]) check('reach',face,G.reach(face,dx,dy,both))
-            check('crank',face,G.crank(face,face===2?-10:10,-8,t*7)); check('push',face,G.push(face,t%1)); check('wave',face,G.wave(face,t)); check('brim',face,G.brim(face)); check('cheer',face,G.cheer(face,t))
+            check('crank',face,G.crank(face,face===2?-10:10,-8,t*7)); check('push',face,G.push(face,t%1))
             check('feed',face,G.feed(face,t%1)); check('write',face,G.write(face,t)); check('carry',face,G.carry(face)); check('haul',0,G.haul(t))
           }
           for(const to of [-1,1]) check('show',0,G.show(to,1))
@@ -39,7 +39,8 @@ class Gestures(unittest.TestCase):
         """No water pipe: neither a level stretch at the waist nor an upright one, and the face stays free."""
         bad = node("""
           const bad=[], sleeves=['#010101','#020202','#030303']
-          for(const i of [0,1,3,5])for(const [f,way] of [[0,3],[4,1],[2,2],[6,0]])for(const [name,g] of [['wave',G.wave(f,.17)],['wave',G.wave(f,.52)],['brim',G.brim(f)],['cheer',G.cheer(f,.2)]]) {
+          for(const i of [0,1,3,5])for(const [f,way] of [[0,3],[4,1],[2,2],[6,0]])for(const [name,x,y,both] of [['far',10,-17],['near',8,-17],['both',9,-17,1]]) {
+            const g={hands:f%4 ? [[(x+1)*(f<4?-1:1),y],null] : [both?[-x,y]:null,[x,y]]}
             const s={...T.lookOf(i),top:sleeves}, side=f%4, d=dots(s,way,g.hands), still=dots(s,way,null)
             const h=g.hands.find((q,n)=>q&&(side||n===1)), dir=Math.sign(h[0]), sy=22-31, sx=dir*4
             const long=Math.hypot(h[0]-sx,h[1]-sy); if(long>11.5) bad.push([i,f,name,'long',long])

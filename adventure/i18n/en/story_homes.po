@@ -516,10 +516,6 @@ msgid "钟绳"
 msgstr "Bell Rope"
 
 #: server/stories/homes_data.py
-msgid "敲钟"
-msgstr "Ring the bell"
-
-#: server/stories/homes_data.py
 msgid "当——屋顶上的鸽子飞了一圈，又落回原来的地方。"
 msgstr "Dong! The pigeons on the roof fly one round and land where they were."
 

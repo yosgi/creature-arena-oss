@@ -116,6 +116,23 @@ class TideGym(unittest.TestCase):
         # The companion follows by herself.
         self.assertTrue(run(f,20,lambda: f.players[1]['pos'][1] < center(0,8)[1]))
 
+    def test_she_comes_as_soon_as_they_are_across_and_never_lands_on_them(self):
+        f, room = field('tide')
+        room.unlock('x')
+        f.players[0]['pos'] = center(13, 8)  # the end of the raft's way, not yet before the stage
+        run(f, 2)
+        self.assertEqual('enter', room.stage['state'])
+        for leader in ('tide', 'wind'):
+            f, room = field(leader)
+            room.unlock('x')
+            taken = [(room.plan['stage'][0]+dx, room.plan['stage'][1]+dy) for dx, dy in room.crowd]
+            for spot in taken:
+                room.act_out('away', '')
+                f.players[0]['pos'] = center(*spot)
+                run(f, 3)
+                self.assertEqual(taken, room.leader_cells())
+                self.assertNotIn(cell(f.players[0]['pos']), taken, (leader, spot))
+
     def test_nobody_waits_on_the_island_for_the_water(self):
         """Once everyone is on the island the water wheel on the shore is released at once; it is
         held while someone is still missing.
@@ -320,6 +337,9 @@ class Staff(unittest.TestCase):
                 f.act(0,'gym',dict(talk=key))
                 point = f.view(0)['trip']['point']
                 self.assertEqual(['hint','coop','fight'],[b[0] for b in point['buttons']])
+                # Everything is said by the apprentice, nothing by the narrator.
+                for line in point['text'].split('\n'):
+                    self.assertRegex(line,'^「.+」$')
                 f.act(0,'resolve',[point['ticket'],'hint'])
                 self.assertEqual(room.hint(),room.said['text'])
                 self.assertEqual([],f.gym_staff_remaining(0,leader))
@@ -334,7 +354,7 @@ class Staff(unittest.TestCase):
     def test_leader_reacts_after_the_result_is_closed(self):
         for outcome,state in (('A','lost'),('B','won')):
             f, room = field('tide')
-            f.gym_after[0] = ('tide','lost' if outcome == 'A' else 'won')
+            f.gym_after[0] = ('tide','lost' if outcome == 'A' else 'won','tide_rematch',[0])
             f.results[0] = dict(kind='wildResult')
             f.act(0,'ok',None)
             self.assertEqual(state,room.stage['state'])
@@ -399,7 +419,7 @@ const c = new Proxy({measureText: () => ({width: 9})}, {get: (o, k) => o[k] ?? (
 const art = {rnd: n => Math.abs(Math.sin(n)) %% 1, imgs: new Proxy({}, {get: () => ({bounds: {width: 20, height: 24}})}), bake: (w, h, f) => { f(c); return {} }}
 for (const k of ['rect', 'oval', 'line', 'glow', 'hero', 'sprite']) art[k] = (...a) => check(a)
 const ids = new Proxy({}, {get: (o, k) => k}), view = {x: 0, y: 0, w: 700, h: 700}, beeps = []
-for (const k of ['gym_tide', 'gym_wind', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
+for (const k of ['gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
 if (g.facade(art, c, 'gym_fog')) throw Error('not ours')
 let t = 1, words = 0
 globalThis.ImageData = class { constructor(data, w, h) { Object.assign(this, {data, width: w, height: h}) } }

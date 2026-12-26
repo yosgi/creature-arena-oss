@@ -31,6 +31,14 @@ class SharedStage(unittest.TestCase):
     def test_same_talk_follows_the_one_ahead(self):
         self.check("t.sharedStage(T('xyz',0),T('xyz',2))", 2)
 
+    def test_a_talk_that_went_on_waits_for_whoever_has_not_read_it(self):
+        went = "({...T('vwxyz',4),wentOn:true})"
+        self.check("t.goOnFrom("+went+",T('vwxyz',0))", 0)
+        self.check("t.goOnFrom(T('vwxyz',0),"+went+")", 0)
+        self.check("t.goOnFrom("+went+",{...T('vwxyz',2),wentOn:true})", 2)
+        self.check("t.goOnFrom("+went+","+went+")", 4)  # both have read it
+        self.check("t.goOnFrom(T('vwxyz',0),T('vwxyz',2))", 2)
+
     def test_choices_open_after_the_last_line(self):
         self.check("t.sharedStage(T('xy',2,'ok'),T('xy',1,'ok'))", 2)
 
@@ -83,7 +91,7 @@ class Speaker(unittest.TestCase):
 
     def test_neighbours_are_told_apart(self):
         self.assertEqual([[60, 30], [85, 35], [85, 35], [60, 77]], js(CAST + """
-          w.art.hero(8,C(2),C(2));w.art.hero(9,C(2)+25,C(2)+5);w.art.sprite('wild_ampharos',C(2),C(4)+12,0,'Idle',1)
+          w.art.hero(8,C(2),C(2));w.art.hero(22,C(2)+25,C(2)+5);w.art.sprite('wild_ampharos',C(2),C(4)+12,0,'Idle',1)
           const s={trip:{spots:[S('ranch_fraud','阿响',2,2),S('lamplight','灯塔下的电龙',2,4,{form:'ampharos'})]}}
           return ['阿响','小芒','路过的旅人','电龙'].map(n=>at(n,s))"""))
 
@@ -97,7 +105,7 @@ class Speaker(unittest.TestCase):
         # A resident, Amu walking behind, a student coming over for a battle, and the fleeing
         # Xiaomang.
         self.assertEqual([[60, 19], [100, 170], None, [50, 4], [900, 870]], js(CAST + """
-          w.art.hero(9,900,900)
+          w.art.hero(22,900,900)
           const trip={escorts:[['@12',1]],spots:[S('ranch_fraud','阿响',2,2,{flee:{}})]}, escort=i=>i===1&&[100,200]
           return [at('渔夫',{people:[[1,'渔夫',10,2,2]]}),at('阿牧',{trip},{escort}),at('阿牧',{trip}),
             at('禾声',{gymStaff:[{name:'禾声',pos:[50,50],approach:true}]}),at('小芒',{trip})]"""))

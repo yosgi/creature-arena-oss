@@ -18,7 +18,6 @@ from world.regions import center
 # attempts get through. A win resets the count, which is not saved. A story can set its own rule
 # (Episode.foes).
 EASE, EASE_FLOOR = .88, .55
-EASE_LINE = '对方也累了，再来一次会容易一点。'
 
 DUEL = dict(id='duel', kind='duel', name='劲敌对战')
 DUELS = {'duel': DUEL}
@@ -95,6 +94,10 @@ class Challenges:
         """
         cmds = [cmd for cmd, _ in point['buttons']]
         host = i if self.listen[i] is None else self.listen[i]
+        key = self.panel[host][0] if self.panel[host] else None
+        if host != i and 'fight' in cmds and (key in GYM_STAFF or SPOTS.get(key, {}).get('kind') == 'gym'):
+            # Nobody sends the friend alone into a gym battle.
+            return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
         if 'fight' in cmds and 'coop' in cmds and scenes.cuts(self, host) and not self.joint(i):
             # The friend is in a scene of their own: only the way that goes now.
             return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'coop'])
@@ -272,6 +275,7 @@ class Challenges:
         for n in trial.seats:
             self.stop(n)
             self.fights[n] = trial
+            self.keep_talk(n, None)
             self.players[n]['battling'] = True
             self.changes[n] += 1
             self.staff_approach[n] = None
@@ -287,7 +291,12 @@ class Challenges:
         for i, (was, gone) in enumerate(zip(self.offline, offline)):
             if was and not gone:
                 self.pressed_at[i] = self.now  # just back
+                if not self.walk_to[i] and not self.turn[i]:
+                    self.paths[i].clear()  # the way they followed the friend ends in the friend
+                self.came_back(i)
         self.offline = offline[:]
+        self.menus = [None if gone else at for at, gone in zip(self.menus, offline)]
+        self.stick = [None if gone else way for way, gone in zip(self.stick, offline)]
         if any(offline):
             self.invite = None  # nobody there to ask, or to fight
         for i, f in enumerate(self.fights):
@@ -356,8 +365,6 @@ class Challenges:
             teammates = []
             growth = []
             rule = NO_XP['duel'] if trial.duel else NO_XP.get(result, '')
-            if result == 'loss' and not trial.duel and self.eases(site):
-                rule += EASE_LINE
             title = FORMS[site['form']] if site.get('kind') in ('elite', 'legend') else site['name']
             line = say('{name} · {result}', name=title,
                        result={'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
@@ -394,6 +401,8 @@ class Challenges:
                 # In solo play the second seat is the AI rival. Its wins count for badges and
                 # caps, but it writes no keepsakes and refreshes no level display.
                 bot = self.solo and i == 1
+                if site['kind'] == 'gym':
+                    self.won_at[i] = (k.removesuffix('_rematch'), list(self.players[i]['pos']))
                 if site.get('badge') and fresh and not bot:
                     badge = site['badge']
                     line += say(' · 获得{badge}', badge=badge)

@@ -252,6 +252,14 @@ class Encounters(Helpers, unittest.TestCase):
             f.close_result(0)
             badges = f.badge_count(0)
             coins = f.life.coins[0]
+            if k == 'wind_rematch':  # out in the yard with her horses by now (stories/reins.py): call her in
+                self.assertFalse(f.suzuno_inside())
+                f.players[0].update(region=SPOTS[k]['z'], pos=center(SPOTS[k]['x'], SPOTS[k]['y']+1))
+                for _ in range(400):
+                    f.tick(.05)
+                    if f.nearest(0, k):
+                        break
+                self.assertTrue(f.nearest(0, k), 'she never came to the stage')
             self.do(f, k, 'fight')
             f.finish(0, 'A')
             self.assertEqual(badges, f.badge_count(0))

@@ -304,7 +304,7 @@ class Rules(unittest.TestCase):
             f.tick_skills()
             self.assertEqual([n+qty for n in before], [bag[item] for bag in f.life.bags])
             self.assertEqual([None, None], [shown(0), shown(1)])
-        self.assertIn('在大石头下面找到了', f.notices[1][1])
+        self.assertIn('在石碾下面找到了', f.notices[1][1])
         self.assertIn('也分给你', f.notices[0][1])
 
     def test_overflow_becomes_coins_instead_of_vanishing(self):
@@ -548,6 +548,18 @@ class Saves(unittest.TestCase):
             ff.tick(.075)
             restored.game.view(0)
 
+    def test_a_boulder_pushed_on_an_older_map_lies_where_the_map_has_it_now(self):
+        """The boulder of the ranch was pushed to (46, 45) before the map was drawn again."""
+        o = next(o for o in OBSTACLES if o['id'] == 12)
+        f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
+        state = f.skill_state()
+        state['pushed'] = [[12, [46, 45]]]
+        f.load_skills(state)
+        walls = f.walls(0, o['z'])
+        self.assertNotIn((46, 45), walls)
+        self.assertNotIn((o['x'], o['y']), walls)  # the way they opened stays open
+        self.assertIn(tuple(o['to']), walls)
+
     def test_old_save_without_skills_loads(self):
         with tempfile.TemporaryDirectory() as folder:
             r = self.room(folder)
@@ -620,7 +632,10 @@ class OwnThing(unittest.TestCase):
                 spot = next(q for q in neighbours(x, y) if q != tuple(o['to']) and clear(center(*q), o['z']))
                 f.players[0].update(region=o['z'], pos=list(center(*spot)))
                 f.players[1].update(region=o['z'], pos=list(center(*o['to'])))
-                with mock.patch.dict(o, {'thing': thing} if thing else {}):
+                with mock.patch.dict(o):
+                    o.pop('thing', None)
+                    if thing:
+                        o['thing'] = thing
                     f._use_skill(0, o['id'])
                     self.assertIn('石头那边' if not thing else '石碾那边', f.notices[0][1])
                     f.players[1].update(pos=list(center(4, 4)))

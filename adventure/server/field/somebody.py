@@ -2,7 +2,7 @@
 
 The cell of whoever stands, sits or sleeps is closed to trainers like a wall. It stays open where it
 would close a way (a narrow road, a door, a jetty), for a trainer who is in it already because that
-person came to them, and in gyms, where the floor is part of the puzzle.
+person came to them, and for the students in gyms, where the floor is part of the puzzle.
 """
 import math
 
@@ -19,6 +19,7 @@ PEOPLE_AT = {'bay_aunt', 'bay_man', 'bay_elder', 'hall_keeper', 'ashore', 'fog_g
              'valley_gu', 'valley_guest', 'ahe_mother', 'farm_weaver', 'farm_shepherd', 'farm_dairy',
              'farm_kid', 'farm_reins'}
 HALLS = {Z(room) for room in GYM_ROOMS}
+LARGE = 14  # pixels by which a large creature is wider than a person, to each side
 WIDE, DEEP = 19, 21  # pixels from somebody within which one of the two hides the other's face
 RING = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
 
@@ -38,8 +39,8 @@ def kept_free(z):
 
 
 KEPT, SOMEBODY = {}, {}  # by region, worked out once
-for _s in SPOTS.values():
-    if 'trainer' in _s or _s['id'] in PEOPLE_AT:
+for _s in SPOTS.values():  # `stays`: a large creature of a story that never leaves its place
+    if 'trainer' in _s or _s.get('stays') or _s['id'] in PEOPLE_AT:
         SOMEBODY.setdefault(_s['z'], []).append(_s)
 
 
@@ -67,21 +68,28 @@ class Somebody:
     def people(self, z, walking=False):
         """Pixels of everybody who stands, sits or sleeps on this map, trainers not included. walking:
         with those who are on their way."""
-        out = [r.pos for r in self.life.residents if r.z == z and (walking or not r.moving)]
+        out = [r.pos for r in self.life.residents if r.z == z and (walking or r.met or not r.moving)]
         for s in SOMEBODY.get(z, ()):
             here = self.place_now(s, z)
             if here:
                 out.append(center(here['x'], here['y']))
+                if s.get('stays'):  # so large that it hides whoever stands behind it
+                    out.append(center(here['x'], here['y']-1))
+        out += [center(*c) for c in self.leader_cells(z)]
         for people in hooks('people'):
             out += people(self, z) or ()
         return out
 
+    def leader_cells(self, z):
+        room = self.gym_rooms.get(z) if z in HALLS else None
+        return room.leader_cells() if room else []
+
     def people_cells(self, z):
         """The closed cells. Nobody comes or goes more often than a few times in a second."""
         if z in HALLS:
-            return frozenset()
+            return frozenset(self.leader_cells(z))
         key = (int(self.now*4), len(self.flags),
-               *(cell(r.pos) for r in self.life.residents if r.z == z and not r.moving))
+               *(cell(r.pos) for r in self.life.residents if r.z == z and (r.met or not r.moving)))
         old = self.standing.get(z)
         if old and old[0] == key:
             return old[1]
@@ -100,8 +108,15 @@ class Somebody:
         p = self.players[i]
         return self.hides(p['pos'], p['region'], walking)
 
+    def flanks(self, z):
+        """The large creatures here, which cover a trainer right beside them as well."""
+        places = [self.place_now(s, z) for s in SOMEBODY.get(z, ()) if s.get('stays')]
+        return [center(s['x'], s['y']) for s in places if s]
+
     def hides(self, pos, z, walking=False):
-        return any(abs(pos[0]-q[0]) < WIDE and abs(pos[1]-q[1]) < DEEP for q in self.people(z, walking))
+        return (any(abs(pos[0]-q[0]) < WIDE and abs(pos[1]-q[1]) < DEEP for q in self.people(z, walking))
+                # Those who pet it stand a little further back (PET_BACK in stories/dragon_photo.py).
+                or any(abs(pos[0]-q[0]) < WIDE+LARGE and -14 < pos[1]-q[1] < DEEP for q in self.flanks(z)))
 
     def beside_somebody(self, i, pos):
         """Where a tap on the map leads: beside the person when it hit one, else the point itself."""

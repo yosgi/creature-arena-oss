@@ -70,6 +70,88 @@ class Shores(unittest.TestCase):
             self.assertLessEqual(on_land, 4.01, zone)
             self.assertLessEqual(on_water, 8.01, zone)
 
+    def test_whoever_stands_at_the_water_has_dry_shoes(self):
+        # Every place in every cell of land beside water, on every map: where web/world/dry_feet.js draws
+        # somebody who stands there. Under the shoes is no pixel of water (a toe may touch the line).
+        r = self.run_node("""
+          const D=await import(%s), res=[]
+          for(const z of zones){
+            const m=T.buildModel(z.rows,z.look), at=(x,y)=>{ const f=m.water(Math.floor(x/24),Math.floor(y/24)); return f?f[Math.floor(y)%%24*24+Math.floor(x)%%24]:-99 }
+            let seen=0, before=0, wet=0, toes=0, off=0, far=0, jump=0, middle=0
+            z.rows.forEach((row,j)=>[...row].forEach((k,i)=>{
+              const near=[-1,0,1].flatMap(b=>[-1,0,1].map(a=>z.rows[j+b]?.[i+a])).join('')
+              if('~+'.includes(k)) { const [u,v]=D.dryFeet(m,i*24+3,j*24+3); if(u!==i*24+3 || v!==j*24+3) off++ }  // swimmers, boats, bridges
+              if(!'.,='.includes(k) || !near.includes('~')) return
+              const [c,d]=D.dryFeet(m,i*24+12,j*24+12)
+              middle=Math.max(middle,Math.hypot(c-i*24-12,d-j*24-12))
+              for(let y=.5;y<24;y+=2) for(let x=.5;x<24;x+=2){
+                const X=i*24+x, Y=j*24+y, [u,v]=D.dryFeet(m,X,Y)
+                far=Math.max(far,Math.hypot(u-X,v-Y))
+                if(!'.,=+'.includes(z.rows[Math.floor(v/24)]?.[Math.floor(u/24)])) off++
+                if(x<23) { const [p,q]=D.dryFeet(m,X+1,Y); jump=Math.max(jump,Math.hypot(p-u,q-v)) }
+                if(near.includes('+')) continue  // before the planks it fades out
+                seen++
+                if(at(X,Y)>=0) before++
+                if(at(u,v)>=0) wet++
+                if([[-5,0],[5,0],[-4,-3],[4,-3],[0,1]].some(([a,b])=>at(u+a,v+b)>=1)) toes++
+              }
+            }))
+            res.push({id:z.id,seen,before,wet,toes,off,far,jump,middle})
+          }
+          out(res)""" % json.dumps((WEB / 'world/dry_feet.js').as_uri()))
+        self.assertGreater(sum(z['before'] for z in r), 1000)  # the curve does cut the corners
+        for z in r:
+            self.assertEqual((0, 0, 0), (z['wet'], z['toes'], z['off']), z)
+            self.assertLess(z['far'], 16, z)
+            self.assertLess(z['jump'], 5, z)  # nobody hops while walking along the bank
+            self.assertEqual(0, z['middle'], z)
+
+    def test_nobody_hops_sideways_on_the_way_along_the_bank(self):
+        # The server moves in steps and the picture glides after it. A real place on the line between two
+        # cells is reached from the water side by the gliding one, which must not count.
+        r = self.run_node("""
+          globalThis.document={documentElement:{lang:'zh',hasAttribute:()=>false,classList:{contains:()=>false}},createElement:()=>({getContext:()=>({putImageData(){}})})}
+          globalThis.ImageData=class{};globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+          const M=await import(%s), D=await import(%s), z=zones.find(q=>q.id==='windmill_meadow'), m=T.buildModel(z.rows,z.look)
+          const blend=1-Math.exp(-19/60), ways=[]
+          // Straight and slanted ways through every cell of land at the water, and out of the water ashore.
+          z.rows.forEach((row,j)=>[...row].forEach((k,i)=>{
+            const near=[-1,0,1].flatMap(b=>[-1,0,1].map(a=>z.rows[j+b]?.[i+a])).join('')
+            if('.,='.includes(k) && near.includes('~')) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])
+              ways.push([i*24+(dx<0?0:dx>0?23.99:0),j*24+12,dx,dy])
+          }))
+          let hop=0, least=1, wrong=0, seen=0
+          for(const key of ['p0',7]) for(const [ex,ey,dx,dy] of ways) {
+            M.dropFrame(key)
+            let last=null, base=null, from=null
+            for(let n=0;n<100;n++) {
+              const s=Math.min(6,Math.floor(n/4.5)), x=ex-dx*(6-s)*8, y=ey-dy*(6-s)*8
+              const p=M.ashore(key,m,x,y,blend,1/60), b=M.frames.get(key)
+              if(last) hop=Math.max(hop,Math.hypot(p[0]-last[0]-b[0]+base[0],p[1]-last[1]-b[1]+base[1]))
+              last=p; base=[...b]
+            }
+            const [u,v]=D.dryFeet(m,ex,ey)
+            if(Math.hypot(u-last[0],v-last[1])>.1) wrong++
+            if(Math.hypot(u-ex,v-ey)>3) seen++
+          }
+          out([ways.length,hop,wrong,seen])""" % (json.dumps((WEB / 'world/motion.js').as_uri()), json.dumps((WEB / 'world/dry_feet.js').as_uri())))
+        ways, hop, wrong, seen = r
+        self.assertGreater(ways, 1000)
+        self.assertGreater(seen, 100)
+        self.assertLess(hop, 1.01)  # pixels in one frame on top of the walk itself, which makes 2
+        self.assertEqual(0, wrong)  # and at rest they are where dry_feet.js says
+
+    def test_a_tap_finds_a_wild_creature_where_it_is_drawn(self):
+        r = self.run_node("""
+          globalThis.document={documentElement:{lang:'zh',hasAttribute:()=>false,classList:{contains:()=>false}},createElement:()=>({getContext:()=>({putImageData(){}})})}
+          globalThis.ImageData=class{};globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+          const M=await import(%s), list=[[1,'a',100,100],[2,'b',130,100]]
+          M.wildAt.set(1,[114,100])
+          out([M.wildUnder(list,118,91,17,9)[0],M.wildUnder(list,92,91,17,9)??null,M.wildUnder(list,128,91,17,9)[0]])"""
+                          % json.dumps((WEB / 'world/motion.js').as_uri()))
+        self.assertEqual([1, None, 2], r)
+        self.assertEqual(2, (WEB / 'field.js').read_text(encoding='utf-8').count('wildUnder(state.scene.wild'))
+
     def test_steps_become_diagonals_and_walls_stay_straight(self):
         r = self.run_node("""
           // Water below a staircase of single cells: the line should run along the diagonal.
@@ -88,6 +170,7 @@ class Shores(unittest.TestCase):
           // The walls of canals: the same column of pixels all the way down.
           const walls=[]
           for(const z of zones) for(const [x0,y0,x1,y1] of z.look.straight||[]){
+            if(y1-y0<2) continue  // too short to measure here: the sluice, test_map_windmill_meadow.py
             const m=T.buildModel(z.rows,z.look), left=new Set(), right=new Set()
             for(let y=y0+1;y<y1;y++) if([y-1,y,y+1].every(v=>wet(z,x0,v)) && z.rows[y][x0]==='~' && z.rows[y][x0-1]!=='~' && z.rows[y][x1+1]!=='~') for(let k=0;k<24;k++){
               left.add(m.water(x0,y).subarray(k*24,k*24+24).findIndex(v=>v>=0))
@@ -99,10 +182,21 @@ class Shores(unittest.TestCase):
         for off in r['off']:
             # The corners of the cells lie 8.5 px off that diagonal.
             self.assertLess(off, 4.5)
-        self.assertEqual(['maple_bridge', 'fog_harbor', 'fog_harbor'], [w[0] for w in r['walls']])
-        for zone, left, right in r['walls']:
+        self.assertEqual(['tide_town', 'maple_bridge', 'fog_harbor', 'fog_harbor'], [w[0] for w in r['walls']])
+        # A quay runs from west to east: test_a_quay_is_straight.
+        for zone, left, right in r['walls'][1:]:
             self.assertEqual((1, 1), (len(left), len(right)), zone)
 
+    def test_a_quay_is_straight(self):
+        # Tide Town: the same row of pixels all along the foot of the quay and beside the gym.
+        r = self.run_node("""
+          const z=zones.find(z=>z.id==='tide_town'), m=T.buildModel(z.rows,z.look), foot=new Set(), side=new Set()
+          let cells=0
+          for(let x=37;x<=39;x++) if(z.rows[35][x]!=='~' && z.rows[36][x]==='~') { cells++; for(let p=0;p<24;p++) { let k=0; while(m.water(x,36)[k*24+p]<0) k++; foot.add(k) } }
+          for(let y=35;y<=36;y++) if(z.rows[y][50]!=='+' || z.rows[y][51]==='~') { cells++; for(let p=0;p<24;p++) side.add(m.water(51,y).subarray(p*24,p*24+24).findIndex(v=>v>=0)) }
+          out({cells,foot:[...foot],side:[...side]})""")
+        self.assertEqual(5, r['cells'])
+        self.assertEqual((1, 1), (len(r['foot']), len(r['side'])), r)
     def test_single_cells_and_ends_of_strips_stay_whole(self):
         r = self.run_node("""
           const share=(f,min=0)=>f?f.reduce((n,v)=>n+(v>=min),0)/576:0

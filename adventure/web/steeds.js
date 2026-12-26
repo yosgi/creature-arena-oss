@@ -2,7 +2,7 @@
 // hooves, rider and reins. The server side is steeds.py; mounts.js dispatches here by form. step
 // runs once per frame and cameras only draw. Strides follow the distance covered, not time, so
 // hooves do not slide.
-import { rider, faceOf, hearts, ease, passing, scale2x } from './mounts.js'
+import { rider, faceOf, hearts, ease, greeting, passing, scale2x } from './mounts.js'
 import { addLamp } from './world/firelight.js'
 import { joinedPicture } from './world/watcher.js'
 
@@ -287,7 +287,6 @@ function drawRider(art,c,look,face,pose,x,y,tilt) {
 }
 const poseOf=(S,t)=>{
   const since=t-S.actAt
-  if(S.actKind==='wave' && since<1.7) return 'wave'+(Math.floor(since*6)%2)
   if(S.actKind==='pet' && since<1.3) return 'pet'+(Math.floor(since*5)%2)
   if(t-S.rearAt<.5) return 1            // the rider hugs its neck while it rears
   return S.air?2:S.lean||0
@@ -369,7 +368,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
         const [u,v]=passing(Q,t,two,n=>seatAt(row,k,n,two),q.seat), turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
         // The rider lags half a beat behind, still up while the horse comes down.
         const lag=S.v>TOP*.46&&!S.air ? Math.sin((S.phase-.42)*6.283)*1.8 : S.air ? -Math.sin(Math.PI*S.air.k)*3 : S.v>8 ? -(k%2)*1.2 : 0
-        drawRider(art,c,q.look,turn,poseOf(Q,t),u,v+lag+1,(k===REAR||k===REAR+1)?R.tilt*dir:0)
+        drawRider(art,c,q.look,turn,poseOf(Q,t),u,v+lag+1-greeting(Q,t),(k===REAR||k===REAR+1)?R.tilt*dir:0)
       }
     }
     if(R.far) {
@@ -501,6 +500,16 @@ export function drawAir(c,z,t) {
   }
   c.restore()
 }
+// Where round the rider the arrow lies: towards the goal, or a little aside when somebody stands just
+// there (bodies: feet and half the width). It stays on a side for as long as that is free, so that it does not jump about.
+const sides=[0,0]
+export function arrowSide(i,a,x,y,bodies) {
+  const free=off=>{ const u=x+Math.cos(a+off)*56, v=y-24+Math.sin(a+off)*52
+    return bodies.every(([p,q,r=26])=>Math.abs(p-u)>r || v<q-54 || v>q+12) }
+  if(free(0)) sides[i]=0
+  else if(!sides[i] || !free(sides[i])) sides[i]=[.6,-.6,.9,-.9,1.2,-1.2,1.5,-1.5].find(free) ?? 0
+  return a+sides[i]
+}
 // The riding lesson: two flags, the next one waving, arrows at your feet.
 export function lesson(art,c,index,s,region,me,pos,view,t) {
   const L=index.mounts?.lesson
@@ -521,10 +530,15 @@ export function lesson(art,c,index,s,region,me,pos,view,t) {
     if(done) { c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.moveTo(x-5,y-58); c.lineTo(x-1,y-54); c.lineTo(x+7,y-64); c.stroke() }
     c.restore()
   }]).concat(riders.map(who=>[1e6,()=>{
-    const i=s.players.indexOf(who), lent=who.ride.lent, goal=lent<3?L.flags[lent-1]:L.home, [x,y]=pos[i], d=Math.hypot(goal[0]-x,goal[1]-y)
+    const i=s.players.indexOf(who), lent=who.ride.lent, end=lent<3?L.flags[lent-1]:L.home, [x,y]=pos[i], d=Math.hypot(end[0]-x,end[1]-y)
+    // Over the low rail and through the gap: never into the stone wall between.
+    const goal=lent===1 && x>L.wall ? L.over : lent===2 && x<L.wall ? L.round : end
     if(who.ride.ph!=='ride' || d<70) return
-    const a=Math.atan2(goal[1]-y,goal[0]-x), k=46+Math.sin(t*6)*4
-    c.save(); c.translate(x+Math.cos(a)*k,y-8+Math.sin(a)*k*.72); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
+    const a=Math.atan2(goal[1]-y,goal[0]-x), k=Math.sin(t*6)*4
+    const q=arrowSide(i,a,x,y,[...pos.map((p,n)=>p && [...p.slice(0,2),s.players[n]?.ride?48:26]).filter((p,n)=>p && n!==i && s.players[n]?.region===region),
+      ...(s.scene.trip?.spots||[]).filter(o=>!o.roadMoving).map(o=>[o.x*24+12,o.y*24+12])])
+    // Round horse and rider together, so that it never lies on a face.
+    c.save(); c.translate(x+Math.cos(q)*(56+k),y-24+Math.sin(q)*(52+k)); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
     c.fillStyle='#3a2418'; c.beginPath(); c.moveTo(13,0); c.lineTo(-7,-10); c.lineTo(-3,0); c.lineTo(-7,10); c.fill()
     c.fillStyle='#ffd65a'; c.beginPath(); c.moveTo(10,0); c.lineTo(-4,-7); c.lineTo(-1,0); c.lineTo(-4,7); c.fill(); c.restore()
   }]))

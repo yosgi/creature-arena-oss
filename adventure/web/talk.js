@@ -1,6 +1,6 @@
 import { COUCH_KEYS, gamepads } from './pad.js'
 import { dress, hop } from './speakers.js'
-import { reveal, dim } from './reveal.js'
+import { dim, finish, reveal } from './reveal.js'
 import { SLOTS, caps, drawChoices, paintChoices } from './choices.js'
 // Shared dialogue in couch play: when both players see the same conversation, the host (couch.js)
 // shows one box at the bottom centre. Both original boxes stay alive but hidden, and paging and
@@ -23,6 +23,10 @@ export function sharedStage(a, b) {
   return sameEnd || stage < Math.min(same, short - 1) ? stage : -1
 }
 
+// A talk that just went on where it was left (dialogue.js) must not carry along a friend who has not
+// read so far: both then go on where that one is. Else the later page counts, as always.
+export const goOnFrom = (a, b) => ((a.stage > b.stage ? a : b).wentOn ? Math.min : Math.max)(a.stage, b.stage)
+
 // What the other player does when one picks cmd: 'same' picks it too, 'close' closes (settled for
 // both), '' keeps choosing. Only choices about both players count: spending, own battles and own
 // creatures are never decided for someone else.
@@ -35,6 +39,7 @@ const TOGETHER = {
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
   'fog_print0:follow': 'close', 'fog_print1:follow': 'close',
+  'tide_letter:write': 'close', 'tide_letter:later': 'close',
   'dragon_photo:shoot': 'same', 'lamplight:photo': 'same', 'lamplight:pet': 'close',
 }
 // All answers in the columns that the hidden pages use too, so that a cursor moves as it is seen.
@@ -100,19 +105,23 @@ export function createTalk(press, seats = () => []) {
     show(a, b) {
       // With two controllers both seats read A / B, also before the second one was first pressed.
       if (gamepads().filter(pad => pad?.connected).length > 1) {
-        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', leave: 'X', start: 'Start' }
-        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: own } }))
+        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', start: 'Start' }
+        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: { ...own, leave: one.picks.out === 'start' ? 'Start' : 'X' } } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
       const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
-      if (key === drawn) return
+      if (key === drawn) {
+        if ((a.early || b.early) && performance.now() < litAt) finish(box), litAt = 0
+        return
+      }
       drawn = key
       const by = a.speaker || { kind: 'person', name: who, color: '' }
       dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
       spoke = by.kind + by.name
       const words = a.id + at + text
       if (words !== told) {
-        const hold = reveal(line, text.join('\n'))
+        // At once only when both pages show it at once.
+        const hold = reveal(line, text.join('\n'), a.left === undefined ? undefined : !(a.left || b.left))
         dim(box, hold)
         litAt = performance.now() + hold
       } else if (performance.now() > litAt) dim(box, 0) // a redraw must not dim the buttons again
@@ -166,7 +175,7 @@ export function createTalk(press, seats = () => []) {
 // People whose name differs from their spot: where they are drawn and with which look (landmarks in
 // life.js). Everyone else is found by the spot's name.
 const CAST = {
-  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
+  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 22], 路过的旅人: ['ranch_fraud', 22], 黑衣人: ['lake_net', 14],
   木伯: ['north_soup', 20], 暖婆婆: ['north_soup', 13], // those around the soup table
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 16], 铃野: ['wind', 9], 阿穗: ['maple', 17], 阿麦: ['maple', 11],
 }
@@ -212,6 +221,8 @@ export function watchCast(art, talks = []) {
   const seen = []
   const lens = Object.create(art, {
     talking: { value: true },
+    // Gestures that belong to the line on screen (ranch_stage.py).
+    acts: { value: talks.map(talk => talk.act).filter(Boolean) },
     // Modules that draw people themselves (valley.js) report the name.
     cast: { value: (name, x, y, top) => { seen.push({ name, x, y, top }) } },
     hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30, box: [x - 12, y - 32, x + 12, y + 3] }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
@@ -265,6 +276,16 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   const drawn = seen.filter(d => d.look === look)
   // Someone fleeing is far from the spot; find them by look.
   return s.flee ? drawn[0] ? [drawn[0].x, drawn[0].top] : null : near(s, drawn, 72)
+}
+
+// The way somebody at (x, y) looks while a line is on screen: to whoever speaks, or to the thing the
+// story tells about. Null: as they stand. spot: its middle in pixels; players: where both stand.
+export function lookAt(talk, i, [x, y], players, spot) {
+  const said = talk.who && lastAt.get(talk.who), mate = !talk.who && talk.seat === 1 - i && players[1 - i]
+  const to = mate || (said && !Number.isNaN(said[0]) ? [said[0], said[1] + 32] : spot)
+  if (!to) return null
+  const dx = to[0] - x, dy = to[1] - y, far = Math.hypot(dx, dy)
+  return far < 5 || far > 170 ? null : (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
 }
 
 // A small mark above whoever speaks, only one when both players listen to the same person.

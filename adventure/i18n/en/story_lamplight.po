@@ -28,10 +28,6 @@ msgid "远处的海面上，好像有一点光回应了一下。也许只是浪�
 msgstr "Far out at sea, something seems to blink back. Maybe it's only the spray. Ampharos puts a faded rescue team badge in your hand. A name is engraved on the back: Rivers."
 
 #: server/stories/lamplight.py
-msgid "灯塔下的电龙"
-msgstr "Ampharos under the lighthouse"
-
-#: server/stories/lamplight.py
 msgid "小桌上的旧照片"
 msgstr "The old photo on the little table"
 

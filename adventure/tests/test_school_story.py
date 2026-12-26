@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 
+from activities.life import HOUR
 from rooms.session import Adventure
 from reading import read_all
 from stories import school
@@ -160,6 +161,9 @@ class Opening(Helpers):
         self.assertIn('推不开', self.f.actions(0)['text'])
         read_all(self.f)
         self.steal()
+        read_all(self.f)
+        self.tick(.1)
+        self.shut()
         self.f.cross(0, gate)
         self.assertEqual(self.f.players[0]['region'], SCHOOL)
 
@@ -370,7 +374,7 @@ class Count(Helpers):
         self.assertFalse(self.f.open_track(DONE))
         self.count()
         self.assertTrue(self.f.open_track(DONE))
-        self.f.life.offset += (22-self.f.life.hour(self.f.now)) % 24*20
+        self.f.life.offset += (22-self.f.life.hour(self.f.now)) % 24*HOUR
         self.assertTrue(self.f.visible_spot(SPOTS['mew']))
         self.assertIn(DONE, [row[0] for row in TRACKS])
 
@@ -447,15 +451,15 @@ class Endings(Helpers):
         self.finish(STAY)
         f = self.f
         self.put(0, (30, 22), FOREST)
-        f.life.offset += (12-f.life.hour(f.now)) % 24*20
+        f.life.offset += (12-f.life.hour(f.now)) % 24*HOUR
         f.flags[END_DAY] = f.life.day(f.now)
         self.assertFalse(self.view()['kids'])
-        f.life.offset += 24*20
+        f.life.offset += 24*HOUR
         self.assertTrue(self.view()['kids'])
         self.assertEqual(self.view()['count'], 10)
         self.assertIn('十！', self.touch(0, TREE)['text'])
         self.assertEqual(self.touch(0, SWING)['title'], '豆包')
-        f.life.offset += 10*20
+        f.life.offset += 10*HOUR
         self.assertFalse(self.view()['kids'])
 
     def test_bell_is_silent_until_the_count(self):

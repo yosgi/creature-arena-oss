@@ -158,6 +158,23 @@ msgid "骑着拉普拉斯登上了湖心小岛。"
 msgstr "We rode Lapras to the little island in the lake."
 
 #: server/stories/lake.py
+msgid "湖边"
+msgstr "Lakeshore"
+
+#. said by 湖边
+#: server/stories/lake.py
+msgid "水边站着一个没见过的身影。小心一点，过去看看。"
+msgstr "A shape you've never seen is standing by the water. Go and look, carefully."
+
+#: server/stories/lake.py
+msgid "铃野说，从湖那边吹来的风味道不对。去湖边看看。"
+msgstr "Bellamy says the wind from the lake smells wrong. Go and see what's there."
+
+#: server/stories/lake.py
+msgid "牧场再往东，就是星落湖。"
+msgstr "Starfall Lake lies just east of the ranch."
+
+#: server/stories/lake.py
 msgid "迎战水君"
 msgstr "Face Suicune"
 

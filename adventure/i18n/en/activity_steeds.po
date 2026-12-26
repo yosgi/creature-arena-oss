@@ -4,5 +4,9 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/steeds.py
+msgid "先跑完这一圈。"
+msgstr "Finish this lap first."
+
+#: server/activities/steeds.py
 msgid "它回头朝铃野那边看了看，不肯走远。"
 msgstr "It looks back at Bellamy and won't go far."

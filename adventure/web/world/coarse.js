@@ -18,6 +18,10 @@ function colour({ map, model }, x, y, swatch) {
     default: return model.member[LAYER.SHORE][y * model.W + x] ? swatch('shore') : swatch('ground')
   }
 }
+// Whether this place lies on the sand beside the water or two steps from it, also in a region that is
+// green everywhere else.
+export const sandAt = ({ model }, x, y) => !!model?.pal && [0, -1, 1, -2, 2].some(d =>
+  [[x + d, y], [x, y + d]].some(([i, j]) => i >= 0 && i < model.W && !!model.member[LAYER.SHORE]?.[j * model.W + i]))
 export function coarse(R) {
   if (R.coarse) return R.coarse
   // A dozen colours for some 3000 tiles; working one out takes longer than drawing it.

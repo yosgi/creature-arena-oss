@@ -14,8 +14,8 @@ from stories import egg_names
 from world.places import SPOTS
 from world.regions import MAPS, Z
 
-FACES = {'south': 0, 'west': 2, 'north': 4, 'east': 6}
-POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff')
+FACES = {'south': 0, 'west': 2, 'north': 4, 'northeast': 5, 'east': 6}
+POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff', 'gaze', 'hold')
 EMOTES = {'heart': 1, 'question': 2, 'alert': 3, 'sleep': 4, 'note': 5}  # codes of web/emotes.js
 AGAIN = ('', 'day', 'always')
 SKIES = ('day', 'dusk', 'night')  # of a picture, as in web/field/egg_page.js
@@ -51,6 +51,7 @@ class Cast:
     at: tuple = ()
     face: str = 'south'
     bond: str = ''
+    scale: float = 1  # a child is smaller; somebody of a place keeps the size it has there
 
 
 @dataclass(frozen=True, eq=False)
@@ -90,11 +91,17 @@ class Egg:
     verb: str = '去看看'
     both: bool = True  # the leading partner of either trainer counts
     other: object = None  # rows, or (field, i) -> rows: the ordinary reaction
-    local: tuple = ()  # (name, sentence)
+    local: tuple = ()  # (name, sentence, more sentences said in turn)
     local_at: tuple = ()
     when: Optional[Callable] = None  # (field) -> bool
-    start: str = 'press'  # or 'near'
+    start: str = 'press'  # or 'near', or 'told': only its story begins it (egg_tell)
     again: str = ''
+    # (field, seat) -> words for that trainer when the scene can no longer count, asked at its mark(): what was true when it
+    # was chosen may have changed. The partner then simply comes back, and nothing is kept.
+    turns_back: Optional[Callable] = None
+    # (field, swapped) -> words when the scene ends before its mark() because another partner leads now
+    # (swapped) or its trainer has left: what was asked for has not happened.
+    broken_off: Optional[Callable] = None
     grows: bool = True  # another take may come later
     cast: dict = default(default_factory=dict)
     hush: str = ''  # to who wants a wild battle meanwhile; a neutral sentence without it
@@ -102,6 +109,10 @@ class Egg:
     props: dict = default(default_factory=dict)  # {name: (x, y[, 'flat'])}
     hint: int = 7  # cells
     reach: int = 46  # pixels
+    # Trainers inside this box (left, top, right, bottom; cells) step aside when the scene begins, to
+    # the first of the sides where all of them find a way: each side is a row of places, nearest first.
+    front: tuple = ()
+    sides: tuple = ()
 
     @property
     def z(self):
@@ -211,8 +222,8 @@ def check(egg, undrawn=refuse):
     need(egg.takes and egg.who, 'needs who and takes')
     need(not set(egg.who)-set(FORMS), 'unknown forms', sorted(set(egg.who)-set(FORMS)))
     need(set(egg.who.values()) == set(egg.takes), 'who and takes name different takes')
-    need(egg.again in AGAIN and egg.start in ('press', 'near'), 'unknown again or start')
-    need(not egg.local or len(egg.local) == 2 and egg.local_at, 'local needs name, text and local_at')
+    need(egg.again in AGAIN and egg.start in ('press', 'near', 'told'), 'unknown again or start')
+    need(not egg.local or len(egg.local) >= 2 and egg.local_at, 'local needs name, text and local_at')
     need(not {PARTNER, MATE, *TRAINERS} & set(egg.cast), 'a name of the cast is reserved')
     rows = MAPS[egg.z]['rows']
     for at in (egg.at, egg.local_at, *egg.props.values()):

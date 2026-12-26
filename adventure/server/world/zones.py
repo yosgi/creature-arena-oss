@@ -42,13 +42,13 @@ ZONES = [
     dict(id='windmill_meadow', name='风车草原', seed=5, density=3.05, shape='river', river_x=44,
          wild=(2, 5), sign=(32, 27), storm=True),
     dict(id='ranch', name='牧场', seed=6, density=3.12, shape='hedges',
-         wild=(2, 5), sign=(36, 23), storm=True),
+         wild=(2, 5), sign=(36, 19), storm=True),
     dict(id='starfall_lake', name='星落湖', seed=7, density=2.55, shape='lake',
          wild=(2, 5), sign=(28, 39), storm=True),
     dict(id='rocky_shore', name='岩岸', seed=8, density=2.1, stone=True, coast=True, shape='pond',
          wild=(2, 5), sign=(32, 21)),
     dict(id='tide_town', name='潮汐镇', seed=9, density=2.38, coast=True,
-         wild=(1, 4), sign=(33, 21), rain_pichu=(29, 28)),
+         wild=(1, 4), sign=(33, 21), rain_pichu=(35, 5)),
     dict(id='white_sand', name='白沙滩', seed=10, density=3.4, stone=True, coast=True,
          wild=(2, 5), sign=(32, 21)),
     dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True,
@@ -145,14 +145,14 @@ OUTDOORS = len(ZONES)
 # Rooms: id, id of the zone outside, door column, door row, look, name, search spot, text. Append
 # only.
 ROOM_TABLE = [
-    ('room.lab', 'tide_town', 26, 12, 'red', '海风研究所', '观察手册', '咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
-    ('room.photo_studio', 'tide_town', 46, 21, 'blue', '旧照相馆', '底片', '照片上有两个小孩，把脸贴在灯塔的窗户上。'),
-    ('room.tackle_shop', 'tide_town', 17, 28, 'blue', '渔具铺', '潮汐表', '退潮后，灯塔东边的栈桥通往沉船湾。'),
-    ('room.bakery', 'tide_town', 49, 28, 'red', '面包房', '纸袋', '袋子上写着「给电龙的，别放葡萄干」。'),
-    ('room.lighthouse', 'tide_town', 28, 31, 'light', '旧灯塔', '救援日志', '最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
-    ('room.windmill', 'windmill_meadow', 36, 19, 'mill', '风车磨坊', '磨坊账本', '十年前的秋天，磨坊给海边送了整整六车面粉。'),
-    ('room.herder_hut', 'ranch', 27, 20, 'red', '牧人小屋', '羊铃', '铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
-    ('room.herbalist', 'ranch', 37, 27, 'blue', '草药房', '压花簿', '夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
+    ('room.lab', 'tide_town', 26, 12, 'tide_lab', '海风研究所', '观察手册', '咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
+    ('room.photo_studio', 'tide_town', 46, 21, 'tide_photo', '旧照相馆', '底片', '照片上有两个小孩，把脸贴在灯塔的窗户上。'),
+    ('room.tackle_shop', 'tide_town', 17, 28, 'tide_tackle', '渔具铺', '潮汐表', '涨潮那一栏画着一条笑的鱼，退潮那一栏画着一条发愁的。'),
+    ('room.bakery', 'tide_town', 41, 28, 'tide_bakery', '面包房', '纸袋', '袋子上写着「给电龙的，别放葡萄干」。'),
+    ('room.lighthouse', 'tide_town', 21, 33, 'tide_light', '旧灯塔', '救援日志', '最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
+    ('room.windmill', 'windmill_meadow', 36, 19, 'meadow_mill', '风车磨坊', '磨坊账本', '十年前的秋天，磨坊给海边送了整整六车面粉。'),
+    ('room.herder_hut', 'ranch', 27, 20, 'ranch_herder', '牧人小屋', '羊铃', '铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
+    ('room.herbalist', 'ranch', 37, 27, 'ranch_herbs', '草药房', '压花簿', '夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
     ('room.wreck_hold', 'shipwreck_bay', 37, 35, 'wreck', '沉船底舱', '黄铜铭牌',
      '盐渍下面刻着一座灯塔。它的窗户和镇上的一模一样。'),
     ('room.miner_shelter', 'moonview_cave', 37, 20, 'cave', '矿工避难所', '旧头灯',
@@ -187,15 +187,15 @@ ROOM_TABLE = [
      '卡上的照片被刮掉了，只剩一行编号。背面用铅笔写着：「下班记得关总闸。」'),
     ('room.lab_archive', 'lab_yard', 46, 22, 'blue', '研究所档案室', '借阅登记',
      '登记本里最后几页被整齐地撕掉了，只剩订书钉。前面一页写着：「资料全部封存，钥匙交上去了。」'),
-    ('room.wind_gym', 'ranch', 30, 27, 'gym_wind', '牧风道馆', '风铃铭牌',
+    ('room.wind_gym', 'ranch', 23, 10, 'gym_wind', '牧风道馆', '风铃铭牌',
      '穿过练习区的两扇门，就能到主擂台。听见风铃时，记得稳住脚步。'),
     # Three huts on the ranch (ranch_life.py).
-    ('room.wool_shed', 'ranch', 9, 20, 'blue', '羊毛棚', '织布机', '织了一半的毯子绷在架子上。边上用粉笔画了十二道杠，划掉了九道。'),
-    ('room.dog_house', 'ranch', 54, 20, 'red', '牧犬小屋', '旧奖牌', '「牧场接力，第二名。」背面刻着一行小字：「第一名是风，不算数。」'),
-    ('room.cheese_house', 'ranch', 42, 12, 'blue', '奶酪坊', '身高刻度',
+    ('room.wool_shed', 'ranch', 9, 20, 'ranch_wool', '羊毛棚', '织布机', '织了一半的毯子绷在架子上。边上用粉笔画了十二道杠，划掉了九道。'),
+    ('room.dog_house', 'ranch', 54, 20, 'ranch_dog', '牧犬小屋', '旧奖牌', '「牧场接力，第二名。」背面刻着一行小字：「第一名是风，不算数。」'),
+    ('room.cheese_house', 'ranch', 42, 12, 'ranch_cheese', '奶酪坊', '身高刻度',
      '门框上一道一道的刻痕，最高的那道旁边写着：「爸爸，出海前量的。」'),
     # The Tide gym hall, east of the lighthouse (gym_plans.py).
-    ('room.tide_gym', 'tide_town', 39, 29, 'gym_tide', '潮汐道馆', '潮位表',
+    ('room.tide_gym', 'tide_town', 46, 36, 'gym_tide', '潮汐道馆', '潮位表',
      '表上每一格都圈着时间。最下面一行写着：「退潮走石头路，涨潮坐木筏。急的人等水，不急的人听水。」'),
     # The old school in the misty pines (stories/school.py); its floor plan is in PLANS.
     ('room.old_school', 'mist_pines', 32, 16, 'school', '旧校舍', '值日表',
@@ -254,6 +254,8 @@ ROOM_TABLE = [
      '一位伙伴一个号码。名字那一栏全空着，只有 0417 旁边，有人用铅笔写了「小圆」。'),
     ('room.sprout_roof', 'maple_bridge', 50, 20, 'sprout_floor', '七楼屋顶花园', '风向标',
      '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
+    # The house of Uncle Dowell under a turned boat (stories/tide_folk.py).
+    ('room.boat_home', 'tide_town', 24, 28, 'tide_boat', '船底屋', '铜舷窗', '玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have
@@ -370,7 +372,7 @@ LINKS = [(Z(a), Z(b), name, *ends) for a, b, name, *ends in [
     ('evergreen_wood', 'rocky_shore', '树根阶梯', SOUTH),
     ('windmill_meadow', 'tide_town', '风车路', SOUTH),
     ('ranch', 'white_sand', '牧羊道', SOUTH), ('starfall_lake', 'shipwreck_bay', '泄洪渠', SOUTH),
-    ('tide_town', 'shipwreck_bay', '潮汐渡口', (35, 37), (25, 37)),
+    ('tide_town', 'shipwreck_bay', '潮汐渡口', (37, 39), (25, 37)),
     ('tide_town', 'evergreen_wood', '护林小径', (19, 13), (48, 35)),
     ('mist_pines', 'moonview_cave', '旧矿道', (45, 12), (17, 12)),
     ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 34)),
@@ -441,8 +443,16 @@ def neighbours(x, y):
     yield x, y-1
 
 
+# Where a road goes on beyond the cell people arrive on: the cell that leaves the map, at the gate or the
+# last tree one sees, so that nobody stands beside a road that is still in the picture. (zone, road).
+ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43)}  # i18n: skip
+
+
 # Gates drawn as a jetty with a boat.
 FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
+
+# Where the signpost of a road stands, in world pixels, when its usual place is behind something.
+POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21)}  # north of the road runs a wall
 
 
 def gates():
@@ -451,8 +461,11 @@ def gates():
         if len(ends) == 1:
             ends = list(ends[0])
         for source, dest, (x, y), landing in [(a, b, *ends), (b, a, *ends[::-1])]:
+            x, y = ROAD_ENDS.get((REGION_IDS[source], name), (x, y))
             result[source].append(dict(x=x, y=y, to=dest, landing=landing, name=name, kind='gate',
                                        ferry=name in FERRIES))
+            if (source, dest) in POSTS:
+                result[source][-1]['post'] = POSTS[source, dest]
     for i, (z, x, y, kind, name, *_) in enumerate(ROOMS):
         rid = REGION_IDS[OUTDOORS+i]
         plan = (GYM_ROOMS | PLANS | HALLS | OWN_ROOMS).get(rid, {})

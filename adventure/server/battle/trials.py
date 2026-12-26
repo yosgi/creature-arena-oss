@@ -3,6 +3,7 @@ from battle import comeback
 from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
+from battle.readiness import BATTLE_SIZE, GOALS, up_to_it
 from battle.trainers import opponents
 from creatures.field_data import unit, ROOT
 from creatures.growth import REQUIREMENTS
@@ -105,20 +106,31 @@ def set_parties(game, parties):
     game.spec['gates'] = [list(REQUIREMENTS) for _ in parties]
 
 
-# Like the arena, a battle uses three: the lead and the next two in the party order.
-# The rest of the six travel along but sit out, so choosing who goes first matters.
-BATTLE_SIZE = 3
-
-
 def active_slots(field, i):
     first = field.players[i]['slot']
     return ([first]+[n for n in field.party[i] if n != first])[:BATTLE_SIZE]
+
+
+def starter_slot(field, i):
+    """The starter, or another one for a friend who is offline while the starter is on an errand."""
+    return [0] if 0 not in field.away(i) else field.kept(i)[:1] or [0]
+
+
+def gym_difficulty(teams, level, places):
+    """The gyms have rules and an endurance of their own, for which the estimate below does not hold: it called
+    battles weak that were always lost. Measured with tools/balance_report.py, the levels decide: teams two
+    levels below the leader mostly lose, even ones win narrowly, and only half as many levels again make it
+    easy. An empty place counts as a partner of level 0.
+    """
+    mean = sum(mon['level'] for mon in teams)/places
+    return 'strong' if mean < level-1.5 else 'weak' if mean > level*1.45 else 'medium'
 
 
 def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
+    each = [teams]  # by trainer
     lead = teams[0]['form']
     if ally:
         # In solo play the AI companion joins this wild battle.
@@ -129,7 +141,10 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
         if field.helped(site['id']):
             power *= .75
         if coop:
-            teams += [field.books[1-i][n] for n in active_slots(field, 1-i)]
+            others = [field.books[1-i][n] for n in active_slots(field, 1-i)]
+            if not field.solo and not field.offline[1-i]:  # see battle/readiness.py
+                each.append(others)
+            teams = teams+others
             health = coop_budget(site, power) * site.get('coop_health',
                                                          COOP_TUNING.get(site['id'], COOP_HEALTH))
             strength = site.get('coop_strength', COOP_STRENGTH)
@@ -143,6 +158,12 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
         else:
             foes = [(form, level, power)] + [(m, site.get('bench_level', level), 1)
                                              for m in site.get('bench', [])]
+    if site and site['kind'] == 'gym':
+        places = len(teams) if site.get('starter_only') else BATTLE_SIZE*(2 if coop else 1)
+        label = gym_difficulty(teams, level, places)
+        if site['id'] in GOALS:  # the same judgement as the journal and the leader
+            return 'strong' if not all(up_to_it(team, site['id']) for team in each) else 'weak' if label == 'weak' else 'medium'
+        return label
     own = sum(rating(mon, form) * (1 if n == 0 else .55) for n, mon in enumerate(teams))
     enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5
                 for m, lv, hp in foes)
@@ -164,7 +185,7 @@ class Trial:
                                                   opponents(spot)))
         # Only the starter, index 0 of the book, fights in the starter-only battle. The team
         # itself does not change.
-        self.slots = {i: [0] if spot.get('starter_only') else active_slots(field, i)
+        self.slots = {i: starter_slot(field, i) if spot.get('starter_only') else active_slots(field, i)
                       for i in self.seats}
         parties = [[unit(self.member(field, i, n)) for n in self.slots[i]] for i in self.seats]
         if self.duel:
@@ -242,9 +263,18 @@ class Trial:
     def scene(self, i):
         foe = self.challenger if self.duel and i != self.host else self.foe
         return dict(kind='wildFight', trial=self.site['name'], site=self.site.get('id'),
-                    key=foe['form'], duel=self.duel,
+                    key=foe['form'], duel=self.duel, met=self.met(),
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
                     canRetreat=self.may_leave())
+
+    def met(self):
+        """Who stands on the other side, for the opening picture (introLine in web/battle_intro.js):
+        nobody in a trial hides in the grass like a wild partner."""
+        if self.duel:
+            return 'duel'
+        if self.locked_gym:
+            return 'gym'
+        return 'person' if self.site['kind'] == 'gym_staff' or self.foes else 'story'
 
     def may_leave(self):
         """A gym match has to be finished, but it only begins with the first picture."""

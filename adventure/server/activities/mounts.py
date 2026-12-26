@@ -16,9 +16,9 @@ where one can ride, how it runs and where one lands (steed_*).
 import math
 
 from activities import steeds
-from activities.mount_rules import (BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
+from activities.mount_rules import (AHEAD, BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
                                     MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, SWAP_REST,
-                                    TURN_BACK, _spots, facing, flood, ready, wrap)
+                                    TURN_BACK, _spots, facing, flood, no_further, ready, wrap)
 from activities.sea_life import SeaLife, _dry
 from i18n import say
 from stories.episode import Episode
@@ -55,7 +55,7 @@ class Mounts(SeaLife):
     def on_call(self, i, n):
         """Whether this partner comes when a mount is wanted."""
         return (type(n) is int and 0 <= n < len(self.books[i])
-                and (n in self.party[i] or bool(self.books[i][n].get('bond'))))
+                and (n in self.party[i] or bool(self.books[i][n].get('bond')) and n not in self.away(i)))
 
     def mount_busy(self, i):
         return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i]
@@ -583,6 +583,9 @@ class Mounts(SeaLife):
                 k = min(1, max(.3, d/70)) if last else 1
                 want = du/d*k, dv/d*k
         a, v = r['a'], r['v']
+        if not seas.floats(r['z'], r['at']):  # an old save or a mistake: never stay on the bank
+            r['at'] = seas.nearest(r['z'], r['at'], spec['wild'])
+        self.ride_aim(r, want, dt)
         if want:
             aim = math.atan2(want[1], want[0])
             push = min(1, math.hypot(*want))
@@ -606,17 +609,27 @@ class Mounts(SeaLife):
             dx, dy = dx+flow[0]*46*dt, dy+flow[1]*46*dt
         if dx or dy:
             x, y = r['at']
-            v = self.ride_step(i, r, dx, dy, v, spec, bool(want))
+            v = self.ride_step(i, r, dx, dy, v, spec, want)
             if r['z'] == p['region'] and math.dist((x, y), r['at']) < 60:
                 self.steed_walked(i, r, math.dist((x, y), r['at']))
         r.update(a=round(a, 3), v=round(v, 1))
         p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
 
-    def ride_step(self, i, r, dx, dy, v, spec, pushing):
+    def ride_step(self, i, r, dx, dy, v, spec, want):
+        """One step on the water. Whatever ride_move decides, a mount only ends where it floats."""
+        z, at = r['z'], r['at']
+        v = self.ride_move(i, r, dx, dy, v, spec, want)
+        if seas.floats(r['z'], r['at']):
+            return v
+        r['at'] = at if r['z'] == z else seas.nearest(r['z'], r['at'], spec['wild'])
+        return 0
+
+    def ride_move(self, i, r, dx, dy, v, spec, want):
         """One step on the water: slide along the shore, stop at rapids it cannot enter, and pass
-        into the next sea at the edge of the map. Return the new speed.
+        into the next sea at the edge of the map. want: where the stick points, or None. Return the
+        new speed.
         """
-        z = r['z']
+        pushing, z = bool(want), r['z']
         x, y = r['at']
         side = 1 if x+dx > 64*TILE-16 else -1 if x+dx < 16 else 0
         if side and dx*side > 0:
@@ -625,6 +638,7 @@ class Mounts(SeaLife):
             r['at'] = [x, y]
             return 0
         def free(a, b):
+            a, b = round(a, 2), round(b, 2)  # as it is kept: rounding may put it on the bank
             if not seas.floats(z, (a, b)):
                 return False
             if not spec['wild'] and seas.rough(z, (a, b)) and not seas.rough(z, (x, y)):
@@ -641,33 +655,120 @@ class Mounts(SeaLife):
             self.sea_say(i, 'deep',
                          say('再往外就是看不到边的深海了。{name}回头看看你，没有往前。', name=self.mount_name(r['form'])),
                          25)
+        def calm(a, b):  # the same without a word about rapids
+            a, b = round(a, 2), round(b, 2)
+            return seas.floats(z, (a, b)) and (
+                spec['wild'] or seas.rough(z, (x, y)) or not seas.rough(z, (a, b)))
+        to = self.round_shore(r, calm, x, y, math.hypot(dx, dy)) if pushing else None
+        if to:
+            r['at'] = [round(q, 2) for q in to]
+            return v
         for a, b in ((dx, 0), (0, dy)) if abs(dx) > abs(dy) else ((0, dy), (dx, 0)):
             if (abs(a) > .01 or abs(b) > .01) and free(x+a, y+b):
                 r['at'] = [round(x+a, 2), round(y+b, 2)]
                 # Scraping along the shore leaves only the speed parallel to it.
                 part = (abs(a)+abs(b))/max(.01, math.hypot(dx, dy))
                 return min(v, max(v*.965, v*part))
-        slip = self.round_shore(free, x, y, dx, dy) if pushing else 0
-        if slip:
-            r['at'] = ([round(x, 2), round(y+slip, 2)] if abs(dx) > abs(dy)
-                       else [round(x+slip, 2), round(y, 2)])
-            return max(min(v, 60), 40)
+        if pushing:
+            # The lip of a corner: a few pixels to either side and on it goes.
+            at, way, lean, _ = self.shore_ahead(r['hand'], x, y)
+            off = self.way_round(calm, at, way, (lean, -lean) if lean else (1, -1), TILE//2)
+            if off:
+                r['at'] = [round(q, 2) for q in at(0, no_further(max(1.5, math.hypot(dx, dy)), off))]
+                return max(min(v, 60), 40)
         if v > 60:
             r['hit'] += 1
         return v*.35 if v > 60 else 0
 
-    @staticmethod
-    def round_shore(free, x, y, dx, dy):
-        """Pushing straight at a corner or an islet slides round it when open water is close; a
-        straight shore stops the mount.
+    def ride_aim(self, r, want, dt):
+        """Where the stick has pointed lately, as r['hand']: the mean direction a, how far single
+        steps stray from it (shake), the last moments (now), and the mark from which progress counts.
+        Letting go or turning forgets it, together with the way round a shore."""
+        hand = r.get('hand')
+        a = math.atan2(want[1], want[0]) if want else 0
+        if not want or not hand or abs(wrap(a-hand['a'])) > 1.2:
+            r.pop('round', None)
+            r.pop('hand', None)
+            if want:
+                r['hand'] = dict(a=a, now=a, shake=0, mark=None, idle=0)
+            return
+        hand['idle'] += dt  # since it last got on, see round_shore
+        k, off = 1-math.exp(-dt/.8), wrap(a-hand['a'])
+        hand['a'] = wrap(hand['a']+k*off)
+        hand['now'] = wrap(hand['now']+(1-math.exp(-dt/.15))*wrap(a-hand['now']))
+        hand['shake'] += k*(abs(off)-hand['shake'])
+
+    def round_shore(self, r, free, x, y, step):
+        """Round a corner or an islet, but only when sliding along the shore gets nowhere. Returns
+        the next position, or None to slide as usual.
+
+        Getting on means further ahead, or further than before along the shore to the side the stick
+        leans to; sliding to and fro in front of an islet is neither. After .3 s without it, look for
+        open water beside: only on the side of the lean if there is one, even if that means to stop,
+        else on the nearer one. That side is kept until the way ahead is free or the hand turns.
         """
-        side = abs(dx) > abs(dy)
-        ahead = math.copysign(14, dx if side else dy)
-        for k in range(4, 57, 4):
-            for sign in (1, -1):
-                at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
-                if free(*at(ahead, sign*k)) and all(free(*at(0, sign*n)) for n in range(4, k+1, 4)):
-                    return sign*min(k, max(1.5, math.hypot(dx, dy)))
+        hand = r['hand']
+        at, way, lean, side = self.shore_ahead(hand, x, y)
+        go, off = (x*way, y) if side else (y*way, x)
+        turn = 0
+        if r.get('round'):
+            was, turn = r['round']
+            # The other side for a moment is a shaky hand, a third of a right angle is not.
+            now = (math.sin if side else math.cos)(hand['now'])*turn
+            if was != (side, way) or hand['idle'] > .5 or now < -.5 or (
+                    lean == -turn and hand['shake'] < .07):
+                turn = 0
+                r.pop('round')
+                hand['mark'] = None
+        if not turn:
+            mark = hand['mark']
+            if not mark or mark[0] != (side, way) or go > mark[1]+3:
+                mark = hand['mark'] = [(side, way), go, off, off]
+                hand['idle'] = 0
+            if off < mark[2]-3 or off > mark[3]+3:
+                if lean and (off-mark[2])*lean > 0:
+                    hand['idle'] = 0
+                mark[2], mark[3] = min(off, mark[2]), max(off, mark[3])
+            if hand['idle'] < .3:
+                return None
+            off = self.way_round(free, at, way, (lean,) if lean else (1, -1), 7*TILE if lean else 56)
+            if not off:
+                # Creeping along a shore whose end is a few pixels the other way, see ride_move.
+                off = self.way_round(free, at, way, (-lean,), TILE//2) if lean else 0
+                return at(0, no_further(max(1.5, step), off)) if off else None
+            turn = math.copysign(1, off)
+        # Not past a narrow opening: a long step ends where way_round saw one.
+        aside = max(1.5, step)
+        off = self.way_round(free, at, way, (turn,), int(aside)) or turn*aside
+        for to in (at(way*min(step, AHEAD), 0), at(0, no_further(aside, off))):
+            if free(*to):
+                r['round'], hand['idle'] = ((side, way), turn), 0
+                return to
+        r.pop('round', None)
+        return None
+
+    @staticmethod
+    def shore_ahead(hand, x, y):
+        """How the hand meets the shore: at(go, off), a position from (x, y) by the way ahead and
+        along the shore; way, the sign of go; lean, the side it leans to for certain (1 or -1) or 0;
+        side, whether ahead is left or right."""
+        c, d = math.cos(hand['a']), math.sin(hand['a'])
+        side = abs(c) > abs(d)
+        ahead, along = (c, d) if side else (d, c)
+        firm = math.atan2(abs(along), abs(ahead)) > .01+1.3*hand['shake']
+        at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
+        return at, math.copysign(1, ahead), math.copysign(1, along) if firm else 0, side
+
+    @staticmethod
+    def way_round(free, at, way, sides, reach):
+        """How far aside, to one of the sides (1, -1), the nearest open water ahead is: with that sign
+        and at most reach pixels, or 0. The way there is open as well."""
+        open_ = dict.fromkeys(sides, True)
+        for k in range(4, reach+1, 4):
+            for sign in sides:
+                open_[sign] = open_[sign] and free(*at(0, sign*k))
+                if open_[sign] and free(*at(way*AHEAD, sign*k)):
+                    return sign*k
         return 0
 
     def sea_cross(self, i, r, side):
@@ -689,20 +790,14 @@ class Mounts(SeaLife):
         mate = self.rider_mate(i)
         friend = self.company(i)
         if mate is None and friend is not None:
-            # On a mount of their own beside this one, the friend swims along; otherwise wait.
+            # On a mount of their own beside this one, the friend swims along.
             o = self.players[friend].get('ride')
             if not (o and o['ph'] == 'ride' and not self.steed_kind(o)
                     and math.dist(o['at'], r['at']) < 10*TILE and not self.mount_busy(friend)):
-                if self.wake(friend) and r['seat'] == 0:
-                    # Nobody holds that controller: the friend is picked up and rides behind.
-                    q = self.players[friend]
-                    self.stop(friend)
-                    self.get_off(friend)
-                    q['ride'] = dict(self.seat(q, r['form'], None, 1, r['at'], r['a']), ph='ride')
-                    return self.sea_cross(i, r, side)
-                self.sea_say(i, 'wait', say('{name}还在那边等我，回去叫上再一起走。',
-                                            name=self.partner_name(i)), 5)
-                return False
+                # The rule of every exit (Together.leaving); who comes along rides behind.
+                if self.leaving(i, to, ('sea_set_out', i, side)) is None:
+                    return False
+                self.take_behind(i, friend)
             mate = friend
         for seat in [i]+([mate] if mate is not None else []):
             q = self.players[seat]
@@ -715,9 +810,25 @@ class Mounts(SeaLife):
             self.changes[seat] += 1
             self.reach(seat, to)
         r['at'] = [x, r['at'][1]]
+        self.set_out(i, [i]+([mate] if mate is not None else []))
         self.ensure_wild_day(to)
         self.want_save = True
         return True
+
+    def sea_set_out(self, i, side):
+        """The friend has agreed to come along into the next sea."""
+        r = self.players[i].get('ride')
+        if r and r['ph'] == 'ride' and not self.steed_kind(r):
+            self.sea_cross(i, r, side)
+
+    def take_behind(self, i, friend):
+        """The friend, wherever they are, sits behind trainer i on the water."""
+        r, q = self.players[i]['ride'], self.players[friend]
+        self.stop(friend)
+        self.get_off(friend)
+        q.pop('moor', None)
+        q.update(sneak=False, region=r['z'], pos=list(r['at']), moving=False)
+        q['ride'] = dict(self.seat(q, r['form'], None, 1, r['at'], r['a']), ph='ride', shiny=r['shiny'])
 
     def load_mounts(self):
         """On loading, continue the ride if it still fits (standing still on the water); otherwise
@@ -731,8 +842,9 @@ class Mounts(SeaLife):
             if r is None:
                 p.pop('ride', None)
                 continue
-            land = isinstance(r, dict) and r.get('form') in RIDES and self.steed_kind(r)
-            good = (isinstance(r, dict) and r.get('form') in RIDES
+            known = self.known_ride(p)
+            land = known and self.steed_kind(r)
+            good = (known
                     and (land or p['region'] in SHORE) and r.get('seat') in (0, 1)
                     and isinstance(r.get('at'), list) and len(r['at']) == 2
                     and all(map(number, r['at'])) and number(r.get('a'))

@@ -20,19 +20,21 @@ import * as townUi from './town_games.js'
 import { fieldSfx } from './story_music.js'
 import { createTitles } from './titles.js'
 import * as bay from './bay.js'
+import { sounds as tideSounds } from './tide.js'
 import * as mounts from './mounts.js'
 import {
   $, clamp, send, beep, toast, hideToast, bindPage, state, seat, setState, title
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
-  target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  aimWild, catchLabel, facingTarget, promptNear
+  target, selected, aim, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
+  aimNear, catchLabel, onCourse, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
 import { arriving } from './field/arriving.js'
 import { JUMP } from './world/arrival.js'
+import { drawnAt, wildUnder } from './world/motion.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
@@ -48,7 +50,7 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
+import { actionNow, forgetPress, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
 import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -65,7 +67,7 @@ export {
 export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
+  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -96,6 +98,8 @@ const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), tal
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
 export const titleSkip=()=>titles.skip() && actionNow.primary!=='interact'
+// A line in the water, or a beaten creature waiting for the ball: the hands know where the keys are.
+export const occupied=()=>!!state?.scene.lines?.[seat] || !!target?.[8]
 export function drawInfo() {
   return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }
@@ -104,6 +108,7 @@ export function drawInfo() {
 // still appear.
 let roomCode = null
 export function room(code) {
+  unsaid=true  // the server counts every connection as an arrival
   if(code===roomCode) return
   roomCode=code
   lastGain=keptGain=null
@@ -133,6 +138,7 @@ export function reset() {
   pendingUntil = 0
   lastSigns = lastWarp = stood = place = null
   waiting = false
+  unsaid = true
   awaitSign(null)
 }
 const texts=placeTexts()
@@ -225,13 +231,16 @@ function updateLife(a) {
       tr('剩余 {coins} 金币　{message}', { coins: a.coins, message: panel.message }) + '</small><button class="gold" id="purchase">' +
       (a.coins<cost?tr('零钱不足'):tr('购买 · {cost} 金币', { cost })) + '</button></div>')
     $('purchase').disabled=a.coins<cost
-    $('purchase').onclick=()=>{ $('purchase').disabled=true; send('buy',panel.id) }
+    $('purchase').onclick=()=>{ if(shopUi.buyRests()) return; $('purchase').disabled=true; send('buy',panel.id) }
   }
   if(!sheet.open){
     sheet.showModal()
-    // The browser would focus the first "buy", or only the panel; stay on "back", so that one press too many does not
-    // spend money.
-    if(!document.activeElement?.matches('#sheetBody button:not([data-buy], #purchase)')) $('closeSheet').focus({preventScroll:true})
+    // On the first thing one can buy: "back" would close the shop with one press too many.
+    shopUi.shopOpens(sheet)
+    const ware=sheet.querySelector('#sheetBody :is([data-buy],#purchase):not(:disabled)')
+    if($('sheetBody').querySelector('.boutique')) {
+      if(!document.activeElement?.matches('#sheetBody button:not(#purchase)')) $('closeSheet').focus({preventScroll:true})
+    } else (ware||$('closeSheet')).focus({preventScroll:true})
   }
 }
 // Interaction state the picture needs (bindField in world.js).
@@ -242,9 +251,11 @@ bindMenu([
 ])
 export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   // Interacting with someone or something dismisses the title card.
-  bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
+  bindPage({send:(action,value)=>{ if(['site','interact','goal'].includes(action))titles.skip(); return transmit(action,value) },
     toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
+  forgetPress()
+  inMenu=false
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog" aria-label="' + tr('菜单') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="word">' +
     tr('菜单') + '</span></button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +
@@ -289,7 +300,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('atlas').onclick=()=>openMenu('map')
   // Long-distance platform of the central station: opens the map to travel to any unlocked
   // signpost.
-  $('inspectPlace').onclick=()=>{if(interact?.gym)send('gym',interact.gym);else if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  $('inspectPlace').onclick=()=>{if(interact?.site==='long_train')openSignTravel();else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send(...interactMessage(interact))}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -313,13 +324,15 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
 }
 // waiting: an arrival is still dark. stood: where this player was in the last state.
 let waiting=false, stood=null
+// Whether the server still has to hear that this player sees the place: its scenes wait for that.
+let unsaid=true
 // The map of the last state, although perhaps not loaded yet.
 let place=null
 // Notices of the server still to be shown: { message, dark, full }. One heard in the dark belongs to
 // that arrival: it gets its full time once the picture is open, and stays behind when the map changes
 // first. Any other shows at once in place of the last one, or as soon as those had their time.
 let notices=[], noticeAt=0
-const NOTICE_MS=2400
+const NOTICE_MS=2400 // while another one waits; the last one stays until it is read (readingTime)
 function dropNotices() { notices=[]; noticeAt=0 }
 function hearNotice(message,dark) {
   if(texts.fresh(message)) notices.push({message,dark,full:dark})
@@ -361,13 +374,14 @@ export function update(s,me) {
     keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
+    unsaid=true
     if(requested!==p.region || missed===p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
-  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) shut()
+  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) { shut(); unsaid=true }
   stood=[p.region,x,y]
-  if(lastWarp!==null && a.warped!==lastWarp) markArrival()
+  if(lastWarp!==null && a.warped!==lastWarp) { markArrival(); unsaid=true }
   lastWarp=a.warped
   const dark=arriving()
   $('ui').classList.toggle('arriving',dark)
@@ -379,9 +393,11 @@ export function update(s,me) {
     // A fresh page shows money and balls at once, not empty frames.
     if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
     drawMap($('atlas').firstChild)
+    unsaid=true
     return
   }
   waiting=false
+  if(unsaid) { unsaid=false; send('here',['seen',p.region]) }
   hearNotice(a.notice,false)
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
@@ -407,20 +423,17 @@ export function update(s,me) {
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
   // distance from the village. Cutscenes hide the buttons.
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
-  $('ui').classList.toggle('in-scene',!!a.trip?.bay?.scene?.seats.includes(me))
+  tideSounds(s,performance.now()/1000,me,beep)
+  $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene||a.trip?.tide?.petting)?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
-  const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
+  const hush=a.trip?.hush?.[me] || onCourse(p)
+  const nearbyBattle=!hush && a.joinWild
   promptNear(x,y)
   showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
-  const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
-  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(front(b))-Number(front(a)) || dist(a)-dist(b))
-  const preferred=near.filter(m=>front(m)===front(near[0]))
-  const locked=near.find(m=>m[0]===selected)
-  if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(aimWild(a.trip?.hush?.[me],preferred,locked,target?.[0],dist))
+  aimNear(x,y)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)
@@ -504,13 +517,13 @@ export function tap(e) {
   }
   if(state.players[seat].ride && !mounts.onLand(state.players[seat])) {
     // While riding on water a tap on it swims there, and a tap on a creature in it approaches.
-    const m=state.scene.wild.find(q=>q[19] && Math.hypot(q[2]-x,q[3]-y)<26)
+    const m=wildUnder(state.scene.wild.filter(q=>q[19]),x,y,26)
     if(m) { select(m[0]); return send('approach',m[0]) }
     setMarker([x,y,performance.now()/1000])
     return send('move',[x,y])
   }
   for(const s of state.scene.trip?.spots||[]){
-    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
+    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19 || gyms.tapsLeader(state.scene,s,x,y))return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
   }
   for(const [key,a,b] of state.scene.trip?.eggs?.here||[]) if(Math.hypot(x-a*24-12,y-b*24+2)<19) return send('site',key)
   const post=!indoor && index.signs?.[region]
@@ -523,6 +536,9 @@ export function tap(e) {
   if(indoor) {
     const prop=map.furniture.findIndex(([,u,v,w,h])=>i>=u && i<u+w && j>=v && j<v+h)
     if(prop>=0) return send('interact',{prop})
+    // The pictures are taller than their cells: a tap on the upper part means the thing as well.
+    const tall=map.rows[j]?.[i]==='#'?map.furniture.findIndex(([,u,v,w])=>i>=u && i<u+w && j<v && j>=v-2):-1
+    if(tall>=0) return send('interact',{prop:tall})
   }
   const [inspectX,inspectY]=map.inspect||[5,2]
   if (indoor && j>=Math.max(0,inspectY-2) && j<=inspectY && Math.abs(i-inspectX)<3) return send('interact','inspect')
@@ -536,18 +552,17 @@ export function tap(e) {
     return Math.abs(dx)<19 && dy>=-26 && dy<=14
   })
   if(door>=0) return send('interact',door)
-  const distance = m=>Math.hypot(m[2]-x,m[3]-y-9)
-  const m=state.scene.wild.filter(m=>distance(m)<17).sort((a,b)=>distance(a)-distance(b))[0]
+  const m=wildUnder(state.scene.wild,x,y,17,9)
   if(!indoor && !m) {
     const hit=map.rows[j]?.[i]
     if(hit && 'TR~'.includes(hit)) return send('interact',[i,j])
     if(map.rows[j+1]?.[i]==='T') return send('interact',[i,j+1])
   }
   select(m?.[0])
-  if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0])
+  if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0,-1])
   const dest=m?[m[2],m[3]]:[x,y]
   if(!'.,=+'.includes(map.rows[Math.floor(dest[1]/tile)]?.[Math.floor(dest[0]/tile)])) return
-  setMarker([...dest,performance.now()/1000])
+  setMarker([...(m ? drawnAt(m) : dest),performance.now()/1000])
   if (m) send('approach',m[0])
   else send('move',dest)
 }
@@ -562,6 +577,26 @@ export function turnTab(dir){
   return true
 }
 
+let departed=0 // the last time the friend was about to leave
+// The key that answers a friend's question opens the journal while there is none. A press just after the
+// question came was meant for the journal.
+const NEW_QUESTION=800 // ms
+let question='', askedAt=-Infinity
+export const answerable=(now=performance.now())=>now-askedAt>=NEW_QUESTION
+export function asks(key,now=performance.now()) {
+  if(key && key!==question) askedAt=now
+  question=key
+}
+let called=false // whether the friend had their time to answer
+let inMenu=false // where the bar is now
+// The menu lies over everything else on the page and takes the keys, so a friend's question moves into it.
+function placeRequest(bar,sheet) {
+  const inside=!!sheet.open && !sheet.querySelector('.storyDialogue')
+  if(inside===inMenu) return
+  inMenu=inside
+  if(inside) sheet.insertBefore(bar,$('sheetBody'))
+  else $('reel').before(bar)
+}
 function tripUpdate(a){
   // An opening dialogue waits until the title card is gone.
   if(titles.update(region,a.title,a.point))a.point=null
@@ -571,7 +606,11 @@ function tripUpdate(a){
   updatePledges(a.pledges)
   updateStory(point)
   const bar=$('requestBar')
+  placeRequest(bar,sheet)
   bar.hidden=!v
+  asks(v && v.host!==seat ? 'invited '+v.ticket : a.departing ? 'along '+a.departing.ticket : '')
+  bar.classList.remove('told')
+  $('declineTrip').hidden=false
   if(v){
     const incoming=v.host!==seat
     $('acceptTrip').hidden=!incoming
@@ -580,7 +619,30 @@ function tripUpdate(a){
     $('requestText').textContent=(incoming?tr('邀请'):tr('等待回应'))+' · '+v.name+' '+v.left+'s'
     $('acceptTrip').onclick=()=>send('reply',[v.ticket,true])
     $('declineTrip').onclick=()=>send('reply',[v.ticket,false])
+    $('acceptTrip').firstChild.data=tr('接受')
+  } else if(a.departing) {
+    // The friend stands at an exit: one press, and both are there.
+    bar.hidden=false
+    $('acceptTrip').hidden=false
+    $('declineTrip').classList.remove('cancel')
+    $('acceptTrip').firstChild.data=tr('跟上')
+    $('declineTrip').textContent=tr('等一下')
+    $('requestText').textContent=a.departing.text
+    for(const [id,yes] of [['acceptTrip',true],['declineTrip',false]])$(id).onclick=()=>{
+      send('along',[a.departing.ticket,yes])
+      if(yes && inMenu) sheet.close()
+    }
+    if(departed!==a.departing.ticket) { departed=a.departing.ticket; beep('notice') }
+  } else if(a.waiting) {
+    // Whoever called the friend always reads how it stands, and when the next press takes both along.
+    bar.hidden=false
+    bar.classList.add('told')
+    $('acceptTrip').hidden=$('declineTrip').hidden=true
+    $('requestText').textContent=a.waiting.text
   }
+  const calls=!!a.waiting?.ready
+  if(calls && !called) beep('notice')
+  called=calls
 }
 
 // Reeling with controller or keyboard uses the same entry as the touch button.

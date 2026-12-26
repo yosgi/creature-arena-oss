@@ -8,6 +8,30 @@ msgid "铃野的烈焰马"
 msgstr "Bellamy's Rapidash"
 
 #: server/stories/reins.py
+msgid "铃野正从马场往这儿跑，马上就到。"
+msgstr "Bellamy's running over from the riding yard. She'll be here any moment."
+
+#: server/stories/reins.py
+msgid "铃野正在马场教人骑马，跑完这一圈就过来，最多等一分半。"
+msgstr "Bellamy's giving a riding lesson in the yard. She'll come over after this lap, a minute and a half at most."
+
+#: server/stories/reins.py
+msgid "铃野刚回马场，跟那边说完话就过来。"
+msgstr "Bellamy's only just back in the yard. She'll come over once she's done there."
+
+#: server/stories/reins.py
+msgid "有人在道馆的擂台边找铃野，她先跑过去了。"
+msgstr "Someone's asking for Bellamy at the gym stage, so she's run over there."
+
+#: server/stories/reins.py
+msgid "道馆里有人在等铃野。再过一会儿，她就得先过去一趟。"
+msgstr "Someone's waiting for Bellamy in the gym. She'll have to run over there in a moment."
+
+#: server/stories/reins.py
+msgid "马场那边有人在等，铃野先回去了。想找她，再到擂台边喊一声。"
+msgstr "Someone's waiting in the yard, so Bellamy has gone back. Need her? Call from the stage again."
+
+#: server/stories/reins.py
 msgid "骑上去"
 msgstr "Climb on"
 
@@ -25,14 +49,25 @@ msgid "它看看你，又看看铃野，前蹄刨了刨地。"
 msgstr "It looks at you, then at Bellamy, and scrapes the ground with a hoof."
 
 #: server/stories/reins.py
-msgid "哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。"
-msgstr "Ha! When you pulled up, it even kicked up its hooves. It doesn't do that for just anyone."
+msgid "它看看你，又朝道馆那边望了望，前蹄刨了刨地。"
+msgstr "It looks at you, then over towards the gym, and paws the ground."
 
 #: server/stories/reins.py
 msgid "停得真稳。它肯让你坐到现在，就是认你了。"
 msgstr "What a smooth stop. If it let you stay on this long, it likes you."
 
-#. said by 铃野
+#: server/stories/reins.py
+msgid "哈！它也扬蹄子了！你们俩是商量好的吧？"
+msgstr "Ha! Yours reared up too! You two planned that, didn't you?"
+
+#: server/stories/reins.py
+msgid "哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。"
+msgstr "Ha! When you pulled up, it even kicked up its hooves. It doesn't do that for just anyone."
+
+#: server/stories/reins.py
+msgid "这副缰绳是我自己打的，头一副敢送人。结打得比爷爷那副丑，可一样结实。给你！"
+msgstr "I made these reins myself, the first I'd dare give away. The knots are uglier than Grandpa's, but just as strong. Here!"
+
 #: server/stories/reins.py
 msgid "这副缰绳给你。绳子上的结是我爷爷打的，我学骑马那年，握的就是它。"
 msgstr "These reins are for you. My grandfather tied the knot. They're the ones I held when I learned to ride."
@@ -57,6 +92,15 @@ msgstr "Watch the flag! Don't be scared once you're running. It's steadier than 
 
 #. said by 铃野
 #: server/stories/reins.py
+msgid "再来一圈？还是那两面旗子，回到我跟前一松手。"
+msgstr "Another lap? The same two flags, then let go right in front of me."
+
+#: server/stories/reins.py
+msgid "等一下再来"
+msgstr "Come back later"
+
+#. said by 铃野
+#: server/stories/reins.py
 msgid "你那位好友已经跑出去啦！别急，我还有一匹。"
 msgstr "Your friend's already off! Don't worry, I've got another one."
 
@@ -73,10 +117,6 @@ msgstr "Two flags, one lap, then let go right in front of me. After them!"
 #: server/stories/reins.py
 msgid "骑上去追"
 msgstr "Mount up and catch up"
-
-#: server/stories/reins.py
-msgid "等一下再来"
-msgstr "Come back later"
 
 #. said by 铃野
 #: server/stories/reins.py
@@ -121,6 +161,10 @@ msgid "朝西边的旗子跑！"
 msgstr "Ride to the west flag!"
 
 #: server/stories/reins.py
+msgid "这一圈没跑完，烈焰马自己回去了。想再跑，去找铃野。"
+msgstr "You didn't finish the lap, and Rapidash went home by itself. Talk to Bellamy to try again."
+
+#: server/stories/reins.py
 msgid "跳得漂亮！再去南边那面旗子。"
 msgstr "Beautiful jump! Now the south flag."
 
@@ -133,8 +177,16 @@ msgid "往回跑！到铃野跟前一松手，让它自己停。"
 msgstr "Head back! When you reach Bellamy, let go and it will stop by itself."
 
 #: server/stories/reins.py
+msgid "铃野还在道馆那边，在这儿等一等，她忙完就回来。"
+msgstr "Bellamy's still over at the gym. Wait here, she'll be back when she's done."
+
+#: server/stories/reins.py
 msgid "收到了"
 msgstr "Thank you"
+
+#: server/stories/reins.py
+msgid "铃野教我骑了第一圈，把她自己打的第一副缰绳送给了我。"
+msgstr "Bellamy taught me to ride my first lap and gave me the first reins she ever made herself."
 
 #: server/stories/reins.py
 msgid "铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。"
@@ -145,6 +197,10 @@ msgid "铃野的缰绳"
 msgstr "Bellamy's reins"
 
 #: server/stories/reins.py
+msgid "绳结有点歪，拉起来却很结实。是她自己打的头一副。"
+msgstr "The knots are a little crooked, but they hold tight. The first set she ever made herself."
+
+#: server/stories/reins.py
 msgid "绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。"
 msgstr "The knot is tight, and the grip is worn shiny. She said these are the ones she held the first time she ever rode."
 
@@ -153,9 +209,9 @@ msgid "看见了"
 msgstr "I see her"
 
 #: server/stories/reins.py
-msgid "铃野牵着一匹烈焰马，正在道馆外面朝你招手。"
-msgstr "Bellamy is outside the gym with a Rapidash, waving at you."
+msgid "铃野牵着一匹烈焰马，在道馆南边的马场等你。"
+msgstr "Bellamy is waiting for you with a Rapidash at the riding ground south of the gym."
 
 #: server/stories/reins.py
-msgid "铃野牵着烈焰马在道馆外面等，好像想教我骑。"
-msgstr "Bellamy is waiting outside the gym with Rapidash. It looks like she wants to teach me to ride."
+msgid "铃野牵着烈焰马在道馆南边的马场等，好像想教我骑。"
+msgstr "Bellamy is waiting with Rapidash at the riding ground south of the gym. I think she wants to teach me to ride."

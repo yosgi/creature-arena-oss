@@ -2,18 +2,21 @@
 ball. Positions are in map_detail.PLAY and the drawing in web/map_detail.js.
 They are light: no panel, one press starts them and one step ends them. They give no coins or
 items, write no journal lines and are not places in SPOTS.
-- A seated player keeps their position; `rest` only tells the client to draw them on the seat.
+- Whoever sits down walks to the place before that seat first. There they stay; `rest` only tells the
+client to draw them on the seat.
 Saves, collisions and map changes need no special case.
-- As many people can sit as there are seats, and the solo companion joins.
+- As many people can sit as there are seats, and the solo companion walks up and joins.
 - flags holds how high a castle or cairn is as "day:height". Both players build together, and the
 next day it is gone.
 """
 from math import dist, hypot
 
+from field.movement import direction
 from i18n import say
 from stories.episode import Episode
 from world import map_detail
-from world.regions import OUTDOORS, TILE, Z, center, clear
+from world.regions import OUTDOORS, TILE, Z, cell, center, clear
+from world.sky import RAIN
 
 SPOTS = {p['id']: dict(p, z=Z(name)) for name, rows in map_detail.PLAY.items() for p in rows}
 HERE = {}
@@ -23,7 +26,13 @@ for _p in SPOTS.values():
 REACH = 46
 BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
+# How long hands stay on a thing, and how long somebody looks into the distance (`work` and `eye`).
+WORK_TIME, GAZE_TIME = 1.7, 7
+# After using something with a `stand`, a person is drawn there at work for so many seconds.
+WORK = 1.8
 SHOW = 3  # seconds a press at a thing is worth watching
+BEFORE = 14  # pixels from the place before a seat at which one simply sits down
+MATE_WALK = 8  # seconds the companion has to get to her seat
 
 # What is said when sitting down, by time and weather; `day` is the default.
 SEAT_LINES = {
@@ -74,33 +83,78 @@ for _id, _s in SPOTS.items():  # words kept in the map's own file
     if 'steps' in _s:
         BUILD_LINES[_id], BUILD_FULL[_id] = _s['steps'], _s['full']
 
+# Kinds of things that a map brings itself, by their `do`: HANDLERS[do](field, seat, spot) when used,
+# VIEWS[do](field, row, spot) adds what the drawing needs, TICKS run every step.
+HANDLERS, VIEWS, TICKS = {}, {}, []
+
 
 class MapPlay:
     def init_play(self):
+        self.toys = {}  # state of those things; nothing in it is saved
         self.rest = [None, None]
+        self.mate_seat = None  # the seat the solo companion walks to: (id, seat, until when)
+        self.hands = [None, None]  # (thing, when) somebody last worked at
         self.play_at = {}
         self.rung = {}
+        self.play_by = {}  # who used a thing last, and when
+        self.play_hands = {}  # thing -> {trainer: (when, position, which side)}
+        self.play_words = []  # what is said only once the thing has happened: [when, seat, text, thing]
+        self.play_pair = {}  # whether the last use was by both at once
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
+
+    def play_look(self, s):
+        """What one sees at a thing to look at or to sit on, by weather, hour and open road."""
+        zone, lines = s.get('closed', (None, None))
+        if not zone or self.gate_open(s['z'], Z(zone)):
+            lines = (SEAT_LINES if s['do'] == 'seat' else LOOK_LINES)[s['id']]
+        return self.play_line(lines)
 
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']
 
+    def play_hour(self, s):
+        """Its own words for this part of the day, or None: rows (from, to, words) in `hours`, or
+        `words`, which gets the minute of the day."""
+        now = self.life.hour(self.now)
+        if 'words' in s:
+            return s['words'](now*60)
+        return next((words for a, b, words in s.get('hours', ())
+                     if (a <= now < b if a < b else now >= a or now < b)), None)
+
+    def play_busy(self, s):
+        """Who has their hands on it or is looking: [trainer, seconds, dx, dy, face, side] each."""
+        out, last = [], s.get('hold', WORK_TIME) if 'work' in s else GAZE_TIME
+        for n, (at, pos, side) in self.play_hands.get(s['id'], {}).items():
+            p = self.players[n]
+            if self.now-at < last and p['region'] == s['z'] and dist(p['pos'], pos) < 6:
+                out.append([n, round(self.now-at, 2), *(s['work'][side] if 'work' in s else (0, 0, 0)), side])
+        return out
+
     def play_built(self, key):
         """Today's height; yesterday's has been washed away."""
         day, _, n = str(self.flags.get(key, '')).partition(':')
         return int(n) if day == str(self.life.day(self.now)) and n.isdigit() else 0
 
+    def play_there(self, s, revealed=None):
+        """What stands at a closed road is gone once that is open. `until` and `shut` name the zone behind
+        it; with `shut` it is a fence nobody passes."""
+        zone = s.get('shut') or s.get('until')
+        return not zone or not self.gate_open(s['z'], Z(zone), revealed)
+
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
-        if not s or p['region'] != s['z']:
-            return None
+        return s if s and p['region'] == s['z'] and self.play_there(s) and self.play_from(s, p['pos']) else None
+
+    @staticmethod
+    def play_from(s, pos):
+        """Whether it can be used from there."""
         # With several seats, any of them counts, and the nearest one is taken.
         x, y = center(*s['at'])
-        side = [0, *(q[0] for q in s.get('seats', ()))]
-        near = min(max(p['pos'][0], x+min(side)), x+max(side))
-        return s if dist(p['pos'], [near, y]) <= REACH else None
+        side = [0, *(q[0] for q in s.get('seats', ())), *(24*n for n in s.get('wide', ()))]
+        near = min(max(pos[0], x+min(side)), x+max(side))
+        return dist(pos, [near, y]) <= REACH
 
     def play_view(self, i):
         """Things to do on this map, who is sitting, and the rolling ball."""
@@ -109,22 +163,47 @@ class MapPlay:
             return {}
         rows = []
         for s in HERE[z]:
+            if not self.play_there(s):
+                continue
             key, up = s['id'], self.rest[i] and self.rest[i]['id'] == s['id']
             # The button points at the thing itself, which is one cell north of where people
             # stand.
-            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb='起身' if up else s['verb'],
+            # At an hour with nothing to do there is still something to look at.
+            dx, dy = s.get('aim', (0, -1))
+            verb = s.get('leave', '起身') if up else '看看' if s.get('still') and self.play_hour(s) else s['verb']
+            row = dict(id=key, x=s['at'][0]+dx, y=s['at'][1]+dy, verb=verb,
                        name=s['name'])
+            if s.get('walls'):  # the partners that follow stay out too, see trailCompanion
+                row['walls'] = s['walls']
+            if 'aim' in s:  # comes before the water or the trees around it
+                row['first'], row['post'] = 1, list(s['at'])  # where one stands to use it
+            if s.get('water'):  # done at the water: comes before fishing there
+                row['water'] = 1
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):
                 span = [int((12+q[0])//24) for q in s['seats']]
                 if min(span) < 0 or max(span) > 0:
                     row['wide'] = [min(0, *span), max(0, *span)]
+            if 'wide' in s:
+                row['wide'] = list(s['wide'])
             if s['do'] == 'build':
                 row['n'] = self.play_built(key)
             if self.now - self.play_at.get(key, -99) < 40:
                 row['ago'] = round(self.now - self.play_at[key], 2)
-            if s['do'] == 'ring':
+            if s['do'] in ('ring', 'try'):
                 row['n'] = self.rung.get(key, 0)
+            if 'work' in s or 'eye' in s:
+                busy = self.play_busy(s)
+                if busy:
+                    row['by'] = busy
+                if 'hold' in s:
+                    row['hold'] = s['hold']
+                if 'eye' in s:
+                    row['eye'] = list(s['eye'])
+            if self.play_pair.get(key):
+                row['two'] = 1
+            if s['do'] in VIEWS:
+                VIEWS[s['do']](self, row, s)
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -134,12 +213,22 @@ class MapPlay:
 
     def rest_view(self, n, z):
         r = self.rest[n]
+        if not r and self.hands[n]:
+            key, since = self.hands[n]
+            s = SPOTS[key]
+            if self.now-since < WORK and s['z'] == z == self.players[n]['region']:
+                (dx, dy, face), (x, y) = s['stand'][n], center(*s['at'])
+                return [x+dx, y+dy, 'work', face, y+dy, key]
         if not r or SPOTS[r['id']]['z'] != z or self.players[n]['region'] != z:
             return None
         s = SPOTS[r['id']]
         x, y = center(*s['at'])
         both = all(q and q['id'] == r['id'] for q in self.rest)
         dx, dy, pose, face, sort = s['pair' if both and 'pair' in s else 'seats'][r['seat']]
+        # A seat that is further up while a story says so: (pixels, method of the field).
+        up, when = s.get('lift', (0, ''))
+        if up and getattr(self, when)():
+            dy -= up  # still drawn before the partners who stand around it
         return [x + dx, y + dy, pose, face, y + sort, r['id']]
 
     def play_part(self, i, key):
@@ -149,17 +238,45 @@ class MapPlay:
         ends = [x+TILE*n for n in (0, *s.get('wide', ()))]
         return min(max(self.players[i]['pos'][0], min(ends)), max(ends)), y
 
+    def free_seats(self, i, s):
+        taken = {r['seat'] for n, r in enumerate(self.rest) if r and r['id'] == s['id'] and n != i}
+        return [n for n in range(len(s['seats'])) if n not in taken]
+
+    def nearest_seat(self, i, s, free):
+        x, px = center(*s['at'])[0], self.players[i]['pos'][0]
+        return min(free, key=lambda n: abs(x + s['seats'][n][0] - px))
+
+    def seat_front(self, i, s, seat):
+        """Where one stands to sit down on this seat."""
+        x, y = center(*s['at'])
+        spot = [x + s['seats'][seat][0], y]
+        return spot if clear(spot, s['z'], self.walls(i, s['z'])) else [x, y]
+
     def play_target(self, i, key):
         """Where to stop to use it, or the current position when it is already in reach."""
         s = SPOTS.get(key) if isinstance(key, str) else None
         if not s or self.players[i]['region'] != s['z']:
             return None
+        free = self.free_seats(i, s) if s['do'] == 'seat' else []
+        if free and not (self.rest[i] and self.rest[i]['id'] == key):
+            front = self.seat_front(i, s, self.nearest_seat(i, s, free))
+            if dist(front, self.players[i]['pos']) <= BEFORE:
+                return list(self.players[i]['pos']), ('play', key)
+            return self.play_place(i, s, front), ('play', key)
         x, y = self.play_part(i, key)
         # Whoever keeps their hands on a thing (`work`) goes to a place of their own first: stepping
         # aside afterwards would take the hands off again.
         if self.play_near(i, key) and not ('work' in s and not self.solo and self.crowded(i)):
             return list(self.players[i]['pos']), ('play', key)
-        return self.own_place(i, [[x, y-TILE]], [[x, y]]), ('play', key)
+        return self.play_place(i, s, [x, y]), ('play', key)
+
+    def play_place(self, i, s, front):
+        """The own place beside the friend, but never one behind the thing from which it cannot be used."""
+        for thing in ([front[0], front[1]-TILE], front):  # a view into the distance is no thing in between
+            spot = self.own_place(i, [thing], [front])
+            if self.play_from(s, spot):
+                return spot
+        return list(front)
 
     def play_use(self, i, key):
         s = self.play_near(i, key)
@@ -169,12 +286,35 @@ class MapPlay:
         do = s['do']
         if do == 'seat':
             return self.play_sit(i, s)
-        self.players[i]['face'] = 4
+        me = self.players[i]
+        me['face'] = s.get('face', 4) or direction(x-me['pos'][0], y-me['pos'][1])  # 0: towards it
+        if s.get('still') and (words := self.play_hour(s)):
+            # Nothing to do at this hour: only words, no hands and nothing that starts to move.
+            self.rung[key] = self.rung.get(key, -1) + 1
+            return self.share(i, words[self.rung[key] % len(words)])
+        if 'stand' in s:
+            dx, dy, self.players[i]['face'] = s['stand'][i]
+            self.hands[i] = key, self.now
+            if clear([x+dx, y+dy], s['z'], self.walls(i, s['z'])):
+                self.stop(i)
+                self.players[i]['pos'] = [x+dx, y+dy]
+        if do in HANDLERS:
+            return HANDLERS[do](self, i, s)
         self.play_at[key] = self.now
+        if 'work' in s or 'eye' in s:
+            # Each takes the nearer side, unless the other one works or stands there; with `first` the
+            # first one has the main job.
+            taken = [self.play_hands[key][n][2] for n, *_ in self.play_busy(s) if n != i]
+            sides = [n for n in range(len(s.get('work', '1'))) if n not in taken] or [0]
+            side = sides[0]
+            if 'work' in s and not s.get('first'):
+                side = min(sides, key=lambda n: (self.play_crowded(1-i, s, n),
+                                                 abs(x+s['work'][n][0]-self.players[i]['pos'][0])))
+            self.play_hands.setdefault(key, {})[i] = self.now, tuple(self.players[i]['pos']), side
         if do == 'build':
             n = self.play_built(key)
             if n >= s['top']:
-                return self.notice(i, BUILD_FULL[key])
+                return self.notice(i, s['full_rain'] if 'full_rain' in s and self.sky in RAIN else BUILD_FULL[key])
             self.flags[key] = f'{self.life.day(self.now)}:{n+1}'
             self.want_save = True
             return self.share(i, BUILD_LINES[key][n])
@@ -182,13 +322,36 @@ class MapPlay:
             self.rung[key] = self.rung.get(key, -1) + 1
             return self.share(i, ('叮。', '咚。', '叮咚。', '嗡……',
                                   '叮！整个山洞都跟着唱了一声。')[self.rung[key] % s['top']])
+        if do == 'try':
+            # Every press tells the next of `turns`; two people within four seconds get `pair`.
+            who, at = self.play_by.get(key, (i, -99))
+            both = who != i and self.now - at < 4
+            self.play_by[key] = i, self.now
+            self.rung[key] = self.rung.get(key, -1) + 1
+            turns = self.play_hour(s)
+            both = both and not turns
+            self.play_pair[key] = both
+            turns = turns or self.sky in RAIN and s.get('turns_rain') or s['turns']
+            words, after = s['pair'] if both else turns[self.rung[key] % len(turns)], s.get('after')
+            if not after:
+                return self.share(i, words)
+            # after: seconds, by turn, until what it says has been seen
+            self.play_words = [w for w in self.play_words if w[1] != i]
+            self.play_words.append([self.now+(max(after) if both else after[self.rung[key] % len(after)]), i, words, key])
+            return None
         if do == 'feed':
             return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
                               else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
         if do == 'treat':
             name = self.treat_name(i)
             return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
-        self.share(i, self.play_line(LOOK_LINES[key]))
+        self.share(i, self.play_hour(s) or self.play_look(s))
+
+    def play_crowded(self, i, s, side):
+        """Whether trainer i stands where somebody working on this side would be drawn."""
+        p, (x, y) = self.players[i], center(*s['at'])
+        dx, dy = p['pos'][0]-x-s['work'][side][0], p['pos'][1]-y-s['work'][side][1]
+        return p['region'] == s['z'] and abs(dx) < 24 and -20 < dy < 36
 
     def treat_name(self, i):
         from creatures.field_data import FORMS
@@ -198,31 +361,56 @@ class MapPlay:
         if self.rest[i] and self.rest[i]['id'] == s['id']:
             return self.play_stand(i)
         self.play_stand(i)
-        taken = {r['seat'] for r in self.rest if r and r['id'] == s['id']}
-        x, y = center(*s['at'])
-        free = [n for n in range(len(s['seats'])) if n not in taken]
+        free = self.free_seats(i, s)
         if not free:
             return self.notice(i, '这里坐满了，等一会儿吧。')
-        px = self.players[i]['pos'][0]
-        seat = min(free, key=lambda n: abs(x + s['seats'][n][0] - px))
+        seat = self.nearest_seat(i, s, free)
         self.stop(i)
         self.rest[i] = dict(id=s['id'], seat=seat, at=self.now)
         self.players[i]['face'] = 0
-        self.notice(i, self.play_line(SEAT_LINES[s['id']]))
-        # In solo play the companion takes a free seat when she is near.
+        self.notice(i, self.play_hour(s) or self.play_look(s))
+        # In solo play the companion comes to a free seat when she is near.
         mate = self.players[1]
         rest = [n for n in free if n != seat]
         if (self.solo and i == 0 and rest and mate['region'] == s['z']
-            and dist(mate['pos'], [x, y]) < 130):
+            and dist(mate['pos'], center(*s['at'])) < 130):
+            from field.placing import way_to  # which imports the stories, and those import this
+            front = self.seat_front(1, s, rest[0])
             self.stop(1)
-            self.rest[1] = dict(id=s['id'], seat=rest[0], at=self.now)
+            self.yielded[1] = None
+            self.paths[1] = way_to(mate['pos'], front, s['z'], self.walls(1, s['z']))
+            self.mate_seat = (s['id'], rest[0], self.now+MATE_WALK)
+
+    def tick_mate_seat(self):
+        """The solo companion on the way to the seat beside the player."""
+        if not self.mate_seat:
+            return
+        key, seat, until = self.mate_seat
+        here = self.rest[0] and self.rest[0]['id'] == key and self.now < until
+        if here and self.paths[1]:
+            return
+        s, self.mate_seat = SPOTS[key], None
+        if here and dist(self.players[1]['pos'], self.seat_front(1, s, seat)) <= BEFORE:
+            self.stop(1)
+            self.rest[1] = dict(id=key, seat=seat, at=self.now)
+            self.players[1]['face'] = 0
+        else:
+            self.paths[1].clear()
+
+    def walking(self, i):
+        axis = self.axis[i]
+        return bool(self.paths[i] or axis and axis[2] > self.now and hypot(*axis[:2]) > .2)
 
     def play_stand(self, i):
         self.rest[i] = None
         if self.solo and i == 0:
-            self.rest[1] = None
+            self.rest[1] = self.mate_seat = None
 
     def tick_play(self, dt):
+        self.tick_mate_seat()
+        for i, hand in enumerate(self.hands):
+            if hand and (self.now-hand[1] > WORK or (self.walking(i) if not (self.solo and i) else not self.hands[0])):
+                self.hands[i] = None
         for i, r in enumerate(self.rest):
             if not r:
                 continue
@@ -231,11 +419,24 @@ class MapPlay:
                 if not self.rest[0]:
                     self.rest[1] = None
                 continue
-            axis = self.axis[i] and self.axis[i][2] > self.now and hypot(*self.axis[i][:2]) > .2
-            if (axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i]
+            if (self.walking(i) or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
+        self.play_say(self.now)
+        let_out(self)
+        for step in TICKS:
+            step(self)
         return self.roll_ball(dt)
+
+    def play_say(self, now):
+        for w in list(self.play_words):
+            _, i, text, key = w
+            # Whoever walked off or got into a battle or a talk hears nothing of it any more.
+            gone = self.fights[i] or self.results[i] or self.panel[i] or not self.play_near(i, key)
+            if gone or w[0] <= now:
+                self.play_words.remove(w)
+            if not gone and w[0] <= now:
+                self.share(i, text)
 
     def roll_ball(self, dt):
         """Walking into the beach ball kicks it. It bounces off things, stops at the water and
@@ -269,9 +470,30 @@ class MapPlay:
         return True
 
 
+def fences(f, z):
+    shut = [s for s in HERE.get(z, ()) if 'shut' in s]
+    if not shut:
+        return []
+    revealed = f.story_regions()  # once for all: every step of every wild partner asks
+    return [cell for s in shut if f.play_there(s, revealed) for cell in s['walls']]
+
+
+def let_out(f):
+    """Whoever is on the ground behind a fence (an older save, a jump) steps out in front of it."""
+    for i, p in enumerate(f.players):
+        for s in HERE.get(p['region'], ()):
+            if 'shut' in s and cell(p['pos']) in s['walls'] and f.play_there(s):
+                f.stop(i)
+                p['pos'] = center(*s['at'])
+
+
 def hush(f, i):
-    """For the first moments a thing does what it does, and people look at it."""
+    """For the first moments a thing does what it does, and people look at it; whoever has their
+    hands on it is busy until it is done."""
+    p = f.players[i]
+    if any(n == i for s in HERE.get(p['region'], ()) if 'work' in s for n, *_ in f.play_busy(s)):
+        return True
     return any(f.now-at < SHOW and f.play_near(i, key) for key, at in f.play_at.items())
 
 
-EPISODE = Episode('map_play', tick=lambda f, dt: f.tick_play(dt), hush=hush)
+EPISODE = Episode('map_play', walls=fences, wild_walls=fences, tick=lambda f, dt: f.tick_play(dt), hush=hush)

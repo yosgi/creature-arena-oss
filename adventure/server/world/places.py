@@ -20,6 +20,7 @@ STEPS = {}
 HELP = {}
 # Gym -> [(speaker, line)] spoken before the battle.
 GYM_DIALOGUE = {}
+GYM_AGAIN = {}  # what the leader says instead after a loss: (speaker, line)
 # Students of the gyms, by key. Their battles use the same diary as the leaders, without goals.
 GYM_STAFF = {}
 # Clue -> field ability of the lead partner that settles it.
@@ -28,7 +29,7 @@ SKILLS = {'rock': '碎岩', 'lamp': '照明', 'ford': '渡水', 'reed': '寻物'
 TRACKS = [[key, name, Z(a), Z(b)] for key, name, a, b in [
     ['bay', '潮汐暗道', 'shipwreck_bay', 'starfall_lake'],
     ['bridge', '山脊石桥', 'north_wind', 'red_rock_valley'],
-    ['road', '牧场山径', 'windmill_meadow', 'ranch'],
+    ['road', '麦田小径', 'windmill_meadow', 'ranch'],
     ['village', '褪色的古道', 'red_rock_valley', 'mist_pines'],
     ['school', '放学小路', 'mist_pines', 'windmill_meadow'],
     ['rock', '穿岩隧道', 'rocky_shore', 'moonview_cave'],
@@ -47,13 +48,13 @@ def spot(key, z, x, y, name, kind='clue', form='', level=0, **extra):
     SPOTS[key] = dict(id=key, z=z, x=x, y=y, name=name, kind=kind, form=form, level=level, **extra)
 
 
-def gym_staff(leader, room, terrain, crew):
+def gym_staff(leader, room, terrain, crew, looks=(7, 9)):
     """Register the students of a gym: crew is [(name, form, level, line)]."""
     for n, ((name, form, level, line), (x, y)) in enumerate(
             zip(crew, GYM_ROOMS[room]['checkpoints'])):
         key = f'gym_staff:{leader}:{n}'
         GYM_STAFF[key] = dict(id=key, z=Z(room), name=name, line=line, form=form, level=level,
-                              kind='gym_staff', leader=leader, x=x, y=y-1, look=[7, 9][n],
+                              kind='gym_staff', leader=leader, x=x, y=y-1, look=looks[n],
                               terrain=terrain, prize=8)
 
 

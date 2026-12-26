@@ -6,3 +6,287 @@ msgstr ""
 #: server/world/maps/tide_town.py
 msgid "花边长椅"
 msgstr "Bench by the flowers"
+
+#: server/world/maps/tide_town.py
+msgid "灯塔下的长椅"
+msgstr "Bench under the lighthouse"
+
+#: server/world/maps/tide_town.py
+msgid "从这儿看，海一直连到天上。"
+msgstr "From here the sea goes all the way up to the sky."
+
+#: server/world/maps/tide_town.py
+msgid "光扫过去，海亮一下，又黑了。"
+msgstr "The beam sweeps by. The sea lights up for a moment, then goes dark again."
+
+#: server/world/maps/tide_town.py
+msgid "海和雨分不出来了，全是灰蓝色的。"
+msgstr "You can't tell the sea from the rain any more. It's all grey-blue."
+
+#: server/world/maps/tide_town.py
+msgid "渡口的候船亭"
+msgstr "Ferry shelter"
+
+#: server/world/maps/tide_town.py
+msgid "时刻表被海风吹掉了一半，剩下的那半写着「人齐就开」。"
+msgstr "The sea wind has taken half the timetable. The other half says, “Leaves when everyone’s here.”"
+
+#: server/world/maps/tide_town.py
+msgid "船灯一红一绿，倒在水里，一晃一晃的。"
+msgstr "The ferry’s lamps, one red, one green, sway in the water."
+
+#: server/world/maps/tide_town.py
+msgid "雨打在顶棚上，嗒嗒嗒。船照样开，船上那片条纹雨篷也跟着嗒嗒响。"
+msgstr "Rain taps on the roof, tap tap tap. The ferry sails all the same, its striped awning tapping along."
+
+#: server/world/maps/tide_town.py
+msgid "时刻表边上添了一行粉笔字：「对岸的码头在修，修好就开」。"
+msgstr "Somebody has chalked a line next to the timetable: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "船灯一红一绿，倒在水里。时刻表边上有行粉笔字：「对岸的码头在修，修好就开」。"
+msgstr "The boat lamps, one red, one green, are mirrored in the water. A line is chalked next to the timetable: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "雨打在顶棚上，嗒嗒嗒。粉笔字淋不着：「对岸的码头在修，修好就开」。"
+msgstr "Rain taps on the roof, tap tap tap. The chalk line stays dry: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "面包房的小桌"
+msgstr "Little table by the bakery"
+
+#: server/world/maps/tide_town.py
+msgid "桌布上有一圈杯子印。桌子底下还有几粒面包渣。"
+msgstr "A ring from a cup on the tablecloth. A few crumbs under the table."
+
+#: server/world/maps/tide_town.py
+msgid "面包房的窗子还亮着，香味飘了一街。"
+msgstr "The bakery windows are still lit, and the smell drifts down the whole street."
+
+#: server/world/maps/tide_town.py
+msgid "伞够大，淋不着。水渠里的水声大了一点。"
+msgstr "The parasol is big enough to stay dry. The channel sounds a little louder."
+
+#: server/world/maps/tide_town.py
+msgid "坐上去"
+msgstr "Get on"
+
+#: server/world/maps/tide_town.py
+msgid "船板跷跷板"
+msgstr "Ship’s plank see-saw"
+
+#: server/world/maps/tide_town.py
+msgid "咯吱。这块板以前在海上，现在也还是一上一下的。"
+msgstr "Creak. This plank used to be at sea. It still goes up and down."
+
+#: server/world/maps/tide_town.py
+msgid "咯吱，咯吱。轻一点，隔壁睡了。"
+msgstr "Creak, creak. Gently, next door is asleep."
+
+#: server/world/maps/tide_town.py
+msgid "板子湿漉漉的，咯吱变成了咕叽。"
+msgstr "The board is soaking wet. The creak has turned into a squelch."
+
+#: server/world/maps/tide_town.py
+msgid "把脸伸进去"
+msgstr "Put your face in"
+
+#: server/world/maps/tide_town.py
+msgid "不照了"
+msgstr "Step back out"
+
+#: server/world/maps/tide_town.py
+msgid "照相馆的立牌"
+msgstr "Photo studio cut-out"
+
+#: server/world/maps/tide_town.py
+msgid "洞刚好露出一张脸。弥生说，笑大一点。"
+msgstr "The hole is just big enough for a face. Flora says, “Bigger smile!”"
+
+#: server/world/maps/tide_town.py
+msgid "黑乎乎的，也得笑一个。"
+msgstr "Pitch dark. Smile anyway."
+
+#: server/world/maps/tide_town.py
+msgid "脸湿了，身子没湿。"
+msgstr "Wet face, dry body."
+
+#: server/world/maps/tide_town.py
+msgid "瞭望台的雾钟"
+msgstr "Fog bell at the lookout"
+
+#: server/world/maps/tide_town.py
+msgid "放纸船"
+msgstr "Launch a paper boat"
+
+#: server/world/maps/tide_town.py
+msgid "水渠"
+msgstr "Channel"
+
+#: server/world/maps/tide_town.py
+msgid "刷一刷"
+msgstr "Paint"
+
+#: server/world/maps/tide_town.py
+msgid "待修的小船"
+msgstr "Boat under repair"
+
+#: server/world/maps/tide_town.py
+msgid "摇绞盘"
+msgstr "Turn the winch"
+
+#: server/world/maps/tide_town.py
+msgid "蟹笼"
+msgstr "Crab pot"
+
+#: server/world/maps/tide_town.py
+msgid "称一称"
+msgstr "Weigh in"
+
+#: server/world/maps/tide_town.py
+msgid "鱼市的大秤"
+msgstr "Fish market scale"
+
+#: server/world/maps/tide_town.py
+msgid "扁石头"
+msgstr "Flat stones"
+
+#: server/world/maps/tide_town.py
+msgid "风筝架"
+msgstr "Kite rack"
+
+#: server/world/maps/tide_town.py
+msgid "挂着风筝的树"
+msgstr "Tree with a Kite in It"
+
+#: server/world/maps/tide_town.py
+msgid "风筝挂住了，扔鞋去够。鞋也挂住了，扔扫帚去够。……现在都在树上。"
+msgstr "The kite got stuck, so they threw a shoe at it. The shoe got stuck, so they threw a broom. …Now they all live up there."
+
+#: server/world/maps/tide_town.py
+msgid "椅背上夹着张纸条：「明天借梯子。」纸条已经晒黄了。"
+msgstr "A note is clipped to the chair: “Will borrow a ladder tomorrow.” The sun has turned it yellow."
+
+#: server/world/maps/tide_town.py
+msgid "鞋里接了小半鞋雨水。扫帚尖上滴答，滴答。"
+msgstr "The shoe has caught a little rain. Drip, drip, goes the tip of the broom."
+
+#: server/world/maps/tide_town.py
+msgid "一排贝壳"
+msgstr "Row of shells"
+
+#: server/world/maps/tide_town.py
+msgid "贝壳从小排到大，最后空着一个大圈。圈里写着：「还没找到这么大的」。"
+msgstr "Shells in a row, from small to large, and at the end a big empty ring. In it is written: “Haven’t found one this big yet.”"
+
+#: server/world/maps/tide_town.py
+msgid "贝壳从小排到大，照着月亮，一颗比一颗亮。最后那个圈还空着。"
+msgstr "Shells in a row, from small to large, each a little brighter in the moonlight. The ring at the end is still empty."
+
+#: server/world/maps/tide_town.py
+msgid "最大的那只贝壳接满了雨水，像一只小碗。"
+msgstr "The largest shell is full of rain, like a little bowl."
+
+#: server/world/maps/tide_town.py
+msgid "沙堆里的尾巴"
+msgstr "Tail in the sand"
+
+#: server/world/maps/tide_town.py
+msgid "沙堆里伸出一截粉色的尾巴，晃一下，又晃一下。旁边插着小牌子：「没丢，在睡觉」。"
+msgstr "A pink tail sticks out of a heap of sand. It sways, and sways again. A little sign beside it says: “Not lost. Asleep.”"
+
+#: server/world/maps/tide_town.py
+msgid "尾巴还在这儿。小牌子换了一块：「还在睡」。"
+msgstr "The tail is still here. There is a new little sign: “Still asleep.”"
+
+#: server/world/maps/tide_town.py
+msgid "雨落在尾巴上，它一点也不在乎。小牌子上写着：「没丢，在睡觉」。"
+msgstr "Rain falls on the tail, and it doesn’t mind at all. The little sign says: “Not lost. Asleep.”"
+
+#: server/world/maps/tide_town.py
+msgid "系着丝带的树"
+msgstr "Tree with a ribbon"
+
+#: server/world/maps/tide_town.py
+msgid "树上系着一条红丝带，是阿澄系的。后面的小路让芦苇盖住了，这阵子还过不去。"
+msgstr "A red ribbon is tied to the tree. It’s Pippa’s. Reeds have covered the path behind it, and there’s no way through for now."
+
+#: server/world/maps/tide_town.py
+msgid "红丝带在黑地里也看得见。后面的小路这阵子还过不去。"
+msgstr "You can see the red ribbon even in the dark. There’s no way through on the path behind it for now."
+
+#: server/world/maps/tide_town.py
+msgid "拦路的围栏"
+msgstr "Fence across the road"
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「浪把栈道的板子卷走了，修好再走」。旁边堆着新锯的木板。"
+msgstr "The sign says, “Waves took the boards of the walkway. Closed until mended.” Fresh planks are piled beside it."
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯。那头黑乎乎的，浪声很近。"
+msgstr "A lantern hangs on the fence. Beyond it is dark, and the waves sound close."
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「沙子把路埋了，正在挖」。桶里还插着一把铲子。"
+msgstr "The sign says, “Path buried in sand. Digging it out.” There’s still a shovel standing there."
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。"
+msgstr "A lantern hangs on the fence. They’ve dug this far today, and the sand heap is a little higher."
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「大风刮倒了一棵树，锯开了再走」。锯子还卡在树干里，旁边一堆新锯末。"
+msgstr "The sign says: “The wind blew a tree down. Please wait until it’s sawn up.” The saw is still stuck in the trunk, next to a heap of fresh sawdust."
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯。树锯了一半，留了张纸条：「明天接着锯」。"
+msgstr "A lantern hangs on the fence. The tree is sawn halfway through, with a note: “More sawing tomorrow.”"
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「大风刮倒了一棵树，锯开了再走」。锯末泡了雨，软乎乎的，像一碗燕麦粥。"
+msgstr "The sign says: “The wind blew a tree down. Please wait until it’s sawn up.” The rain has turned the sawdust into something like porridge."
+
+#: server/world/maps/tide_town.py
+msgid "木牌上贴着张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。"
+msgstr "A note is stuck to the board: “If you're off to Windmill Meadow, come and see me below the lighthouse first. Uncle Joe.”"
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯，照着一张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。"
+msgstr "A lamp hangs on the fence and lights up a note: “If you're off to Windmill Meadow, come and see me below the lighthouse first. Uncle Joe.”"
+
+#: server/world/maps/tide_town.py
+msgid "渡船"
+msgstr "Ferry"
+
+#: server/world/maps/tide_town.py
+msgid "船靠着没走。窗上贴着张纸条：「对岸的码头在修，修好就开」。"
+msgstr "The ferry is staying put. There’s a note in the window: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "船靠着没走，在黑地里轻轻晃。窗上贴着张纸条：「对岸的码头在修，修好就开」。"
+msgstr "The ferry is staying put, rocking gently in the dark. There’s a note in the window: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "船靠着没走，雨篷嗒嗒响。窗上贴着张纸条：「对岸的码头在修，修好就开」。"
+msgstr "The ferry is staying put, its awning tapping in the rain. There’s a note in the window: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "果园人家"
+msgstr "House by the orchard"
+
+#: server/world/maps/tide_town.py
+msgid "蓝墙人家"
+msgstr "Blue house"
+
+#: server/world/maps/tide_town.py
+msgid "阳台人家"
+msgstr "House with the balcony"
+
+#: server/world/maps/tide_town.py
+msgid "阁楼人家"
+msgstr "House with the attic"
+
+#: server/world/maps/tide_town.py
+msgid "粉墙人家"
+msgstr "Pink house"

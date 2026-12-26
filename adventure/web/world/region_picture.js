@@ -37,7 +37,7 @@ export function show(R,at) {
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
     R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings),...(look(z).decor==='canals'?BRIDGE_LAMPS:[])])
-    if(!indoor) detail.prepare(look(z),bakery(),map.buildings,at)
+    if(!indoor) detail.prepare(detail.lookOf(index.regionIds?.[z],look(z)),bakery(),map.buildings,at)
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})
   }
@@ -63,7 +63,7 @@ export function placeAhead(map,indoor,[x,y],w,h) {
     warm(R)
     layersOf(R)
     if(groundAhead(R,at,w,h)) busy=true
-    detail.paintedAround(look(g.to),R.map.buildings||[],at,w/2+40,h/2+60,false)
+    detail.paintedAround(detail.lookOf(index.regionIds?.[g.to],look(g.to)),R.map.buildings||[],at,w/2+40,h/2+60,false)
   }
   return busy
 }

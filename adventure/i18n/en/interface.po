@@ -32,8 +32,8 @@ msgid "钓鱼"
 msgstr "Fish"
 
 #: web/battle_intro.js
-msgid "前面就是{trial}……"
-msgstr "{trial} awaits..."
+msgid "{mine}往前站了一步！"
+msgstr "{mine} takes a step forward!"
 
 #: web/battle_intro.js
 msgid "{mine}深吸了一口气！"
@@ -42,6 +42,34 @@ msgstr "{mine} takes a deep breath!"
 #: web/battle_intro.js
 msgid "{mine}摩拳擦掌……"
 msgstr "{mine} can't wait to start..."
+
+#: web/battle_intro.js
+msgid "{mine}和{foe}面对面站好了！"
+msgstr "{mine} and {foe} stand face to face!"
+
+#: web/battle_intro.js
+msgid "谁也不让谁，开始吧！"
+msgstr "Neither gives way. Here we go!"
+
+#: web/battle_intro.js
+msgid "{mine}朝{foe}点了点头。"
+msgstr "{mine} nods to {foe}."
+
+#: web/battle_intro.js
+msgid "馆主战，开始了！"
+msgstr "The leader match begins!"
+
+#: web/battle_intro.js
+msgid "{foe}来到了对面！"
+msgstr "{foe} steps up on the other side!"
+
+#: web/battle_intro.js
+msgid "{foe}就在眼前……"
+msgstr "{foe} is right there…"
+
+#: web/battle_intro.js
+msgid "{foe}看了过来！"
+msgstr "{foe} looks this way!"
 
 #: web/battle_intro.js
 msgid "草丛里好像有什么……"
@@ -183,6 +211,14 @@ msgstr "Fight together"
 msgid "让{name}出来"
 msgstr "Go, {name}!"
 
+#: web/field/action_dock.js
+msgid "等一等"
+msgstr "Wait"
+
+#: web/field/action_dock.js
+msgid "{name}还在战斗"
+msgstr "{name} is still battling"
+
 #: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
 msgstr "Opponent"
@@ -198,6 +234,18 @@ msgstr "Shop"
 #: web/field/action_dock.js
 msgid "邀请对战"
 msgstr "Ask for a battle"
+
+#: web/field/bag.js web/field/mate.js
+msgid "找{name}"
+msgstr "Find {name}"
+
+#: web/field/bag.js
+msgid "一起做点什么"
+msgstr "Do something together"
+
+#: web/field/bag.js
+msgid "现在不方便"
+msgstr "Not right now"
 
 #: web/field/bag.js
 msgid "购物"
@@ -248,12 +296,20 @@ msgid "无法撤退"
 msgstr "No retreat"
 
 #: web/field/battle_bar.js
+msgid "手柄 Start"
+msgstr "Start button"
+
+#: web/field/battle_bar.js
+msgid "先不打了（{key}）"
+msgstr "Not now ({key})"
+
+#: web/field/battle_bar.js
 msgid "撤退（{key}）"
 msgstr "Retreat ({key})"
 
 #: web/field/battle_bar.js
-msgid "手柄 Start"
-msgstr "Start button"
+msgid "先不打了"
+msgstr "Not now"
 
 #: web/field/battle_bar.js
 msgid "撤退"
@@ -596,8 +652,36 @@ msgid "在{place}。"
 msgstr "It's in {place}."
 
 #: web/field/guide.js
+msgid "北边"
+msgstr "north"
+
+#: web/field/guide.js
+msgid "东边"
+msgstr "east"
+
+#: web/field/guide.js
+msgid "南边"
+msgstr "south"
+
+#: web/field/guide.js
+msgid "西边"
+msgstr "west"
+
+#: web/field/guide.js
+msgid "可以从{side}的「{name}」过去。"
+msgstr "Take “{name}”, on the {side} side."
+
+#: web/field/guide.js
+msgid "先走楼梯。"
+msgstr "Take the stairs first."
+
+#: web/field/guide.js
+msgid "先从门口出去。"
+msgstr "Go outside first."
+
+#: web/field/guide.js
 msgid "可以从「{name}」过去。"
-msgstr "You can get there by way of {name}."
+msgstr "Go through “{name}” to get there."
 
 #: web/field/guide.js
 msgid "可以去挑战{name}。"
@@ -630,6 +714,10 @@ msgstr "People"
 #: web/field/guide.js
 msgid "路上的事"
 msgstr "Stories"
+
+#: web/field/guide.js
+msgid "现在就去"
+msgstr "Go there now"
 
 #: web/field/guide.js
 msgid "这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。"
@@ -770,10 +858,6 @@ msgstr "Eat together"
 #: web/field/mate.js
 msgid "比就比！"
 msgstr "You're on!"
-
-#: web/field/mate.js
-msgid "找{name}"
-msgstr "{name}"
 
 #: web/field/mate.js
 msgid "击掌"
@@ -1119,6 +1203,14 @@ msgstr "{name} broke free! Battle it first"
 msgid "等待回应"
 msgstr "Waiting for an answer"
 
+#: web/field.js
+msgid "跟上"
+msgstr "Follow"
+
+#: web/field.js
+msgid "等一下"
+msgstr "Wait"
+
 #: web/fishing.js
 msgid "拉住了！"
 msgstr "Got it!"
@@ -1356,8 +1448,8 @@ msgid "距 Lv.{level} 还差 {next} EXP"
 msgstr "{next} EXP to Lv. {level}"
 
 #: web/game/companions.js web/game/title.js
-msgid "伙伴册"
-msgstr "Partner book"
+msgid "首发伙伴"
+msgstr "First partners"
 
 #: web/game/companions.js
 msgid "还没有同行过的伙伴"
@@ -1943,6 +2035,14 @@ msgstr "Join room"
 msgid "请填写 8 位邀请码"
 msgstr "Please enter the 8-character invite code"
 
+#: web/game/walk_hint.js
+msgid "{keys} 走动"
+msgstr "{keys} Walk"
+
+#: web/game/walk_hint.js
+msgid "左摇杆"
+msgstr "Left stick"
+
 #: web/game.js
 msgid "野外对战"
 msgstr "Wild battle"
@@ -2032,6 +2132,10 @@ msgid "还没有骑过，去试试吧"
 msgstr "Not ridden yet. Give it a try"
 
 #: web/mounts.js
+msgid "铃野的缰绳挂在背包上，结是她自己打的。"
+msgstr "Bellamy's reins hang from your bag. She tied the knot herself."
+
+#: web/mounts.js
 msgid "铃野的缰绳挂在背包上，结是她爷爷打的。"
 msgstr "Bellamy's reins hang from your bag. Her grandfather tied the knot."
 
@@ -2076,8 +2180,8 @@ msgid "摸摸{name}"
 msgstr "Pet {name}"
 
 #: web/mounts.js
-msgid "挥挥手"
-msgstr "Wave"
+msgid "打招呼"
+msgstr "Say hi"
 
 #: web/mounts.js
 msgid "捞起瓶子"
@@ -2272,8 +2376,8 @@ msgid "点燃"
 msgstr "Light"
 
 #: web/shop.js
-msgid "面包"
-msgstr "Bread"
+msgid "快步"
+msgstr "Quick steps"
 
 #: web/shop.js
 msgid "香囊"
@@ -2866,6 +2970,10 @@ msgstr "Finish"
 #: web/world/bond.js
 msgid "跑！"
 msgstr "Go!"
+
+#: web/world/bond.js
+msgid "听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。"
+msgstr "Wait for “Go!”, then run. First to the flag wins. Start too early and you lose a beat."
 
 #: web/world.js
 msgid "挑战！"

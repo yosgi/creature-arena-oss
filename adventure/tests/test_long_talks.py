@@ -150,7 +150,8 @@ class LostConnections(Talks):
         old = Field.tide_point
 
         def point(f, i, key, ticket):
-            page = old(f, i, key, ticket)
+            with patch.object(Field, 'told_long', lambda *names: False):  # only the words below count here
+                page = old(f, i, key, ticket)
             if key in (KEY, 'tide_quest', ELSEWHERE):
                 name = KEY if key == ELSEWHERE else key
                 page['text'] = '旁白：很长。\n旁白：真的很长。' if f.told_long(i, name, ticket) else '旁白：短。'
@@ -162,6 +163,7 @@ class LostConnections(Talks):
         self.addCleanup(change.stop)
         f = await super().start(solo)
         f.players[1]['region'] = RANCH  # not beside, unless a test says so
+        f.by_hand = True  # the trainers ask for the words again and again
         return f
 
     def long(self, i=0):
@@ -194,6 +196,8 @@ class LostConnections(Talks):
             self.steps(1)
             self.assertIsNone(self.key())
             self.assertEqual([[], []], f.unread)
+            # The friend has not heard it, and who comes back is brought beside them.
+            f.players[1]['region'] = RANCH if f.players[0]['region'] != RANCH else RANCH+1
             f.tide_open(0, KEY)
             self.assertFalse(self.long())
 
@@ -432,8 +436,8 @@ class Page(unittest.TestCase):
         report = next(line for line in text.splitlines() if "send('heard'" in line)
         update = text[text.index('export function updateStory'):text.index('export function storyKey')]
         script = '''
-          let storyPoint=null, storyLine=0, reading=null, heardOut=null, answered=null, answeredUntil=0
-          const sent=[], send=(...a)=>sent.push(a), readOn=()=>null, showPhoto=()=>{}
+          let storyPoint=null, storyLine=0, reading=null, left=null, opened=0, openedAt=0, heardOut=null, answered=null, answeredUntil=0
+          const sent=[], send=(...a)=>sent.push(a), readOn=()=>null, leaveOff=()=>{}, goOn=()=>0, showPhoto=()=>{}
           const $=()=>({classList:{add(){}}}), closeStory=()=>{storyPoint=null;storyLine=0}
           function paintStory(){const point=storyPoint, last=storyLine===point.dialogue.length-1
           %s

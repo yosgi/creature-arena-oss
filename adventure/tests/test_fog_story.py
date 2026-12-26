@@ -523,6 +523,7 @@ class Routes(Helpers):
             tickets.append(self.look(i, DITCH)['ticket'])
         for i in (0, 1):
             f.act(i, 'resolve', [tickets[i], 'tap'])
+        f.tick(.05)
         self.assertEqual('0', f.flags[FOX])
         # Both kneel beside it: brushing counts from either, and both panels move on together.
         self.assertEqual([GROOM, GROOM], [self.panel(i) for i in (0, 1)])

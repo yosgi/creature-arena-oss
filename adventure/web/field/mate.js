@@ -10,7 +10,9 @@ const now = () => performance.now()
 const bond = () => state?.scene?.trip?.bond || null
 const friend = () => state.players[1 - seat].name || tr('好友')
 const STAND = 900 // ms without walking or talking before the friend is offered, so skipping lines never opens it
-const SCENE = 1800 // the same after a scene of a story, whose last picture is still being looked at
+const SCENE = 1800 // the same after a talk or a scene of a story, whose last picture is still being looked at
+const GONE = 1500 // the same after the button was for somebody or something: they may only have walked on
+const ASIDE = 1600 // ms, for whoever does not look at the friend or has something to use close by
 const ANSWER = { five: tr('击掌！'), eat: tr('一起吃'), race: tr('比就比！'), gift: tr('收下') }
 const ICONS = {
   five: '<path d="M7 12V6a1.4 1.4 0 0 1 2.8 0v4-6a1.4 1.4 0 0 1 2.8 0v6-5a1.4 1.4 0 0 1 2.8 0v6-3a1.4 1.4 0 0 1 2.8 0v7c0 4-2.3 6-5.6 6-3 0-4.5-1.3-6-4l-2.2-4c-.8-1.5 1.2-2.5 2.2-1.2Z" fill="#ffd9a8"/>',
@@ -24,23 +26,28 @@ const icon = id => '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="#17282e"
 // ---- The action button ----
 let stoodAt = 0, was = ''
 // Fills what is free on the action keys: {primary, chip} as decided so far, changed in place. An
-// invitation of the friend may take the small button, except from a throw or the way out of a doorway; the general offer only an empty main button.
-// scene: a story shows something around this trainer.
+// invitation of the friend may take the small button, except from a throw; the general offer only an
+// empty main button.
+// scene: a talk is open or a story shows something around this trainer. facing: false when they look
+// elsewhere. around: something to use, or somebody, is near (nearby.js). Neither takes the button away from
+// two who stand still beside each other: it only comes later, or it would flash up on the way to something.
 // Returns {label, quiet, offer} or null.
 export function pickMate(r, o, t = now()) {
-  const { b, me, moving, busy, scene } = o
+  const { b, me, moving, busy, scene, facing, around } = o
   // Whoever presses the key again and again for something that has just gone does not mean the friend.
   if (moving || busy || r.primary) stoodAt = Math.max(stoodAt, t)
+  if (r.primary === 'interact' || r.primary === 'ride') stoodAt = Math.max(stoodAt, t + GONE - STAND)
   if (scene) stoodAt = Math.max(stoodAt, t + SCENE - STAND)
   if (!b?.near) return null
   const offer = b.offer
   if (offer && offer.by !== me) {
+    if (r.primary === 'throw' && r.chip) return null
     if (!r.primary) r.primary = 'mate'
-    else if (r.chip !== 'throw' && !r.door) r.chip = 'mate'
+    else if (r.chip !== 'throw') r.chip = 'mate'
     else return null
     return { offer: offer.id, kind: offer.kind, label: ANSWER[offer.kind], quiet: false }
   }
-  if (r.primary || busy || offer || t - stoodAt < STAND) return null
+  if (r.primary || busy || offer || t - stoodAt < (around || facing === false ? ASIDE : STAND)) return null
   r.primary = 'mate'
   return { label: tr('找{name}', { name: o.name }), quiet: true }
 }
@@ -81,9 +88,10 @@ function back() {
   return false
 }
 export function closeMate() { box?.close() }
+export const canMate = () => !!bond()?.near
 export function openMate() {
-  if (!bond()?.near) return
-  send('axis', [0, 0])
+  if (!canMate()) return
+  send('axis', [0, 0, -1])
   item = ''
   giving = false
   shell()
@@ -101,8 +109,8 @@ function choices() {
     ['five', tr('击掌')], ['eat', tr('分着吃'), hungry ? b?.bread ? '' : tr('没有面包') : tr('今天吃饱了')],
     ['give', tr('送东西')], ['race', tr('赛跑')], ['poke', tr('戳一下')],
   ]
-  fill('<h3>' + tr('和{name}一起', { name: esc(friend()) }) + '</h3><div class="mateGrid">' + rows.map(([id, name, note = ''], i) =>
-    '<button data-mate="' + id + '"' + (i ? '' : ' class="gold"') + (note ? ' data-none' : '') + '>' + icon(id) + '<span>' + name + '</span>' + (note ? '<small>' + note + '</small>' : '') + '</button>').join('') + '</div>', 'choices')
+  fill('<h3>' + tr('和{name}一起', { name: esc(friend()) }) + '</h3><div class="mateGrid">' + rows.map(([id, name, note = '']) =>
+    '<button data-mate="' + id + '"' + (note ? ' data-none' : '') + '>' + icon(id) + '<span>' + name + '</span>' + (note ? '<small>' + note + '</small>' : '') + '</button>').join('') + '</div>', 'choices')
   for (const el of box.querySelectorAll('[data-mate]')) el.onclick = () => {
     const id = el.dataset.mate
     if (id === 'give') {
@@ -115,7 +123,7 @@ function choices() {
     box.close()
   }
   pad.clear()
-  box.querySelector('.gold').focus({ preventScroll: true })
+  box.querySelector('[data-mate]').focus({ preventScroll: true })
 }
 function pickItem() {
   const b = bond(), room = b?.room || {}

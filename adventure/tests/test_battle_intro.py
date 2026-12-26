@@ -51,6 +51,10 @@ class Pure(unittest.TestCase):
         self.assertGreater(len(kinds), 15)
         self.assertEqual(set(kinds), {'grass', 'indoor', 'snow', 'cave', 'sand'})
 
+    def test_a_battle_on_the_beach_of_a_green_region_shows_sand(self):
+        self.assertEqual(['sand', 'indoor', 'grass'],
+                         node('return [m.sceneryFor({},false,true),m.sceneryFor({},true,true),m.sceneryFor({},false,false)]'))
+
     def sky(self, *asked):
         return node('return %s.map(a=>m.skyOver(...a))' % json.dumps(asked))
 

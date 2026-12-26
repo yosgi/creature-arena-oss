@@ -14,13 +14,13 @@ from collections import deque
 import math
 
 from field.movement import round_corner, step_player
-from world import map_detail
+from world import map_detail, seas
 from world.regions import (FENCES, GATES, HEIGHT, MAPS, OUTDOORS, SIGNS, TILE, TOWN, WIDTH, Z,
                            center, cell, clear, route, visible)
 
 # Low things it can jump: rails (both directions) and fallen logs. High fences, hedges and rocks
 # it cannot.
-LOW = ('lowrail', 'siderail', 'fallen')
+LOW = ('lowrail', 'siderail', 'fallen', 'jumprail', 'jumpside')
 JUMPS = {}
 for _rid, _props in map_detail.PROPS.items():
     for _kind, _x, _y, *_ in _props:
@@ -38,6 +38,7 @@ STOP_NEAR = 100  # ride there first when the target is further than this, then g
 WALK_HOME = 104  # speed at which a borrowed one walks home (same value in steeds.js)
 # how long it stands while rearing, and the pause before it rears again
 REAR_TIME, REAR_REST = .5, 2.2
+LET_GO = 1.4  # how much harder it brakes from a gallop when the stick is let go: two cells, not three
 GROUND = {'=': 1, '+': 1, '.': .94, ',': .86}  # fastest on roads, slower in tall grass
 # Actions that work from the saddle.
 SEATED = {'team', 'use', 'buy', 'bye', 'resolve', 'dismiss', 'reply', 'mark', 'share', 'lead', 'ok',
@@ -67,6 +68,7 @@ class Steeds:
         self.steed_then = [None, None]  # what to do after getting off
         self.steed_halt = [False, False]  # braking hard
         self.steed_reared = [-9, -9]  # last time it reared
+        self.steed_landed = [-9, -9]  # when the rider last got off
         self.steed_push = [0, 0]  # how long it has pushed against a fence
         self.steed_stuck = [0, 0]  # how long it has been stuck while following a route
         self.steed_hop_at = [0, 0]  # time of the jump
@@ -74,6 +76,48 @@ class Steeds:
         self.steed_checked = [None, None]  # goal already checked for a straight run
         self.steed_parked = [False, False]  # it has already looked for its place at this stop
         self.steed_far = {}  # (seat, index) -> cells ridden but not yet written to the book
+
+    def set_place(self, i, pos):
+        """Put a trainer somewhere on the same map, with the mount and whoever else sits on it: a ride
+        keeps its own place and would carry them back. Where the mount cannot be, a swimmer on land or a
+        horse in the water or in a wall, nobody is moved, and the answer is False. Also for a save that was
+        not checked yet: a ride that cannot be right does not count, load_mounts takes it away."""
+        from activities.mount_rules import RIDES
+        rides = [p['ride'] if self.known_ride(p) else {} for p in self.players]
+        same = [r and p['region'] == r.get('z') for p, r in zip(self.players, rides)]
+        both = all(same) and (rides[0].get('form') == rides[1].get('form')
+                              and rides[0].get('seat') != rides[1].get('seat'))
+        if same[i]:
+            z = self.players[i]['region']
+            if not (clear(pos, z) if RIDES[rides[i]['form']]['kind'] == 'land' else seas.open_water(z, pos)):
+                return False
+        for k in (0, 1) if both else (i,):
+            self.players[k]['pos'] = list(pos)
+            if same[k]:
+                rides[k].update({key: list(pos) for key in ('from', 'at', 'to') if key in rides[k]}, v=0)
+                rides[k].pop('hop', None)
+        return True
+
+    def known_ride(self, p):
+        """Whether the ride of this trainer, perhaps from a damaged save, is one at all."""
+        from activities.mount_rules import RIDES
+        r = p.get('ride')
+        return isinstance(r, dict) and isinstance(r.get('form'), str) and r['form'] in RIDES
+
+    def swims(self, i):
+        """Whether this trainer sits on a mount in the water."""
+        p = self.players[i]
+        return self.known_ride(p) and not self.steed_kind(p['ride'])
+
+    def stands_on(self, i):
+        """The cells where a trainer is and comes down: a rider who gets on or off or jumps, too."""
+        p = self.players[i]
+        r = p['ride'] if isinstance(p.get('ride'), dict) else {}
+        # A save is asked about before load_mounts has checked the ride: broken points do not count.
+        hop = r.get('hop')
+        points = [p['pos'], r.get('at'), r.get('to'), hop[3:5] if isinstance(hop, list) else None]
+        return [cell(q) for q in points
+                if isinstance(q, (list, tuple)) and len(q) == 2 and all(type(v) in (int, float) and math.isfinite(v) for v in q)]
 
     def steed_country(self, i, z):
         """Whether this place suits riding: not indoors, and not while a story here needs
@@ -298,6 +342,7 @@ class Steeds:
     def steed_down(self, i):
         """Feet on the ground: do what was planned, or finish the walk."""
         then, self.steed_then[i] = self.steed_then[i], None
+        self.steed_landed[i] = self.now
         if then and then[0]:
             return self.act(i, *then)
         if self.walk_to[i]:
@@ -313,12 +358,17 @@ class Steeds:
         if action in SEATED:
             return False
         if action in ('axis', 'move', 'approach'):
-            if r['ph'] != 'ride' or r['seat'] and action != 'axis':
+            if r['ph'] != 'ride' or r['seat'] and action != 'axis' or action == 'approach' and self.reins_course(i):
                 return True
             if action == 'axis' and isinstance(value, list) and any(value[:2]):
                 self.steed_then[i] = None
             return False
         if r['ph'] == 'on':
+            return True
+        if (self.reins_course(i) and r['ph'] == 'ride' and action not in ('warp', 'fly', 'meet', 'shortcut')
+                and not (action == 'interact' and type(value) is int)):
+            # A door, a tuft of wool or a wild partner on the way must not end the round.
+            self.sea_say(i, 'course', '先跑完这一圈。', 5)
             return True
         if action == 'throw' and r['ph'] == 'ride':
             r['act'] = [r['act'][0]+1, 'wave']
@@ -329,7 +379,7 @@ class Steeds:
             if why is None:
                 # Getting off moves the rider a little, so do not measure the distance to the
                 # signpost again.
-                self.warp_go(i, value)
+                self.warp_go(i, value, action == 'fly')
             elif why:
                 self.notice(i, why)
             return True
@@ -343,7 +393,7 @@ class Steeds:
             there = self.steed_target(i, action, value)
             gate = (action == 'interact' and type(value) is int and 0 <= value < len(GATES[r['z']])
                     and GATES[r['z']][value]['kind'] == 'gate')
-            if gate and r.get('lent'):
+            if (gate or action == 'interact' and self.reins_course(i)) and r.get('lent'):
                 self.sea_say(i, 'lent', '它回头朝铃野那边看了看，不肯走远。', 5)
                 return True
             if action == 'meet' or gate or there and math.dist(there, r['at']) > STOP_NEAR:
@@ -387,7 +437,7 @@ class Steeds:
             return
         z = p['region']
         door = next((g for g in GATES[z] if g['to'] == old
-                     and math.dist(center(g['x'], g['y']), p['pos']) < 90), None)
+                     and math.dist(center(g['x'], g['y']), p['pos']) < 130), None)
         a = (math.atan2(p['pos'][1]-center(0, door['y'])[1], p['pos'][0]-center(door['x'], 0)[0])
              if door else r['a'])
         r.update(z=z, at=list(p['pos']), a=round(a, 3))
@@ -486,7 +536,7 @@ class Steeds:
             if v > spec['speed']*.72:
                 self.steed_halt[i] = True
             if self.steed_halt[i] or held or self.steed_then[i]:
-                v -= spec['brake']*dt
+                v -= spec['brake']*LET_GO*dt
             else:
                 v *= math.exp(-spec['glide']*dt)
             if v < 8:
@@ -721,7 +771,8 @@ class Steeds:
         r = self.players[i]['ride']
         if r['ph'] != 'ride' or self.steed_then[i] or r.get('hop'):
             return []
-        out = [['off', '', 'land']]
+        # On Suzuno's course the big key never lets the rider down (web/mounts.js: pickRide).
+        out = [['off', '', 'land', 'course'] if self.reins_course(i) else ['off', '', 'land']]
         if self.swap_offer(i):
             out.append(['swap', '', 'land'])
         if r['v'] <= 20:

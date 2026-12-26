@@ -144,7 +144,11 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet:has(.storyDialogue) #closeSheet,
 #fieldSheet:has(.storyDialogue) > .popup-pages { display:none!important }
 #fieldSheet:has(.storyDialogue) #sheetBody { padding:4px 6px; flex:none }
-#fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
+#fieldSheet #conversation.storyDialogue { margin:0; max-width:none; text-align:left }
+#fieldSheet #conversation.storyDialogue:not([data-voice]) { padding:0 }
+/* The browser marks the button in blue of its own accord; the story box shows no such frame. */
+#fieldSheet .storyDialogue button:focus-visible:not(.pad-focus) { outline:2px solid #fff3c4; outline-offset:1px }
+#fieldSheet .storyDialogue button.gold:focus-visible:not(.pad-focus) { outline:none }
 .storyDialogue header { display:flex; align-items:center; gap:10px; min-height:28px }
 #fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; line-height:1.35 }
 #fieldSheet .storyDialogue header canvas { width:48px; height:48px; margin:0 }

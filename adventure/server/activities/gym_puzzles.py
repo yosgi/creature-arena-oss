@@ -9,7 +9,7 @@ from random import Random
 
 from i18n import listing, say
 from world.gym_plans import GATED, PLANS, cells
-from world.regions import Z, cell, center
+from world.regions import GYM_ROOMS, Z, cell, center
 
 HINT_AFTER = 3
 IDLE_HINT = 75  # also give a hint after this long without progress
@@ -23,18 +23,19 @@ OPEN = 'gym_open:'
 FROM = {'tide': 'tide', 'tide_rematch': 'tide', 'wind': 'wind', 'wind_rematch': 'wind',
         'maple': 'maple'}
 # Lines of the leader: entrance, entrance for a rematch, the challenger won, the challenger lost.
+# Coraline and Bellamy tell a trainer without their badge what to train instead (stories/gym_practice.py).
 LINES = {
     'tide': dict(enter='听见铃了吧？潮水把你们送来了。', again='又是涨潮的日子。我就知道你会来。',
-                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='别泄气。潮水退了，还会再涨回来的。'),
+                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='输赢都算一场好浪，歇口气再来。'),
     'wind': dict(enter='接住我——哈，站稳啦！风正好！', again='风铃挂高了一格，你听出来没有？',
-                 lost='哎呀，风跟着你跑了！我服气。', won='嘿嘿，这阵风是我的。歇一歇，换个方向再来！'),
+                 lost='哎呀，风跟着你跑了！我服气。', won='输赢都算一场好风，歇口气再来！'),
     'maple': dict(enter='便当好了！——两份！', again='今天多放了一片胡萝卜！',
-                  lost='阿麦，把那盒最好的端出来！——早就端好啦！', won='肚子饿了可打不赢。来，先吃一口再说。'),
+                  lost='阿麦，把那盒最好的端出来！——早就端好啦！', won='先吃一口！再去林子里抓几个伙伴，练一练再来。'),
 }
 # Lines of the students: greeting, and the explanation of the puzzle.
 GUIDES = {
     'tide': '「水车有人扶着，水就退；一松手，水又涨回来。退潮走石头路，涨潮坐木筏。」',
-    'wind': '「坐上草橇，风往哪边吹就往哪边滑，撞到草垛才停。北边的风向舵一转，风就换方向。」',
+    'wind': '「栅栏最左边那架草橇，坐上去，风往哪边吹就往哪边滑，撞到草垛才停。北边的风向舵一转，风就换方向。」',
     'maple': '「双胞胎喊什么菜，就去台子上切什么，切好的会顺着传送带过去。落叶可别装进便当！」',
 }
 
@@ -42,6 +43,7 @@ GUIDES = {
 class Room:
     leader = ''
     deck = 0  # this row or further north counts as standing before the leader
+    crowd = ((0, 0),)  # cells the leader and the creature beside them take up, from the stage
 
     def __init__(self, f, z):
         self.f, self.z = f, z
@@ -138,6 +140,17 @@ class Room:
     def state(self, i):
         return {}
 
+    def visited(self):
+        """Whether somebody stands before the leader's place."""
+        return any(self.reaches(i) for i in self.seats())
+
+    def reaches(self, i):
+        return self.f.players[i]['pos'][1] < center(0, self.deck+1)[1]-12 and not self.f.fights[i]
+
+    def ready(self):
+        """Whether the leader is in the house and can come on stage."""
+        return True
+
     def mates(self):
         """Where a helping partner stands: [whose lead, x, y]."""
         return []
@@ -155,9 +168,7 @@ class Room:
         s = self.stage
         age = self.f.now-s['at']
         if s['state'] == 'away' and self.open and (self.opened is None
-                                                   or self.f.now-self.opened > BREATH) and any(
-                self.f.players[i]['pos'][1] < center(0, self.deck+1)[1]-12 and not self.f.fights[i]
-                for i in seats):
+                                                   or self.f.now-self.opened > BREATH) and self.visited() and self.ready():
             # The leader enters once someone reaches the stage, with a different line for earlier
             # winners.
             words = LINES[self.leader]
@@ -168,6 +179,13 @@ class Room:
             self.act_out('idle', '')
         if self.said and self.f.now-self.said['at'] > SAY:
             self.said = None
+
+    def leader_cells(self):
+        """Where the leader stands once they have come in; nobody else does."""
+        if self.stage['state'] == 'away':
+            return []
+        x, y = GYM_ROOMS['room.%s_gym' % self.leader]['stage']
+        return [(x+dx, y+dy) for dx, dy in self.crowd]
 
     def act_out(self, state, line):
         self.stage = dict(state=state, at=self.f.now, line=line)
@@ -192,6 +210,7 @@ class Tide(Room):
     """
     leader = 'tide'
     deck = 6
+    crowd = ((0, 0), (1, 0), (2, 0), (1, -1), (2, -1))  # web/rooms/gym_tide.js draws both to the right of the middle
     TURN = 1.3  # from the bell to the change of the water
     MATE = 12  # how long a partner can hold the wheel
     MATE_MAX = 22  # it holds on a little longer while someone is still on the stones
@@ -247,6 +266,10 @@ class Tide(Room):
         """Everyone on the stones or the raft, including the solo companion."""
         return [i for i, p in enumerate(self.f.players)
                 if p['region'] == self.z and self.kind.get(cell(p['pos'])) == kind]
+
+    def reaches(self, i):
+        """She comes as soon as they are across: an empty stage looks as if nobody were at home."""
+        return self.f.players[i]['pos'][1] < center(0, 9)[1]-12 and not self.f.fights[i]
 
     def across(self):
         """Whether everyone in the room has crossed the stones, including the solo companion."""
@@ -332,6 +355,7 @@ class Wind(Room):
     """
     leader = 'wind'
     deck = 7
+    crowd = ((-1, 0), (0, 0), (1, 0), (-1, -1))  # gym_wind.js: Ampharos on the left of the middle, she on the right
     MAT, VANE = (6, 16), (19, 17)
     DIRS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
     NAMES = {'up': '上', 'down': '下', 'left': '左', 'right': '右'}
@@ -339,6 +363,9 @@ class Wind(Room):
     SPEED = 11  # cells per second
     # with two trainers, a partner turns the vane if nobody does so this long after the call
     WAIT = 4
+
+    def ready(self):
+        return self.f.suzuno_inside()
 
     def __init__(self, f, z):
         super().__init__(f, z)

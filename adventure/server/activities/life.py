@@ -2,36 +2,36 @@
 from math import dist, atan2, pi
 from random import Random, SystemRandom
 
-from activities import fishing
+from activities import elbow_room, fishing
 from activities import shop
 from activities.items import ITEMS
 from creatures.field_data import FORMS, partner_rarity
 from i18n import say
 from stories import registry
 from world import swimmers
+from world.day import HOUR
 from world.regions import (GATES, OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell,
                            center, clear, counter_cell, keeper_cell, neighbours, route)
 from world.rooms import ROOMS as OWN_ROOMS
 
 # What the first of them says by day while the way to the lake is still closed.
-RIBBON = '我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。'
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
     ('阿澄', 8, (Z('room.lab'), 3, 4), (Z('tide_town'), 26, 16),
-     '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '湖边过来的？你鞋上还粘着芦苇呢。'),
-    ('弥生', 9, (Z('room.photo_studio'), 7, 4), (Z('tide_town'), 47, 25),
-     '这几件衣服都能试穿。要拍灯塔的话，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
-    ('老汀', 10, (Z('room.tackle_shop'), 3, 4), (Z('tide_town'), 15, 25),
-     '小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！白天有机会钓到杰尼龟，夜里这片海偶尔会出现化石盔。', '夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。'),
-    ('麦子', 11, (Z('room.bakery'), 7, 4), (Z('tide_town'), 51, 25),
+     '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '嘘，我在听风。……没事了，是我肚子在叫。'),
+    ('弥生', 9, (Z('room.photo_studio'), 7, 4), (Z('tide_town'), 45, 25),
+     '衣服在铺子里随便试，不买也行。要拍灯塔，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
+    ('老汀', 10, (Z('room.tackle_shop'), 3, 4), (Z('tide_town'), 13, 30),
+     '浮漂轻轻点两下，别理它。等它猛地一沉，再提竿！白天有杰尼龟，夜里碰得上化石盔。', '夜钓啊？带几粒香饵。咬了钩，它肯多等你一会儿。'),
+    ('麦子', 11, (Z('room.bakery'), 7, 4), (Z('tide_town'), 44, 29),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
-    ('乔叔', 10, (Z('room.lighthouse'), 3, 5), (Z('tide_town'), 32, 31),
+    ('乔叔', 10, (Z('room.lighthouse'), 3, 5), (Z('tide_town'), 19, 37),
      '有条小路连着沉船湾和月见洞。天一黑，湾里断船北边的石头就会发亮。', '看见海上那两个小点没？最后两条船也回来了。'),
-    ('小穗', 9, (Z('room.windmill'), 7, 4), (Z('windmill_meadow'), 32, 15),
+    ('小穗', 18, (Z('room.windmill'), 7, 4), (Z('windmill_meadow'), 32, 15),
      '磨坊正南，路边有棵树一直往外吹冷风。穿过去就是雾松林。', '听，磨盘还在转。明早镇上等着这袋面粉呢。'),
-    ('阿牧', 12, (Z('room.herder_hut'), 3, 4), (Z('ranch'), 30, 20),
+    ('阿牧', 12, (Z('room.herder_hut'), 3, 4), (Z('ranch'), 21, 24),
      '小羊总往西边跑。风车底下那条小路，连它都知道。', '嘘。铃铛都裹好了，让它们睡会儿吧。'),
-    ('青禾', 11, (Z('room.herbalist'), 7, 4), (Z('ranch'), 40, 28),
+    ('青禾', 11, (Z('room.herbalist'), 7, 4), (Z('ranch'), 40, 30),
      '打赢了，它会趴一会儿。别发呆，赶紧投球。', '这些捣碎的叶子，闻着像不像下过雨的森林？'),
     ('砾子', 13, (Z('room.wreck_hold'), 3, 3), (Z('shipwreck_bay'), 35, 28),
      '我在这儿等天黑。右边那块石头后面有条矿道，白天可看不清。', '船往下沉的时候，那只铜钟还响了一下。'),
@@ -50,7 +50,7 @@ PASSAGES = [
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k): v for k, v in [('mist_pines', (28, 30)), ('evergreen_wood', (27, 29)),
                               ('windmill_meadow', (45, 38)), ('starfall_lake', (33, 34)),
-                              ('rocky_shore', (36, 41)), ('tide_town', (35, 41)),
+                              ('rocky_shore', (36, 41)), ('tide_town', (33, 41)),
                               ('white_sand', (34, 41)), ('shipwreck_bay', (34, 41))]}
 BALLS = [('balls', 1, 5), ('balls', 5, 22)]
 # The key is the room's position in ROOMS, which is also the number of the resident who lives
@@ -76,11 +76,10 @@ KEEPERS = {ROOM_POS[k]: v for k, v in {
     'room.herbalist': ('薄荷', 7, 'green_dress', '闻到了吗？今天晒的是甜树果。', '出远门的话，多带几颗球准没错。'),
     'room.maple_bakery': ('枫婆婆', 4, 'granny', '来得正好，枫糖卷还热着。', '不着急，慢慢挑。试吃的那块不算钱。'),
 }.items()}
-HOUR = 20
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
-STROLLS = [(29, 15), (45, 26), (14, 31), (51, 32), (32, 38),
+STROLLS = [(29, 15), (38, 24), (41, 36), (51, 29), (28, 29),
            (28, 13), (33, 19), (38, 31), (35, 31), (41, 25)]
 
 
@@ -155,13 +154,14 @@ def go(person, far):
 class Resident:
     def __init__(self, n, now, night):
         self.n = n
+        self.shown = PEOPLE[n][:2]  # name and look
         self.inside, self.outside = PEOPLE[n][2:4]
         self.z, x, y = self.inside if night else self.outside
         self.pos = center(*rest_spot(self.z, x, y))
         self.waypoints = []
         self.next = now+8+n*.8
         self.direction = 0
-        self.moving = False
+        self.moving = self.met = False
         self.to_work = False
         self.assistant = (Assistant(n, night) if n in KEEPERS and self.inside[0] == n+OUTDOORS
                           and 'aside' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {}) else None)
@@ -220,7 +220,7 @@ class Life:
         # What was used in a room with its own plan: {(room, piece): (how often, when)}. Both
         # trainers see it move (web/rooms); nothing depends on it, so it is not saved.
         self.touched = {}
-        self.residents = [Resident(n, 0, False) for n in range(len(PEOPLE))]
+        self.gather(0, False)
         self.coins = [30, 30]
         self.bags = [dict(balls=10, bait=0, bread=0, autoBait=True)
                      for _ in range(2)]
@@ -239,6 +239,12 @@ class Life:
         self.votes = [None, None]
         # Lasting effects, wardrobe, daily offers bought, and nights slept (shop.py).
         shop.init_life(self)
+
+    def gather(self, now, night, sky=None):
+        """Everybody at the right place: PEOPLE, then those a story adds, who have no shop or room."""
+        self.residents = [Resident(n, now, night) for n in range(len(PEOPLE))]
+        for folk in registry.hooks('folk'):
+            self.residents += folk(len(self.residents), self.hour(now), sky)
 
     def hour(self, now):
         return (self.offset + now) / HOUR % 24
@@ -290,7 +296,7 @@ class Life:
             target += 24*HOUR
         self.offset = target-f.now
         f.want_save = True
-        self.residents = [Resident(n, f.now, hour == 20) for n in range(len(PEOPLE))]
+        self.gather(f.now, hour == 20, f.sky)
         for j in range(2):
             self.talk[j] = None
             f.notice(j, '天亮了。' if hour == 8 else '镇上的灯亮了。')
@@ -322,40 +328,50 @@ class Life:
         return out
 
     def speak(self, f, i, n, counter):
-        if not counter and any(talk(f, i, n) for talk in registry.hooks('talk')):
+        own = not counter and n >= len(PEOPLE) and self.residents[n]  # somebody a story added
+        if not counter:
+            for seat in f.witnesses(i):
+                f.seen[seat]['met:'+self.residents[n].shown[0]] = '1'
+        if not counter and not own and any(talk(f, i, n) for talk in registry.hooks('talk')):
             self.tells[i] = f.panel[i] and (f.panel[i][0], n)
             return
         self.ticket += 1
         keeper = self.keeper(n) if counter else None
+        goods = None if own else GOODS.get(n)  # the numbers of rooms and of added people overlap
         # Whoever is behind their own counter serves; the box with the coins is for an empty shop.
         owner = counter and self.serving(n)
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
-                            name=keeper[0] if keeper else "自助柜台" if counter and not owner else PEOPLE[n][0],
-                            shop_name=shop.LABELS.get(n),
-                            text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n == 3
-                                  and f.tide_story['active'] and f.tide_story['accepted']
-                                  else keeper[4] if keeper else "把零钱放进木盒里。" if counter and not owner
-                                  else RIBBON if n == 0 and not self.night(f.now)
-                                  and Z('starfall_lake') not in f.story_regions()
-                                  else PEOPLE[n][4+self.night(f.now)]),
-                            offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
+                            name=keeper[0] if keeper else "自助柜台" if counter and not owner else self.residents[n].shown[0],
+                            shop_name=None if own else shop.LABELS.get(n),
+                            text=(own and own.words(f, i) or n == 3 and f.tide_errand_words(i)
+                                  or (keeper[4] if keeper else "把零钱放进木盒里。" if counter and not owner
+                                      else f.town_words(i, n)) or PEOPLE[n][4+self.night(f.now)]),
+                            offers=shop.offers(self, f, i, n, goods) if goods is not None else None,
                             message='')
-        # A friend beside hears it too, once for the same words. A shop opens for one of them, and
+        if not counter and f.town_treat(i, n, self.talk[i]['text']):
+            self.talk[i]['offers'] = None  # a present is not sold in the same breath
+        # A friend who stands beside them hears it too, once for the same words; people with several things
+        # to say stop the friend once in each part of the day. A shop opens for one of them, and
         # the other only gets the greeting.
-        words = ('talk', n, self.talk[i]['text'])
+        said = self.talk[i]
+        said['text'] = next((words for line in registry.hooks('line')
+                             if (words := line(f, said['name'], said['text']))), said['text'])
+        words = ('talk', n, f.town_moment(i, n, said['text']))
         if counter or words in f.heard:
             return
-        for j in f.witnesses(i)[1:]:
-            if f.can_listen(j, i) and not f.busy(j, include_walk=False):
-                f.heard.add(words)
-                if n in GOODS:
-                    f.notice(j, self.talk[i]['text'])
-                    continue
-                way = f.halt(j)
-                self.ticket += 1
-                self.talk[j] = dict(self.talk[i], id=self.ticket)
-                f.finish_step(j, way)
-                f.changes[j] += 1
+        # The greeting of a shop stops nobody, so everybody near gets it.
+        j = next(iter(f.witnesses(i)[1:]), None) if goods is not None else f.beside_chat(i)
+        if j is None or not f.can_listen(j, i) or f.busy(j, include_walk=False):
+            return
+        f.heard.add(words)
+        f.town_overheard(j, i, n)
+        if goods is not None:
+            return f.notice(j, self.talk[i]['text'])
+        way = f.halt(j)
+        self.ticket += 1
+        self.talk[j] = dict(self.talk[i], id=self.ticket)
+        f.finish_step(j, way)
+        f.changes[j] += 1
 
     def buy(self, f, i, request):
         panel = self.talk[i]
@@ -384,6 +400,8 @@ class Life:
         else:
             panel['message'] = shop.purchase(self, f, i, n, panel['offers'][slot])
         panel['bought'] = self.coins[i] < coins
+        if n == 3:  # the money may have run out just now
+            panel['text'] = f.tide_errand_words(i) or panel['text']
         # The offer or the badges may have changed, so rebuild the shelf after each purchase.
         # Order and indexes stay the same.
         panel['offers'] = shop.offers(self, f, i, n, GOODS[n])
@@ -560,7 +578,7 @@ class Life:
                 continue
             z, x, y = b if point == a else a
             if not f.gate_open(point[0], z):
-                f.notice(i, '前面现在还过不去。以后再来看看吧。')
+                f.notice(i, '这条小路现在还走不通，过阵子再来看看吧。')
                 return True
             if n not in self.found:
                 if dark and not self.night(f.now):
@@ -580,11 +598,23 @@ class Life:
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0] == 'talk')
         held.update(self.teller(f, i) for i in (0, 1))
+        from field.give_way import follow, give_way  # field.spacing imports this module
+        follow(f)
+        kept = elbow_room.kept(f)
+        talking = held | {panel['n'] for panel in self.talk if panel}
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
-            person.step(f.now, dt, self.night(f.now), person.n in held)
-        for person in self.residents:
+            cells = kept.get(person.z, frozenset())
+            if person.n not in talking:
+                elbow_room.make_room(f, person, cells)
+            waits = person.n in held or give_way(f, person, cells)
+            if person.n >= len(PEOPLE):
+                person.step(f, dt, waits)
+            else:
+                person.step(f.now, dt, self.night(f.now), waits)
+        f.stepped = [list(p['pos']) for p in f.players]
+        for person in self.residents[:len(PEOPLE)]:
             if person.assistant:
                 person.assistant.step(dt, person, self.night(f.now))
         for i, line in enumerate(self.lines):
@@ -628,6 +658,17 @@ class Life:
             out['game'] = self.game_view(f, i)
         return out
 
+    def cast_view(self, f, i):
+        """The cell where the float would land if this trainer fished now, or None."""
+        from activities.casting import landing
+        return None if self.lines[i] or f.solo and i else landing(f, i)
+
+    def spent_view(self, f, i):
+        """The trees and rocks beside this trainer that were searched a moment ago."""
+        z, pos = f.players[i]['region'], f.players[i]['pos']
+        return [[x, y] for (r, x, y), until in f.harvest.items()
+                if r == z and until > f.now and dist(center(x, y), pos) < 3*TILE]
+
     def view(self, f, i):
         p = f.players[i]
         z = p['region']
@@ -641,8 +682,8 @@ class Life:
             elif (src[0] == z and (not dark or self.night(f.now))
                   and dist(p['pos'], center(*src[1:])) < 135):
                 glints.append(src[1:])
-        residents = [[r.n, *PEOPLE[r.n][:2], *(round(v/TILE-.5, 2) for v in r.pos),
-                      r.n in GOODS, r.direction, r.moving] for r in self.residents if r.z == z]
+        residents = [[r.n, *r.shown, *(round(v/TILE-.5, 2) for v in r.pos),
+                      r.n < len(PEOPLE) and r.n in GOODS, r.direction, r.moving] for r in self.residents if r.z == z]
         lines = [None if not l or l['z'] != z else self.line_view(f, l, i)
                  for l in self.lines]
         haul = self.hauls[i] if self.hauls[i] and f.now-self.hauls[i][1] < 6 else None
@@ -651,8 +692,9 @@ class Life:
                                dict(minutes=int(self.hour(f.now)*60), day=self.day(f.now)+1,
                                     coins=self.coins[i], bag=self.bags[i].copy(),
                                     sprint=max(0, round(self.sprint[i]-f.now)), lines=lines,
-                                    people=residents, conversation=self.talk[i], haul=haul,
-                                    routes=routes, glints=glints, pier=PIERS.get(z),
+                                    people=residents, met=[r[0] for r in residents if 'met:'+r[1] in f.seen[i]], conversation=self.talk[i], haul=haul,
+                                    routes=routes, glints=glints, pier=PIERS.get(z), cast=self.cast_view(f, i),
+                                    aside=f.moved[i], spent=self.spent_view(f, i),
                                     counter=z-OUTDOORS in GOODS,
                                     **self.keeper_view(z-OUTDOORS),
                                     shopName=shop.LABELS.get(z-OUTDOORS),

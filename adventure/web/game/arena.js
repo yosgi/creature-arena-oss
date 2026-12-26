@@ -233,6 +233,7 @@ export const engine = (window.prologueEngine = {
     this.completeLoad()
     this.push({ mute: !enabled })
     this.mixAudio()
+    this.centreSound()
     if (state?.fight) {
       send('load')
       this.started = state.fight.id
@@ -249,9 +250,25 @@ export const engine = (window.prologueEngine = {
   push(msg) {
     if (this.loaded) this.frame.contentWindow.arenaPush(msg)
   },
+  // The window of the arena, or null when it could not be loaded: then the browser shows a page of its own
+  // there, and only asking that one for anything already throws.
+  reach() {
+    try {
+      const page = this.frame?.contentWindow
+      void page?.arenaPush
+      return page || null
+    } catch {
+      return null
+    }
+  },
+  // While both seats look at one arena its sound comes from the middle, else from the side of the seat.
+  // Asked again when the arena is ready, for before that nobody there listens.
+  centreSound(on = document.body.dataset.sharedBattle === '1') {
+    this.reach()?.arenaSharedAudio?.(on)
+  },
   mixAudio() {
     const volume=audio.getVolumes()
-    this.frame?.contentWindow?.arenaAudioSettings?.({
+    this.reach()?.arenaAudioSettings?.({
       enabled, unlocked:soundRunning(), volume:volume.master*volume.sfx, musicVolume:couchSeat ? 0 : volume.master*volume.music
     })
   },

@@ -7,9 +7,11 @@ import * as school from '../school.js'
 import * as townUi from '../town_games.js'
 import * as mounts from '../mounts.js'
 import { eggPage, eggKey } from './egg_page.js'
+import { heading } from '../world/boards.js'
 import { $, send, beep, portrait, state, seat, title, tags, esc } from './context.js'
 import { imageTag, fillIcons } from './creature_card.js'
 import { keepFocus, tabKeys } from './menu.js'
+import * as pad from '../pad.js'
 
 // Badges by the id the server sends, with the name shown.
 const BADGES=[['浪花徽章',tr('浪花徽章')],['风铃徽章',tr('风铃徽章')],['枫叶徽章',tr('枫叶徽章')]] // i18n: skip
@@ -20,10 +22,24 @@ function journalHint(goal) {
   // A goal named like its own place needs no second mention of it.
   const destination=goal.z===region?tr('就在这一带。'):title(goal.z)===goal.name?'':tr('在{place}。', { place: title(goal.z) })
   // The old school's goal is a hint in itself and needs no "you could go to".
-  const way=gate?tr('可以从「{name}」过去。', { name: gate.name }):''
+  // On which side of the map the road leaves; a door has no side.
+  const side=gate?.kind==='gate'?[tr('北边'),tr('东边'),tr('南边'),tr('西边')][heading(gate,map.rows[0].length,map.rows.length)]:''
+  const stairs=gate?.kind==='stairs'||gate?.name===tr('楼梯')
+  const way=!gate?'':side?tr('可以从{side}的「{name}」过去。', { side, name: gate.name }):stairs?tr('先走楼梯。'):gate.kind==='exit'?tr('先从门口出去。'):tr('可以从「{name}」过去。', { name: gate.name })
+  if(goal.note)return joined(goal.note,goal.z===region?'':destination,way)
+  // The story says itself what to do next. A goal called like the door needs no second mention of it.
+  if(goal.hint)return joined(goal.hint,gate?.name===goal.name?'':way)
   if(goal.id==='school')return joined(destination,way)
   return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
 }
+// The few places around here worth a look: what is new comes first, and the nearest of it. The map has all of them.
+const NEARBY=4
+export const nearest=(spots,[x,y])=>{
+  const far=s=>Math.hypot(x-s.x*24-12,y-s.y*24-12)
+  return spots.filter(s=>!s.hidden).sort((l,r)=>Number(!!l.done)-Number(!!r.done)||far(l)-far(r)).slice(0,NEARBY)
+}
+// Whether there is a way from here to the next step; the server knows which (goal_way in server/field/signs.py).
+export const reachable=goal=>goal.via!=null||goal.z===region
 // A single entry longer than the screen: up and down scroll it first and move the cursor at the end.
 // next is the control the cursor would move to.
 export function scrollGuide(dir,next){
@@ -51,20 +67,21 @@ function drawGuide(tab){
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>' + title(region) + '</h3><strong>' + skyName(a.sky,look(region)) + ' · ' + (a.low?tr('退潮'):tr('涨潮')) +
     '</strong></header><div class="tripTabs"><button id="nextPage">' + tr('下一步') + '</button><button id="friendsPage">' + tr('同行') + '</button><button id="peoplePage">' + tr('人物') +
     '</button>' + (found ? '<button id="eggsPage">' + tr('路上的事') + '</button>' : '') + '<button id="memoryPage">' + tr('纪念册') + '</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','friends','people',...(found?['eggs']:[]),'memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+  for(const page of ['next','friends','people',...(found?['eggs']:[]),'memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page);toGoal()}
   $(tab+'Page').classList.add('gold')
   tabKeys()
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
   const body=$('guideBody')
   if(tab==='next'){
-    const goal=state.scene.goal
+    const goal=state.scene.goal, go=goal&&reachable(goal)
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
-      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>':
+      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>'+(go?'<button class="gold" id="goGoal">'+tr('现在就去')+' ›</button>':''):
       '<p>' + tr('这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。') + '</p>')+'</section>'
+    if(go)$('goGoal').onclick=()=>{ $('fieldSheet').close();send('goal') }
     // What there is around here follows on the same page.
     const p=state.players[seat].pos
-    const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
+    const entries=nearest(a.spots,p)
     const trails=a.spots.filter(s=>s.hidden && s.stage>0)
     body.insertAdjacentHTML('beforeend','<h4 class="guideHead">' + tr('附近') + '</h4><div class="paths"></div><div id="discoveries"></div>')
     for(const n of a.roads){
@@ -134,11 +151,11 @@ function drawGuide(tab){
       tr('{seen} / {all} 区域　{battles} 场战斗　{coops} 次合作　{rescues} 次救援', { seen: a.visited.filter(z=>z<index.zones.length).length, all: index.zones.length, battles: stats.battles, coops: stats.coops, rescues: stats.rescues }) +
       '</p><div class="medals">' +
       BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+(a.badges.includes(id)?'◆ ':'◇ ')+name+'</span>').join('') +
-      '</div>' + (a.school?.page?school.PAGE:'') +
+      '</div><small>' + (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>' + (a.school?.page?school.PAGE:'') +
       '<div class="keepsakes">' + (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') + '</div>' +
       '<div class="travelNotes">' +
-      [a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('') + '</div><small>' +
-      (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>'
+      // What the story keeps is often in the log as well; it is told once.
+      [...new Set([a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()])].filter(Boolean).map(line=>'<p>'+line+'</p>').join('') + '</div>'
     // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))
@@ -146,6 +163,12 @@ function drawGuide(tab){
     body.querySelectorAll('.townSnap').forEach((c,n)=>townUi.snapshot(c,snaps[n].snap,art))
   }
   school.paintPages(body)
+  // The cursor starts on the next step of the story, not on whatever happens to be near.
+  if(!body.closest('dialog')?.open)toGoal()
+}
+// Also when they turn back to this page: one press goes there, as when the journal has just opened.
+export function toGoal(){
+  if($('goGoal'))requestAnimationFrame(()=>{ if($('goGoal')&&$('fieldSheet').open){pad.clear();$('goGoal').focus({preventScroll:true})} })
 }
 export function guideKey(a){
   return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')

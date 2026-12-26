@@ -76,16 +76,23 @@
 }
 [data-slot=primary] > i { grid-area:icon }
 [data-slot=primary] > span { grid-area:verb }
-[data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:14em }
+/* A long name (English ones often are) takes a second line; the key keeps its height. */
+[data-slot=primary] > small {
+  grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:14em; line-height:1.1;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; text-wrap:balance;
+}
 [data-slot=primary]:has(> small) > span { align-self:end }
+.catchControls .actionGrid [data-slot=primary]:has(> small) { padding-block:5px }
 .catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
 :is([data-slot=chip],[data-slot=extra]) > small { display:none }
 :is(#challenge,#joinWild)[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
 /* They fade in for as long as they do nothing yet (JOIN_AFTER in actions.js). */
 #joinWild[data-slot=primary], .actionGrid [data-slot=extra] { animation:joinIn .5s ease-in }
 @keyframes joinIn { from { opacity:.35 } }
-/* The same after a menu, talk or result closed: --rest rises to 1 (action_dock.js). */
-.actionGrid :where(#joinWild,#challenge,#throwBall)[data-slot=primary], .actionGrid [data-slot=extra] { opacity:var(--rest,1) }
+/* The same after a menu, talk or result closed: --rest rises to 1 (action_dock.js). --fresh does so only after a
+   door took the place of something else. */
+.actionGrid :where(#inspectPlace)[data-slot=primary] { opacity:var(--fresh,1) }
+.actionGrid :where(#challenge,#inspectPlace[data-difficulty])[data-slot=primary], .actionGrid :where(#throwBall,#joinWild)[data-slot], .actionGrid [data-slot=extra] { opacity:var(--rest,1) }
 .catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
 /* Icons: the ball is drawn, the others are a glyph on a disc. */
 #throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }

@@ -8,8 +8,9 @@ import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
-import { clearest, elsewhere, keepFree, sees, settle, taken } from './labels.js'
+import { clearest, keepFree, mine, sees, settle, taken } from './labels.js'
 import { placeScale, personScale } from './place_size.js'
+import { markedLook } from '../face_marks.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const THINGS = all('eggs')
@@ -41,6 +42,9 @@ function during(key, on, t) {
   return 0
 }
 
+// While it holds something it stays in the second picture of its sheet, in which Charizard reaches out.
+const holding = a => a.pose?.[0] === 'hold' && !a.walk
+
 // ---- Movement, once per frame ----
 const cast = new Map()  // people of the scene who are nobody's follower: name -> { pos, phase, id }
 const glide = ([a, b], [x, y], dt) => {
@@ -51,9 +55,11 @@ const glide = ([a, b], [x, y], dt) => {
 // simply walks after its trainer when the scene is over.
 export function lead(old, act, owner, dt) {
   const from = old?.pos || act.at, pos = glide(from, act.at, dt), moved = Math.hypot(pos[0] - from[0], pos[1] - from[1])
-  return { pos, anchor: [...owner], trail: [[...owner]], length: Math.hypot(pos[0] - owner[0], pos[1] - owner[1]), face: act.face, moving: !!act.walk,
-    motionTime: act.walk ? .22 : 0, headingAt: pos, walkPhase: (old?.walkPhase || 0) + Math.min(moved, 9) / 90, idlePhase: (old?.idlePhase || 0) + (act.walk ? 0 : dt * .5) }
+  return { pos, role: act.form, anchor: [...owner], trail: [[...owner]], length: Math.hypot(pos[0] - owner[0], pos[1] - owner[1]), face: act.face, moving: !!act.walk,
+    motionTime: act.walk ? .22 : 0, headingAt: pos, walkPhase: (old?.walkPhase || 0) + Math.min(moved, 9) / 90, idlePhase: holding(act) ? .2 : (old?.idlePhase || 0) + (act.walk ? 0 : dt * .5) }
 }
+// Whether the follower that has just played its part is no longer the one in front.
+export const replaced = (follower, form) => !!follower?.role && !!form && follower.role !== form
 // A partner whose trainer stands still steps out beside them, on the side of what it noticed, and
 // looks there. rows: the map; friend: where the other trainer is, or null.
 const aside = new Map()
@@ -73,7 +79,19 @@ export function notice(s, i, follower, owner, friend, rows, dt) {
   const face = (Math.round(Math.atan2(follower.pos[0] - u, v - follower.pos[1]) * 4 / Math.PI) + 8) % 8
   return lead(follower, { at: [to[0], to[1]], face, walk: going }, owner, dt)
 }
+// Name tags near a scene fade while it plays, so that they do not hide it: 1 is fully there.
+const TAG_NEAR = 6 * 24, tags = [1, 1]
+export const tagAlpha = i => tags[i]
+function fadeTags(list, dt) {
+  const { s } = list.find(q => eggsOf(q.s)?.scene) || list[0] || {}, scene = s && eggsOf(s)?.scene
+  for (const i of [0, 1]) {
+    const at = s?.players?.[i]?.pos
+    const near = scene && !scene.home && at && Object.values(scene.cast).some(a => Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) < TAG_NEAR)
+    tags[i] = clamp(tags[i] + (near ? -dt : dt) / .4, 0, 1)
+  }
+}
 export function step(list, dt) {
+  fadeTags(list, dt)
   const scene = list.map(q => eggsOf(q.s)?.scene).find(Boolean)
   if (!scene) { cast.clear(); return }
   for (const [name, a] of Object.entries(scene.cast)) {
@@ -81,6 +99,20 @@ export function step(list, dt) {
     const old = cast.get(name), from = old?.id === scene.id ? old.pos : a.at, pos = glide(from, a.at, dt)
     cast.set(name, { id: scene.id, pos, phase: (old?.phase || 0) + (a.walk ? Math.hypot(pos[0] - from[0], pos[1] - from[1]) / 90 : dt * .5) })
   }
+}
+
+// Wild creatures that stroll through a scene fade while they are close to those who play it: how
+// clearly creature id at (u, v) is seen. A trace stays, since it can still be met. t: both halves of a
+// couch picture ask at the same time and get the same answer.
+const strollers = new Map()
+export function clearOf(s, id, u, v, dt, t) {
+  const on = eggsOf(s)?.scene
+  if (!on && !strollers.size) return 1
+  const old = strollers.get(id)
+  if (old?.t === t) return .2 + old.k * .8
+  const close = on && Object.values(on.cast).some(a => Math.hypot(a.at[0] - u, a.at[1] - v) < 44), k = clamp((old?.k ?? 1) + (close ? -dt : dt) * 2.5, 0, 1)
+  if (k < 1 || old && old.k < 1) strollers.set(id, { k, t }); else strollers.delete(id)
+  return .2 + k * .8
 }
 
 // ---- Bodies ----
@@ -99,8 +131,11 @@ export function stand(c, a, x, y, t, asleep = false) {
     else if (kind === 'nod') { sy = 1 - Math.max(0, Math.sin(p * 9)) * .1; dy += Math.max(0, Math.sin(p * 9)) }
     else if (kind === 'shake') dx += Math.sin(p * 27) * 1.8
     else if (kind === 'lean') { const k = [0, .7, 1, .7, 0, -.7, -1, -.7][a.face] || 0; turn = k * .2 * fade; dx += k * 3 * fade; if (!k) { sy = 1 - .08 * fade; dy += (a.face === 4 ? -3 : 2) * fade } }
+    else if (kind === 'sleep' && a.look !== undefined) { const k = ease(clamp(p / .5, 0, 1)); turn = -1.5 * k; dx += 12 * k; dy -= 4 * k } // people lie down; only a story's own code asks for it
+    else if (kind === 'gaze') { const k = [0, .7, 1, .7, 0, -.7, -1, -.7][a.face] || 0; turn = k * .11 * fade; sy = 1 + .03 * fade } // up into the sky
     else if (kind === 'sleep') { const b = asleep ? 0 : 1; sy = 1 - b * (.24 * fade - Math.sin(p * 2.2) * .025); sx = 1 + b * .1 * fade }
     else if (kind === 'sit') { sy = 1 - .14 * fade; sx = 1 + .06 * fade }
+    else if (kind === 'hold') dy -= Math.max(0, Math.sin(p * 7))
     else if (kind === 'puff') { const k = Math.sin(clamp(p / .5, 0, 1) * Math.PI / 2) * fade; sx = 1 + .16 * k; sy = 1 + .12 * k + Math.sin(p * 20) * .015 }
   }
   c.translate(x + dx, y + dy)
@@ -132,8 +167,8 @@ export function objects(E, s) {
     if (near(x, y)) out.push([y, () => {
       c.save()
       const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
-      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95)
+      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), holding(a) ? .2 : now?.phase || 0, !!a.shiny, true)
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : markedLook(a.look), x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95 * (a.scale || 1))
       c.restore()
     }])
   }
@@ -207,10 +242,12 @@ export function placeCaption(x, y, w, h, view, avoid) {
   const tops = [top, ...avoid.flatMap(r => [r[1] - h - 4, r[3] + 4])].filter(v => v >= view.y + 6 && v <= low)
   return clearest(w, h, [[left, top], ...lefts.flatMap(u => tops.map(v => [u, v])).sort((a, b) => far(a) - far(b))], avoid)
 }
-function caption(c, text, scene, view, size, age) {
-  const at = Object.values(scene.cast).map(a => a.at), x = at.reduce((n, p) => n + p[0], 0) / at.length, y = Math.max(...at.map(p => p[1])) + 34
+// aloft: the view travels with something in the air, so the line keeps its place on the screen.
+function caption(c, text, scene, view, size, age, aloft) {
+  const at = Object.values(scene.cast).map(a => a.at), x = aloft ? view.x + view.w / 2 : at.reduce((n, p) => n + p[0], 0) / at.length, y = aloft ? view.y + view.h * .8 : Math.max(...at.map(p => p[1])) + 34
+  if (!aloft && !mine('caption' + text, x, y - 34)) return // a line that travels stays in both halves
   const { rows, w } = rowsOf(c, text, size, Math.min(view.w * .7, size * 20)), step = Math.round(size * 1.45), wide = w + 22, h = rows.length * step + 9
-  const [left, top] = settle('caption' + text, x, y, wide, h, [placeCaption(x, y, wide, h, view, taken())]), k = clamp(age / .25, 0, 1)
+  const [left, top] = aloft ? placeCaption(x, y, wide, h, view, []) : settle('caption' + text, x, y, wide, h, [placeCaption(x, y, wide, h, view, taken())]), k = clamp(age / .25, 0, 1)
   c.save()
   c.globalAlpha *= k
   c.fillStyle = '#16303ae0'
@@ -236,7 +273,7 @@ export function draw(art, c, s, o) {
     if (row && pos[i]) ball(art, c, ids, row, pos[i], pos[1 - i] && pos[1 - i][0] > pos[i][0] ? -1 : 1, rolled, t)
   }
   const said = during('murmur' + o.me, eggs.murmur, t)
-  if (eggs.murmur && sees(eggs.murmur[0], eggs.murmur[1])) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
+  if (eggs.murmur && sees(eggs.murmur[0], eggs.murmur[1]) && mine('murmur', eggs.murmur[0], eggs.murmur[1])) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
   if (!scene) return
   const spots = {}
   for (const [name, a] of Object.entries(scene.cast)) {
@@ -250,8 +287,8 @@ export function draw(art, c, s, o) {
   for (const [id, who, text, code] of scene.says) {
     const at = spots[who]
     if (code) { if (at) emote(c, code, at, t); continue }
-    if (at && !sees(at[0], at[1]) && elsewhere(at[0], at[1])) continue // the other half shows it
-    if (!who || at && !sees(at[0], at[1])) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
+    if (at && !mine('say' + id, at[0], at[1])) continue // the other half shows it
+    if (!who || at && !sees(at[0], at[1])) { caption(c, text, scene, view, size, since('say' + id, t), !!s.scene.trip.ranch?.acts?.bird); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)
     bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER, at[1])

@@ -7,6 +7,18 @@ export const BODY = { left: 14, right: 14, up: 44, down: 8 }
 const PULL = 13, AWAY = 1
 export const GAP = 4
 const slots = {}
+// A picture that begins, after a battle, in another place or in another room, is where it belongs at once and
+// does not slide there. For a moment longer, since the buttons of the page come in just then.
+const BEGINS = .3, UNDRAWN = .25
+const begun = {} // by view: { place, t: last drawn, from }
+const viewOf = slot => /^(room)?\d$/.test(slot) ? String(slot) : 'split'
+export const begins = (view, t) => t - (begun[view]?.from ?? -1e9) < BEGINS && t >= begun[view].from
+// Called for each picture before anything of it glides. view: 'split' or the slot of a single one.
+export function draws(view, place, t) {
+  const b = begun[view]
+  if (!b || b.place !== place || t < b.t || t - b.t > UNDRAWN) begun[view] = { place, t, from: t }
+  else b.t = t
+}
 
 const around = (people, m) => [Math.min(...people.map(p => p[0])) - m.left, Math.min(...people.map(p => p[1])) - m.up, Math.max(...people.map(p => p[0])) + m.right, Math.max(...people.map(p => p[1])) + m.down]
 const hits = ([a, b, c, d], rects) => rects.some(([x0, y0, x1, y1]) => a < x1 && c > x0 && b < y1 && d > y0)
@@ -60,12 +72,12 @@ export function shift(slot, t, w, h, people, rects, talk = null) {
     const moved = p => p && [p[0] + to[0], p[1] + to[1]]
     to[1] -= lift((talk?.people || people).map(moved), moved(talk?.speaker), boxes)
   }
-  return ease(s, t, to)
+  return ease(s, t, to, begins(viewOf(slot), t))
 }
 // Pulls the value of a slot towards `to`, at once when it was not drawn for a while.
-function ease(s, t, to) {
+function ease(s, t, to, fresh = false) {
   if (Math.hypot(to[0] - s.to[0], to[1] - s.to[1]) > 3 || !to[0] && !to[1]) s.to = to
-  const dt = t - s.t, away = dt < 0 || dt > AWAY // not drawn for a while: at once
+  const dt = t - s.t, away = fresh || dt < 0 || dt > AWAY // not drawn for a while: at once
   const k = away ? 0 : Math.exp(-PULL * dt)
   s.t = t
   s.to.forEach((goal, i) => {
@@ -76,6 +88,6 @@ function ease(s, t, to) {
   })
   return [...s.now]
 }
-export const glide = (slot, t, to) => ease(slots[slot] ||= { t, now: [0, 0], speed: [0, 0], to: [0, 0] }, t, to)
+export const glide = (slot, t, to) => ease(slots[slot] ||= { t, now: [0, 0], speed: [0, 0], to: [0, 0] }, t, to, begins(viewOf(slot), t))
 // Where the last `shift` of this slot is going.
 export const aimed = slot => [...slots[slot]?.to || [0, 0]]

@@ -80,7 +80,7 @@ export function journal(lead) {
   const ids = partners.map((_, i) => i).filter(i => discoveries.has(partners[i].id))
   if (ids.includes(lead)) ids.unshift(...ids.splice(ids.indexOf(lead), 1))
   const dialog = openPanel(
-    '<div class="book-title"><h2>' + tr('伙伴册') + '</h2><b>' + ids.length + ' / ' + partners.length + '</b></div><div class="book-list"></div>',
+    '<div class="book-title"><h2>' + tr('首发伙伴') + '</h2><b>' + ids.length + ' / ' + partners.length + '</b></div><div class="book-list"></div>',
   )
   if (memories().length) {
     dialog.querySelector('.book-list').insertAdjacentHTML('beforebegin',btn('album',tr('冒险纪念册'),'lite'))

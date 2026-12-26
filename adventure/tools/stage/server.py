@@ -30,7 +30,10 @@ class Stage:
 
     @property
     def room(self):
-        return self.app['rooms'][CODE]
+        """The room of the stage, or with --fresh the one that was started on the title page."""
+        rooms = self.app['rooms']
+        started = [code for code in rooms if code != CODE]
+        return rooms[started[-1] if started else CODE]
 
     @property
     def f(self):
@@ -186,7 +189,7 @@ async def control(request):
         raise web.HTTPForbidden()
     stage, out = request.app['stage'], io.StringIO()
     code = (await request.read()).decode()
-    space = dict(s=stage, f=stage.f if CODE in request.app['rooms'] else None)
+    space = dict(s=stage, f=stage.f if request.app['rooms'] else None)
     ok = True
     with redirect_stdout(out):
         try:
@@ -199,8 +202,8 @@ async def control(request):
         except BaseException:
             ok = False
             print(traceback.format_exc(limit=-3))
-    if CODE in request.app['rooms']:
-        request.app['rooms'][CODE].change = True
+    if request.app['rooms']:
+        stage.room.change = True
     return web.json_response(dict(ok=ok, out=out.getvalue(), code=CODE, keys=KEYS))
 
 
@@ -208,13 +211,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, required=True)
     parser.add_argument('--data', required=True)
+    parser.add_argument('--egg', action='store_true')
     args = parser.parse_args()
     os.environ['PROLOGUE_DATA'] = args.data
     # Real battles need Godot; without a build of the arena, `win` ends them.
-    # The easter egg of the tests, for looking at the parts that all eggs share (scenes/eggs.py).
-    sys.path.append(str(HERE.parents[1]/'tests'))
-    import sample_egg
-    sample_egg.install()
+    if args.egg:
+        # The easter egg of the tests, for looking at the parts that all eggs share (scenes/eggs.py). It is
+        # not in the game: whoever plays must not see a partner notice it.
+        sys.path.append(str(HERE.parents[1]/'tests'))
+        import sample_egg
+        sample_egg.install()
     import server
     app = server.make_app()
     app['stage'] = Stage(app)

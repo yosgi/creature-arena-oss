@@ -391,6 +391,7 @@ class CoopTest(BayStoryTest):
         self.choose(0, 'fight')
         f.act(1, 'site', MAST)
         self.assertEqual('help_friend', f.panel[1][0])
+        f.act(1, 'dismiss', None)
         f.finish_trial(f.fights[0], 'A')
         f.close_result(0)
         f.tick(.05)
@@ -398,8 +399,10 @@ class CoopTest(BayStoryTest):
         self.choose(1, 'fight')
         f.finish_trial(f.fights[1], 'A')
         f.close_result(1)
-        for i, key in ((0, WEST), (1, MAST)):
-            self.assertEqual(key, f.panel[i][0])
+        self.assertEqual(WEST, f.panel[0][0])
+        f.act(0, 'dismiss', None)  # then both hear the next one
+        f.tick(.05)
+        self.assertEqual([MAST, MAST], [p[0] for p in f.panel])
 
     def test_one_site_only_holds_one_fight(self):
         f = self.f
@@ -698,6 +701,7 @@ class SaveTest(BayStoryTest):
         self.run_for(.2)
         self.f.act(0, 'dismiss', None)
         self.run_for(bay_data.SCENES['rain']+.3)
+        self.f.act(0, 'dismiss', None)
         f = self.restore()
         self.put(0, 46, 36)
         self.run_for(.2)

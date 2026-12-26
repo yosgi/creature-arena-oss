@@ -49,6 +49,21 @@ msgstr "When we were small, Rye always saved me the best bite, however busy the 
 msgid "她是说，我以前总抢先上场。今天我们带了两份便当，也留了两个挑战席。"
 msgstr "What she means is that I always used to jump in first. Today we brought two lunch boxes, and two places for challengers."
 
+#. said by 海音
+#: server/stories/home_gyms.py
+msgid "又来啦？水刚退下去，正好。"
+msgstr "Back again? The water has just gone down. Good timing."
+
+#. said by 铃野
+#: server/stories/home_gyms.py
+msgid "回来啦？风也正好转回来了。"
+msgstr "You’re back? So is the wind."
+
+#. said by 阿穗
+#: server/stories/home_gyms.py
+msgid "饭还热着呢。再来一场？"
+msgstr "Dinner’s still warm. Another round?"
+
 #: server/stories/home_gyms.py
 msgid "海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」"
 msgstr "Coraline puts the Wave Badge in your hand. “When the tide comes in next time, come and listen again.”"
@@ -100,3 +115,37 @@ msgstr "Rowena"
 #: server/stories/home_gyms.py
 msgid "我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。"
 msgstr "I have a bad habit. When my partner says wait, I want to go first. Today you'll see me do better."
+
+#. said by 旁白
+#: server/stories/home_gyms.py
+msgid "铃野在山坡下的马场，把手拢在嘴边。喊声顺着风飘了过来。"
+msgstr "Down in the riding yard, Bellamy cups her hands around her mouth. The wind carries her voice over."
+
+#. said by 旁白
+#: server/stories/home_gyms.py
+msgid "大谷仓的门开着一条缝，铃野的声音从里头追了出来。"
+msgstr "The door of the big barn is open a crack, and Bellamy's voice comes after you."
+
+#. said by 铃野
+#: server/stories/home_gyms.py
+msgid "对了，这两天从湖那边吹来的风，味道不对。我的羊都不肯往东走。"
+msgstr "Oh, and the wind off the lake has smelled wrong these last few days. My sheep won't go east at all."
+
+#. said by B
+#: server/stories/home_gyms.py
+msgid "芦苇径那头？"
+msgstr "Past the Reed Trail?"
+
+#. said by A
+#: server/stories/home_gyms.py
+msgid "走走走，去看看！"
+msgstr "Come on, let's go see!"
+
+#. said by A
+#: server/stories/home_gyms.py
+msgid "先弄清楚南边草地上那只小羊是怎么回事，再去湖边看看！"
+msgstr "First let's find out what's up with that lamb on the grass to the south. Then we'll look at the lake!"
+
+#: server/stories/home_gyms.py
+msgid "铃野说，从湖那边吹来的风味道不对，羊都不肯往东走。"
+msgstr "Bellamy says the wind off the lake smells wrong. The sheep refuse to go east."

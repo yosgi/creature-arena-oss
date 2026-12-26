@@ -5,6 +5,7 @@ from pathlib import Path
 from random import Random
 from unittest.mock import patch
 
+from activities.life import HOUR
 from battle.encounter import member
 from battle.trials import difficulty
 from creatures.field_data import CATALOG, FORMS, FORM_STATS, LINES
@@ -83,7 +84,7 @@ class Journey(unittest.TestCase):
             return hp
         full = SPOTS['fog_lead']['power']
         self.assertEqual(full, health('B'))
-        self.assertIn('容易一点', f.results[0]['rule'])
+        self.assertNotIn('容易', f.results[0]['rule'])  # nobody is told to just try again
         self.assertAlmostEqual(full*.88, health('retreat'), 2)  # a retreat does not count
         self.assertAlmostEqual(full*.88, health('B'), 2)
         for _ in range(8):
@@ -193,6 +194,21 @@ class Journey(unittest.TestCase):
         f.party[0] = [0, 1, 2]
         self.assertEqual('weak', difficulty(f, 0, 'blastoise', 12))
 
+    def test_the_label_of_a_gym_follows_the_levels(self):
+        """Measured: two levels below her nearly every battle was lost, whatever the types say."""
+        f, gym = self.f, SPOTS['tide']
+
+        def label(team, level, coop=False, count=3):
+            for i in (0, 1):
+                f.books[i] = [member(form, level, 0) for form in team]
+                f.party[i] = list(range(count))
+            return difficulty(f, 0, gym['form'], gym['level'], site=gym, coop=coop)
+        for team in (('mareep', 'marill', 'meowth'), ('charmander', 'sentret', 'psyduck')):
+            for coop in (False, True):
+                self.assertEqual(['strong', 'medium', 'weak'],
+                                 [label(team, gym['level']+d, coop) for d in (-2, 0, 5)], (team, coop))
+            self.assertEqual('strong', label(team, gym['level'], count=1))
+
     def test_bay_opens_the_tide_road_once(self):
         f = self.f
         for k in STEPS['bay']:
@@ -222,10 +238,9 @@ class Journey(unittest.TestCase):
             if f.panel[0]:
                 break
         self.assertEqual(f.actions(0)['id'], 'tide')
-        # The weather changes every 5 to 10 minutes of real time (SKY_SPAN); one hour of game time
-        # is 20 seconds.
-        for h, sky in [(90, '小雨'), (135, '雷雨'), (40, '薄雾'), (8, '晴')]:
-            f.life.offset = h*20-f.now
+        # The weather changes every 5 to 10 minutes of real time (SKY_SPAN).
+        for seconds, sky in [(1640, '小雨'), (2540, '雷雨'), (640, '薄雾'), (0, '晴')]:
+            f.life.offset = SKY_START+seconds-f.now
             f.tick_trip()
             self.assertEqual(f.sky, sky)
 
@@ -334,14 +349,14 @@ class Journey(unittest.TestCase):
     def test_legends(self):
         f = self.f
         self.do('spring', 'help')
-        f.life.offset = 90*20-f.now
+        f.life.offset = SKY_START+1640-f.now  # in the rain
         f.tick_trip()
         self.do('suicune', 'fight')
         f.finish(0, 'A')
         f.act(0, 'ok', None)
         self.do('suicune', 'befriend')
         self.assertEqual(f.books[0][-1]['key'], 'suicune')
-        f.life.offset = 135*20-f.now
+        f.life.offset = SKY_START+2540-f.now  # in the thunderstorm
         f.storm_rng.random = lambda: 0  # Raikou always comes in this thunderstorm
         f.tick_trip()
         self.do('raikou', 'fight')
@@ -394,9 +409,12 @@ class Journey(unittest.TestCase):
         here = lambda: any(s['id'] == 'entei' for s in f.locations(z))
         def sky(n, k):
             f.now = n*sum(SKY_SPAN)+sum(SKY_SPAN[:k])+SKY_START-f.life.offset+1
-            while f.life.night(f.now):
+            end = f.now+SKY_SPAN[k]-2
+            while f.life.night(f.now) and f.now < end:
                 f.now += 20
+            f.now = min(f.now, end)
             f.start_weather()
+            return not f.life.night(f.now)
         f.storm_rng.random = lambda: 0
         sky(0, 0)
         self.assertEqual('晴', f.sky)
@@ -411,17 +429,20 @@ class Journey(unittest.TestCase):
         sky(1, 1)
         self.assertFalse(here())
         f.storm_rng = Random(7)
-        came = 0
+        came = days = 0
         for n in range(2, 1002):
             for k in (0, 2, 4):
-                sky(n, k)
+                if not sky(n, k):  # a night is longer than a clear spell
+                    continue
+                days += 1
                 self.assertEqual('晴', f.sky)
                 found = here()
                 came += found
                 f.sky_step = -1
                 f.start_weather()
                 self.assertEqual(found, here())
-        self.assertTrue(500 <= came <= 700, came)
+        self.assertGreater(days, 1800)
+        self.assertTrue(.17*days <= came <= .23*days, (came, days))
 
     def test_entei_keeps_away_from_the_village(self):
         a, b = SPOTS['entei'], SPOTS['village']
@@ -523,6 +544,8 @@ class Journey(unittest.TestCase):
             for i in (0, 1):
                 g.choose(i, [i])
             self.f = f = g.field
+            for i in (0, 1):
+                f.act(i, 'dismiss', None)
             self.do('flute', 'help')
             self.do('tide', 'fight')
             f.finish(0, 'A')

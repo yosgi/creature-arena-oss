@@ -554,10 +554,17 @@ class ChapterFour:
                 return False
             if key == SWARM and not (self.ch4_holding(i) and self.ch4_marks_done(i)):
                 return False
-            return True
+            return key != SWARM or self.ch4_starter_here(i)
         except Exception:
             logging.exception('Chapter four request check failed')
             return False
+
+    def ch4_starter_here(self, i):
+        """The starters fight here, but another story may have sent one on an errand."""
+        why = self.away_why(i, 0)
+        if why:
+            self.notice(i, say('{mon}：{why}', mon=self.ch4_starter(i), why=why))
+        return not why
 
     def ch4_team_ok(self, host, key, partner):
         """Checked when inviting and again when accepting: the host as in ch4_request_ok, and for
@@ -566,6 +573,10 @@ class ChapterFour:
         """
         try:
             if not self.ch4_request_ok(host, key):
+                return False
+            if (key == SWARM and partner is not None and not self.solo and not self.offline[partner]
+                and not self.ch4_starter_here(partner)):
+                self.notice(host, '同伴的初始伙伴还没回来，等一等它吧。')
                 return False
             if (partner is not None and not self.solo and SPOTS.get(key, {}).get('code')
                 and not self.ch4_code_ok(partner)):

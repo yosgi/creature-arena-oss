@@ -11,14 +11,14 @@ from world.sky import RAIN
 STORM_SPOT = (32, 24)
 CLUE_SPOTS = (
     ('nest', 'evergreen_wood', 38, 21, '嗡嗡作响的蜂巢'), ('spring', 'starfall_lake', 32, 31, '发黑的泉眼'),
-    ('reed', 'tide_town', 30, 26, '芦苇中的小包'), ('rock', 'rocky_shore', 30, 24, '松动的岩壁'),
+    ('reed', 'tide_town', 13, 34, '芦苇中的小包'), ('rock', 'rocky_shore', 30, 24, '松动的岩壁'),
     ('lamp', 'moonview_cave', 34, 26, '熄灭的矿灯'), ('ford', 'starfall_lake', 33, 27, '漂浮的木桶'))
 LEGENDS = {
     'raikou': ('雷云下的影子', '雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。'),
     'entei': ('热浪里的影子', '地面烫得冒烟。炎帝低吼一声，火山灰从它脚边腾了起来。'),
     'suicune': ('泉边的影子', '雨点落在清澈的泉面上。水君踏着水走过来，没有激起一点波纹。'),
     'mew': ('林间的粉色光点', '一团粉色的光绕着你转了一圈。梦幻歪着头，好像在等你说点什么。'),
-    'ho-oh': ('晨光里的彩虹', '天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。'),
+    'ho-oh': ('晨光里的彩虹', '天边划过一道彩虹。凤王落在东边的沙滩上，羽毛把晨光染成了金色。'),
 }
 # A legend's level follows the badge tiers in progression.json (growth.legend_level). Below two
 # badges every legend is level 10; from two badges Mew is 14 and Ho-Oh 13, because a level 14
@@ -26,10 +26,9 @@ LEGENDS = {
 LEGEND_SPOTS = (('raikou', 'windmill_meadow', 26, 26, 'electric'),
                 ('entei', 'red_rock_valley', 52, 19, 'lava'),
                 ('suicune', 'starfall_lake', 42, 29, 'water'),
-                ('mew', 'mist_pines', 29, 27, 'grass'), ('ho-oh', 'tide_town', 26, 29, 'lava'))
+                ('mew', 'mist_pines', 29, 27, 'grass'), ('ho-oh', 'tide_town', 57, 35, 'lava'))
 LEGEND_POWER = {'entei': 2.8, 'mew': 1.6}
 ROAD_TRAINERS = {
-    'road_trainer_xiaoshu': ('windmill_meadow', 36, 30, '小树', 6, '我跟风车比谁先转晕。输了三次，还是没学会它那招。'),
     'road_trainer_ayan': ('rocky_shore', 27, 24, '阿砚', 9, '我把石头排成一条路，回头一看，我的伙伴全给搬回去了。'),
     'road_trainer_luxi': ('white_sand', 30, 24, '鹭汐', 8, '朋友都在练第一招。我先练收招，省得一兴奋又打翻自己的水壶。'),
 }
@@ -70,6 +69,8 @@ def point(field, point):
     key = point['id']
     if key == 'raikou' and field.storm_zone != point['z']:
         point.update(x=STORM_SPOT[0], y=STORM_SPOT[1], z=field.storm_zone)
+    if key == 'reed' and key in field.flags:
+        point.update(name='芦苇丛')  # the bag is gone (web/life.js)
     # A nest that was touched stays in sight while its swarm is out.
     swarm = key == 'nest' and field.ambush.get(point['z'], 0) > field.now
     return None if field.settled(point) and not swarm else point

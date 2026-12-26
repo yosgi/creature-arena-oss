@@ -36,14 +36,16 @@ LOOKS = {
     'evergreen_wood': dict(land='#75ae5c', particles='fireflies', detail='mushroom-red',
                            music=dict(family='forest')),
     'windmill_meadow': dict(land='#acce65', particles='fireflies', detail='wheat',
+                            straight=[(41, 12, 41, 13)],  # below the gate of the sluice
                             music=dict(family='meadow')),
-    'ranch': dict(land='#93bc61', maple='some', detail='daisies', music=dict(family='meadow')),
+    'ranch': dict(land='#93bc61', maple='some', wind=True, music=dict(family='meadow')),
     'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily',
                           music=dict(family='sea')),
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',
                         music=dict(family='sea')),
     'tide_town': dict(land='#9cc76e', particles='spray', tufts=True, decor='tide',
-                      music=dict(family='town')),
+                      # The quay with its piers and the deck of the gym; rock and beach are curves.
+                      straight=[(30, 31, 50, 40)], music=dict(family='town')),
     'white_sand': dict(land='#efd08b', water='#41b7bd', particles='spray', detail='shells',
                        music=dict(family='sea')),
     'shipwreck_bay': dict(land='#dda96b', water='#226480', particles='spray', detail='driftwood',

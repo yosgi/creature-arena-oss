@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ from unittest import mock
 
 from activities.life import PEOPLE, PIERS
 from activities.map_play import SPOTS as PLAY
-from field.placing import APART, HALLS, clash
+from field.placing import APART, DETOUR, EXIT, HALLS, clash, length
 from field.wild import Field
 from rooms.saves import checkpoint
 from stories.registry import ONCE
@@ -42,7 +43,8 @@ class Ground:
         self.f = f = field()
         self.reached = []
         f.nearest = lambda i, key: dict(SPOTS[key])
-        f.inspect = lambda i, key: self.reached.append(i)
+        self.away = set()
+        f.inspect = self.inspect
         f.share = lambda i, *a, **k: self.reached.append(i)
         f.notice = lambda *a, **k: None
         f.life.speak = lambda f, i, n, counter: self.reached.append(i)
@@ -51,6 +53,12 @@ class Ground:
         f.use_skill = f.read_sign = lambda i, key: self.reached.append(i)
         self.f.life.cast = lambda f, i, *a: self.reached.append(i)
         self.f.life.passage = lambda *a: False
+
+    def inspect(self, i, key):
+        s = SPOTS[key]
+        self.reached.append(i)
+        if math.dist(center(s['x'], s['y']), self.f.players[i]['pos']) > s.get('reach', 46):
+            self.away.add(key)  # Points.inspect would say that nothing is there
 
     def starts(self, z, x, y):
         """Open cells some steps away in the four directions from which one can walk there."""
@@ -119,6 +127,7 @@ class EverywhereTest(unittest.TestCase):
         used = sum(self.check('spot', k, s['z'], s['x'], s['y'], lambda i, k=k: f.visit(i, k))
                    for k, s in SPOTS.items() if s['kind'] != 'elite')
         self.assertGreater(used, 7000)
+        self.assertEqual(set(), self.g.away)
 
     def test_people(self):
         f = self.g.f
@@ -244,6 +253,17 @@ class RealTalkTest(unittest.TestCase):
                 if spot:
                     self.assertEqual([center(*spot)]*2, [f.attention(i) for i in (0, 1)])
 
+    def test_a_thing_lies_where_it_says(self):
+        """Partners keep out of the way of the thing itself, also when it lies beside or in front."""
+        for key, s in PLAY.items():
+            if s['do'] == 'seat':
+                continue
+            f = self.f = field()
+            (x, y), (dx, dy) = center(*s['at']), s.get('aim', (0, -1))
+            f.players[0].update(region=s['z'], pos=[x, y])
+            f.play_at = {key: f.now}
+            self.assertEqual([x+dx*TILE, y+dy*TILE], f.attention(0), key)
+
     def test_hands_on_a_thing_keep_their_place(self):
         """Things with `work` let go of whoever moves: a place of their own comes first there, and
         elsewhere the press counts at once."""
@@ -276,6 +296,63 @@ class RealTalkTest(unittest.TestCase):
         self.run_for(3, STEP)
         self.assertEqual(f.players[1]['pos'], center(x, y+1))
         self.assertGreaterEqual(abs(f.players[0]['pos'][0]-center(x, y+1)[0]), APART-.6)
+
+
+class BesideAnExit(unittest.TestCase):
+    def test_nobody_is_sent_nearer_to_an_exit(self):
+        """A tree beside the way out: the second one must not leave the map for shaking it."""
+        f, seen = field(), 0
+        for z in range(OUTDOORS):
+            for g in (g for g in GATES[z] if g['kind'] == 'gate'):
+                exit_ = center(g['x'], g['y'])
+                for x in range(g['x']-2, g['x']+3):
+                    for y in range(g['y']-2, g['y']+3):
+                        choices = [center(*q) for q in neighbours(x, y) if clear(center(*q), z, f.walls(1, z))]
+                        if not 0 <= y < len(MAPS[z]['rows']) or MAPS[z]['rows'][y][x] not in 'TR' or not choices:
+                            continue
+                        best = max(choices, key=lambda q: math.dist(q, exit_))
+                        f.players[0].update(region=z, pos=list(best))
+                        f.players[1].update(region=z, pos=list(best))
+                        place = f.own_place(1, [center(x, y)], [best])
+                        seen += 1
+                        self.assertGreaterEqual(math.dist(place, exit_)+1, min(EXIT, math.dist(best, exit_)), (z, x, y, place))
+        self.assertGreater(seen, 10)
+
+
+class ReachableTest(unittest.TestCase):
+    def test_everything_works_beside_a_friend(self):
+        """Tree or stone, friend at any side of it: there is a way, and never a long one round."""
+        f, seen = field(), 0
+        for z in range(OUTDOORS):
+            walls = f.walls(0, z)
+            for y, row in enumerate(MAPS[z]['rows']):
+                for x, kind in enumerate(row):
+                    choices = [center(*q) for q in neighbours(x, y) if clear(center(*q), z, walls)
+                               ] if kind in 'TR' else []
+                    for a, b in itertools.permutations(choices, 2):
+                        f.players[0].update(region=z, pos=list(a))
+                        f.players[1].update(region=z, pos=list(b))
+                        way = route(a, f.own_place(0, [center(x, y)], choices), z, True, walls)
+                        seen += 1
+                        self.assertTrue(way, (z, x, y, a, b))
+                        self.assertLessEqual(length(a, way), DETOUR, (z, x, y, a, b))
+        self.assertGreater(seen, 1000)
+
+    def test_used_from_where_they_stand(self):
+        """No place beside the friend can be reached, or only by a long way round."""
+        for rid, thing, mine, theirs in (('moonview_cave', [33, 43], [804, 1020], [804, 1068]),
+                                         ('ranch', [61, 22], [1476, 516], [1476, 564]),
+                                         ('mist_pines', [13, 27], [324, 708], [324, 636])):
+            f, z = field(), Z(rid)
+            f.players[0].update(region=z, pos=list(mine))
+            f.players[1].update(region=z, pos=list(theirs))
+            f.interact(0, thing)
+            for _ in range(20):
+                f.now += STEP
+                f.tick_players(STEP)
+            self.assertIn((z, *thing), f.shakes, (rid, thing))
+            self.assertLess(math.dist(f.players[0]['pos'], mine), 2*TILE)
+            self.assertGreater(math.dist(f.players[0]['pos'], theirs), TILE)
 
 
 class ImportTest(unittest.TestCase):
@@ -321,6 +398,7 @@ class StandingTest(unittest.TestCase):
         f, used = self.f, 0
         f.cross = lambda i, gate: self.fail(('left the map', gate))
         f.gate_open = lambda *a: True
+        f.story_regions = lambda: set(range(OUTDOORS))  # what lies on a closed road (SHUT_CELLS) is gone
         for z in range(OUTDOORS):
             for g in GATES[z]:
                 near = [center(g['x']+dx, g['y']+dy) for dx in range(-2, 3) for dy in range(-2, 3)]
@@ -391,7 +469,7 @@ class StandingTest(unittest.TestCase):
         there = center(*gate['landing'])
         self.put(center(32, 18), there)
         f.players[1]['region'] = gate['to']
-        f.leaving = lambda i, far=False: [i]
+        f.leaving = lambda i, to, go, far=False: [i]
         f.cross(0, gate)
         self.assertEqual(gate['to'], f.players[0]['region'])
         self.assertGreaterEqual(self.gap(), APART-.6)
@@ -870,6 +948,84 @@ console.log(JSON.stringify([behind, open, A.body(0, own), A.body(0, [400, 100]),
         out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         self.assertEqual([45, 0, [126, 100], [400, 100], True, 'eevee', None], json.loads(out.stdout))
+
+    def test_it_does_not_stand_in_a_broad_creature(self):
+        """One that lies beside the thing its trainer uses is wider than a person."""
+        code = '''
+const A = await import('%s'), all = () => true, own = [100, 100], at = [100, 76], out = []
+for (const wide of [0, 10]) for (const x of [140, 150, 160]) {
+  const p = A.choose(at, own, [128, 100], [], [[x, 96, wide]], all) || [128, 100]
+  out.push(Math.abs(p[0] - x) >= 24 + wide || Math.abs(p[1] - 96) >= 30)
+}
+console.log(JSON.stringify([out, A.cost([130, 100], at, own, [], [[160, 100, 10]], all) > A.cost([130, 100], at, own, [], [[160, 100]], all)]))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[True]*6, True], json.loads(out.stdout))
+
+    def test_two_partners_at_rest_never_share_a_place(self):
+        code = '''
+const A = await import('%s'), all = () => true, lane = (x, y) => Math.abs(y - 100) < 12
+const out = []
+for (const free of [all, lane]) for (const at of [[60, 100], [66, 94], [74, 108]]) {
+  const own = [100, 100], other = {pos: [62, 100], moving: false}
+  let g = {pos: at, anchor: own, trail: [own], length: 40, face: 0, moving: false, motionTime: 0, headingAt: at, walkPhase: 0, idlePhase: 0}
+  for (let k = 0; k < 200; k++) g = A.part(1, own, false, g, other, [[24, 100]], [], free, .033) || g
+  const rest = [...g.pos]
+  for (let k = 0; k < 30; k++) g = A.part(1, own, false, g, other, [[24, 100]], [], free, .033) || g
+  out.push([A.onOneSpot(g.pos, other.pos), Math.hypot(g.pos[0] - rest[0], g.pos[1] - rest[1]) < .01, free(...g.pos), A.part(1, own, true, g, other, [], [], free, .033)])
+}
+// Beside one another, or while one still walks, nobody is sent away.
+const f = {pos: [90, 100], anchor: [100, 100], trail: [], length: 0, moving: false}
+out.push([A.part(0, [100, 100], false, f, {pos: [62, 100], moving: false}, [], [], all, .03), A.part(0, [100, 100], false, f, {pos: [90, 100], moving: true}, [], [], all, .03), 0, null])
+console.log(JSON.stringify(out))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[False, True, True, None]]*6+[[None, None, 0, None]], json.loads(out.stdout))
+
+    def test_both_rules_for_partners_at_once(self):
+        """One gives way to its trainer's scene or a creature of the story, two keep apart: with both at
+        work they come to rest, on two spots, and in nobody."""
+        world = (WEB/'world.js').read_text()
+        rules = ''.join(re.search(r'^function %s\(.*?^}\n' % name, world, re.M | re.S).group(0)
+                        for name in ('partnerAside', 'partnersPart'))
+        consts = ''.join(re.search(r'^const %s=.*\n' % name, world, re.M).group(0) for name in ('WIDE', 'BESIDE'))
+        code = '''
+const outOfWay = await import('%s'), {companionStep} = await import('%s')
+const gyms = {}, companions = new Map(), ground = () => ({walkable: () => true})
+let placed = []
+''' % ((WEB/'world/aside.js').as_uri(), (WEB/'world/motion.js').as_uri())+consts+rules+'''
+const cell = q => (q - 12) / 24, out = []
+const creature = [132, 108], use = [132, 84]
+// The creature lies beside them, on either side, or far off; nobody, one or both of them attend to something;
+// the partners meet between the two, or where the creature lies.
+for (const x of [84, 132, 180, 400]) for (const from of [[132, 132], [x === 400 ? 108 : x, 112]]) for (const attend of [[null, null], [use, null], [null, use], [use, use], [creature, null], [creature, creature]]) {
+  const spots = [{form: 'mareep', x: cell(x), y: cell(108)}]
+  placed = [[108, 132], [156, 132]]
+  const scene = {attend: attend.map(q => q === creature ? [x, 108] : q), trip: {spots}, people: []}
+  const who = [0, 1].map(() => ({p: {region: 1, moving: false}}))
+  for (const i of [0, 1]) {
+    outOfWay.step(i); outOfWay.part(i)
+    const pos = [from[0] + i * 6, from[1] + i * 4], length = Math.hypot(pos[0] - placed[i][0], pos[1] - placed[i][1])
+    companions.set('f'+i, {pos, anchor: placed[i], trail: [placed[i]], length, face: 0,
+      moving: false, motionTime: 0, headingAt: placed[i], walkPhase: 0, idlePhase: 0})
+  }
+  let still = 0
+  for (let n = 0; n < 700; n++) for (const i of [0, 1]) {
+    const old = companions.get('f'+i), busy = partnerAside({}, scene, who, i, .033), apart = !busy && partnersPart(scene, who, i, {}, .033)
+    const now = busy || apart || companionStep(old, ...placed[i], 0, i ? 18 : -18, 44, .033, () => true)
+    companions.set('f'+i, now)
+    if (n >= 400) still += Math.hypot(now.pos[0] - old.pos[0], now.pos[1] - old.pos[1])
+  }
+  const [a, b] = [0, 1].map(i => companions.get('f'+i).pos)
+  out.push([outOfWay.onOneSpot(a, b), still < .01, [a, b].some(q => Math.abs(q[0] - x) < 20 && Math.abs(q[1] - 108) < 12)])
+}
+console.log(JSON.stringify(out))
+'''
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[False, True, False]]*48, json.loads(out.stdout))
 
     def test_it_stands_clear_at_every_place(self):
         g, cases = Ground(), []

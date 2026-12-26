@@ -18,7 +18,7 @@ TRAIL_COVER = {'elite9': 'TF'}
 def register(places):
     # Keep the old place id so that trail progress and results load from existing saves.
     town = Z('tide_town')
-    places.spot('elite9', town, 23, 32, '隐秘足迹', 'elite', 'persian', 3, terrain='grass',
+    places.spot('elite9', town, 16, 32, '隐秘足迹', 'elite', 'persian', 3, terrain='grass',
                 ally=POOLS[town][1], hint='一串湿脚印绕到了灯塔后面。', power=.6)
 
 

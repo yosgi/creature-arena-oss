@@ -1,9 +1,12 @@
-"""The shared parts of the easter eggs, shown with the egg of the tests (tests/sample_egg.py)."""
+"""The shared parts of the easter eggs, shown with the egg of the tests (tests/sample_egg.py).
+They need a stage opened with --egg."""
 
 
 def place(s, x=28, y=27, hour=10):
-    from sample_egg import SAMPLE
     from stories import eggs
+    if 'sample_fire' not in eggs.TABLE:
+        raise SystemExit('This scene shows the egg of the tests: open the stage with --egg.')
+    from sample_egg import SAMPLE
     eggs.TABLE[SAMPLE.id] = SAMPLE  # another scene may have changed it
     s.new(s.solo)
     s.station(0)

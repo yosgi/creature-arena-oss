@@ -268,13 +268,15 @@ class Fits(Talks):
         f = await self.start()
         f.tide_reveal(0)
         self.drop()
-        f.players[0]['region'] = RANCH
+        for p in f.players:
+            p['region'] = RANCH
         await self.back()
         self.steps()
         self.assertIsNone(self.key())
-        f.players[0]['region'] = TOWN
+        for p in f.players:
+            p['region'] = TOWN
         self.steps()
-        self.assertIsNone(self.key())  # nor when they return there
+        self.assertEqual('tide_reveal', self.key())  # but when they return there
 
     async def test_not_when_the_story_went_on(self):
         def ahead(f, key):
@@ -514,6 +516,8 @@ class Saved(Talks):
     async def test_a_friend_who_has_read_it_is_left_alone_after_a_restart(self):
         f = await self.start()
         f.tide_reveal(0)
+        self.steps(.2)
+        self.press('dismiss', f.panel[1][1], 1)
         self.drop(0)
         self.drop(1)
         await self.restart((1, 0))

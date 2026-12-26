@@ -283,6 +283,12 @@ class Company(unittest.TestCase):
             n({shakes:[[5,4]]}),n({shakes:[[30,4]]}),n({lines:[{x:6,y:5},null]}),n({lines:[null,{x:6,y:5}]}),
             n({skillEvents:[[1,'x','cut','f',6,5,6,5],null]}),n({},null)])""")
         self.assertEqual([0, 1, 0, 1, 1, 0, 1, 0, 1, 0], got)
+        # What hangs up high is where it is drawn, not over the grass below.
+        got = node(self.MORE+"""
+          const spots=[{id:'kite',x:5,y:5,high:[-18,-50]},{id:'sheep',x:5,y:5}]
+          const box=site=>M.handled({trip:{spots},rest:[]},0,{focus:{pick:{id:{site},at:[5,5]}},at:[132,150],look:{},rows:[]}).map(q=>q.box)
+          out([box('kite'),box('sheep')])""")
+        self.assertEqual([[[98, 66, 130, 112]], []], got)
 
 
 class InTheWorld(unittest.TestCase):
@@ -343,6 +349,50 @@ class Wiring(unittest.TestCase):
         self.assertIn('windows: windowsOf, right: ss[right]?.me', couch)
         # The camera button is not drawn over them.
         self.assertIn('couchApi?.windows().length', (WEB/'photo/couch_camera.js').read_text(encoding='utf-8'))
+
+
+class OneTalk(unittest.TestCase):
+    BOX = "const box=[45,180,435,266], talk={boxes:[box],oneTalk:true}, whole=o=>[!o.half,o.bodies.every(b=>b[0]>=0&&b[1]>=0&&b[2]<=w&&!S.overlap(b,box)&&b[3]<=h)]\n"
+
+    def test_both_reading_the_same_near_each_other_see_one_picture(self):
+        got = node(ARRANGE+self.BOX+"""
+          const p=[700,600], near=[[770,690],[1000,600],[620,520],[700,700],[960,560]], res=[]
+          for(const q of near) for(const right of [1,0]) { t+=5; res.push(...whole(look(p,q,{...talk,right,speakers:[[715,590],[715,590]]}))) }
+          const far=look(p,[1500-40,600],talk), alone=(t+=5,look(p,near[1],{...talk,oneTalk:false}))
+          out([res.every(Boolean),!!far.half,!!alone.half])""")
+        self.assertEqual([True, True, True], got)
+
+    def test_only_the_trainers_and_the_speaker_have_to_fit(self):
+        """Something else the talk is about may lie so low that it does not fit above the box."""
+        got = node(ARRANGE+self.BOX+"""
+          const p=[804,684], lamb=[{box:[792,752,828,784]}], res=[]
+          for(const q of [[828,636],[780,636],[828,660],[780,684]]) for(const s of [[804,708],[780,756],p]) {
+            t+=5; res.push(...whole(look(p,q,{...talk,right:1,things:[lamb,lamb],speakers:[s,s]}))) }
+          // He speaks while he runs away: still one picture, never further from him.
+          t+=5; const near=look(p,[780,684],{...talk,right:1,speakers:[p,p]}).at[0]; t+=5
+          const away=look(p,[780,684],{...talk,right:1,speakers:[[770,960],[770,960]]})
+          out([...res,...whole(away),away.at[0][1]>=near[1]])""")
+        self.assertTrue(all(got), got)
+
+    def test_it_comes_and_goes_without_a_jump(self):
+        got = node(ARRANGE+self.BOX+"""
+          t+=5; let old=look([700,600],[1000,640],{right:1}), jump=0, seen=[]
+          for(let n=0;n<240;n++) { const o=look([700,600],[1000,640],n>30&&n<150?{...talk,right:1}:{right:1},1); seen.push(!o.half)
+            jump=Math.max(jump,...o.at.map((p,i)=>Math.hypot(p[0]-old.at[i][0],p[1]-old.at[i][1]))); old=o }
+          out([jump<12,seen[20],seen[140],seen[239],jump])""")
+        self.assertEqual([True, False, True, False], got[:4], got)
+
+    def test_a_line_shown_by_both_halves_is_written_once(self):
+        got = node("""
+          const left=[[0,0],[240,0],[240,270],[0,270]], right=left.map(([a,b])=>[a+240,b])
+          const views=(gap)=>[{view:{x:100,y:0,w:480,h:270},half:left},{view:{x:100+gap,y:0,w:480,h:270},half:right}]
+          let t=0; const who=(gap,x)=>{ t+=.02; const v=views(gap); return [0,1].map(i=>{L.begin(i,i,v[i].view,t,[],v[i].half,v[1-i]); return L.mine('a',x,130)}) }
+          const both=[]; for(let x=120;x<330;x+=5) both.push(who(-240,x))   // both halves look at the same place
+          const one=who(300,150), other=who(300,700)
+          L.begin(0,'both',views(0)[0].view,t,[]); const whole=L.mine('a',150,130)
+          const flips=[]; for(let n=0;n<60;n++) flips.push(who(-240,220+(n%2))[0])
+          out([both.every(([a,b])=>a!==b),one,other,whole,new Set(flips).size])""")
+        self.assertEqual([True, [True, False], [False, True], True, 1], got)
 
 
 if __name__ == '__main__':

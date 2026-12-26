@@ -8,8 +8,8 @@ from creatures.field_data import POOLS, CRUSH_GAP
 from i18n import listing, say
 from stories.registry import CHAPTERS, GOALS_OVER, hooks
 from world.places import SPOTS, STEPS, heading
-from world.regions import (GATES, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center, next_gate,
-                           route, sign_landing)
+from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center,
+                           next_gate, route, sign_landing)
 
 # Within this many pixels a signpost can be read directly; otherwise the trainer walks there
 # first.
@@ -147,22 +147,26 @@ class Signposts:
         if flying:
             if not equipped(self, i, 'fly'):
                 return '需要佩戴白羽翅膀才能从地图飞行。'
-        elif (not self.town_platform(i)
-              and (origin not in self.signs[i]
-                   or dist(p['pos'], sign_center(origin)) > SIGN_REACH)):
+        elif not self.beside_sign(i):
             return '靠近已解锁的石碑才能快速旅行。'
+
+    def beside_sign(self, i):
+        """Whether fast travel begins here: at an unlocked signpost or on the platform in town."""
+        p = self.players[i]
+        return self.town_platform(i) or (p['region'] in self.signs[i] and p['region'] < OUTDOORS
+                                         and dist(p['pos'], sign_center(p['region'])) <= SIGN_REACH)
 
     def warp(self, i, z, flying=False):
         why = self.warp_refusal(i, z, flying)
         if why is not None:
             return why and self.notice(i, why)
-        self.warp_go(i, z)
+        self.warp_go(i, z, flying)
 
-    def warp_go(self, i, z):
+    def warp_go(self, i, z, flying=False):
         """Warp there; the caller has already checked that it is allowed."""
         x, y = sign_landing(z)
         # The other trainer comes along, as through a door.
-        seats = self.leaving(i, far=True)
+        seats = self.leaving(i, z, ('warp', i, z, flying), far=True)
         if seats is None:
             return
         for seat in seats:
@@ -175,11 +179,13 @@ class Signposts:
             if seat != i:
                 spot = self.companion_landing(spot, z, seat)
             q.update(region=z, pos=spot, face=4, moving=False)
+            self.arrived[seat], self.brought_from[seat] = -9, None
             self.set_apart(seat)  # the friend or a resident may stand there already
             self.arrival(seat)
             self.warped[seat] += 1
             self.events[seat] = None
             self.changes[seat] += 1
+        self.set_out(i, seats)
         for seat in seats:
             self.notice(seat, say('来到了{sign}', sign=SIGNS[z][3]))
 
@@ -228,10 +234,43 @@ class Signposts:
             and not s.get('exact')):
             s = SPOTS[step]
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
+        if s.get('note'):
+            out['note'] = s['note']  # what a story says about it, instead of the usual sentence
+        if s.get('next'):
+            out['hint'] = s['next']  # the next step in the words of the story, for the journal
+        if type(s.get('talk')) is int:
+            out['talk'] = s['talk']  # a resident, who may be anywhere on their round
         z = self.players[i]['region']
         if z != s['z']:
             out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
         return out
+
+    def goal_way(self, i):
+        """The action that takes trainer i to the next goal, or on the way out of this map, or None.
+        What it names may be a thing on the wall that nobody can walk into, or no place of the map at
+        all: then they go up to it.
+        """
+        p, goal = self.players[i], self.travel_view(i)['goal']
+        z = p['region']
+        if not goal:
+            return None
+        if goal.get('via') is not None:
+            return 'interact', goal['via']
+        if goal['z'] != z:
+            return None
+        if 'talk' in goal:
+            return 'interact', {'talk': goal['talk']}
+        if self.nearest(i, goal['id']):
+            return 'site', goal['id']
+        x, y = goal['x'], goal['y']
+        if z >= OUTDOORS and [x, y] == list(MAPS[z]['inspect']):
+            return 'interact', 'inspect'
+        walls = self.walls(i, z)
+        near = [(x+a, y+b) for a in range(-2, 3) for b in range(-2, 3)]
+        for q in sorted(near, key=lambda q: (dist(q, (x, y)), -q[1])):
+            if route(p['pos'], center(*q), z, travel=True, blocked=walls):
+                return 'move', center(*q)
+        return None
 
     def chapter_goal(self, chapters, chapter):
         """The first open goal of the chapter the trainer is in. Its zones also lead back to

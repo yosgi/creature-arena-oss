@@ -1,15 +1,21 @@
 """The two trainers with each other: exchanges on the road, shared meals, gifts, high fives, pokes
 and races. Goods must move exactly once whatever the messages do.
 """
+import itertools
 import re
 import unittest
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest import mock
 
-from activities import bond
+from activities import bond, elbow_room
 from activities.bond_lines import EXCHANGES
-from activities.life import ITEMS
+from activities.life import HOUR, ITEMS
 from field.wild import Field
+from rooms import rewind
 from rooms.session import Adventure
-from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center
+from stories import registry
+from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center, route
 from world.sky import RAIN_TURN, SKY
 
 OPEN = Z('white_sand')
@@ -66,6 +72,14 @@ def listen(f, seconds):
                 seen.add(s[1])
                 out.append((f.now, i, s[0]))
     return out
+
+
+def ask(f, i=0):
+    """Asks for a race; the friend hears of it once there is a place to run."""
+    act(f, i, 'race')
+    while f.race_ask:
+        assert not f.offer
+        run(f, .02, .02)
 
 
 class Lines(unittest.TestCase):
@@ -306,7 +320,7 @@ class Meals(unittest.TestCase):
         self.assertEqual(2, f.life.bags[0]['bread'])
         f.life.rest(f, 0, 8, agreed=True)  # sleeping is no new day for this
         self.assertEqual(0, f.meals_left())
-        f.now += 24*20
+        f.now += 24*HOUR
         self.assertEqual(2, f.meals_left())
 
     def test_bread_gone_before_the_answer(self):
@@ -341,6 +355,30 @@ class Meals(unittest.TestCase):
         self.assertLess(f.players[0]['pos'][0], x-20)
         self.assertIsNone(look(f)['eat'][0])
         self.assertIsNotNone(look(f)['eat'][1])
+
+
+class Scenes(unittest.TestCase):
+    def test_the_key_is_not_the_friends_during_a_scene_nor_just_after(self):
+        """Pressing on through a scene opens no menu for the friend and claps no hands: they are offered
+        again a moment after it, and an invitation from before does not wait on the key."""
+        for solo in (False, True):
+            f = field(solo)
+            on = [False]
+            near = lambda: bool(f.bond_view(0, OPEN)['bond'].get('near'))
+            rows = tuple(replace(e, playing=lambda f: on[0] and (OPEN,), hush=None) if e.name == 'school' else e
+                         for e in registry.EPISODES)
+            with self.subTest(solo=solo), mock.patch.object(registry, 'EPISODES', rows):
+                self.assertTrue(near())
+                f.bond_offer(1, 'five')
+                on[0] = True
+                f.tick_bond()
+                self.assertIsNone(f.offer)
+                self.assertFalse(near())
+                on[0] = False
+                f.now += 1
+                self.assertFalse(near())
+                f.now += 2
+                self.assertTrue(near())
 
 
 class OneBox(unittest.TestCase):
@@ -397,42 +435,268 @@ class Playful(unittest.TestCase):
         act(f, 0, 'poke')
         self.assertEqual(first, f.speech[1][1])
 
-    def test_race(self):
+    def race(self, f=None):
+        f = f or field()
+        ask(f)
+        act(f, 1, 'yes', f.offer['id'])
+        self.agreed(f)
+        return f
+
+    def agreed(self, f):
+        """Until the place to run is found."""
+        while f.race_until:
+            run(f, .02, .02)
+        self.assertIsNotNone(f.race)
+
+    def test_nobody_is_asked_where_there_is_no_place_to_run(self):
+        f, told = field(), []
+        f.notice = lambda i, text, *a: told.append((i, text))
+        with mock.patch.object(bond, 'GOALS', ()):
+            act(f, 0, 'race')
+            for _ in range(20):
+                run(f, .02, .02)
+                self.assertIsNone(f.offer)
+                self.assertIsNone(f.speech[0])
+        self.assertEqual([(0, '这附近没有地方跑，换个宽敞点的地方吧。')], told)
+
+    def test_both_ask_at_once(self):
         f = field()
         act(f, 0, 'race')
+        act(f, 1, 'race')
+        self.agreed(f)
+
+    def test_the_search_never_holds_up_a_step(self):
+        """When its share of a step is used up the search waits for the next one."""
+        f = field()
+        f.stopwatch = itertools.count().__next__  # a slow machine: every look at the watch a second later
+        spots = [list(p['pos']) for p in f.players]
+        with mock.patch.object(bond, 'route', side_effect=route) as ways:
+            act(f, 0, 'race')
+            while f.race_ask:
+                before = ways.call_count
+                run(f, .02, .02)
+                self.assertLessEqual(ways.call_count-before, 1)
+                self.assertEqual(spots, [p['pos'] for p in f.players])
+            self.assertGreater(ways.call_count, 1)
         act(f, 1, 'yes', f.offer['id'])
-        x, y, wait = look(f)['race']
+        self.agreed(f)
+
+    def test_the_room_can_go_back_at_any_moment_of_a_race(self):
+        """rooms/rewind.py copies the whole game, also while a place to run is looked for."""
+        def slow(f):
+            f.stopwatch = itertools.count().__next__  # one way in each step
+            return f
+
+        def back(f):
+            return slow(rewind.Copy(SimpleNamespace(field=f)).game().field)
+        f = slow(field())
+        act(f, 0, 'race')
+        back(f)
+        run(f, .02, .02)
+        self.assertIsNone(f.race_plan.found)
+        g = back(f)  # looking
+        while g.race_ask:
+            run(g, .02, .02)
+        act(g, 1, 'yes', g.offer['id'])
+        self.agreed(g)
+        while f.race_ask:
+            run(f, .02, .02)
+        g = back(f)  # invited
+        act(g, 1, 'yes', g.offer['id'])
+        self.agreed(g)
+        act(f, 1, 'yes', f.offer['id'])
+        f.race_plan = None  # they stepped aside meanwhile
+        run(f, .02, .02)
+        self.assertTrue(f.race_until and f.race_plan.found is None)
+        g = back(f)  # agreed, looking
+        self.agreed(g)
+        self.agreed(f)
+        for part in ('goal', 'starts'):
+            self.assertEqual(f.race[part], g.race[part])
+        self.assertIsNotNone(back(f).race)  # it begins
+        run(f, .2)
+        self.assertIsNotNone(back(f).race)
+
+    def test_nobody_is_moved_aside_in_a_race(self):
+        """Right behind one another at the line, one who is late does not win a step by it."""
+        f = self.race()
+        self.to_the_word(f)
+        run(f, .2)
+        x, y = f.race['starts'][0]
+        f.players[0]['pos'], f.players[1]['pos'] = [x, y], [x, y+10]
+        self.assertTrue(f.crowded(0))
+        run(f, 3)
+        self.assertIsNotNone(f.race)
+        self.assertEqual([[x, y], [x, y+10]], [p['pos'] for p in f.players])
+        f.race = None
+        run(f, 3)
+        self.assertNotEqual([[x, y], [x, y+10]], [p['pos'] for p in f.players])  # as always
+
+    def test_residents_stay_off_the_starting_line_during_the_count(self):
+        f = field()
+        for i, p in enumerate(f.players):
+            p.update(region=Z('tide_town'), pos=center(32+i, 30))
+        ask(f)
+        act(f, 1, 'yes', f.offer['id'])
+        self.agreed(f)
+        z, starts, go = f.race['z'], f.race['starts'], f.race['go']
+        folk = [r for r in f.life.residents if r.z == z][:2]
+        # One stands in front of a starter, the other walks right through the two.
+        folk[0].pos, folk[0].waypoints = [starts[0][0], starts[0][1]+TILE], []
+        way = route(center(26, 30), starts[1], z)
+        folk[1].pos, folk[1].waypoints = center(26, 30), way
+        while f.now < go-.1:
+            run(f, .05)
+            for r in folk:
+                if f.now > go-1:
+                    self.assertFalse(any(abs(r.pos[0]-x) <= 20 and -8 <= r.pos[1]-y <= 36 for x, y in starts),
+                                     (r.pos, starts))
+        self.assertTrue(elbow_room.kept(f)[z])
+        run(f, .3)
+        self.assertFalse(elbow_room.kept(f).get(z))  # free again after the word
+
+    def test_an_invitation_without_a_place_to_run_is_withdrawn(self):
+        f = field()
+        f.stopwatch = lambda: 0
+        with mock.patch.object(bond, 'route', return_value=[]):
+            ask(f)
+            run(f, .2)
+        self.assertIsNone(f.offer)
+        self.assertIn('没有地方跑', str(f.notices[0]))
+        self.assertNotIn('没有地方跑', str(f.notices[1]))
+
+    def test_without_a_place_to_run_both_are_told(self):
+        f = field()
+        f.stopwatch = lambda: 0
+        ask(f)
+        with mock.patch.object(bond, 'route', return_value=[]):
+            act(f, 1, 'yes', f.offer['id'])
+            f.race_plan = None  # they walked on after the question
+            run(f, bond.SEARCH+.2)
+        self.assertIsNone(f.race)
+        self.assertFalse(f.bond_seated(0))
+        for note in f.notices:
+            self.assertIn('没有地方跑', str(note))
+
+    def to_the_word(self, f, press=(None, None)):
+        """Until the last step before "go"; press: what each holds meanwhile."""
+        while f.now < f.race['go']-.06:
+            for i, axis in enumerate(press):
+                if axis:
+                    f.act(i, 'axis', axis)
+            run(f, .05)
+
+    def sprint(self, f, late=(0, 0)):
+        """Both walk to the flag by themselves, each so many seconds after the word."""
+        goal, z, go = f.race['goal'], f.race['z'], f.race['go']
+        while f.race and f.now < go+20:
+            for i in range(2):
+                if f.now >= go+late[i] and not f.paths[i]:
+                    f.paths[i] = route(f.players[i]['pos'], goal, z, True, f.walls(i, z))
+            run(f, .05)
+
+    def test_race(self):
+        f = self.race()
+        x, y, wait, a, b = look(f)['race']
         self.assertGreater(wait, 2)
-        start = list(f.players[0]['pos'])
-        f.act(0, 'axis', [1, 0])
-        run(f, 1)
-        self.assertEqual(start, f.players[0]['pos'])  # nobody starts early
-        run(f, 2.1)
-        self.assertGreater(abs(x-start[0])+abs(y-start[1]), 6*TILE)
+        self.assertEqual([None, None], f.speech)  # nothing over the count
+        self.to_the_word(f, ([1, 0], None))
+        for p, spot in zip(f.players, (a, b)):
+            self.assertEqual(spot, p['pos'])  # on the line, and nobody starts early
+            self.assertGreater(abs(x-spot[0])+abs(y-spot[1]), 6*TILE)
+        run(f, .2)
         f.players[1]['pos'] = [x, y]
         run(f, .1)
         self.assertEqual(['race', 1], [look(f)['fx'][0], look(f)['fx'][4]])
+        for note in f.notices:
+            self.assertIn('先到终点', str(note))
         self.assertIsNone(f.race)
         self.assertEqual([30, 30], f.life.coins)
 
-    def test_race_ends_by_itself(self):
-        f = field()
-        act(f, 0, 'race')
-        act(f, 1, 'yes', f.offer['id'])
-        run(f, bond.READY+bond.RACE_TIME+1)
+    def test_wherever_they_stand_both_run_equally_far(self):
+        for z in (OPEN, Z('tide_town'), Z('ranch')):
+            for at in ((32, 30), (30, 26), (24, 20)):
+                for gap in ((30, 0), (0, 30), (-26, 20)):
+                    f = field()
+                    spot = center(*at)
+                    for i, p in enumerate(f.players):
+                        p.update(region=z, pos=[spot[0]+i*gap[0], spot[1]+i*gap[1]])
+                    found, search = None, f.race_search()
+                    while True:
+                        try:
+                            next(search)
+                        except StopIteration as end:
+                            found = end.value
+                            break
+                    if not found:
+                        continue
+                    goal, starts, ways = found
+                    far = [bond.length(q, route(q, goal, z, blocked=f.walls(0, z))) for q in starts]
+                    self.assertLessEqual(abs(far[0]-far[1]), bond.UNFAIR, (z, at, gap))
+                    self.assertGreater(min(far), 5*TILE)
+                    self.assertLessEqual(max(bond.length(p['pos'], way) for p, way in zip(f.players, ways)), bond.LINE_UP)
+
+    def test_whoever_starts_first_wins(self):
+        for late in ((.1, .5), (.5, .1)):
+            f = self.race()
+            f.players[late.index(.5)]['run'] = True  # what they wear, eat or have set changes nothing
+            f.life.sprint[late.index(.5)] = f.now+60
+            self.to_the_word(f)
+            self.sprint(f, late)
+            self.assertEqual(late.index(.1), look(f)['fx'][4])
+
+    def test_too_early_costs_a_moment(self):
+        f = self.race()
+        x, y = f.race['goal']
+        a, b = f.race['starts']
+        push = [(x > a[0])-(x < a[0]), 0] if abs(x-a[0]) > abs(y-a[1]) else [0, (y > a[1])-(y < a[1])]
+        self.to_the_word(f, (push, None))
+        f.act(0, 'axis', push)
+        run(f, .1)
+        self.assertEqual([None, None], f.speech)  # not over the word
+        f.act(0, 'axis', push)
+        f.act(1, 'axis', push)
+        run(f, .2)
+        self.assertEqual(a, f.players[0]['pos'])
+        self.assertNotEqual(b, f.players[1]['pos'])
+        for _ in range(12):
+            f.act(0, 'axis', push)
+            run(f, .05)
+        self.assertNotEqual(a, f.players[0]['pos'])
+        run(f, .3)
+        self.assertTrue(f.speech[0])  # says so
+        self.assertIsNone(f.speech[1])
+
+    def test_together_over_the_line_is_a_tie(self):
+        f = self.race()
+        self.to_the_word(f)
+        run(f, .1)
+        for p in f.players:
+            p['pos'] = list(f.race['goal'])
+        run(f, .05)
         self.assertIsNone(f.race)
+        for note in f.notices:
+            self.assertIn('平手', str(note))
+
+    def test_race_ends_by_itself(self):
+        f = self.race()
+        run(f, f.race['go']-f.now+bond.RACE_TIME+.2)
+        self.assertIsNone(f.race)
+        for note in f.notices:
+            self.assertIn('平手', str(note))
 
     def test_nobody_races_indoors(self):
         f = field()
         for p in f.players:
             p.update(region=OUTDOORS, pos=center(5, 5))
-        act(f, 0, 'race')
+        ask(f)
         self.assertIsNone(f.offer)
 
     def test_leaving_ends_everything(self):
         f = field()
-        act(f, 0, 'race')
+        ask(f)
         act(f, 1, 'yes', f.offer['id'])
+        Playful.agreed(self, f)
         f.set_presence([False, True])
         run(f, .2)
         self.assertIsNone(f.race)
@@ -462,7 +726,7 @@ class Solo(unittest.TestCase):
 
     def test_she_races_to_the_flag(self):
         f = field(True)
-        act(f, 0, 'race')
+        ask(f)
         run(f, 30)
         self.assertIsNone(f.race)
         self.assertEqual(1, next(i for i, p in enumerate(f.players) if p['pos'] != center(32, 30)

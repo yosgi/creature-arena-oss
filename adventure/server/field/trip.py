@@ -31,6 +31,8 @@ class Trip:
         for step in hooks('tick_first'):
             step(self)
         self.tick_invite()
+        self.tick_departing()
+        self.tick_returning()
         self.tick_lurk()
         for i, p in enumerate(self.players):
             if self.offline[i] and self.results[i]:
@@ -39,6 +41,7 @@ class Trip:
                 self.reach(i, p['region'])
             self.tick_title(i)
             self.tick_gym_staff(i, p)
+        self.go_on_after_battle()
         self.tick_companion()
 
     def tick_companion(self):
@@ -84,6 +87,8 @@ class Trip:
             if self.now < getattr(self, 'duel_cool', 0):
                 return self.notice(i, '刚约过劲敌战，过一会儿再邀请吧。')
             self.request(i, 'duel')
+        elif action == 'along':
+            self.answer_departing(i, value)
         elif action == 'reply':
             self.reply(i, value)
         elif action == 'mark':
@@ -193,7 +198,7 @@ class Trip:
             point['along'] = True
         return dict(dict(
             pledges=self.pledge_view() if joint else None,
-            hush=hush,
+            hush=hush, hands=bool(scenes.hands(self, i)),
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],
@@ -201,7 +206,8 @@ class Trip:
             log=self.log[i][-30:], marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
-            people=people.met(self, i), invited=invitation,
+            people=people.met(self, i), invited=invitation, departing=self.departing_view(i),
+            waiting=self.waiting_view(i), mateFight=self.mate_fight_view(i),
             duelWait=max(0, round(getattr(self, 'duel_cool', 0)-self.now)),
             clue=self.last_clue(i), visited=self.visited[i], title=self.title_view(i),
             story={k: self.flags[k] for k in STEPS if k in self.flags},

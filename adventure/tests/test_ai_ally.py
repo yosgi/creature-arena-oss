@@ -91,6 +91,8 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
 
     def test_two_players_and_absent_companions_are_unchanged(self):
         f = self.open(solo=False)
+        for i in (0, 1):
+            f.panel[i] = None  # the opening is read
         self.play('challenge', self.ident)
         self.assertIsNone(f.fights[1])
         self.assertNotIn('strength', f.fights[0].game.spec['parties'][1][0])

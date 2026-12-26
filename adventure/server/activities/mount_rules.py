@@ -14,6 +14,7 @@ MOOR_TIME = 7
 SWAP_REST = 1.2  # pause before the two riders can change seats again
 LIFE_COUNT = 9  # wild partners in one sea at a time
 TURN_BACK = 2.2  # for a sharper turn than this it stops first
+AHEAD = 14  # as far as this must be open before a mount beside a shore goes ahead again
 # Handling: speed is the maximum in pixels per second (walking is 90), accel and brake change it,
 # turn is radians per second, glide is how fast it slows down without input.
 RIDES = {
@@ -23,7 +24,7 @@ RIDES = {
     'gyarados': dict(kind='water', speed=208, accel=135, brake=230, turn=2.35, glide=.95, seats=2,
                      wild=True,
                      text='游得很快，急流和漩涡也拦不住它。背上坐得下两位训练家。'),
-    'rapidash': dict(kind='land', speed=208, accel=150, brake=310, turn=5, glide=2.1, seats=2,
+    'rapidash': dict(kind='land', speed=208, accel=150, brake=310, turn=5, glide=3.4, seats=2,
                      wild=False,
                      text='路上跑得最快，矮栅栏和倒木一跃就过。背上坐得下两位训练家。'),
 }
@@ -44,6 +45,11 @@ def roomy(z, at):
 
 def wrap(a):
     return (a+math.pi) % (2*math.pi)-math.pi
+
+
+def no_further(step, off):
+    """A step towards off (either sign), but not past it."""
+    return math.copysign(min(step, abs(off)), off)
 
 
 def facing(a):

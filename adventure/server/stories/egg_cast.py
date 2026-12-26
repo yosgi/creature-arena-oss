@@ -61,7 +61,7 @@ class EggCast:
         at = person.at or spot and (spot['x'], spot['y'])
         if not at or not form and look is None:
             return None
-        return actor(center(*at), FACES[person.face], form=form, look=look, outfit=outfit,
+        return actor(center(*at), FACES[person.face], form=form, look=look, outfit=outfit, scale=person.scale,
                      place=[spot['id'], spot['kind']] if spot else None)  # drawn in the same size
 
     def egg_company(self, i):

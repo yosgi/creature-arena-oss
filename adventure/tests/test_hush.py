@@ -121,7 +121,8 @@ class Hush(Case):
         def fail(*_):
             raise KeyError('oops')
         f = self.f
-        self.stand(0, 5, 20, 20)
+        self.stand(0, 5, 36, 27)  # not on a quiet cell, where nobody asks the stories
+        self.assertFalse(f.left_alone(0))
         for name in {e.name for e in EPISODES if e.playing or e.hush}:
             with self.subTest(name), self.with_hooks(name, playing=fail, hush=fail):
                 scenes.told.clear()
@@ -141,7 +142,7 @@ class Hush(Case):
                     on = [True]
                     hooks = dict(playing=lambda f: on[0] and (5,), hush=words and (lambda f, i: on[0] and words) or None)
                     self.stand(0, 5, 20, 20)
-                    self.stand(1, 6, 20, 20)
+                    self.stand(1, 6, 40, 40)  # open ground on the ranch
                     with self.with_hooks(name, **hooks):
                         self.refused(0, words or scenes.HUSH)
                         if not words:
@@ -262,7 +263,8 @@ class Actions(Case):
 
     def test_every_action_has_been_decided_on(self):
         # Before the journey and in battles nothing of the map can be going on.
-        elsewhere = {'cancel', 'solo', 'card', 'timing', 'load', 'mount', 'retreat'}
+        # 'goal' becomes the action it stands for before anything is asked (Field.act), see below.
+        elsewhere = {'cancel', 'solo', 'card', 'timing', 'load', 'mount', 'retreat', 'goal'}
         known = self.known()
         self.assertLessEqual({'throw', 'duel', 'reply', 'fish', 'town', 'bond', 'pledge'}, known)
         self.assertEqual(set(), known-elsewhere-set().union(*self.SETS))
@@ -341,6 +343,21 @@ class Actions(Case):
                                 elif action in ('duel', 'reply', 'bond', 'rest'):
                                     self.assertEqual(scenes.BUSY, said)
 
+    def test_the_button_of_the_journal_is_refused_like_what_it_stands_for(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for way, refused in ((('site', 'duel_spot'), True), (('interact', dict(talk=0)), True),
+                                 (('interact', 0), False)):
+                with self.subTest(way):
+                    self.egg('near')
+                    f.notices[0] = None
+                    with mock.patch.object(f, 'goal_way', return_value=way):
+                        f.act(0, 'goal', None)
+                    said = f.notices[0] and str(f.notices[0][1])
+                    self.assertEqual(refused, said == scenes.HUSH)
+                    if refused:
+                        self.assertTrue(self.on())
+
     def test_a_talk_of_a_far_friend_stays_theirs(self):
         f = self.f
         with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
@@ -409,7 +426,8 @@ class Actions(Case):
                     ('town', ['hit', 'left']), ('interact', dict(ride='off')), ('interact', dict(ride='swap'))):
                 with self.subTest(action, value=value):
                     self.assertEqual('', scenes.refuses(f, 0, action, value))
-            for action, value in (('bond', ['five']), ('interact', dict(ride='fish')), ('interact', 'pier'), ('duel', None)):
+            for action, value in (('bond', ['five']), ('interact', dict(ride='fish')), ('interact', 'pier'), ('interact', 'cast'),
+                                  ('duel', None)):
                 with self.subTest(action, value=value):
                     self.assertTrue(scenes.refuses(f, 0, action, value))
 
@@ -434,7 +452,7 @@ class Actions(Case):
         self.assertEqual('', scenes.cuts(f, 1))
         self.assertEqual([True, False], f.trip_view(0)['hush'])
         self.assertEqual([False, False], f.trip_view(1)['hush'])
-        self.assertEqual([1, 0], f.leaving(1))
+        self.assertEqual([1, 0], f.leaving(1, 0, None))
         f.act(1, 'duel', None)
         self.assertTrue(f.invite)
 
@@ -609,10 +627,12 @@ class Actions(Case):
         with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
             for friend in ('near', 'far'):
                 self.egg(friend)
-                self.assertIsNone(f.leaving(1, far=True))
-                self.assertEqual([0, 1], f.leaving(0, far=True))  # the star may always go
+                self.assertIsNone(f.leaving(1, 0, None, far=True))
+                self.assertEqual([0, 1], f.leaving(0, 0, None, far=True))  # the star may always go
                 f.egg_scene = None
-                self.assertEqual([1, 0], f.leaving(1, far=True))
+                f.departing = [None, None]
+                f.players[1]['pos'] = list(f.players[0]['pos'])
+                self.assertEqual([1, 0], f.leaving(1, 0, None, far=True))
 
     def test_a_story_leads_both_into_its_own_battle(self):
         f = self.f
@@ -637,8 +657,11 @@ class Buttons(unittest.TestCase):
         got = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
         self.assertEqual([[[8], [8]], [[8], [8]], [None, None]], json.loads(got.stdout or got.stderr))
         page = (WEB/'field.js').read_text(encoding='utf-8')
-        self.assertIn('aim(aimWild(a.trip?.hush?.[me],', page)
-        self.assertIn('nearbyBattle=!a.trip?.hush?.[me] && a.joinWild', page)
+        self.assertIn('aimNear(x,y)', page)
+        near = (WEB/'field/nearby.js').read_text(encoding='utf-8')
+        self.assertIn('aim(aimWild(a.trip?.hush?.[seat] || onCourse(state.players[seat]),', near)
+        self.assertIn('nearbyBattle=!hush && a.joinWild', page)
+        self.assertIn('hush=a.trip?.hush?.[me] ||', page)
 
 
 if __name__ == '__main__':

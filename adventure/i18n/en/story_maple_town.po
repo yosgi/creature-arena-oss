@@ -228,10 +228,6 @@ msgid "落叶堆"
 msgstr "Leaf pile"
 
 #: server/stories/maple_town.py
-msgid "跳进去"
-msgstr "Jump in"
-
-#: server/stories/maple_town.py
 msgid "电梯"
 msgstr "Lift"
 

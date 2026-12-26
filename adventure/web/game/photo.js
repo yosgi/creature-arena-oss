@@ -26,5 +26,5 @@ function look() {
   return { w, h, ratio: devicePixelRatio, layers: [...pageLayers(document), arena].filter(Boolean), talks: talk ? [talk] : [],
     split: false, place: page.place, names: page.names, at: Date.now() }
 }
-const camera = couchSeat ? null : createCamera({ parent: $('game'), ready: photoReady, covered: () => !!window.couchApi?.windows().length, look, sound: () => beep('shutter'), keys: () => document.documentElement.hasAttribute('data-gamepad') ? PAD_KEY : 'P' })
+const camera = couchSeat ? null : createCamera({ parent: $('game'), ready: photoReady, covered: () => !!window.couchApi?.windows().length || !!document.querySelector('.talk-over'), look, sound: () => beep('shutter'), keys: () => document.documentElement.hasAttribute('data-gamepad') ? PAD_KEY : 'P' })
 export const takePhoto = () => camera?.take()

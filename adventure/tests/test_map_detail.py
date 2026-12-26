@@ -2,6 +2,8 @@
 be left again, both trainers can use them, and loading never leaves anyone stuck in one.
 """
 import json
+import math
+import re
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +13,7 @@ from unittest.mock import patch
 from activities import map_play as P
 from activities.life import HOUR, PEOPLE, PIERS
 from activities.skills import BY_ZONE
+from field.wild import Field
 from rooms import saves
 from rooms.room import Room
 from world import map_detail as D
@@ -18,6 +21,8 @@ from world.places import SPOTS
 from world.regions import GATES, MAPS, SIGNS, Z, center, clear, neighbours
 
 WEB = Path(__file__).parents[1] / 'web'
+# The shared ones, then those that Tide Town brings (web/maps/tide_town_life.js)
+POSES = ('sit', 'recline', 'lie', 'swing', 'stomp', 'high', 'seesaw', 'peek', 'work')
 
 
 class Tables(unittest.TestCase):
@@ -29,7 +34,10 @@ class Tables(unittest.TestCase):
             points = [(s['x'], s['y']) for s in SPOTS.values() if s['z'] == z] + [SIGNS[z][1:3]] + [(o['x'], o['y']) for o in BY_ZONE[z]]
             points += [(g['x'], g['y']) for g in GATES[z]] + [p[3][1:] for p in PEOPLE if p[3][0] == z] + [q for w, q in PIERS.items() if w == z]
             for a, b in points:
-                self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid), 1, (name, a, b))
+                # Whoever works at a thing stands beside it: this one thing may be near, others not.
+                own = {('tide_town', 30, 34): D.footprint('tt_grill', 31, 34)}.get((name, a, b), ())
+                self.assertNotIn((a, b), solid)
+                self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid - set(own)), 1, (name, a, b))
 
     def test_small_things_can_be_reached_and_do_not_crowd_each_other(self):
         self.assertEqual(len(P.SPOTS), sum(len(v) for v in D.PLAY.values()))
@@ -43,7 +51,7 @@ class Tables(unittest.TestCase):
             if s['do'] == 'seat':
                 self.assertIn(key, P.SEAT_LINES)
                 for dx, dy, pose, face, sort in s['seats']:
-                    self.assertIn(pose, ('sit', 'recline', 'lie', 'swing', 'stomp', 'high'))
+                    self.assertIn(pose, POSES)
             elif s['do'] == 'look':
                 self.assertIn(key, P.LOOK_LINES)
             elif s['do'] == 'build':
@@ -54,13 +62,28 @@ class Tables(unittest.TestCase):
         grounds = sorted({d[0] for v in D.DECALS.values() for d in v})
         js = f'''import {{KINDS,propSprite}} from {json.dumps((WEB / 'map_props.js').as_uri())}
           import {{GROUND}} from {json.dumps((WEB / 'map_detail.js').as_uri())}
+          import {{all}} from {json.dumps((WEB / 'maps/index.js').as_uri())}
+          const PIXELS=all('pixels')
           const bare={json.dumps(kinds)}.filter(k=>{{const p=propSprite(k,0);return !p||!p.data.some((v,n)=>n%4===3&&v===255)}})
-          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k])
+          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k]&&!PIXELS[k])
           console.log(JSON.stringify([bare,flat]))'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
         self.assertEqual([[], []], json.loads(out.stdout))
 
+
+    def test_the_terrain_worker_answers_its_first_request(self):
+        """A module that awaits while loading delays the worker's handler, and requests sent before are lost."""
+        seen, todo = set(), [WEB / 'terrain_worker.js']
+        while todo:
+            path = todo.pop().resolve()
+            if path in seen:
+                continue
+            seen.add(path)
+            text = path.read_text()
+            self.assertNotRegex(text, r'(?m)^(const \w+ = )?await ', path.name + ' waits while the worker loads')
+            todo += [path.parent / name for name in re.findall(r"from '(\.\.?/[\w./]+)'", text)]
+        self.assertIn('pix.js', {p.name for p in seen})
 
     def test_every_map_draws_by_day_and_night_with_people_walking_about(self):
         """Draw every map from end to end on a fake canvas: no errors, two cameras at the same
@@ -87,7 +110,7 @@ class Tables(unittest.TestCase):
               if(n>60&&a!==b) throw Error('两个镜头不一样 '+id+' '+n)
             }}
           }}
-          for(const pose of ['sit','recline','lie','swing','stomp','high']) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
+          for(const pose of {json.dumps(POSES)}) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
           console.log('ok')'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=120)
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))
@@ -155,13 +178,21 @@ class Playing(unittest.TestCase):
 
     def use(self, key, i=0, dx=0):
         self.go(key, i, dx)
+        self.press(key, i)
+
+    def press(self, key, i=0):
+        """Press at a thing, and walk to the place before it."""
         self.f.interact(i, {'play': key})
+        for _ in range(60):
+            if not self.f.walk_to[i]:
+                break
+            self.f.tick(.05)
 
     def test_both_seats_offer_the_prompt(self):
         """The swing has two boards, and there is a button below either of them."""
         self.f.players[0].update(region=Z('windmill_meadow'))
         row = next(r for r in self.f.play_view(0)['play'] if r['id'] == 'mead_swing')
-        self.assertEqual([-2, 1], row['wide'])
+        self.assertEqual([-3, 2], row['wide'])
         for dx, seat in ((-48, 0), (48, 1)):
             self.use('mead_swing', dx=dx)
             self.assertEqual(seat, self.f.rest[0]['seat'])
@@ -177,7 +208,7 @@ class Playing(unittest.TestCase):
                 self.assertEqual(key, f.rest[0]['id'])
                 view = f.view(0)
                 self.assertEqual(5 + 1, len(view['rest'][0]))
-                self.assertEqual('起身', next(p for p in view['play'] if p['id'] == key)['verb'])
+                self.assertEqual(s.get('leave', '起身'), next(p for p in view['play'] if p['id'] == key)['verb'])
                 before = list(f.players[0]['pos'])
                 f.tick(.05)
                 self.assertEqual(before, f.players[0]['pos'])
@@ -294,13 +325,62 @@ class PlayingAlone(Playing):
         f = self.f
         self.go('mead_picnic', 1, 30)
         self.use('mead_picnic', 0)
-        self.assertEqual({0, 1}, {r['seat'] for r in f.rest})
+        self.assertIsNone(f.rest[1])  # she walks up first
         for _ in range(40):
             f.tick(.05)
-        self.assertIsNotNone(f.rest[1])
+        self.assertEqual({0, 1}, {r['seat'] for r in f.rest})
         f.axis[0] = (0, 1, f.now + 1)
         f.tick(.05)
         self.assertEqual([None, None], f.rest)
+
+    def test_the_friend_never_pushes_one_behind_the_seat(self):
+        """With the friend close by, the place to sit down from is still one from which it works."""
+        for key, dx, dy in (('ever_stump', -18, -28), ('maple_tea', -28, 15)):
+            for side, solo in ((-20, False), (0, False), (20, False), (20, True)):
+                f = Field([dict(partner=0), dict(partner=1)], solo, seed=1)
+                s = P.SPOTS[key]
+                x, y = center(*s['at'])
+                walls = f.walls(0, s['z'])
+                for n, at in enumerate(([x+dx, y+dy], [x+dx+side, y+dy+8])):
+                    f.players[n].update(region=s['z'], pos=at if clear(at, s['z'], walls) else [x, y])
+                f.act(0, 'interact', {'play': key})
+                for _ in range(60):
+                    f.tick(.075)
+                    f.fights[0] = None
+                self.assertEqual(key, (f.rest[0] or {}).get('id'), (key, side))
+
+    def test_nobody_jumps_onto_a_seat(self):
+        """From anywhere around: both walk step by step, and each sits down right before their own seat."""
+        f = self.f
+        for key, s in P.SPOTS.items():
+            if s['do'] != 'seat':
+                continue
+            x, y = center(*s['at'])
+            for step in (1/30, .075):
+                for dx, dy in ((44, 10), (-44, 10), (0, 60), (90, 40), (-90, 40)):
+                    if not clear([x+dx, y+dy], s['z'], f.walls(0, s['z'])):
+                        continue
+                    with self.subTest(key, step=step, at=(dx, dy)):
+                        f.play_stand(0)
+                        for i in (0, 1):
+                            f.stop(i)
+                            f.players[i].update(region=s['z'], pos=[x+dx, y+dy+i], ride=None)
+                            f.grace[i], f.title_until[i], f.panel[i] = f.now+999, 0, None
+                        f.interact(0, {'play': key})
+                        was = [None, None]
+                        for _ in range(int(14/step)):  # some lie behind a wall
+                            if all(f.rest):
+                                break
+                            old = [list(p['pos']) for p in f.players]
+                            f.tick(step)
+                            for i in (0, 1):
+                                self.assertLess(math.dist(old[i], f.players[i]['pos']), 260*step+2)
+                                r = f.rest[i]
+                                if r and not was[i]:
+                                    front = f.seat_front(i, s, r['seat'])
+                                    self.assertLessEqual(math.dist(front, f.players[i]['pos']), 26)
+                                was[i] = r
+                        self.assertTrue(all(f.rest), f.rest)
 
 
 if __name__ == '__main__':

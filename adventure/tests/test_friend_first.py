@@ -7,6 +7,7 @@ from field.together import HELP
 from field.wild import Field
 from stories.ranch import CHOICE
 from test_mounts import put, run
+from world.places import SPOTS
 from world.regions import Z, center
 
 RANCH = Z('ranch')
@@ -15,7 +16,7 @@ RANCH = Z('ranch')
 def game():
     f = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=5)
     put(f, 0, RANCH, 30, 24)
-    put(f, 1, RANCH, 34, 24)
+    put(f, 1, RANCH, 32, 24)  # with open ground beside each of them (meet)
     f.tick(.05)
     return f
 
@@ -99,6 +100,24 @@ class FriendFirst(unittest.TestCase):
         f.offline[1] = True
         self.assertEqual(3, len(f.one_way(0, point)['buttons']))
 
+    def test_a_press_from_the_page_before_does_not_close_the_talk(self):
+        s = SPOTS['tide']
+        f = game()
+        for i in (0, 1):
+            x, y = center(s['x'], s['y'])
+            f.players[i].update(region=s['z'], pos=[x+20*i, y+24])
+        f.inspect(0, 'tide')
+        f.tick_dialogue()
+        pages, ticket = list(f.panel), f.panel[1][1]
+        self.assertEqual([None, 0], f.listen)
+        # Neither an old number nor a button that is not on the page: "alone" is not offered here.
+        self.assertNotIn('fight', [b[0] for b in f.one_way(1, f.point_of(1))['buttons']])
+        for seat in (1, 0):
+            for value in ([ticket-1, 'fight'], [ticket-1, 'coop'], [ticket, 'nothing'],
+                          *([[ticket, 'fight']] if seat else [])):  # a reader never sends the friend in
+                f.act(seat, 'resolve', value)
+                self.assertEqual((pages, [None, None], [None, 0]), (f.panel, f.fights, f.listen))
+
     def test_an_absent_friend_holds_nobody_up(self):
         f = self.fight()
         f.offline[0] = True
@@ -154,6 +173,30 @@ class Quarrel(unittest.TestCase):
         self.hold('sleep', 'awake')
         self.assertEqual([None, None], f.panel)
         self.assertIsNone(f.decider)
+
+    def test_after_the_duel_the_talk_goes_on_where_it_was(self):
+        f = self.f = game()
+        f.tide_story.update(active=True, accepted=True, met=True, heard=True)
+        f.life.bags[0]['bread'] = 3
+        s = SPOTS['lamplight']
+        for i, p in enumerate(f.players):
+            p.update(region=s['z'], pos=[center(s['x'], s['y'])[0]+(48*i-24), center(s['x'], s['y'])[1]])
+        f.inspect(0, 'lamplight')
+        f.tick_dialogue()
+        self.assertEqual(['lamplight']*2, [p and p[0] for p in f.panel])
+        self.assertFalse(any(f.actions(i).get('on') for i in (0, 1)))
+        for _ in range(2):
+            self.hold('give_bread', 'keep_bread')
+            self.hold(None, None, .2)
+        self.assertEqual([SETTLE]*2, [p[0] for p in f.panel])
+        for i in (0, 1):
+            self.assertNotIn('on', f.actions(i))
+        self.duel('A')
+        f.tick_dialogue()
+        self.assertEqual(['lamplight']*2, [p and p[0] for p in f.panel])
+        for i in (0, 1):
+            self.assertEqual('end', f.actions(i)['on'])
+        self.assertEqual(1, f.joint_view(0)['chief'])
 
     def test_giving_way_needs_no_duel(self):
         self.quarrel()

@@ -74,8 +74,7 @@ ROOMS = {
             ('鱼竿架', 1, 3, 3, 1, '每根竿子都有名字。最弯的那根叫「差一点」。'),
             ('活水舱', 9, 6, 3, 1, '盖子一掀，底下就是海。有谁在水里吐了个泡泡。'),
         ]),
-    # The house of a shipwright under a turned boat. Its door is not on the map yet: it needs a row
-    # in zones.ROOM_TABLE.
+    # The house of Uncle Dowell, who builds boats, under a turned one.
     'room.boat_home': dict(
         plan=[
             '###############',
@@ -83,7 +82,7 @@ ROOMS = {
             '###############',
             '####.......####',
             '##...........##',
-            '#.............#',
+            '##...........##',
             '#.............#',
             '###.........###',
             '#####.....#####',

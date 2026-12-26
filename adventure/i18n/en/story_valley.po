@@ -395,10 +395,6 @@ msgid "墓边的九尾"
 msgstr "Ninetales beside the grave"
 
 #: server/stories/valley.py
-msgid "敲门"
-msgstr "Knock"
-
-#: server/stories/valley.py
 msgid "看看水井"
 msgstr "Look into the well"
 

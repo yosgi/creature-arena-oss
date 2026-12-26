@@ -8,7 +8,7 @@ This module imports nothing of the stories at the top: the field imports it, and
 import logging
 
 from world.places import SPOTS
-from world.regions import MAPS
+from world.regions import MAPS, TILE
 
 # What a trainer hears who wants a wild battle in the middle of a scene without words of its own.
 HUSH = '嘘，先把这会儿看完。'
@@ -93,6 +93,36 @@ def hushed(field, i):
     return scene_of(field, i)[1]
 
 
+ENTER, LEAVE = 9*TILE, 11*TILE  # whoever comes this near watches a scene, until they are so far away
+
+
+def watches(field, name, start, i, far):
+    """For the hook `hush`: whether a trainer this many pixels away watches a scene. The edge is
+    wider on the way out, so that no button flickers. start: when the scene began; a new one is
+    judged anew. Nothing here is saved."""
+    seen = field.__dict__.setdefault('scene_watchers', {})
+    near = far < (LEAVE if seen.get((name, i)) == start else ENTER)
+    if near:
+        seen[name, i] = start
+    else:
+        seen.pop((name, i), None)
+    return near
+
+
+def hands(field, i):
+    """What a trainer hears whose hands are full (hook `hands`) and who wants to do something else, or ''."""
+    for episode in episodes():
+        if episode.hands:
+            try:
+                words = episode.hands(field, i)
+            except Exception:
+                tell_once(episode, 'hands', logging.exception, 'Story %s: hands failed')
+                continue
+            if words:
+                return words if isinstance(words, str) else HUSH
+    return ''
+
+
 def star(field, i):
     """Whether the easter egg going on ends when this trainer does something else."""
     s = field.egg_scene
@@ -118,7 +148,7 @@ GOES_ON = {
     'title', 'here', 'run', 'timingMode', 'mark', 'share',  # nothing happens on the map
     'axis', 'move', 'approach', 'sneak', 'meet',  # walking, and walking away
     'lead', 'team',  # another partner in front, chosen on purpose, ends an egg
-    'warp', 'fly', 'shortcut',  # leaving on purpose; Together.leaving asks for the friend
+    'warp', 'fly', 'shortcut', 'along',  # leaving on purpose; Together.leaving asks for the friend
     'egg', 'resolve', 'dismiss', 'pledge', 'heard', 'bye', 'ok',  # inside a scene or a talk
     'fish', 'reel',  # the line is out already: pulling up, and the keys while reeling in
     'skill', 'use', 'gym', 'gymReady',  # no talk, no battle in the middle of a scene
@@ -130,6 +160,8 @@ TALKS = {'site', 'sign', 'search', 'rest', 'buy'}
 # Answers something that has already begun, so a scene around it is no reason to refuse. Only an
 # egg waits, which would end: the gift and the invitation are still there afterwards.
 ANSWERS = frozenset({'yes', 'give', 'join'})
+# Goes on in a scene, but not with full hands; everything else that does is walking, menus or answers.
+HANDY = {'skill', 'use', 'egg', 'fish'}
 PARTS = {'reply', 'bond', 'town', 'interact'}  # it depends on the value, see part()
 
 
@@ -148,7 +180,7 @@ def part(field, i, action, value):
         return WAITS if value['ride'] == 'fish' else TALKS if value['ride'] in ('on', 'join') else GOES_ON
     if type(value) is int or isinstance(value, dict) and ('play' in value or 'skill' in value):
         return GOES_ON  # a door, a thing for the hands, a tree or a rock in the way
-    return WAITS if value == 'pier' or isinstance(value, list) and water(field, i, value) else TALKS
+    return WAITS if value in ('pier', 'cast') or isinstance(value, list) and water(field, i, value) else TALKS
 
 
 def water(field, i, spot):
@@ -157,10 +189,23 @@ def water(field, i, spot):
     return 0 <= y < len(rows) and 0 <= x < len(rows[y]) and rows[y][x] == '~'
 
 
+def handy(kind, action, value):
+    """Whether this action needs a free hand. Getting off a mount does not, nor does walking away."""
+    if kind is not GOES_ON:
+        return True
+    if action == 'bond':
+        return value == 'poke' or isinstance(value, list) and value[:1] == ['poke']
+    return action in HANDY or action == 'interact' and not (isinstance(value, dict) and 'ride' in value)
+
+
 def refuses(field, i, action, value):
     """What to say when this action has to wait for the end of a scene, or ''."""
     kind = part(field, i, action, value) if action in PARTS else (
         WAITS if action in WAITS else TALKS if action in TALKS else GOES_ON)
+    if handy(kind, action, value) and (words := hands(field, i)):
+        return words
+    if action in ('rest', 'duel') and not field.solo and hands(field, 1-i):
+        return BUSY  # it would pull the friend along
     if kind is GOES_ON or action == 'challenge' and type(value) is not int or field.fights[i] or field.results[i]:
         return ''
     if kind is ANSWERS:

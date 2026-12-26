@@ -465,6 +465,10 @@ msgid "先答应雾港的规矩吧。"
 msgstr "First promise to keep the rules of Mist Harbour."
 
 #: server/stories/chapter4.py
+msgid "同伴的初始伙伴还没回来，等一等它吧。"
+msgstr "Your friend's first partner isn't back yet. Let's wait for it."
+
+#: server/stories/chapter4.py
 msgid "同伴还没答应雾港的规矩。"
 msgstr "Your friend hasn't promised to keep the rules of Mist Harbour yet."
 

@@ -5,16 +5,20 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const GOLD='#ffd76a', CYAN='#8fe6ff', ME='#ffe576'
 
 // ---- Field: signpost stones ----
-export function fieldSigns(art,objects,signs,region,unlocked,view,t) {
+// stone: the look of it on this map (maps/index.js), else the common one.
+export function fieldSigns(art,objects,signs,region,unlocked,view,t,stone=null,c=null) {
   const s=signs?.[region]
   if(!s) return
   const [,i,j]=s, u=i*24+12, v=j*24+18
   if(u<view.x-40||u>view.x+view.w+40||v<view.y-40||v>view.y+view.h+60) return
   const open=unlocked?.includes(region)
-  objects.push([v,()=>stele(art,u,v,open,t)])
+  objects.push([v,()=>stele(art,u,v,open,t,stone,c)])
 }
-function stele(art,u,v,open,t) {
+function stele(art,u,v,open,t,stone,c) {
   const {rect,oval,glow}=art
+  const ink=open?GOLD:'#565965'
+  if(stone) stone(art,c,u,v,ink,open,t)
+  else {
   oval(u,v+1,11,4,'#14334255')
   rect(u-9,v-4,18,5,'#5d5a63')
   rect(u-8,v-5,16,2,'#8d8a93')
@@ -23,8 +27,8 @@ function stele(art,u,v,open,t) {
   rect(u-4,v-29,8,2,open?'#9fa3ad':'#7d8089')
   rect(u-6,v-27,2,22,'#c4c8cf')
   // The engraving is gold once unlocked and dark before.
-  const ink=open?GOLD:'#565965'
   rect(u-3,v-23,6,1,ink); rect(u-3,v-19,6,1,ink); rect(u-3,v-15,4,1,ink); rect(u-3,v-11,6,1,ink)
+  }
   if(open){
     glow(u,v-18,12+Math.sin(t*2.4)*2,'#ffe07a55')
     rect(u-1,v-33-Math.sin(t*3)*1.5,2,2,'#fff6c4')
@@ -121,6 +125,27 @@ export function signCard(name) {
 function edgeDot(W,H,x,y,pad) {
   return [clamp(x,pad,W-pad),clamp(y,pad,H-pad),x<pad||x>W-pad||y<pad||y>H-pad]
 }
+// Where the goal is on the map of region: its own place, or the door of the house it is in. null elsewhere.
+export function goalHere(goal,region,gates) {
+  if(!goal)return null
+  return goal.z===region?goal:gates.find(g=>g.kind==='door'&&g.to===goal.z)||null
+}
+// The names of doors and roads on the map of a whole region, below their marks, clear of each other and of
+// the marks in keep ([x0,y0,x1,y1]): the trainers and the goal.
+export function writeNames(g,W,H,rows,keep=[]) {
+  g.font='600 16px system-ui'; g.textAlign='center'; g.textBaseline='middle'
+  const taken=keep.map(([a,b,c,d])=>[a,b,c-a,d-b])
+  for(const [x,y,text] of rows) {
+    if(!text)continue
+    const w=g.measureText(text).width+10, h=22
+    // Below or above the mark, else moved to one side, beside it, or a row further off.
+    const spots=[[y+7,y-h-7],[y-h/2],[y+9+h,y-2*h-9]].flatMap(vs=>(vs.length>1?[x-w/2,x-9,x+9-w]:[x+9,x-w-9]).flatMap(u=>vs.map(v=>[clamp(u,2,W-w-2),clamp(v,2,H-h-2)])))
+    const [u,v]=spots.find(([u,v])=>taken.every(([a,b,c,d])=>u+w<a||u>a+c||v+h<b||v>b+d))??spots[0]
+    taken.push([u,v,w,h])
+    g.fillStyle='#10262cd8'; g.beginPath(); g.roundRect(u,v,w,h,5); g.fill()
+    g.fillStyle='#fff3d2'; g.fillText(text,u+w/2,v+h/2+.5)
+  }
+}
 export function minimap(canvas,o) {
   const {terrain,rows,gates,tile,region,indoor,players,seat,pos,view,signs,unlocked,solo}=o
   const g=canvas.getContext('2d'), W=canvas.width, H=canvas.height
@@ -131,7 +156,7 @@ export function minimap(canvas,o) {
   // edges.
   let s,ox,oy,dx=0,dy=0
   const me=pos?.[seat]||players[seat].pos
-  if(indoor || mw<=24){
+  if(indoor || mw<=24 || o.names){
     s=Math.min(W/mw,H/mh); ox=0; oy=0; dx=(W-mw*s)/2; dy=(H-mh*s)/2
   } else {
     const ww=Math.min(mw,40), wh=Math.min(mh,ww*H/W)
@@ -148,6 +173,12 @@ export function minimap(canvas,o) {
   if(view && !indoor){
     g.strokeStyle='#fff7d8cc'; g.lineWidth=1
     g.strokeRect(Math.round(X(view.x))+.5,Math.round(Y(view.y))+.5,view.w/tile*s,view.h/tile*s)
+  }
+  if(o.names) {
+    const keep=players.filter((p,k)=>k===seat||p.region===region&&(solo||!p.offline)).map(p=>pos?.[players.indexOf(p)]||p.pos)
+      .map(q=>[X(q[0])-6,Y(q[1])-6,X(q[0])+6,Y(q[1])+6])
+    if(o.goal) { const x=X(o.goal.x*tile+12), y=Y(o.goal.y*tile+12); keep.push([x-8,y-18,x+8,y-5]) }
+    writeNames(g,W,H,gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate)]),keep)
   }
   // Exits and doors.
   for(const gate of gates){
@@ -177,6 +208,11 @@ export function minimap(canvas,o) {
     g.fillStyle=CYAN; g.strokeStyle='#0b1d23'; g.lineWidth=1.5
     g.stroke(); g.fill()
   })
+  if(o.goal) {
+    const x=X(o.goal.x*tile+12), y=Y(o.goal.y*tile+12)-6
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x-7,y-11); g.lineTo(x+7,y-11); g.closePath()
+    g.fillStyle='#ffc93f'; g.strokeStyle='#4a2f1a'; g.lineWidth=2; g.stroke(); g.fill()
+  }
   // Yourself: a yellow dot.
   const x=X(me[0]), y=Y(me[1])
   g.beginPath(); g.arc(x,y,3.6,0,Math.PI*2)

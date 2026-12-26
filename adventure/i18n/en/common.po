@@ -8,7 +8,7 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
-#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
+#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/home_gyms.py server/stories/lake.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
 msgid "旁白"
 msgstr "Narrator"
 
@@ -58,17 +58,37 @@ msgstr "Poké Ball"
 msgid "香饵"
 msgstr "Bait"
 
-#: server/activities/life.py server/stories/dragon_photo.py server/stories/tide.py
+#: server/activities/life.py server/stories/tide_people.py
+msgid "阿澄"
+msgstr "Pippa"
+
+#: server/activities/life.py server/stories/tide_people.py
+msgid "弥生"
+msgstr "Flora"
+
+#: server/activities/life.py server/stories/tide_people.py
+msgid "老汀"
+msgstr "Old Barney"
+
+#: server/activities/life.py server/stories/tide_people.py
+msgid "麦子"
+msgstr "Ollie"
+
+#: server/activities/life.py server/stories/dragon_photo.py server/stories/tide.py server/stories/tide_people.py
 msgid "乔叔"
 msgstr "Uncle Joe"
 
-#: server/activities/life.py server/stories/school.py server/stories/tide.py
+#: server/activities/life.py server/stories/meadow.py server/stories/meadow_data.py server/stories/meadow_flour.py server/stories/meadow_lullaby.py server/stories/meadow_words.py server/stories/school.py server/stories/tide.py
 msgid "小穗"
 msgstr "Millie"
 
 #: server/activities/life.py server/stories/ranch.py
 msgid "阿牧"
 msgstr "Shep"
+
+#: server/activities/life.py server/stories/ranch_life.py
+msgid "青禾"
+msgstr "Olive"
 
 #: server/activities/life.py server/stories/bay_talks.py
 msgid "砾子"
@@ -82,13 +102,13 @@ msgstr "Self-service counter"
 msgid "金币 +{qty}"
 msgstr "+{qty} {qty|coin|coins}"
 
+#: server/activities/map_play.py server/stories/egg_scene.py server/stories/meadow.py server/world/maps/ranch.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
+msgid "看看"
+msgstr "Look"
+
 #: server/activities/map_play.py server/field/release.py
 msgid "伙伴"
 msgstr "Partner"
-
-#: server/activities/mounts.py server/field/together.py
-msgid "{name}还在那边等我，回去叫上再一起走。"
-msgstr "{name} is still waiting for me back there. Let's go together."
 
 #: server/activities/shop.py web/shop.js
 msgid "月光香"
@@ -174,11 +194,11 @@ msgstr "Evergreen Wood"
 msgid "风车草原"
 msgstr "Windmill Meadow"
 
-#: server/creatures/field_data.py server/stories/ranch.py server/world/zones.py
+#: server/creatures/field_data.py server/stories/meadow.py server/stories/ranch.py server/world/zones.py
 msgid "牧场"
 msgstr "The Ranch"
 
-#: server/creatures/field_data.py server/world/zones.py web/town_games.js
+#: server/creatures/field_data.py server/stories/lake.py server/world/zones.py web/town_games.js
 msgid "星落湖"
 msgstr "Starfall Lake"
 
@@ -310,13 +330,13 @@ msgstr "Play together"
 msgid "1 球"
 msgstr "1 ball"
 
-#: server/field/panels.py server/stories/north_talks.py
-msgid "推荐编队"
-msgstr "Suggest a team"
-
 #: server/field/panels.py web/field/battle_bar.js
 msgid "独自挑战"
 msgstr "Battle alone"
+
+#: server/field/panels.py server/stories/north_talks.py
+msgid "推荐编队"
+msgstr "Suggest a team"
 
 #: server/field/panels.py server/stories/north_talks.py
 msgid "已调整编队，首发{mon}。"
@@ -330,9 +350,17 @@ msgstr "your friend"
 msgid "好友"
 msgstr "Friend"
 
+#: server/field/party.py server/field/release.py server/stories/chapter4.py
+msgid "{mon}：{why}"
+msgstr "{mon}: {why}"
+
 #: server/field/release.py web/field/crew.js
 msgid "{count} 只伙伴回到了原野。"
 msgstr "{count} {count|partner|partners} returned to the wild."
+
+#: server/field/together.py web/field/action_dock.js
+msgid "去帮忙"
+msgstr "Go and help"
 
 #: server/field/walking.py server/world/zones.py
 msgid "雾林小火车"
@@ -358,7 +386,7 @@ msgstr "Wooden crate"
 msgid "铜钟"
 msgstr "Bronze bell"
 
-#: server/stories/bay.py server/stories/homes.py server/stories/maple_town.py web/actions.js web/field/bag.js web/gyms.js
+#: server/stories/bay.py server/stories/homes.py server/stories/maple_town.py server/stories/meadow_folk.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/tide_grill.py web/actions.js web/field/bag.js web/gyms.js
 msgid "对话"
 msgstr "Talk"
 
@@ -376,7 +404,7 @@ msgstr "rope"
 
 #: server/stories/bay_data.py server/world/zones.py
 msgid "村口的木屋"
-msgstr "The cabin at the village entrance"
+msgstr "The cabin by the village"
 
 #: server/stories/bay_data.py server/world/zones.py
 msgid "街边的木屋"
@@ -417,10 +445,6 @@ msgstr "The old photo under the blanket"
 #: server/stories/chapter1.py server/stories/chapter5.py
 msgid "小满"
 msgstr "Dilly"
-
-#: server/stories/chapter2.py server/stories/meadow.py
-msgid "蜂蜜面包 ×1"
-msgstr "Honey Bread ×1"
 
 #: server/stories/chapter2.py server/stories/home_gyms.py server/world/zones.py
 msgid "潮汐道馆"
@@ -486,10 +510,6 @@ msgstr "Main switch"
 msgid "断崖铁索桥"
 msgstr "Cliff Chain Bridge"
 
-#: server/stories/egg_scene.py web/field/nearby.js web/mounts.js
-msgid "看看"
-msgstr "Look"
-
 #: server/stories/fog.py server/world/zones.py
 msgid "湖东雾桥"
 msgstr "Lake East Mist Bridge"
@@ -506,10 +526,6 @@ msgstr "Wave Badge"
 msgid "风铃徽章"
 msgstr "Wind Chime Badge"
 
-#: data/field_skills.json server/stories/homeland.py server/stories/homes_data.py server/world/furniture.py
-msgid "小树"
-msgstr "Small tree"
-
 #: server/stories/homes_data.py server/world/furniture.py
 msgid "糖罐"
 msgstr "Sweet Jars"
@@ -522,9 +538,13 @@ msgstr "Candyfloss"
 msgid "大望远镜"
 msgstr "Big Telescope"
 
-#: server/stories/homes_data.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py
+#: server/stories/homes_data.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/windmill_meadow.py
 msgid "看一看"
-msgstr "Look"
+msgstr "Take a look"
+
+#: server/stories/homes_data.py server/world/maps/tide_town.py
+msgid "敲钟"
+msgstr "Ring the bell"
 
 #: server/stories/homes_data.py server/world/furniture.py server/world/rooms/tide_town.py
 msgid "渔网"
@@ -538,7 +558,7 @@ msgstr "Window Lamp"
 msgid "访客证机"
 msgstr "Visitor Pass Machine"
 
-#: server/stories/homes_data.py server/stories/maple_town.py
+#: server/stories/homes_data.py server/stories/maple_town.py server/stories/meadow.py server/world/maps/windmill_meadow.py
 msgid "打个招呼"
 msgstr "Say hello"
 
@@ -546,13 +566,25 @@ msgstr "Say hello"
 msgid "复印机"
 msgstr "Copier"
 
+#: data/field_skills.json server/stories/homes_data.py server/stories/meadow_folk.py server/world/furniture.py
+msgid "小树"
+msgstr "Sapling"
+
 #: server/stories/homes_data.py server/world/maps/starfall_lake.py server/world/rooms/tide_town.py
 msgid "望远镜"
 msgstr "Telescope"
 
+#: server/stories/lamplight.py server/stories/tide.py
+msgid "灯塔下的电龙"
+msgstr "Ampharos under the lighthouse"
+
 #: server/stories/maple_town.py server/world/zones.py web/town_art.js
 msgid "送货站"
 msgstr "Parcel office"
+
+#: server/stories/maple_town.py server/world/maps/ranch.py
+msgid "跳进去"
+msgstr "Jump in"
 
 #: server/stories/maple_town.py server/world/furniture.py
 msgid "前台"
@@ -602,6 +634,19 @@ msgstr "Flower shop"
 msgid "收下"
 msgstr "Accept it"
 
+#. said by B
+#: server/stories/meadow.py server/stories/tide.py
+msgid "穿过风车草原就是牧场，那边也有道馆。"
+msgstr "Past Windmill Meadow there's the Ranch. They have a gym too."
+
+#: server/stories/meadow.py server/stories/tide.py
+msgid "面粉可不等人！"
+msgstr "Flour waits for nobody!"
+
+#: server/stories/meadow.py server/stories/tide.py
+msgid "呼……呼噜……"
+msgstr "Zzz... snoore..."
+
 #: server/stories/north_talks.py server/world/titles.py
 msgid "断桥"
 msgstr "Broken bridge"
@@ -614,11 +659,19 @@ msgstr "You"
 msgid "羊铃"
 msgstr "Sheep bell"
 
+#: server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py
+msgid "看看它"
+msgstr "Look closer"
+
+#: server/stories/ranch.py server/world/zones.py
+msgid "牧人小屋"
+msgstr "Shepherd's Hut"
+
 #: server/stories/ranch.py server/world/titles.py
 msgid "叫不醒的小羊"
 msgstr "The lamb that won't wake up"
 
-#: server/stories/ranch_life.py server/world/maps/orchard_slope.py
+#: server/stories/ranch_life.py server/world/maps/orchard_slope.py server/world/maps/windmill_meadow.py
 msgid "稻草人"
 msgstr "Scarecrow"
 
@@ -633,10 +686,6 @@ msgstr "Old Schoolhouse"
 #: server/stories/school.py server/world/titles.py
 msgid "数到十"
 msgstr "Count to ten"
-
-#: server/stories/school.py server/stories/tide.py
-msgid "摸摸头"
-msgstr "Pat its head"
 
 #: server/stories/sprout.py server/world/furniture.py
 msgid "铁皮柜"
@@ -658,6 +707,18 @@ msgstr "The village without shadows"
 msgid "褪色的古道"
 msgstr "The faded old road"
 
+#: server/stories/valley.py server/world/maps/tide_town.py
+msgid "敲门"
+msgstr "Knock"
+
+#: server/world/furniture.py server/world/rooms/tide_town.py server/world/rooms/windmill_meadow.py server/world/zones.py web/field/guide.js
+msgid "楼梯"
+msgstr "Stairs"
+
+#: server/world/furniture.py server/world/maps/ranch.py server/world/rooms/ranch.py
+msgid "狗窝"
+msgstr "Dog bed"
+
 #: server/world/furniture.py web/rooms/sprout.js
 msgid "楼层指引"
 msgstr "Floor Guide"
@@ -666,13 +727,37 @@ msgstr "Floor Guide"
 msgid "吊床"
 msgstr "Hammock"
 
-#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/ranch.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "坐下"
 msgstr "Sit down"
 
 #: server/world/maps/evergreen_wood.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "爬上去"
 msgstr "Climb up"
+
+#: server/world/maps/moonview_cave.py server/world/maps/ranch.py
+msgid "敲一敲"
+msgstr "Tap it"
+
+#: server/world/maps/ranch.py server/world/maps/windmill_meadow.py
+msgid "闻一闻"
+msgstr "Smell it"
+
+#: server/world/maps/ranch.py server/world/maps/tide_town.py
+msgid "打水漂"
+msgstr "Skip a stone"
+
+#: server/world/maps/ranch.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+msgid "听一听"
+msgstr "Listen"
+
+#: server/world/maps/ranch.py server/world/maps/windmill_meadow.py
+msgid "蜂箱"
+msgstr "Beehives"
+
+#: server/world/maps/tide_town.py server/world/maps/windmill_meadow.py
+msgid "放风筝"
+msgstr "Fly a kite"
 
 #: server/world/sky.py web/weather.js
 msgid "薄雾"

@@ -69,12 +69,8 @@ msgstr "A rainbow in the morning light"
 
 #. said by 晨光里的彩虹
 #: server/stories/homeland.py
-msgid "天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。"
-msgstr "A rainbow streaks across the sky. Ho-Oh lands by the lighthouse, and its feathers turn the morning to gold."
-
-#: server/stories/homeland.py
-msgid "我跟风车比谁先转晕。输了三次，还是没学会它那招。"
-msgstr "I raced the windmill to see who'd get dizzy first. I lost three times, and I still can't do its trick."
+msgid "天边划过一道彩虹。凤王落在东边的沙滩上，羽毛把晨光染成了金色。"
+msgstr "A rainbow crosses the sky. Ho-Oh lands on the eastern beach, and its feathers turn the morning light to gold."
 
 #: server/stories/homeland.py
 msgid "阿砚"
@@ -131,6 +127,10 @@ msgstr "Mew giggles and flies around you once. It looks like it had a lot of fun
 #: server/stories/homeland.py
 msgid "凤王展开双翼，一根闪着虹光的羽毛飘落下来。"
 msgstr "Ho-Oh spreads its wings, and a feather with a rainbow shimmer drifts down."
+
+#: server/stories/homeland.py
+msgid "芦苇丛"
+msgstr "The reeds"
 
 #: server/stories/homeland.py
 msgid "芦苇里捡到 3 个精灵球。"

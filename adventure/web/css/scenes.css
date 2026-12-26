@@ -52,7 +52,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 /* Titles on entering a map (titles.js): a card on the first visit, a small tag later. Neither
    blocks clicks or walking. */
 #episodeCard, #mapTag { position:absolute; left:0; right:0; z-index:35; display:grid; justify-items:center; pointer-events:none; user-select:none; -webkit-user-select:none }
-#episodeCard { --e0:1; --ep:calc(var(--e0)*min(var(--ui),1.45)); top:clamp(12px,9dvh,110px); padding:0 12px; transition:top .3s ease }
+#episodeCard { --e0:1; --ep:calc(var(--e0)*min(var(--ui),1.45)); top:clamp(12px,9dvh,110px); padding:0 12px }
 .epPaper {
   display:flex; align-items:center; gap:calc(20px*var(--ep)); box-sizing:border-box; max-width:min(100%,calc(680px*var(--ep)));
   padding:calc(14px*var(--ep)) calc(30px*var(--ep)) calc(14px*var(--ep)) calc(18px*var(--ep)); color:#4a3328; background:#fff6dc;
@@ -71,6 +71,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 }
 .epText strong span { display:inline-block; transform:translateY(var(--lift)) rotate(var(--tilt)); animation:epChar .3s cubic-bezier(.2,1.6,.4,1) both }
 .epText strong:has(.epWord) { flex-wrap:wrap; column-gap:.28em; white-space:normal }
+.epText strong:has(.epWord) { -webkit-text-stroke-width:.09em; letter-spacing:.03em } /* Latin letters stand closer: a wide edge would lie on the letter before */
 .epText strong .epWord { white-space:nowrap; animation:none }
 .epText p { margin:0; font:600 calc(17px*var(--ep))/1.45 'Yuanti SC','PingFang SC',system-ui,sans-serif; animation:epFade .4s .55s both }
 #episodeCard.out .epPaper { animation:epOut .3s ease-in both }
@@ -214,3 +215,6 @@ body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }
 #game:has(#battleBackdrop) #encounterBar { border-radius:0 0 14px 14px }
 /* When a reward card and a dialogue come together, the card is first. */
 body:has(.catchCard.show) #storyDialogue { visibility:hidden }
+/* While somebody talks the map and the buttons on the edge step back: they may lie on whoever speaks. */
+#atlas, #fieldMenu, #journalQuick, #fieldMoney, #quickBall { transition:opacity .2s }
+body:is([data-talk=shared],:has(#storyDialogue:not([hidden])),:has(#fieldSheet[open] .storyDialogue)) :is(#atlas,#fieldMenu,#journalQuick,#fieldMoney,#quickBall) { opacity:.2 }

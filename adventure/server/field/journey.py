@@ -32,6 +32,7 @@ class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards,
         self.panel = [None, None]
         self.offline = [False, False]
         self.invite = None
+        self.init_together()
         # After a rival invitation is declined or expires, a new one waits 30 seconds. The client
         # hides the action button by the same value (duelWait).
         self.duel_cool = 0
@@ -41,6 +42,7 @@ class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards,
         self.visited = [[9], [9]]
         self.busy_sites = set()
         self.tries = {}  # Place -> consecutive losses
+        self.won_at = [None, None]  # (gym, where the trainer stood when they beat it), until they move
         self.ticket = 0
         self.ambush = {}
         # Only read from old saves: when the bridge would have been finished (north_load)

@@ -5,7 +5,14 @@ import { takenNow } from '../world.js'
 import { covers, FACE, LIGHT } from '../world/labels.js'
 
 const USUAL = .16, EDGE = 10, EVERY = 250
+const SOMEBODY = 6 // where nothing is free it lies on a thing rather than on a face
 const HOME = 'toast-moved' // sent to the box when it has gone to the middle
+// How long a short text stays, in ms: a moment to notice it, and then the time to read it.
+const NOTICE = 1200, HAN = 150, LETTER = 55, SHORTEST = 3500, LONGEST = 9000
+export function readingTime(text) {
+  const all = [...String(text)], han = all.filter(c => /[\u3000-\u9fff\uff00-\uffef]/.test(c)).length
+  return Math.min(LONGEST, Math.max(SHORTEST, NOTICE + han * HAN + (all.length - han) * LETTER))
+}
 // The best upper edge for a box [left, top, width, height]; rects: what to leave visible.
 export function bestTop([left, , width, height], screen, rects, usual = Math.round(screen * USUAL)) {
   const tops = [usual]
@@ -48,7 +55,7 @@ export function placeToast(el, first = false) {
   if (el.hasAttribute('popover') || document.querySelector('#townPlay.show')) return el.style.removeProperty('top')
   const r = resting(el), { rects, seen } = takenNow()
   if (!r.width || !seen) return el.style.removeProperty('top')
-  const k = innerWidth / seen.w, list = [...rects, ...(first ? hintsToCome(rects) : [])].map(([a, b, c, d, weight]) => [(a - seen.x) * k, (b - seen.y) * k, (c - seen.x) * k, (d - seen.y) * k, weight])
+  const k = innerWidth / seen.w, list = [...rects, ...(first ? hintsToCome(rects) : [])].map(([a, b, c, d, weight]) => [(a - seen.x) * k, (b - seen.y) * k, (c - seen.x) * k, (d - seen.y) * k, weight >= FACE ? weight * SOMEBODY : weight])
   if (el.style.top && r.top >= 0 && r.bottom <= innerHeight && !covers(r.left, r.top, r.width, r.height, list.filter(q => !(q[4] < 1)))) return
   el.style.top = bestTop([r.left, 0, r.width, r.height], innerHeight, list) + 'px'
 }

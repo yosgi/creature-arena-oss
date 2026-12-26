@@ -109,7 +109,7 @@ class BayStory(BayScenes, BayTalks):
 
     def bay_occupied(self, i):
         # Do not interrupt someone riding on the water; the scene waits until they are ashore.
-        return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i]
+        return bool(self.fights[i] or self.results[i] or self.panel[i] or self.owes(i) or self.life.talk[i]
                     or self.life.lines[i] or self.players[i].get('ride'))
 
     def bay_note(self, text):

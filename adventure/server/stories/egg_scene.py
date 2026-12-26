@@ -25,6 +25,8 @@ LEAVE = 10*TILE  # who walks further away than this has left
 STILL = 1  # seconds of standing still for start='near'
 HOME = 3.5  # seconds at most to run back to the trainer
 FLY = .7  # seconds to fly up or come down
+ASIDE = 8*TILE  # nobody walks further than this to make room
+ASIDE_TIME = 2.5  # seconds the scene waits for them at most
 BALL = .4  # seconds to go back into the ball
 SUNRISE = 6  # o'clock
 
@@ -45,8 +47,8 @@ class Eggs(EggHints, EggCast):
         self.egg_serial = SystemRandom().randrange(1 << 20)
         self.egg_hint = [None, None]  # egg the leading partner of each trainer looks at
         self.egg_ball = [None, None]  # (egg, slot) of a partner who would like to come out
-        self.egg_murmur = None  # (egg, until)
-        self.egg_murmured = {}
+        self.egg_murmur = None  # (egg, until, sentence)
+        self.egg_murmured = {}  # egg -> (when, how often)
         self.egg_look = 0
         self.egg_faults = set()  # (egg, function) already in the log
         self.egg_walk = [None, None]  # egg this trainer walks to
@@ -100,7 +102,7 @@ class Eggs(EggHints, EggCast):
             or self.mate_fights(i)):
             return False
         for egg in eggs.TABLE.values():
-            if egg.key == value and self.players[i]['region'] == egg.z:
+            if egg.key == value and egg.start != 'told' and self.players[i]['region'] == egg.z:
                 offer = self.egg_offer(egg, i)
                 if offer == 'on' or offer and not egg.place:
                     self.egg_approach(egg, i)
@@ -141,6 +143,28 @@ class Eggs(EggHints, EggCast):
                 with self.egg_guard(egg):
                     for seat in self.witnesses(i):
                         self.tell(seat, rows, self.egg_label(egg), both=False)
+
+    def egg_tell(self, name, by, seat):
+        """A story begins its scene with the leading partner of `seat`, after both have chosen it.
+        False when something else goes on."""
+        egg = eggs.TABLE[name]
+        take = self.egg_fits(egg, seat, self.players[seat]['slot'])
+        if not (take and self.egg_open(egg) and self.egg_calm() and self.egg_ready(by)
+                and self.egg_ready(seat) and self.egg_cast(egg, by, seat)):
+            return False
+        self.egg_begin(egg, take, seat, by)
+        return True
+
+    def egg_sent(self):
+        """The partner of this scene has left on an errand: it does not come back with the others,
+        and the next one in the party walks along from now on (`away` in episode.py)."""
+        s = self.egg_scene
+        seat, a = s['seat'], s['cast'][PARTNER]
+        a.update(gone=True, seat=None, back=None)
+        self.party[seat].remove(s['slot'])
+        self.sync_lead(seat)
+        s['slot'] = self.players[seat]['slot']
+        self.changes[seat] += 1
 
     def egg_call(self, i, name):
         """One press on the wiggling ball: that partner comes to the front."""
@@ -186,8 +210,89 @@ class Eggs(EggHints, EggCast):
             id=self.egg_serial, egg=egg, take=take, seat=seat, by=by, slot=self.players[seat]['slot'],
             first=first, marked=False, cast=cast, props={}, says=[], sounds=[],
             script='steps' if steps is play.steps else 'short', next=0,
-            wait=None, home=None, gift='', hides={c.spot for c in egg.cast.values() if c.spot})
+            wait=None, home=None, gift='', hides={c.spot for c in egg.cast.values() if c.spot}, aside={})
+        self.egg_make_room()
         self.tick_egg_scene(0)
+
+    def egg_make_room(self):
+        """Trainers who stand in front of it walk aside, and the scene waits for them."""
+        s = self.egg_scene
+        egg = s['egg']
+        if not egg.front:
+            return
+        (left, top), (right, bottom) = center(*egg.front[:2]), center(*egg.front[2:])
+
+        def before(pos):
+            return left <= pos[0] <= right and top <= pos[1] <= bottom
+        # Whoever is on the way to another place is soon gone, and keeps that way.
+        here = [n for n, p in enumerate(self.players) if p['region'] == egg.z and not (
+            self.egg_on_the_way(n) and (self.walk_to[n] or not before(self.paths[n][0])))]
+        front = [n for n in here if before(self.players[n]['pos']) and self.egg_may_step(n)]
+        if not front:
+            return
+        sides = [[center(*spot) for spot in side] for side in egg.sides]
+        # Rather not where a resident stands or walks just now, but better there than in front.
+        folk = [person.pos for person in self.life.residents if person.z == egg.z]
+        sides.sort(key=lambda side: any(dist(q, at) < TILE for q in side for at in folk))
+        ways = next(filter(None, (self.egg_ways(front, side, here) for side in sides)), None)
+        if not ways:
+            return
+        for n, way in ways.items():
+            self.paths[n], s['aside'][n] = way, way[0]
+        for n in here:
+            s['aside'].setdefault(n, self.players[n]['pos'].copy())  # stays
+        s['room'], s['moved'] = self.now+ASIDE_TIME, list(ways)
+        s['wait'] = ('room',)
+
+    def egg_room_made(self):
+        """Whether all of them have arrived; they turn towards it."""
+        s = self.egg_scene
+        there = center(*s['egg'].at)
+        for n, spot in list(s['aside'].items()):
+            p = self.players[n]
+            if self.egg_steered(n):
+                del s['aside'][n]  # goes where it likes
+                self.paths[n].clear()
+            elif self.paths[n] and self.paths[n][0] != spot:
+                del s['aside'][n]  # has just been sent somewhere else
+            elif n in s['moved'] and dist(p['pos'], spot) < 2:
+                p['face'] = direction(there[0]-p['pos'][0], there[1]-p['pos'][1])
+        return self.now > s['room'] or not any(self.paths[n] for n in s['aside'])
+
+    def egg_on_the_way(self, n):
+        """Whether this trainer was sent somewhere by a tap; a companion or an absent friend only follows."""
+        return bool(self.paths[n]) and not self.offline[n] and not (self.solo and n)
+
+    def egg_may_step(self, n):
+        if self.offline[n]:  # nobody reads or decides anything there, so only what holds the feet counts
+            p = self.players[n]
+            return not (self.fights[n] or self.results[n] or p.get('battling') or p.get('ride') or self.held(n))
+        return self.egg_ready(n, True) and not self.panel[n] and not self.egg_steered(n)
+
+    def egg_steered(self, n):
+        return bool(self.axis[n] and self.axis[n][2] > self.now)
+
+    def egg_ways(self, front, spots, here):
+        """{seat: path} to the places of one side, or None. Whoever already stands there moves up."""
+        z = self.egg_scene['egg'].z
+        pos = {n: self.players[n]['pos'] for n in here}
+        group = front+[n for n in here if n not in front and any(dist(pos[n], q) < TILE for q in spots)]
+        if len(group) > len(spots) or not all(map(self.egg_may_step, group)):
+            return None
+        # The one who is nearest to the far end goes there, so that nobody walks through the other.
+        group.sort(key=lambda n: -dist(pos[n], spots[-1]))
+        ways = {n: route(pos[n], q, z, True, self.walls(n, z)) for n, q in zip(group, spots)}
+        fits = all(way and length(pos[n], way) <= ASIDE for n, way in ways.items())
+        return ways if fits else None
+
+    def egg_aside(self, i):
+        """Whether a companion or an absent friend stays where it made room: until the other walks away."""
+        s = self.egg_scene
+        if not s or s['home'] is not None or i not in s['aside']:
+            return False
+        other, spot = self.players[1-i], s['aside'].get(1-i)
+        return bool(spot and other['region'] == s['egg'].z
+                    and (self.now < s['room'] or dist(other['pos'], spot) < 3*TILE))
 
     def tick_egg_scene(self, dt):
         s = self.egg_scene
@@ -224,8 +329,8 @@ class Eggs(EggHints, EggCast):
             step = steps[s['next']]
             s['next'] += 1
             s['wait'] = self.egg_do(step)
-            if self.egg_scene is not s:
-                return  # a step of the story ended it
+            if self.egg_scene is not s or s['home'] is not None:
+                return  # a step of the story ended it, or it could not count
 
     def egg_do(self, step):
         """Begin a step. Return what it waits for (egg_waited), or None at once. The scene holds
@@ -294,6 +399,8 @@ class Eggs(EggHints, EggCast):
             return all(map(self.egg_waited, args[0]))
         if kind == 'until':
             return self.now >= args[0]
+        if kind == 'room':
+            return self.egg_room_made()
         who, dest, late = args
         a = self.egg_scene['cast'][who]
         if a['path'] and self.now > late:
@@ -318,6 +425,11 @@ class Eggs(EggHints, EggCast):
         s = self.egg_scene
         if s['marked']:
             return
+        if s['egg'].turns_back and s['egg'].turns_back(self, s['seat']):
+            s['told'] = True
+            for seat in self.witnesses(s['seat']):
+                self.notice(seat, s['egg'].turns_back(self, seat))
+            return self.egg_return()
         s['marked'] = True
         egg, take = s['egg'], s['egg'].takes[s['take']]
         today = self.life.day(self.now)
@@ -343,7 +455,7 @@ class Eggs(EggHints, EggCast):
         s.update(home=self.now+HOME, says=[], wait=None, at=0)
         for a in s['cast'].values():
             a.update(pose='', emote=0, up=False)
-            if a['air'] < 0:
+            if a['air'] < 0 and not a.get('gone'):
                 a.update(air=1, air_at=self.now)
 
     def egg_come_back(self):
@@ -373,6 +485,10 @@ class Eggs(EggHints, EggCast):
 
     def egg_end(self):
         s, self.egg_scene = self.egg_scene, None
+        if s['egg'].broken_off and not s['marked'] and not s.get('told'):
+            words = s['egg'].broken_off(self, self.players[s['seat']]['slot'] != s['slot'])
+            for seat in {s['seat'], s['by'], *self.witnesses(s['seat'])}:
+                self.notice(seat, words)
         self.egg_look = self.now+1
         self.egg_near = [s['egg'], s['egg']]
         for seat in (0, 1):
@@ -446,9 +562,10 @@ class Eggs(EggHints, EggCast):
                            for egg in self.egg_hint]
         if any(ball and ball[0].z == z for ball in self.egg_ball):
             out['ball'] = [self.egg_ball_view(seat, z) for seat in (0, 1)]
-        if self.egg_murmur and self.egg_murmur[0].z == z and self.egg_free(i):
+        if self.egg_murmur and self.egg_murmur[0].z == z and self.egg_free(i) and (
+                at := self.egg_speaker(self.egg_murmur[0])):
             egg = self.egg_murmur[0]
-            out['murmur'] = [*center(*egg.local_at), egg.local[1], egg.id]
+            out['murmur'] = [*at, self.egg_murmur[2], egg.id]
         if s:
             with self.egg_guard(s['egg']):
                 out['scene'] = self.egg_picture(s)
@@ -491,7 +608,7 @@ class Eggs(EggHints, EggCast):
         if s and s['hides']:
             spots[:] = [q for q in spots if q['id'] not in s['hides']]
         for egg in eggs.TABLE.values():
-            if egg.place and egg.z == self.players[i]['region']:
+            if egg.place and egg.start != 'told' and egg.z == self.players[i]['region']:
                 spot = next((q for q in spots if q['id'] == egg.place), None)
                 if spot and self.egg_offer(egg, i) == 'on':
                     spot['verb'] = egg.verb

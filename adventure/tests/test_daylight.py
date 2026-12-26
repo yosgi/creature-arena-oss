@@ -83,7 +83,7 @@ console.log(JSON.stringify({light,skin,name}))''')
         orange, coloured = self.node("""
 const all=Array.from({length:1440},(_,t)=>D.moodAt(t)).filter(m=>!m.morning)
 console.log(JSON.stringify([all.filter(({land:[r,g,b]})=>r>.98&&g<.9&&b<.72).length,all.filter(({land:[r,g,b]})=>r>g*1.15&&r>.8).length]))""")
-        self.assertGreater(orange, 60)  # minutes of the game, each a third of a second
+        self.assertGreater(orange, 60)  # minutes of the game, each a real second
         self.assertGreater(coloured, 115)
 
     def test_the_small_map_takes_a_light_touch_of_the_hour(self):

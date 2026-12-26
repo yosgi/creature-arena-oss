@@ -34,5 +34,15 @@ class Duplicates(unittest.TestCase):
             registry._check_unique(field)
 
 
+    def test_no_story_replaces_a_method_of_another(self):
+        from field.wild import Field
+        owner = {}
+        for part in Field.__mro__:
+            if part.__module__.startswith('stories.'):
+                for name in (n for n in vars(part) if not n.startswith('__')):
+                    self.assertNotIn(name, owner, (part.__module__, owner.get(name)))
+                    owner[name] = part.__module__
+
+
 if __name__ == '__main__':
     unittest.main()

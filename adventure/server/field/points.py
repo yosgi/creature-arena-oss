@@ -7,6 +7,9 @@ from world.places import SKILLS, SPOTS, heading, place_name
 from world.regions import center, clear, neighbours, route
 
 
+STEP_AWAY = 30  # pixels from where one stood: then the leader can be asked again
+
+
 class Points:
     """Mixed into Expedition."""
 
@@ -48,6 +51,14 @@ class Points:
             return self.place_now(SPOTS[key], z)
         return next((s for s in self.guests(z) if s['id'] == key), None)
 
+    def just_won(self, i, gym):
+        """Whether this trainer still stands where they beat this leader: the button does not offer the
+        next battle yet, for one press too many would begin it."""
+        won = self.won_at[i]
+        if won and dist(won[1], self.players[i]['pos']) > STEP_AWAY:
+            won = self.won_at[i] = None
+        return bool(won and won[0] == gym)
+
     def spots_for(self, i, z):
         """The places of a zone for one trainer."""
         out = []
@@ -66,6 +77,8 @@ class Points:
                     continue
             elif s['kind'] == 'legend':
                 s = dict(s, hidden=s['id'] not in self.seen[i], level=self.spot_level(i, s))
+            if self.just_won(i, gym):
+                s = dict(s, wonNow=True)
             out.append(s)
         for extra in hooks('actions_here'):
             out.extend(extra(self, i, z))
@@ -76,10 +89,11 @@ class Points:
         return next((s for s in self.spots_for(i, p['region']) if s['id'] == key), None)
 
     def beside(self, i, key):
-        """The place when this trainer stands next to it and it stands still, or None."""
+        """The place when this trainer stands next to it and it stands still, or None. A place that opens
+        from further away (reach, see visit) can be answered from there too."""
         s = self.nearest(i, key)
         if (not s or s.get('roadMoving')
-            or dist(center(s['x'], s['y']), self.players[i]['pos']) > 46):
+            or dist(center(s['x'], s['y']), self.players[i]['pos']) > max(46, s.get('reach', 46))):
             return None
         return s
 
@@ -111,7 +125,8 @@ class Points:
                        if dist(q, dest) <= s['reach']-6
                        and clear(q, p['region'], self.walls(i, p['region']))]
         if choices:
-            dest = self.own_place(i, [dest], choices, lambda q: dist(q, p['pos'])-15*(q[1] > dest[1]),
+            dest = self.own_place(i, [dest], choices, lambda q: (dist(q, p['pos'])-15*(q[1] > dest[1])
+                                                             + 40*bool(s.get('before') and q[1] < dest[1])),
                                   s.get('reach', 46)-4)
         self.paths[i] = route(p['pos'], dest, p['region'], travel=True,
                               blocked=self.walls(i, p['region']))
@@ -120,6 +135,7 @@ class Points:
             self.errand[i] = (self.visit, key)
 
     def inspect(self, i, key):
+        self.end_way(i)  # they are there
         s = self.nearest(i, key)
         if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
             return self.notice(i, '这里已经没有动静了。')
@@ -128,10 +144,9 @@ class Points:
             return
         if key not in self.seen[i]:
             self.mark(i, key, s['name'])
-            self.record(
-                i,
-                say('在{place}发现了{what}', place=place_name(self.players[i]['region']),
-                    what=s['hint'] if s['kind'] == 'elite' else s['name']))
+            place, what = place_name(self.players[i]['region']), s['hint'] if s['kind'] == 'elite' else s['name']
+            self.record(i, say('第一次走进{place}', place=place) if what == place else
+                        say('在{place}发现了{what}', place=place, what=what))
         if s['kind'] == 'elite' and s['stage'] < 4:
             # Each mark points to the next one. The trainer still has to walk there and look.
             # The den (3) writes progress too. Progress is shared, so the friend may walk straight

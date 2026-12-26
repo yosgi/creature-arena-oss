@@ -23,9 +23,9 @@ msgstr "A long row of empty jars. The smallest one holds a baby tooth."
 msgid "实验台"
 msgstr "Lab bench"
 
-#: server/world/furniture.py
-msgid "显微镜下面是一片闪亮的鳞。"
-msgstr "There's a shiny scale under the microscope."
+#: server/world/furniture.py server/world/rooms/tide_town.py
+msgid "显微镜底下压着一张欠条，写着「小面包，十一个」。"
+msgstr "There is an IOU under the microscope: “Bread rolls, eleven.”"
 
 #: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "暗房"
@@ -55,9 +55,9 @@ msgstr "There are two faint paw prints on the cushion."
 msgid "鱼篓"
 msgstr "Fish basket"
 
-#: server/world/furniture.py
-msgid "篓子空了，里面还滴着水。"
-msgstr "It's empty and still dripping."
+#: server/world/furniture.py server/world/rooms/tide_town.py
+msgid "篓子底下压着半盘没下完的棋。"
+msgstr "Under the basket lies a board game, half played."
 
 #: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "一只小贝壳悄悄合上了。"
@@ -91,10 +91,6 @@ msgstr "Long table"
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
 
-#: server/world/furniture.py server/world/rooms/tide_town.py server/world/zones.py
-msgid "楼梯"
-msgstr "Stairs"
-
 #: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "越往上，风声越响。"
 msgstr "The higher you go, the louder the wind."
@@ -115,27 +111,27 @@ msgstr "Sea chart"
 msgid "红线一直通到沉船湾。"
 msgstr "A red line runs all the way to Shipwreck Bay."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "磨盘"
 msgstr "Millstone"
 
-#: server/world/furniture.py
-msgid "麦粒从中间落下，面粉从边上流出来。"
-msgstr "Grain drops in at the middle, and flour comes out at the edge."
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
+msgid "谷子从中间掉进去，面粉从边上跑出来。"
+msgstr "Grain goes in at the middle, flour comes out at the sides."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "谷仓"
 msgstr "Granary"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "袋口缝着面包房的名字。"
 msgstr "The bakery's name is stitched on the sacks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "齿轮"
 msgstr "Gears"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "小齿轮一转，屋顶就吱呀一声。"
 msgstr "When the little gear turns, the roof gives a creak."
 
@@ -574,10 +570,6 @@ msgstr "Wool drying rack"
 #: server/world/furniture.py server/world/rooms/ranch.py
 msgid "洗干净的羊毛晾成一排，一碰就噼里啪啦冒小火花。"
 msgstr "Clean wool hangs in a row. Touch it and it crackles with tiny sparks."
-
-#: server/world/furniture.py server/world/rooms/ranch.py
-msgid "狗窝"
-msgstr "Dog bed"
 
 #: server/world/furniture.py server/world/rooms/ranch.py
 msgid "毯子刨成一个圈，中间放着一只磨秃了的铃铛。"
@@ -1486,9 +1478,9 @@ msgstr "Hidden Tide Path"
 msgid "山脊石桥"
 msgstr "Ridge Stone Bridge"
 
-#: server/world/places.py
-msgid "牧场山径"
-msgstr "Ranch Hill Path"
+#: server/world/places.py server/world/zones.py
+msgid "麦田小径"
+msgstr "Wheatfield Path"
 
 #: server/world/places.py
 msgid "放学小路"
@@ -1512,7 +1504,7 @@ msgstr "east"
 
 #: server/world/places.py
 msgid "东南"
-msgstr "southeast"
+msgstr "south-east"
 
 #: server/world/places.py
 msgid "南"
@@ -1520,7 +1512,7 @@ msgstr "south"
 
 #: server/world/places.py
 msgid "西南"
-msgstr "southwest"
+msgstr "south-west"
 
 #: server/world/places.py
 msgid "西"
@@ -1528,7 +1520,7 @@ msgstr "west"
 
 #: server/world/places.py
 msgid "西北"
-msgstr "northwest"
+msgstr "north-west"
 
 #: server/world/places.py
 msgid "北"
@@ -1536,7 +1528,7 @@ msgstr "north"
 
 #: server/world/places.py
 msgid "东北"
-msgstr "northeast"
+msgstr "north-east"
 
 #: server/world/regions.py
 msgid "{name}路牌"
@@ -1655,10 +1647,6 @@ msgid "按一下，小小的灯就转起来。船一条一条，全回港了。"
 msgstr "One press and the tiny light starts to turn. One by one, all the boats come home."
 
 #: server/world/rooms/tide_town.py
-msgid "篓子底下压着半盘没下完的棋。"
-msgstr "Under the basket lies a board game, half played."
-
-#: server/world/rooms/tide_town.py
 msgid "抽屉上画着鱼。画得越大，里面的钩子越小。"
 msgstr "There are fish painted on the drawers. The bigger the fish, the smaller the hooks inside."
 
@@ -1705,10 +1693,6 @@ msgstr "The table legs are sawn short. The roof is low, so the table keeps it co
 #: server/world/rooms/tide_town.py
 msgid "巴掌大的小船，座板都装好了。就差一个小小的船长。"
 msgstr "A boat no bigger than a hand, with all its seats in place. It only needs a tiny captain."
-
-#: server/world/rooms/tide_town.py
-msgid "显微镜底下压着一张欠条，写着「小面包，十一个」。"
-msgstr "There is an IOU under the microscope: “Bread rolls, eleven.”"
 
 #: server/world/rooms/tide_town.py
 msgid "精灵球排成一排，每一颗都照得出你的脸。"
@@ -1761,6 +1745,10 @@ msgstr "The hanger of the smallest one says “for partners”."
 #: server/world/rooms/tide_town.py
 msgid "一摞相框，每一格都空着，等人住进去。"
 msgstr "A pile of frames, all empty, waiting for somebody to move in."
+
+#: server/world/rooms/windmill_meadow.py
+msgid "台阶上全是面粉脚印，只有上去的，没有下来的。……哦，扶手擦得可亮了。"
+msgstr "The steps are covered in floury footprints, all going up and none coming down. ...Oh, the banister is polished to a shine."
 
 #: server/world/seas.py
 msgid "漂流瓶里卷着一张画：两个小人坐在一只大大的伙伴背上。背面写着「等我们长大，也要这样出海」。"
@@ -1940,8 +1928,8 @@ msgid "潮汐表"
 msgstr "Tide table"
 
 #: server/world/zones.py
-msgid "退潮后，灯塔东边的栈桥通往沉船湾。"
-msgstr "At low tide, the pier east of the lighthouse leads to Shipwreck Bay."
+msgid "涨潮那一栏画着一条笑的鱼，退潮那一栏画着一条发愁的。"
+msgstr "There’s a smiling fish drawn beside high tide, and a worried one beside low tide."
 
 #: server/world/zones.py
 msgid "面包房"
@@ -1982,10 +1970,6 @@ msgstr "Mill ledger"
 #: server/world/zones.py
 msgid "十年前的秋天，磨坊给海边送了整整六车面粉。"
 msgstr "One autumn ten years ago, the mill sent six whole carts of flour to the coast."
-
-#: server/world/zones.py
-msgid "牧人小屋"
-msgstr "Shepherd's Hut"
 
 #: server/world/zones.py
 msgid "铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。"
@@ -2545,6 +2529,18 @@ msgid "顺着风，就能找到这里。"
 msgstr "Follow the wind and you'll find this place."
 
 #: server/world/zones.py
+msgid "船底屋"
+msgstr "Boat House"
+
+#: server/world/zones.py
+msgid "铜舷窗"
+msgstr "Brass porthole"
+
+#: server/world/zones.py
+msgid "玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。"
+msgstr "A little boat cut from paper is stuck to the glass. From inside it floats exactly on the sea."
+
+#: server/world/zones.py
 msgid "松针坡"
 msgstr "Pine Needle Slope"
 
@@ -2559,10 +2555,6 @@ msgstr "Lava Tunnel"
 #: server/world/zones.py
 msgid "溪上桥"
 msgstr "Creek Bridge"
-
-#: server/world/zones.py
-msgid "麦田小径"
-msgstr "Wheatfield Path"
 
 #: server/world/zones.py
 msgid "芦苇径"

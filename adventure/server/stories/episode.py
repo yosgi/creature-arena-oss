@@ -26,6 +26,8 @@ class Once:
     first: Hook = None
     still: Hook = None  # (field, i) -> False when the story went on and the words no longer fit
     ready: Hook = None  # (field, i): the panel opened again; restore what else it needs
+    both: bool = True  # for both trainers (field/both.py); False: each has a part of their own, or only one is told
+    near: Hook = None  # (field, i) -> whether they are close enough on the map; the others get it once they are
     mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
 
 
@@ -76,6 +78,7 @@ class Episode:
     partners: dict = default(default_factory=dict)
     search: Hook = None  # (field, i, room) -> True when searching this room was handled here
     talk: Hook = None  # (field, i, resident) -> True when the story speaks for this resident
+    line: Hook = None  # (field, name, usual) -> other words for a resident or shop assistant
 
     # --- Time ---
     start: Hook = None  # (field): state of a new game
@@ -96,15 +99,19 @@ class Episode:
     act: Hook = None  # (field, i, action, value) -> True when the story used up this input
     holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
     seated: Hook = None  # (field, i) -> True while the trainer can act but not walk
+    engaged: Hook = None  # (field, i) -> True while nobody should stand in front of this trainer
     busy: Hook = None  # (field, i) -> True while nothing else may start with this trainer
     # (field) -> the regions, in a tuple, where people are watching a scene, from its first to its last
     # moment and the gaps between its parts included; else something false. What can wait, such as
     # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
+    away: Hook = None  # (field, i) -> {index in the book: where it is} of partners on an errand
     # (field, i) -> True, or words of the story's own, while this trainer takes part in something that
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
     hush: Hook = None
+    # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
+    hands: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or
     # None: their partner steps out of the way of it. Talks, eggs and things of map_detail.PLAY are known.
     attends: Hook = None
@@ -112,6 +119,8 @@ class Episode:
     # trainers walk round them. Residents and places with a `trainer` look are known.
     people: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
+    # (first number, hour, sky) -> more people for the map, see activities/life.py and stories/tide_folk.py
+    folk: Hook = None
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are
 

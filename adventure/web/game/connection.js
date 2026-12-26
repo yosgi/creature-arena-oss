@@ -6,6 +6,7 @@ import { exitCopy } from '../popup.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
 import * as north from '../north.js'
+import * as meadow from '../maps/windmill_meadow_story.js'
 import * as pad from '../pad.js'
 import * as build from '../build.js'
 import { couchSeat, storePrefix, ui, pause, $, safeGet, rawGet, remember } from './page.js'
@@ -216,7 +217,7 @@ export function connect(id) {
         for(const item of state.scene.book) keys.add(item.form)
       }
       art.loadWild(keys).catch(()=>toast(tr('部分伙伴图像加载失败')))
-      for(const [cue,o] of north.sounds(state,me))beep(cue,0,0,o)
+      for(const [cue,o] of [...north.sounds(state,me),...meadow.sounds(state,me)])beep(cue,0,0,o)
     }
     if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean) &&
         (state.scene.duel || state.scene.kind === 'pick'))

@@ -1,4 +1,5 @@
 """Translation: the catalogue files, what a seat receives in its language, and old saves."""
+import ast
 import copy
 import gzip
 import json
@@ -10,8 +11,10 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import translations
+from creatures.roster import TRAINER_NAMES
 from i18n import po
 from i18n.catalog import (CJK, LONGEST, SOURCE, Catalog, battle_names, languages, pick, read, recall,
                           translate)
@@ -19,6 +22,7 @@ from i18n.lines import PLURALS, Name, fill, listing, say, segments
 from pages import broadcast
 from rooms import saves
 from rooms.room import REFUSALS, Room, refuse
+from stories.meadow_data import STEPS
 from transport import resources, static_data
 from world.regions import TOWN
 
@@ -85,6 +89,26 @@ class Files(unittest.TestCase):
         self.assertFalse(found('{n}个', '{n} {n|ball|balls}'))
         self.assertFalse(found('{who}来了', ''))
 
+    def test_people_keep_their_one_name(self):
+        def found(text, translation):
+            return list(translations.name_mistakes('en', {'x.po': [po.Entry(text, translation)]}))
+        self.assertTrue(found('老汀路过，点了点头。', 'Laoting walks past and nods.'))
+        self.assertTrue(found('弥生说，笑大一点。', 'Yayoi says, bigger smile.'))
+        self.assertFalse(found('老汀路过，点了点头。', 'Old Barney walks past and nods.'))
+        self.assertFalse(found('红的是草莓，绿的是薄荷。', 'Red is strawberry, green is mint.'))
+
+    def test_nobody_shares_a_name_with_somebody_or_with_a_trainer(self):
+        files = translations.read('en')
+        self.assertEqual([], list(translations.name_twins('en', files)))
+        found = list(translations.name_twins('en', files, [('禾伯', 'Grandpa Reed'), ('石伯', 'Old Joe'),
+                                                          ('乔叔', 'Uncle Joe'), ('绯姨', 'Auntie Fei')]))
+        self.assertEqual(2, len(found))
+        self.assertIn('阿澈', found[1]+found[0])
+        for pool in TRAINER_NAMES:  # each of them, for both trainers
+            for hero in pool:
+                name = next(e.translation for rows in files.values() for e in rows if e.text == hero)
+                self.assertTrue(list(translations.name_twins('en', files, [('某人', 'Old '+name)])), hero)
+
     def test_a_changed_text_keeps_its_translation_for_the_translator_only(self):
         old = [po.Entry('灯塔的灯亮了。', 'The lighthouse is lit.')]
         entry = translations.merge([translations.Text('灯塔的灯又亮了。')], old)['灯塔的灯又亮了。']
@@ -93,6 +117,36 @@ class Files(unittest.TestCase):
         again = po.parse(po.write([entry], 'en'))[0]
         self.assertEqual((again.fuzzy, again.translation), (True, 'The lighthouse is lit.'))
         self.assertEqual(Catalog('en', [again]).render('灯塔的灯又亮了。'), '灯塔的灯又亮了。')
+
+    def test_a_translation_nobody_has_looked_at_again_fails_the_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)/'i18n'
+            shutil.copytree(translations.FOLDER, folder)
+            file = folder/'en/story_ranch.po'
+            text = file.read_text(encoding='utf-8')
+            entry = 'msgid "捡到一团羊毛。"'
+            self.assertIn(entry, text)
+            file.write_text(text.replace(entry, '#, fuzzy\n#| msgid "捡到羊毛。"\n'+entry), encoding='utf-8')
+            with mock.patch.object(translations, 'FOLDER', folder), mock.patch('i18n.catalog.FOLDER', folder):
+                errors = translations.check(translations.Sources().scan())
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn('fuzzy', errors[0])
+
+    def test_what_to_do_next_ends_like_a_sentence(self):
+        """The journal puts the way there right behind it: "0 / 3" ran into "Go through…"."""
+        english = {e.text: e.translation for path in (ROOT/'adventure/i18n/en').glob('*.po')
+                   for e in po.parse(path.read_text(encoding='utf-8'))}
+        steps = set(STEPS.values())
+        for path in (ROOT/'adventure/server/stories').glob('*.py'):
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if isinstance(node, ast.keyword) and node.arg == 'next':
+                    steps.update(n.value for n in ast.walk(node.value) if isinstance(n, ast.Constant)
+                                 and isinstance(n.value, str) and CJK.search(n.value))
+        self.assertTrue([text for text in steps if '{n} / 3' in text])
+        for text in steps:
+            with self.subTest(text):
+                self.assertRegex(text, '[。！？…]$')
+                self.assertRegex(english[text], '[.!?…]$')
 
     def test_a_text_outside_the_catalogue_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:

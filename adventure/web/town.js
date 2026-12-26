@@ -5,7 +5,7 @@
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
 import { tr } from './i18n.js'
-import { above as aboveTail } from './world/labels.js'
+import { above as aboveTail, mine } from './world/labels.js'
 import { onTop } from './world/on_top.js'
 import { faceNear } from './world/watcher.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
@@ -244,7 +244,8 @@ export function wrap(text,n=13) {
     }
     while(rest.length>n+2) {
       let cut=n
-      for(let k=n+1;k>n-5;k--) if('，。！？、…」'.includes(rest[k-1])) { cut=k; break }
+      for(let k=n+1;k>n-5;k--) if('，。；：！？、…」'.includes(rest[k-1])) { cut=k; break }
+      while(cut>2&&'，。；：！？、…～」』）'.includes(rest[cut]))cut-- // no line starts with a closing mark
       out.push(rest.slice(0,cut)); rest=rest.slice(cut)
     }
     out.push(rest)
@@ -854,7 +855,7 @@ export function above(art,g,R,s,trip,view,pos,t) {
   const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
   for(const [k,text] of town.says||[]) {
     const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.x*TILE+12,q.y*TILE+12-(k==='sprout_desk'?84:38)])
-    if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
+    if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60 && mine('town'+k,at[0],at[1]+34)) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
   }
 }
 function firework(art,g,x,y,age,n,id) {

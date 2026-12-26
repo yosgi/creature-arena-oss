@@ -5,7 +5,7 @@
 import { HOUSES } from '../maps/index.js'
 import { tr } from '../i18n.js'
 import { painted } from '../map_detail.js'
-import { keepFree } from './labels.js'
+import { FACE, keepFree } from './labels.js'
 
 const T=24, SHARP=4, DARK='#2c2233', CREAM='#fff6dc'
 const RED={back:'#8a4632',light:'#c67a4e',deep:'#5b2b28',ink:CREAM}
@@ -19,7 +19,7 @@ const NAMED=new Set(['town_inn','town_bread','town_tea','town_candy','town_post'
 // Look of the building -> [height of the plate's middle over the doorstep, plaque].
 const DOORS={mill:[44,'red'],light:[44,'red'],cave:[42,'slate'],wreck:[42,'slate'],station:[52,'blue'],signal:[44,'slate'],school:[40,'green'],
   town_clock:[46,'red'],town_flats:[46,'red'],bay_hut:[42,'blue'],blue:[42,'blue'],red:[42,'red'],city_gym:[54,'blue'],city_hall:[54,'blue'],
-  gym_tide:[58,'blue'],gym_wind:[58,'blue'],gym_maple:[58,'red']}
+  gym_wind:[58,'blue'],gym_maple:[58,'red']}
 
 export const plateOf=kind=>HOUSES[kind]?HOUSES[kind].plate:NAMED.has(kind)?null:DOORS[kind]||(kind?.startsWith('gym_')?[56,'red']:[42,'red'])
 // The side of the map a road leaves by: 0 up, 1 right, 2 down, 3 left. A road in the middle of a map
@@ -30,6 +30,7 @@ export function heading(g,cols,rows) {
 }
 // Where a road's signpost stands: on the verge, beside the three cells people walk on.
 export function postOf(g,way) {
+  if(g.post) return g.post  // world/zones.py POSTS
   const x=g.x*T+12, y=g.y*T+12
   if(g.ferry) return [x-30,y+4]  // the boat lies on the other side
   return way===1 ? [x-14,y-25] : way===3 ? [x+14,y-25] : [x+(g.x>40?-31:31),y+(way===0?14:4)]
@@ -123,6 +124,12 @@ export function boardOf(g,map,nameOf) {
   const way=heading(g,cols,rows), [u,v]=postOf(g,way)
   return {kind:'gate',text:nameOf(g.to),way,x:u,y:v-31,foot:v}
 }
+const sizeOf=big=>big?12:9.5, keyOf=(b,size)=>b.kind+size+b.text+(b.way??'')+(b.look?.back||'')
+// The name over the door of gate i, as a box that no hint may cover (labels.js), or null.
+export function doorSign(map,nameOf,i,big) {
+  const b=layout(map,nameOf)[i], p=b?.kind==='door' && b.text && baked.get(keyOf(b,sizeOf(big)))
+  return p ? [b.x-p.w/2,b.y-p.h/2,b.x+p.w/2,b.y+p.h/2,FACE] : null
+}
 const layouts=new WeakMap()
 function layout(map,nameOf) {
   if(!layouts.has(map)) layouts.set(map,map.gates.map(g=>boardOf(g,map,nameOf)))
@@ -133,10 +140,10 @@ function layout(map,nameOf) {
 // the trainers here. A board sorts behind trainers close to it, so it never covers them or the hint
 // over their heads, and it turns pale while someone walks behind the house.
 export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,big}) {
-  const size=big?12:9.5, exits=map.gates[0]?.kind==='exit'
+  const size=sizeOf(big), exits=map.gates[0]?.kind==='exit'
   layout(map,nameOf).forEach((b,i)=>{
     if(b.x<view.x-90||b.x>view.x+view.w+90||b.y<view.y-50||b.y>view.y+view.h+60||!shown(i)||b.house&&!painted(b.house)) return
-    const key=b.kind+size+b.text+(b.way??'')+(b.look?.back||'')
+    const key=keyOf(b,size)
     let picture=b.text&&baked.get(key)
     if(b.text&&!picture) {
       if(!art.mayBake()) return
@@ -152,7 +159,8 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
     // The name over a door stays readable as well: hints go under the feet there.
     if(b.kind==='door'&&picture) keepFree([b.x-picture.w/2,b.y-picture.h/2+5,b.x+picture.w/2,b.y+picture.h/2])
     const near=people.filter(([x,y])=>Math.abs(x-b.x)<74&&y>b.foot-60&&y<b.foot+70)
-    const sort=exits?-1:Math.min(b.foot,...near.map(([,y])=>y-.5))
+    // A name on a house front belongs to the house: sorted behind somebody at its side, the house covered it.
+    const sort=exits?-1:b.kind==='door'?b.foot:Math.min(b.foot,...near.map(([,y])=>y-.5))
     const hidden=b.kind==='door'&&people.some(([x,y])=>Math.abs(x-b.x)<50&&y<b.foot-8&&b.foot-y<74)
     if(b.kind==='gate') objects.push([-3,()=>{ const g=map.gates[i]; c.globalAlpha=.34+.26*Math.sin(t*2.6); put(c,step(b.way),g.x*T+12,g.y*T+12); c.globalAlpha=1 }])
     objects.push([sort,()=>{

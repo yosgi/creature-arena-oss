@@ -22,10 +22,11 @@ import { skyNow, moment, paintPane, sunSteps, shadeSteps, SCALE } from './daylig
 import { curtains, dust, wetGlass, at } from './alive.js'
 import { photoBench, ROOMS as TIDE_TOWN } from './tide_town.js'
 import { ROOMS as RANCH } from './ranch.js'
+import { ROOMS as WINDMILL_MEADOW } from './windmill_meadow.js'
 import { ROOM as WIND } from './ranch_gym.js'
 import { ROOM as TIDE } from './tide_gym.js'
 
-export const ROOMS = { ...TIDE_TOWN, ...RANCH, 'room.wind_gym': WIND, 'room.tide_gym': TIDE }
+export const ROOMS = { ...TIDE_TOWN, ...RANCH, ...WINDMILL_MEADOW, 'room.wind_gym': WIND, 'room.tide_gym': TIDE }
 export const ours = id => !!ROOMS[id]
 // The plan of a room: of its own, or for a gym the rows of the map with their letters.
 const rowsOf = (id, map) => map.room?.plan || (ROOMS[id]?.gym ? map.rows : null)
@@ -281,8 +282,9 @@ function solid(from) {
   return canvasOf({ w, h, ax, ay, data })
 }
 // What a text about a piece of furniture must not cover, as [x0, y0, x1, y1]: the piece and, by the
-// `moves` of its room, what stirs elsewhere when it is touched. TALK: seconds the text stays.
-export const TALK = 3
+// `moves` of its room, what stirs elsewhere when it is touched. TALK: seconds the piece
+// stays free of that text.
+export const TALK = 5
 export function about(id, of) {
   const R = ready.get(id)
   if (!R) return []

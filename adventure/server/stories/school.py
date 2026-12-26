@@ -276,7 +276,7 @@ class SchoolStory:
                 and not self.life.night(self.now))
 
     def school_free(self, i):
-        return self.players[i]['region'] in AREA and not self.busy(i)
+        return self.players[i]['region'] in AREA and not self.busy(i) and not self.owes(i)
 
     def school_record(self, text):
         for i in self.school_seats():
@@ -897,7 +897,7 @@ EPISODE = Episode(
     talks=frozenset(STORY),
     once={
         STOLEN_TALK: Once(still=lambda f, i: f.school_stage() == 'hide0'),
-        EARS_TALK: Once(still=lambda f, i: f.school_hide() == 2),
+        EARS_TALK: Once(both=False, still=lambda f, i: f.school_hide() == 2),
         HOME_TALK: Once(still=lambda f, i: f.school_stage() == 'choice'),
     },
     again={

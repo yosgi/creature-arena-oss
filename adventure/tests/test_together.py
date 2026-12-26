@@ -43,9 +43,12 @@ class Together(unittest.TestCase):
         self.assertLess(abs(f.players[1]['pos'][0]-f.players[0]['pos'][0]), 80)
         f.finish(0, 'A')
         self.assertEqual([RESCUE]*2, [r['lakeStory'] for r in f.results])
-        for i in (0, 1):
-            f.close_result(i)
-            self.assertEqual(RESCUE, f.actions(i)['id'])
+        # The rescue waits for the second of them, and both read it from the first page.
+        f.close_result(0)
+        self.assertEqual([None, None], f.panel)
+        f.close_result(1)
+        f.tick(.075)
+        self.assertEqual([RESCUE]*2, [f.point_of(i)['id'] for i in (0, 1)])
 
     def test_a_busy_or_distant_friend_is_invited(self):
         for setup in (lambda f: f.players[1].update(region=Z('tide_town')),

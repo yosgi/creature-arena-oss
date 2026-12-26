@@ -10,11 +10,11 @@ from pathlib import Path
 from random import Random
 from unittest.mock import patch
 
-from activities import fishing
+from activities import casting, fishing
 from activities.fishing import HOOK_STAY, KEYS, Reel, outcome, schedule, tap_ok
-from activities.life import PIERS
+from field.capture import BALL_RESTS
 from field.wild import Field
-from world.regions import cell, center
+from world.regions import MAPS, OUTDOORS, ZONES, Z, cell, center, clear
 
 
 
@@ -104,12 +104,95 @@ class ReelTest(unittest.TestCase):
             self.assertFalse(tap_ok(bad), bad)
 
 
+class Float(unittest.TestCase):
+    """Where the float lands (activities/casting.py)."""
+    def setUp(self):
+        self.f = Field([dict(partner=0), dict(partner=1)], False, seed=42)
+        for local in self.f.local:
+            local.clear()
+        self.f.wild.clear()
+
+    def shores(self):
+        """Every place at the water: (region, cell)."""
+        for z in range(OUTDOORS):
+            rows = MAPS[z]['rows']
+            if ZONES[z].get('lava'):
+                continue
+            for y, row in enumerate(rows):
+                for x, c in enumerate(row):
+                    if (clear(center(x, y), z) and any(
+                            casting.water(z, u, v) for u in range(x-1, x+2) for v in range(y-1, y+2))):
+                        yield z, (x, y)
+
+    def test_on_visible_water_and_on_nobody_wherever_it_is_offered(self):
+        f, places, none = self.f, 0, 0
+        for n, (z, at) in enumerate(self.shores()):
+            for i in (0, 1):
+                pos = center(*at)
+                # the friend a step to the side, or on the other bank
+                other = [pos[0]+(30, -30, 0, 60)[n % 4], pos[1]+(0, 6, 34, -50)[n % 4]]
+                f.players[i].update(region=z, pos=pos, face=n % 8)
+                f.players[1-i].update(region=z, pos=other)
+                spot = casting.landing(f, i)
+                places, none = places+1, none+(spot is None)
+                if spot:
+                    u, v = center(*spot)
+                    self.assertTrue(casting.seen(z, *spot))
+                    for x, y in (pos, other, *(r.pos for r in f.life.residents if r.z == z)):
+                        self.assertFalse(abs(u-x) < 22 and -50 < v-y < 14, (z, at, spot))
+        self.assertGreater(places, 3000)
+        self.assertLess(none, places*.03)
+
+    def test_the_button_casts_at_once_or_is_not_there(self):
+        """Without a place the view says so; a press that comes late anyway does nothing at all."""
+        f = self.f
+        for z, at in ((Z('windmill_meadow'), (8, 41)), (Z('starfall_lake'), next(
+                a for r, a in self.shores() if r == Z('starfall_lake')))):
+            pos = center(*at)
+            f.players[0].update(region=z, pos=list(pos), face=4)
+            f.life.lines[0], f.notices[0] = None, None
+            spot = f.life.view(f, 0)['cast']
+            f.interact(0, 'cast')
+            line = f.life.lines[0]
+            self.assertEqual(spot, line and (line['x'], line['y']))
+            self.assertEqual(pos, f.players[0]['pos'])
+            self.assertIsNone(f.notices[0])
+        f.life.lines[0] = None
+        f.players[0].update(region=Z('tide_town'), pos=center(32, 28))
+        self.assertIsNone(f.life.view(f, 0)['cast'])
+        f.interact(0, 'cast')
+        self.assertIsNone(f.life.lines[0])
+        self.assertIsNone(f.notices[0])
+
+    def test_first_what_was_pulled_ashore_then_the_next_cast(self):
+        f, z = self.f, Z('windmill_meadow')
+        pos = center(8, 41)
+        f.players[0].update(region=z, pos=pos, face=4)
+        self.assertIsNotNone(casting.landing(f, 0))
+        m = f.spawn(z, [pos[0]+20, pos[1]+20], 'magikarp')
+        m['hooked'] = f.now+20
+        self.assertIsNone(casting.landing(f, 0))
+
+    def test_two_floats_keep_apart(self):
+        f, z = self.f, Z('starfall_lake')
+        for at in [a for r, a in self.shores() if r == z][::9]:
+            f.life.lines = [None, None]
+            for i in (0, 1):
+                f.players[i].update(region=z, pos=[center(*at)[0]+i*24, center(*at)[1]], face=4)
+                spot = casting.landing(f, i)
+                if spot:
+                    f.life.cast(f, i, z, *spot)
+            a, b = f.life.lines
+            if a and b:
+                self.assertGreaterEqual(math.dist((a['x'], a['y']), (b['x'], b['y'])), 1.25)
+
+
 class FishingField(unittest.TestCase):
     def setUp(self):
         self.f = Field([dict(partner=0), dict(partner=1)], False, seed=42)
         self.life = self.f.life
         self.z = 9
-        self.x, self.y = PIERS[self.z]
+        self.x, self.y = 43, 39  # the wide dock: room for two, too far apart to help each other
         for i, p in enumerate(self.f.players):
             p.update(region=self.z, pos=center(self.x + i * 3, self.y - 1))
 
@@ -485,6 +568,8 @@ class FishingField(unittest.TestCase):
             f.act(1, 'throw', m['id'])
         self.assertEqual([2, 1], [len(b) for b in f.books])
         self.assertEqual([4, 5], [self.life.bags[i]['balls'] for i in (0, 1)])
+        f.now += BALL_RESTS  # told once the ball lies still
+        f.tick_caught()
         self.assertIn('收服了', f.notices[1][1])
 
     def test_two_reel_in_together_and_both_get_a_share(self):

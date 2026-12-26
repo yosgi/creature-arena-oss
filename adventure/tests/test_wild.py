@@ -6,7 +6,7 @@ from unittest.mock import patch
 from activities.gym_puzzles import OPEN
 from creatures.field_data import POOLS
 from field.catalog import WORLD
-from field.movement import OUTDOOR_COMPANION_GAP
+from field.movement import OUTDOOR_COMPANION_GAP, direction
 from field.population import POPULATION
 from field.wild import Field
 from rooms.session import Adventure
@@ -27,7 +27,7 @@ class FieldTest(unittest.TestCase):
         last = max(self.field.wild)
         for n, dx, dy, level in ((last-2, -48, -24, 2), (last-1, 0, 48, 1), (last, 48, -24, 3)):
             spot = [HOME[0]+dx, HOME[1]+dy]
-            self.field.wild[n].update(home=spot, pos=list(spot), level=level)
+            self.field.wild[n].update(home=spot, pos=list(spot), level=level, face=direction(-dx, -dy))
         self.field.wild[last-1].update(key='meowth', rank=0, level=1)
         self.a['pos'] = HOME.copy()
         self.b['pos'] = [HOME[0]+30, HOME[1]]
@@ -172,7 +172,9 @@ class FieldTest(unittest.TestCase):
                     self.assertIn('修路', f.notices[0][1])
                     continue
                 self.assertEqual(self.a['region'], gate['to'], gate)
-                self.assertEqual(self.a['pos'], center(*gate['landing']))
+                # a road ends some steps inside, a door right at it
+                self.assertEqual(self.a['pos'], f.arrival_place(gate['to'], 0, gate['landing'])
+                                 if gate['kind'] == 'gate' and gate['to'] < OUTDOORS else center(*gate['landing']))
                 self.assertEqual(self.b['region'], TOWN)
                 if gate['kind'] == 'door':
                     self.assertEqual([], f.view(0)['wild'])
@@ -188,10 +190,10 @@ class FieldTest(unittest.TestCase):
         f = self.field
         # Shaking a tree gives no berries, it only startles wild partners nearby; the same tree
         # can be shaken once in 45 seconds.
-        self.use(0, [29, 28])
+        self.use(0, [17, 14])
         self.assertNotIn('special', f.life.bags[0])
         self.assertTrue(f.notices[0])
-        self.use(1, [29, 28])
+        self.use(1, [17, 14])
         self.assertEqual(f.notices[1][1], '刚刚找过了')
         self.a['pos'] = HOME.copy()
         f.offline[1] = True  # nobody to wait for
@@ -261,8 +263,8 @@ class FieldTest(unittest.TestCase):
         _, x, y, *_ = ROOMS[ROOM_POS['room.lab']]
         self.assertFalse(visible(center(x, y+1), center(x, y-3)))
         self.assertFalse(route(HOME, center(x, y)))
-        self.assertFalse(route(HOME, center(26, 18)))  # garden fence
-        self.assertTrue(route(HOME, center(25, 18)))
+        self.assertFalse(route(HOME, center(55, 19)))  # garden fence
+        self.assertTrue(route(HOME, center(55, 18)))
         for a in ['throw', 'feed', 'lead', 'move', 'axis', 'approach']:
             for val in (1, True, -1, 99999, None, '0', {}, [1, {}], [1e20, 0], [0, float('nan')]):
                 f.act(0, a, val)
@@ -276,6 +278,7 @@ class FieldTest(unittest.TestCase):
         f = self.field
         ident = max(f.wild)-1
         m = f.wild[ident]
+        m['face'] = 3  # towards the trainer
         for book in f.books:
             book[0]['level'] = 4
         # Meowth 34 + advantage 15 = 49 (within 64 pixels, so nothing off for distance), and +14
@@ -344,6 +347,7 @@ class FieldTest(unittest.TestCase):
         # 34 + advantage 15 + sneaking 14 = 63; +8 from behind; +3 for each further level, at most
         # +30; 85 at most in all.
         f.books[0][0]['level'] = 4
+        m['face'] = 3  # towards the trainer
         self.assertEqual(f.chance(0, m), 63)
         m['face'] = 7
         self.assertEqual(f.chance(0, m), 71)
@@ -463,8 +467,8 @@ class FieldTest(unittest.TestCase):
         self.assertFalse(f.downed)
 
     def test_aggressive_charges_and_engages(self):
-        # Aggressive wild partners show an exclamation mark, then charge, and start a battle on
-        # contact; not in towns.
+        # Aggressive wild partners show an exclamation mark, then charge at whoever walks by, and
+        # start a battle on contact; not in towns.
         f = self.field
         f.solo = True
         for town in (True, False):
@@ -478,7 +482,9 @@ class FieldTest(unittest.TestCase):
             if not visible(m['pos'], self.a['pos'], z):
                 self.skipTest('spawn has no line of sight')
             emotes = set()
-            for _ in range(80):
+            for n in range(80):
+                # Walks up and down: whoever stands still is left in peace (test_left_alone.py).
+                f.axis[0] = (0, (1, -1)[n//4 % 2], f.now+1)
                 f.tick(.075)
                 row = [w for w in f.view(0).get('wild', []) if w[0] == m['id']]
                 if row:

@@ -4,6 +4,7 @@ from collections import deque
 from math import dist
 from pathlib import Path
 
+from activities.life import HOUR
 from battle.encounter import member
 from reading import hold
 from rooms import saves
@@ -276,7 +277,7 @@ class Story(Village):
         self.assertEqual(V.SEND, f.panel[0][0])
         self.close()
         # Days pass while someone is in the valley: nothing changes before their eyes.
-        f.life.offset += 24*20
+        f.life.offset += 24*HOUR
         self.run_for(1)
         self.assertEqual('kept', f.valley_phase())
         for p in f.players:

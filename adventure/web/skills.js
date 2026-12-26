@@ -2,6 +2,8 @@
 // does it. skills.py checks who may and from where; this module only draws scene.obstacles and
 // scene.skillEvents.
 import { tr } from './i18n.js'
+import { all } from './maps/index.js'
+import { Pix } from './maps/pix.js'
 import { watcher } from './world/watcher.js'
 const started = new Map()   // event key -> local start time in seconds
 const LENGTH = 1.1
@@ -115,22 +117,48 @@ function rubbleShape(art, u, v) {
     oval(u + dx - .5, v + dy - .5, r - 1, r * .5, '#b3aa9e')
   }
 }
+// Rows of a weathered stone, wider at the bottom right and flat where it stands: left and right rim.
+const STONE_ROWS = [[-3, 4], [-6, 7], [-8, 9], [-10, 10], [-11, 11], [-12, 12], [-12, 12], [-13, 13], [-13, 13], [-13, 14], [-14, 14], [-14, 14], [-14, 14], [-14, 14], [-14, 14], [-13, 14], [-13, 14], [-13, 13], [-12, 13], [-11, 12], [-9, 10]]
 function boulderShape(art, u, v) {
-  const { rect, oval } = art
-  oval(u, v + 1, 14, 5, '#15342e50')
-  oval(u, v - 11, 14, 13, '#3d3a44')
-  oval(u, v - 12, 13, 12, '#8d8794')
-  oval(u - 4, v - 17, 6, 4, '#c5c0ca')
+  const { rect, oval } = art, top = v - 20
+  oval(u + 2, v + 1, 16, 5, '#15342e50')
+  STONE_ROWS.forEach(([a, b], j) => {
+    rect(u + a - 1, top + j, b - a + 2, 1, '#3f3a3c')
+    if (j === 0 || j === 20) return
+    // Three planes: the lit top, the front, and the side away from the light.
+    const lit = Math.max(a, Math.min(b, 7 - j * .5)), dark = Math.max(a, Math.min(b, 9 - Math.abs(j - 13) * .35))
+    rect(u + a, top + j, b - a, 1, j < 8 ? '#b9b0a2' : '#978d82')
+    if (j < 8) rect(u + a + 1, top + j, Math.max(1, lit - a - 2), 1, '#d2cabb')
+    rect(u + dark, top + j, b - dark, 1, j < 8 ? '#978d82' : '#766c66')
+  })
+  // Chips, a crack and lichen instead of a shine.
+  for (const [x, y, w, c] of [[-9, 10, 4, '#aca294'], [-4, 13, 5, '#aca294'], [-11, 15, 3, '#7f756d'], [1, 9, 4, '#857b72'], [-6, 17, 5, '#7f756d'], [10, 11, 2, '#8d837a'], [-7, 4, 4, '#e3dccd'], [0, 2, 3, '#e3dccd']]) rect(u + x, top + y, w, 1, c)
+  for (const [x, y] of [[-3, 7], [-2, 8], [-2, 9], [-1, 10], [-1, 11], [-2, 12]]) rect(u + x, top + y, 1, 1, '#5d5450')
+  for (const [x, y, w] of [[-8, 6, 3], [-9, 7, 2], [4, 3, 3], [5, 4, 2]]) rect(u + x, top + y, w, 1, '#c9b45f')
   // Moss around the base: nobody has pushed it for a long time.
-  for (let k = -10; k <= 10; k += 4) rect(u + k, v - 3 + Math.abs(k) * .15, 3, 2, '#5d8f4c')
+  for (let k = -12; k <= 11; k += 3) rect(u + k, v - 2 + Math.abs(k) * .1, 3, 2, k & 1 ? '#5d8f4c' : '#76a856')
   // Two dents like handprints: it can be pushed.
-  rect(u + 3, v - 13, 2, 4, '#5c5764')
-  rect(u + 6, v - 12, 2, 4, '#5c5764')
+  for (const x of [1, 6]) { rect(u + x, v - 9, 3, 3, '#5f5650'); rect(u + x, v - 11 + (x & 1), 1, 2, '#5f5650'); rect(u + x + 2, v - 11 + (x & 1), 1, 2, '#5f5650'); rect(u + x, v - 6, 3, 1, '#b3a99b') }
 }
 function stump(art, u, v) { big(u, v, 1.5, () => stumpShape(art, 0, 0)) }
 function crackedRock(art, u, v, t, shake = 0) { big(u, v, 1.5, () => crackedRockShape(art, 0, 0, t + u * .0125, shake)) }
 function rubble(art, u, v) { big(u, v, 1.5, () => rubbleShape(art, 0, 0)) }
-function boulder(art, u, v) { big(u, v, 1.5, () => boulderShape(art, 0, 0)) }
+// Some maps have something of their own to push (`boulders` in maps/index.js). It rolls: the angle
+// follows from the column, so it neither jumps when the push begins nor when it ends.
+const BOULDERS = all('boulders'), rolled = new Map(), STEPS = 24
+function boulder(art, u, v, id) {
+  const own = BOULDERS[id]
+  if (!own) return big(u, v, 1.5, () => boulderShape(art, 0, 0))
+  const [w, h, ax, ay] = own.size, step = Math.round(u / own.around * STEPS) % STEPS, key = id + '-' + step
+  if (!rolled.has(key)) {
+    const p = new Pix(w, h, ax, ay), canvas = document.createElement('canvas')
+    own.paint(p, step / STEPS)
+    canvas.width = w; canvas.height = h
+    canvas.getContext('2d').putImageData(new ImageData(p.data, w, h), 0, 0)
+    rolled.set(key, canvas)
+  }
+  ctx.drawImage(rolled.get(key), Math.round(u) - ax, Math.round(v) - ay)
+}
 // Floats above the trees like a ball, visible even behind them.
 function pouch(art, u, ground, t) {
   const { rect, oval, glow } = art
@@ -184,7 +212,7 @@ export function draw(art, c, objects, scene, view, t, ids) {
     if (!live) {
       if (o.kind === 'cut') objects.push([v, () => o.open ? stump(art, u, v) : sapling(art, u, v, t)])
       else if (o.kind === 'smash') objects.push([v, () => o.open ? rubble(art, u, v) : crackedRock(art, u, v, t)])
-      else objects.push([v, () => boulder(art, u, v)])
+      else objects.push([v, () => boulder(art, u, v, o.id)])
       continue
     }
     const [e, age] = live, k = age / LENGTH
@@ -230,7 +258,7 @@ export function draw(art, c, objects, scene, view, t, ids) {
     } else {
       const s = ease((k - .25) / .55)
       const cu = (ox + (tx - ox) * s) * 24 + 12, cv = (oy + (ty - oy) * s) * 24 + 20
-      objects.push([cv, () => boulder(art, cu, cv)])
+      objects.push([cv, () => boulder(art, cu, cv, e[1])])
       objects.push([TOP, () => {
         if (k > .25 && k < .9) for (let n = 0; n < 4; n++)
           art.oval(cu - (tx - ox) * 18 - (ty - oy) * 0 + n * 5 - 7, cv + 3 - (ty - oy) * 14, 3 + n, 2, '#e6d6aa88')
@@ -247,6 +275,6 @@ export function still(art, g, o, t) {
   try {
     if (o.kind === 'cut') sapling(art, u, v, t)
     else if (o.kind === 'smash') crackedRock(art, u, v, t)
-    else boulder(art, u, v)
+    else boulder(art, u, v, o.id)
   } finally { ctx = previous }
 }

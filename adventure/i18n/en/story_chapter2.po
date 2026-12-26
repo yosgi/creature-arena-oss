@@ -121,6 +121,10 @@ msgid "喂它"
 msgstr "Feed it"
 
 #: server/stories/chapter2.py
+msgid "蜂蜜面包 ×1"
+msgstr "Honey Bread ×1"
+
+#: server/stories/chapter2.py
 msgid "早晨跟上来的栗子"
 msgstr "Chestnut, who followed you this morning"
 
@@ -180,13 +184,13 @@ msgstr "Even the wind chimes are ringing for you."
 
 #. said by 海音
 #: server/stories/chapter2.py
-msgid "你上回赢了以后，我把那天的潮位圈了起来。"
-msgstr "After you won last time, I drew a circle around that day's tide."
+msgid "你赢的那一场，潮位我在表上圈了出来。"
+msgstr "I circled the tide of the battle you won in my table."
 
 #. said by 海音
 #: server/stories/chapter2.py
-msgid "今天是另一种潮。这回不发徽章，试试看你能听出多少不同。"
-msgstr "Today's tide is a different one. No badge this time. See how much of the difference you can hear."
+msgid "潮水一会儿一个样。这回不发徽章，试试看你能听出多少不同。"
+msgstr "The tide is never the same for long. No badge this time. See how much of the difference you can hear."
 
 #. said by 铃野
 #: server/stories/chapter2.py

@@ -132,8 +132,9 @@ function centre(el) {
 // Default focus: the gold main button, then the first usable one; tabs and minor buttons such as
 // "copy link" come last.
 export function preferred(list) {
-  // Buy buttons get no default focus, or tapping A through a dialogue would spend coins.
-  const minor = el => el.closest('.tripTabs, .popup-pages') || el.matches('[data-buy], #purchase, [data-rotate], #bulkRelease') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
+  // The question of a friend who sets out lies in the menu too (field.js), but the cursor never starts on it.
+  // The clothes shop starts on its pieces, not on "buy".
+  const minor = el => el.closest('.tripTabs, .popup-pages, #requestBar') || el.matches('.boutique #purchase, [data-rotate], #bulkRelease') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
   // After turning a page while selecting for release, focus the first creature, never the release
   // button. The same if none can be released; A then only explains why.
   const row = list.find(el => el.matches('.monRow[aria-pressed]')) || list.some(el => el.id === 'bulkGo') && list.find(el => el.matches('.monRow'))
@@ -141,6 +142,9 @@ export function preferred(list) {
   // The wardrobe starts on what is worn.
   const worn = list.find(el => el.matches('[data-outfit][aria-pressed=true]'))
   if (worn) return worn
+  // A shop starts on the first thing one can buy; presses left over from the talk buy nothing (buyRests).
+  const ware = list.find(el => el.matches('[data-buy], #purchase') && !minor(el))
+  if (ware) return ware
   const first = list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
   // Only "back" is left (journal): focus the current tab, or the first A would close the page at
   // once.

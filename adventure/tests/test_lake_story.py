@@ -130,10 +130,18 @@ class Starfall(unittest.TestCase):
         self.assertIsNone(f.panel[1])
         self.assertEqual(3,len(trial.game.spec['parties']))
         f.finish_trial(trial,'A')
+        # It begins for both when the second of them has closed the result, and they read it together.
+        f.close_result(0)
+        self.assertEqual([None,None],f.panel)
+        f.close_result(1)
+        f.tick(.075)
         for i in (0,1):
-            f.close_result(i)
-            self.assertEqual(AFTERMATH,f.actions(i)['id'])
-            f.act(i,'dismiss',None)
+            self.assertEqual(AFTERMATH,f.point_of(i)['id'])
+        f.act(0,'dismiss',None)
+        f.tick(.075)
+        self.assertEqual(AFTERMATH,f.point_of(1)['id'])  # the friend may finish reading
+        f.act(1,'dismiss',None)
+        self.assertEqual([None,None],f.panel)
         self.assertEqual(1,sum(FIRST==k for k in f.flags))
 
     def test_a_broken_connection_leaves_the_first_fight_open(self):

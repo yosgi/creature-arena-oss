@@ -33,8 +33,13 @@ NO_MARKUP = 'may not contain < > & or a straight ": '
 # Marks a line whose Chinese is an id or never reaches a player.
 SKIP = 'i18n: skip'
 # Written by the catalogue itself, not found in any source file.
+# Glossary entries that are everyday words as well, and lines that turn a name around.
+EVERYDAY = {'伙伴', '薄荷', '面团', '屋里的人', '麦子'}
+NAMELESS = {'{name}想让阿影{choice}。', '帽檐滴滴答答地漏水。它一声不吭，还在替南瓜站岗。'}  # i18n: skip
 FIXED = {'、': 'between the items of a list', '，': 'between the parts of a list', '「{words}」': 'something said',
          '{speaker}：「{words}」': 'something said by someone'}
+# One person under several names in Chinese.
+SAME_PERSON = ({'绯', '绯姨', '绯婆婆'},)  # i18n: skip
 DATA_FILES = ('data/field_skills.json', 'data/progression.json')
 # Where a text may be continued with +: after a line or a sentence.
 JOINT = re.compile('[\n\u3000。！？」]')
@@ -392,9 +397,12 @@ def check(sources):
             for e in rows:
                 errors += [f'i18n/{language}/{name}: {e.text[:40]!r} {m}' for m in mistakes(e)]
                 if e.fuzzy:
-                    print(f'changed: i18n/{language}/{name}: {e.previous[:40]!r} is now '
-                          f'{e.text[:40]!r}')
+                    # Players would read the source text until somebody has looked at it.
+                    errors.append(f'i18n/{language}/{name}: {e.previous[:40]!r} is now '
+                                  f'{e.text[:40]!r}: correct the translation and delete the line with fuzzy')
         errors += glossary_mistakes(language, files)
+        errors += name_mistakes(language, files)
+        errors += name_twins(language, files)
     return errors
 
 
@@ -424,6 +432,37 @@ def glossary_mistakes(language, files):
                     and names[e.text] != e.translation):
                 yield (f'i18n/{language}/{name}: {e.text!r} is {e.translation!r}, the glossary says '
                        f'{names[e.text]!r}')
+
+
+def name_mistakes(language, files):
+    """People have one name in a language: a line about somebody has to use it."""
+    people = [(row['source'], row['translation']) for row in glossary(language)
+              if row['note'] and row['translation'][:1].isupper() and len(row['source']) > 1
+              and row['source'] not in EVERYDAY]
+    for name, rows in files.items():
+        for e in rows:
+            for source, wanted in people:
+                if (source in e.text and e.translation and e.text not in NAMELESS
+                        and wanted.split()[-1].lower() not in e.translation.lower()):
+                    yield (f'i18n/{language}/{name}: {source!r} is called {wanted!r}, which is missing in '
+                           f'{e.translation!r}')
+
+
+def name_twins(language, files, people=None):
+    """No two people share a name, and nobody has one of the names a trainer may get at the start."""
+    if people is None:
+        people = [(row['source'], row['translation']) for row in glossary(language)
+                  if row['note'] and row['translation'][:1].isupper()]
+    from creatures.roster import TRAINER_NAMES
+    texts = {e.text: e.translation for rows in files.values() for e in rows if not e.context}
+    owners = {}
+    for source, name in [*people, *((hero, texts.get(hero)) for pool in TRAINER_NAMES for hero in pool)]:
+        if name:  # Uncle Joe and Old Joe would be twins too
+            owners.setdefault(name.split()[-1].lower(), {})[source] = name
+    for twins in owners.values():
+        if len(twins) > 1 and not any(set(twins) <= same for same in SAME_PERSON):
+            yield f'i18n/{language}: one name for several people: '+', '.join(
+                f'{source} {name}' for source, name in twins.items())
 
 
 def status():

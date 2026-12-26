@@ -116,6 +116,14 @@ class Gyms():
                 self.gym_walk(i, cell(staff['pos']), ('talk', key))
         return True
 
+    def inspect(self, i, key):
+        """No challenge while the leader is still out."""
+        room = self.gym_room(i) if key in FROM else None
+        if room and room.open and room.stage['state'] == 'away' and not room.ready():
+            self.stop(i)
+            return self.suzuno_awaited(i)
+        return super().inspect(i, key)
+
     def gym_walk(self, i, spot, job):
         """Walk up to it first, or act at once when already there."""
         p = self.players[i]
@@ -177,7 +185,7 @@ class Gyms():
         if room and not room.open:
             text += '\n'+GUIDES[staff['leader']]
             buttons.append(['hint', '具体怎么走？'])
-            text += '\n和我打一场，赢了也放行。'
+            text += '\n「和我打一场，赢了也放行。」'  # their own words, not the narrator's
             buttons += self.fight_buttons(i)
         elif not beaten:
             buttons += self.fight_buttons(i)
@@ -201,8 +209,7 @@ class Gyms():
         if not room or dist(center(staff['x'], staff['y']), self.players[i]['pos']) > REACH:
             return
         if value[1] == 'hint':
-            room.said = dict(key=key, text=room.hint(), at=self.now)
-            self.notice(i, staff['name']+'：「'+room.hint()+'」')
+            room.said = dict(key=key, text=room.hint(), at=self.now)  # their bubble: once is enough
         elif (value[1] in ('fight', 'coop') and key not in self.busy_sites
               and not self.busy(i, include_walk=False)):
             team = value[1] == 'coop'
@@ -221,15 +228,21 @@ class Gyms():
                 room.unlock(say('{name}让开了路，「你们已经用不着我教了。」', name=staff['name']))
         leader = FROM.get(site['id'])
         if leader and outcome in ('A', 'B'):
+            after = (leader, 'lost' if outcome == 'A' else 'won', site['id'], trial.seats)
             for i in trial.seats:
-                self.gym_after[i] = (leader, 'lost' if outcome == 'A' else 'won')
+                self.gym_after[i] = after  # the same one for both, see gym_result
 
     def gym_result(self, i):
-        """The leader reacts once the player closes the result and is back in the room."""
+        """The leader reacts once the player closes the result and is back in the room, and only once
+        to a battle of both."""
+        from stories import gym_practice  # the stories import this module
         after, self.gym_after[i] = self.gym_after[i], None
         room = self.gym_room(i)
-        if after and room and room.leader == after[0]:
-            room.act_out(after[1], LINES[after[0]][after[1]])
+        if after and room and room.leader == after[0] and room.ready():
+            advice = gym_practice.leader_line(self, *after[2:]) if after[1] == 'won' else ''
+            room.act_out(after[1], advice or LINES[after[0]][after[1]])
+            if self.gym_after[1-i] is after:
+                self.gym_after[1-i] = None
 
     def tick_gyms(self):
         for z in {p['region'] for p in self.players if p['region'] in GYM_ZONES}:

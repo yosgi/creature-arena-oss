@@ -6,6 +6,7 @@
 import { drawHat, handAt } from './gear_art.js'
 import { HAIR } from './hair_art.js'
 import { COSTUMES, HOODS } from './outfit_art.js'
+import { FOLK_LOOKS } from './tide_folk_looks.js'
 
 export const INK = '#2a2338'
 // Width of a cell, wide enough for pigtails, ears and tails, and of a sheet.
@@ -51,6 +52,9 @@ export const PEOPLE = [
   someone('heart', 'long', 'bow', '#ffd3ae', '#b0784a', '#a8682e', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
   someone('round', 'spiky', null, '#ffd9bd', '#f0985a', '#c4683a', ['#a8641f', '#eba753', '#ffd48a'], ['#46627c', '#6386a6'], { scarf: '#8fdcc0' }),
   someone('firm', 'neat', 'beanie', '#f0bf98', '#cfc8c2', '#5a6a86', ['#4f4a5e', '#7d768e', '#b3abc0'], ['#383b4e', '#53586f'], { scarf: '#a5523f', ribbon: '#8a9a5a' }),
+  // Xiaopeng of the wind gym, with hair like the wool of a Flaaffy, and Xiaomang with the paper parasol.
+  someone('round', 'tousled', null, '#ffd9bd', '#ee9fb4', '#a8567a', ['#96692a', '#dba63f', '#f8d985'], ['#3f6a72', '#5b909a'], { scarf: '#c8ecf2' }),
+  someone('slim', 'bob', null, '#f0c6a6', '#4d4270', '#7c5cae', ['#59467c', '#8871b0', '#bba6da'], ['#3a3d52', '#555a74'], { accent: '#f2d49a', boot: '#4a3a4e' }),
 ]
 // ---- Outfits ----
 // Keys match shop.OUTFITS on the server. Hats are drawn by drawHat in gear_art.js.
@@ -78,7 +82,7 @@ Object.assign(OUTFIT_LOOKS, {
   granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
   grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
 })
-Object.assign(OUTFIT_LOOKS, COSTUMES)
+Object.assign(OUTFIT_LOOKS, COSTUMES, FOLK_LOOKS)
 // Grandparents wear their own hair whoever plays them.
 Object.assign(OUTFIT_LOOKS.granny, { own: { style: 'neat', hair: '#cbbfc6' } })
 Object.assign(OUTFIT_LOOKS.grandpa, { own: { style: 'neat', hair: '#d8d0c8' } })

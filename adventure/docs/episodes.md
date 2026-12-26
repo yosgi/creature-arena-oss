@@ -155,7 +155,16 @@ again={SELLER: 'she says it whenever she is asked'},
 It comes back from its first line when the trainer is there again and has no battle, no scene and no
 other page open. Only the page opens again: write gifts, flags and journal lines before you open it, or
 in `resolve` and `dismiss`, never in `panel`. A friend who still reads goes on, and one who has read it
-is not called. It does not come back on another map, nor after the trainer closed it.
+is not called. On another map it waits until they are back on its own. It does not come back after the
+trainer closed it.
+
+With two players such a talk is for both, and each reads it once (`server/field/both.py`). Open it with
+`f.tide_open(i, key)` as always. It may not be open right after that: when the friend looks at a result,
+reads something else, fishes or has a menu open, it waits for them, for a minute at most. So do not use
+`f.panel[i]` right after it, and before the next step of a story ask `f.attends(i, key)` (open, or about
+to open on this map) or `f.owes(i)`. A friend who is elsewhere or offline reads it later alone. `seen`
+keeps `once:<talk>` for whoever has read it, and the story cannot open it for them again by itself; the
+trainer can, by pressing its place. A talk meant for one trainer only gets `both=False`.
 
 A talk is given up when its page fails, when it is open while a step of the room fails, or when it came
 back five times without being closed: a save can always be opened.
@@ -169,12 +178,14 @@ a restart of the server they are gone. What the player must know also belongs in
 | `still(f, i)` | `False` when the story went on or the person left, so that the words no longer fit. |
 | `first(f, i, ticket)` | Whether this panel holds the words told once, for a talk that says something else later. |
 | `ready(f, i)` | The panel is open again: restore what else it needs, such as the page of "talk more". |
+| `both` | `False` for a talk that only one trainer is told, or where each has a part of their own. |
+| `near(f, i)` | Whether this trainer is close enough to hear it. Until then it waits for them. |
 | `mark` | The mark in `results` after which it opens. A save made at the result then keeps the talk. |
 
 `tests/test_unread_talks.py` reads the source of the stories and fails for a talk that a story opens by
 itself and that is in neither table. It cannot see a talk the player opens at a place and that says
 something else the next time; think of `first` there. If the person walks away afterwards, ask
-`f.reads(i, key)`, which also knows of a trainer who still has to come back.
+`f.attends(i, key)`, or `f.reads(i, key)` to wait also for a trainer who is on another map.
 
 A mark in `results` may also carry a number, such as how often the battle was lost
 (`self.results[seat]['meadowLost'] = n`). The test then looks at what the hook of the mark opens. Write
@@ -258,10 +269,13 @@ browser does: `f.act(i, 'heard', ticket)` before the button.
 | `act(f, i, action, value)` | `True` when the story used up an input. |
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
 | `playing` (`f`) | The regions, in a tuple, where a scene is still being watched, the gaps between its parts included; else something false. The news of an open road waits for it, and nothing wild attacks there. |
+| `hands` (`f, i`) | Words while this trainer has both hands full, for a few seconds: no prompts, and nothing but walking away and menus works. Let go when they take a step. |
 | `hush` (`f, i`) | `True`, or a sentence of the story's own, while this trainer takes part in a scene or watches it from near. Wild battles, balls, duels, invitations, races, meals and a new fishing line wait until it is over, and the buttons for wild battles are gone; what has already begun, such as reeling in a fish, is never refused. The friend cannot be pulled out of it: a talk of somebody else stays with them. Without this hook it holds for everybody in the regions of `playing`; give it when a friend on the same map may go on, or when something runs by itself without `playing`. Return it from the state of the scene, so that it always ends. An easter egg needs no hook, only the words `hush=` if it wants its own. `stories/scenes.py` lists what every action does meanwhile; a new action needs a place there. |
 | `attends` (`f, i`) | The point `[x, y]` in pixels that this trainer handles, talks to or watches in a scene, or `None`. While it is given, their partner steps out of the way of it and of the faces, and follows again afterwards. Talks, places with a panel, easter eggs, fishing and things of `map_detail.PLAY` are known already; give it for actions of the story's own, such as feeding or writing. |
 | `people` (`f, z`) | The points `[x, y]` in pixels of the people, or sleeping creatures, that this story draws itself and that stand, sit or sleep right now. Trainers walk round them and never stop inside them, unless that would close a way. Residents and places with a `trainer` look are known already. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
+| `away(f, i)` | Partners of trainer `i` on an errand, as indexes in the book: nobody can call, sort or release them until they are back. |
+| `folk(first, hour, sky)` | More people for the map, numbered from `first`: objects like `Resident` in `activities/life.py` with `shown`, `z`, `pos`, `step(f, dt, held)` and `words(f, i)`. See `tide_folk.py`. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 
 **What the browser sees**

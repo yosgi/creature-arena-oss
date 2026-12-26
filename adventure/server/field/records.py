@@ -14,7 +14,7 @@ from world.places import AFTER, SPOTS
 # Entries of `seen` that stay with one trainer: their own partners, talks, tips and presents.
 PERSONAL = {'firstDuel', 'evolution', 'shared', 'chestnut', 'north_more', 'north_ball',
             'valley_flower'}
-PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:')
+PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:', 'met:')
 WON = '胜利'
 
 
@@ -67,20 +67,23 @@ class Records:
         """How many of an item the team carries together."""
         return sum(self.life.bags[seat].get(item, 0) for seat in self.team(i))
 
-    def team_take(self, i, item, count):
+    def team_take(self, i, item, count, told=''):
         """Use up items, the trainer's own first, then the friend's. False when both together do
-        not have enough; then nothing is taken.
+        not have enough; then nothing is taken. told: what a friend whose things were used hears, for a
+        moment that a count would spoil.
         """
         if self.team_has(i, item) < count:
             return False
+        if self.pressing is not None and not self.solo:
+            i = self.pressing  # who gives it, in a talk that the friend began
         for seat in self.team(i):
             used = min(count, self.life.bags[seat].get(item, 0))
             if used:
                 self.life.bags[seat][item] -= used
                 count -= used
-                if seat != i:
-                    self.big(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0],
-                                          qty=used))
+                if seat != i:  # whoever stands beside sees it; the others have to be told
+                    tell = self.notice if seat in self.witnesses(i) else self.big
+                    tell(seat, told or say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0], qty=used))
         self.want_save = True
         return True
 

@@ -17,7 +17,7 @@ import { photoPage } from './photo.js'
 import { talkBox } from '../field/talk_box.js'
 import { boxPlace } from '../world/box_place.js'
 
-let hudCache = [], hudAt = 0
+let hudCache = [], hudAt = 0, hudOf = ''
 let slotCache = null
 // What fills most of this player's half until it is closed. Cards that go by themselves do not count.
 const openWindow = boxPlace(() => document.querySelector('#evoCeremony.open, dialog[open], #pause:not([hidden])') || ui.querySelector('.battle-result'))
@@ -47,6 +47,7 @@ window.couchApi = {
       covering: ceremony.active() || state?.scene.kind === 'wildResult',
       // For swapping halves in the merged view: not while any of these is open, including overlays
       // outside dialogs such as reeling, evolution and rewards.
+      busy: state?.scene.kind === 'field' && field.occupied(),
       menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() || field.rewardOpen() || state?.scene.kind === 'wildResult' ||
         !!document.querySelector('#reelGame.show:not(.helping), #townPlay.show, #evoCeremony.open, #signCard.show, #haulCard.show'),
     }
@@ -73,12 +74,14 @@ window.couchApi = {
   // evolution or others cover it.
   talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() && !inTheDark() ? field.talkInfo() : null),
   talkTogether: picked => field.talkTogether(picked),
+  talkShown: () => field.talkShown(),
+  talkComing: ms => field.talkComing(ms),
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
   holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames() }),
   holdChoice: cmd => field.holdChoice(cmd),
-  leaveTalk: () => field.choosing()?.leave(),
+  leaveTalk: () => field.leaveChoices(),
   // The current Maple Bridge minigame; if both play the same round, the host shows one panel
   // (town_shared.js). Not while pause, evolution or others cover it.
   town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
@@ -126,7 +129,7 @@ window.couchApi = {
     const value = on ? '1' : ''
     if (document.body.dataset.sharedBattle !== value) {
       document.body.dataset.sharedBattle = value
-      engine.frame?.contentWindow?.arenaSharedAudio?.(on)
+      engine.centreSound(on)
       if (!on && !engine.controlOnly) sharedHand.clear()
       engine.update()
     }
@@ -139,15 +142,19 @@ window.couchApi = {
   hud() {
     // Measured at most every 250 ms: getBoundingClientRect / getComputedStyle force a reflow.
     const at = performance.now()
-    if (at - hudAt < 250) return hudCache
+    // Another page (a battle is over, a room entered) has other buttons: those of the last one would push the
+    // picture aside in its first moment.
+    const page = [state?.scene?.kind, !!state?.fight, state?.players?.[me]?.region, fieldWorld()].join()
+    if (page === hudOf && at - hudAt < 250) return hudCache
+    hudOf = page
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard .epPaper, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #walkHint, #episodeCard .epPaper, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // disabled buttons are visible too
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
       const r = el.getBoundingClientRect()
-      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' ? [1] : [])])
+      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' || el.closest('#episodeCard') ? [1] : [])])
     }
     return out
   },
@@ -165,7 +172,12 @@ window.couchApi = {
     return { state: shown, me, code, at: stateAt, world: fieldWorld(), ...(shown === state ? field.drawInfo() : { act: '', focus: null, target: null, talk: null }) }
   },
   view: cam => acceptCamera(cam, fieldWorld()),
-  half(side) {
+  // side: left or right, where this seat is; merged: both pages lie over the same picture, each with its
+  // interface on its own half of it.
+  half(at, merged) {
+    const root = document.documentElement, side = merged ? at : ''
+    const from = root.dataset.side !== at && merged && document.body.dataset.half ? places() : null
+    root.dataset.side = at
     if (side) {
       if (document.body.dataset.half !== side) {
         document.body.dataset.half = side
@@ -176,5 +188,22 @@ window.couchApi = {
     } else if (document.body.hasAttribute('data-half')) {
       delete document.body.dataset.half
     }
+    if (from) slide(from)
   },
+}
+// The panels and keys go out on the old side and come up on the new one: gliding, those of the two
+// players would meet in the middle.
+const PANELS = '#fieldNav, #actionDock, #reel, #cutLine, #requestBar, #toast, #padHint, #walkHint'
+function places() {
+  return [...document.querySelectorAll(PANELS)].map(el => [el, el.getBoundingClientRect()]).filter(([, r]) => r.width)
+}
+export const crossing = (way, seen = 1) => [
+  { translate: way + 'px 0', opacity: seen }, { translate: way + 'px 0', opacity: 0, offset: .45 },
+  { translate: '0 0', opacity: 0, offset: .45 }, { translate: '0 0', opacity: seen }]
+function slide(from) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  for (const [el, old] of from) {
+    const now = el.getBoundingClientRect(), way = (old.left - now.left) / (now.width / el.offsetWidth || 1)
+    if (way) el.animate(crossing(way, getComputedStyle(el).opacity), { duration: 420 })
+  }
 }

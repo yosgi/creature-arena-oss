@@ -13,7 +13,7 @@ from pathlib import Path
 from activities.mount_rules import NEED, RIDES, public
 from activities.steeds import JUMPS
 from field.signs import sign_center
-from stories import reins as reins_story
+from stories import ranch as ranch_story, reins as reins_story
 from stories.reins import FLAGS, RANCH, STEED, TEACHER
 from world.places import TRACKS
 from world.regions import (
@@ -25,6 +25,7 @@ from test_mounts import field, give as add, put, restored, run, saved_room
 
 MEADOW, WIND, WOODS, BAY = Z('windmill_meadow'), Z('north_wind'), Z('fog_woods'), Z('shipwreck_bay')
 GYM = Z('room.wind_gym')
+DT = .05
 TOP = RIDES['rapidash']['speed']
 
 
@@ -122,7 +123,7 @@ class Riding(unittest.TestCase):
         self.assertTrue(20 < x-r['at'][0] < 110, x-r['at'][0])
 
     def test_grass_is_slower_than_the_road(self):
-        f = horse(z=RANCH, at=(8, 23))
+        f = horse(z=RANCH, at=(8, 24))
         up(f)
         run(f, 1.6, axis=(1, 0))
         road = f.players[0]['ride']['v']
@@ -211,7 +212,7 @@ class Riding(unittest.TestCase):
         self.assertEqual([], [m for m in f.local[TOWN].values() if m.get('water')])
 
     def test_distance_together_is_written_down(self):
-        f = horse()
+        f = horse(at=(28, 34))  # on the open lawn: further west it runs into the trees between the turns
         up(f)
         for k in range(8):
             run(f, 1, axis=((-1, 0), (1, 0))[k % 2])
@@ -413,7 +414,7 @@ class ByItself(unittest.TestCase):
     def test_a_road_out_is_ridden_through(self):
         f = horse(at=(30, 39))
         r = up(f)
-        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 43))
         to = GATES[RANCH][gate]['to']
         f.act(0, 'interact', gate)
         self.assertTrue(run(f, 8, until=lambda: f.players[0]['region'] == to))
@@ -422,6 +423,31 @@ class ByItself(unittest.TestCase):
             self.assertIn(to, f.visited[i])
         run(f, .5)
         self.assertTrue(clear(r['at'], to))
+
+    def test_nobody_is_called_in_the_saddle_or_while_getting_off(self):
+        f = horse(at=cell(center(*ranch_story.RUN_FROM)))
+        f.seen[0][ranch_story.CALL] = 1
+        r = up(f)
+        del f.seen[0][ranch_story.CALL]
+        f.tide_story['active'] = True
+        run(f, 1)
+        self.assertEqual((None, 'ride'), (f.panel[0], r['ph']))
+        f.act(0, 'interact', {'ride': 'off'})
+        self.assertTrue(run(f, 4, until=lambda: f.panel[0]))
+        self.assertEqual(ranch_story.CALL, f.panel[0][0])
+        self.assertNotIn('ride', f.players[0])
+
+    def test_a_friend_who_follows_a_rider_leaves_them_in_the_saddle(self):
+        f = horse(solo=False)
+        up(f)
+        gate = next(g for g in GATES[RANCH] if g['to'] == Z('white_sand'))
+        f.players[0]['pos'] = f.players[0]['ride']['at'] = center(gate['x'], gate['y']-3)
+        f.players[1].update(region=RANCH, pos=center(12, 20))
+        f.steed_carry(0, lambda seat: f.cross(seat, gate))
+        self.assertEqual(RANCH, f.players[0]['region'])
+        f.act(1, 'along', [f.departing_view(1)['ticket'], True])
+        self.assertEqual([gate['to']]*2, [p['region'] for p in f.players])
+        self.assertEqual(gate['to'], f.players[0]['ride']['z'])
 
     def test_every_road_on_every_map_can_be_ridden(self):
         f = horse()
@@ -624,7 +650,7 @@ class Together(unittest.TestCase):
 
     def test_the_friend_rides_through_the_road_too(self):
         f, r = self.pair()
-        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 43))
         to = GATES[RANCH][gate]['to']
         f.act(0, 'interact', gate)
         run(f, 8, until=lambda: f.players[0]['region'] == to)
@@ -705,13 +731,34 @@ class Lesson(unittest.TestCase):
         run(f, 3)
         self.assertTrue(f.players[1]['ride']['lent'])
 
+    def test_whoever_comes_back_to_an_empty_stage_meets_her_anew(self):
+        # Only the second trainer has won: while offline there is nobody she has a reason to wait for.
+        f = self.start(solo=False, won=(1,))
+        put(f, 1, GYM, 12, 5)
+        run(f, 12)
+        f.panel[1] = None
+        self.assertNotEqual('away', f.gym_rooms[GYM].stage['state'])
+        put(f, 1, GYM, 12, 18)
+        f.offline[1] = True
+        run(f, 3)
+        self.assertEqual('away', f.gym_rooms[GYM].stage['state'])
+        f.offline[1] = False
+        run(f, 1)
+        put(f, 1, GYM, 12, 5)
+        run(f, 20)
+        self.assertEqual('gym', f.suzuno)
+        f.panel[1] = None
+        put(f, 1, GYM, 12, 4)
+        f.inspect(1, 'wind_rematch')
+        self.assertTrue(f.panel[1])
+
     def test_only_after_the_badge(self):
         f = self.start(won=())
         self.assertEqual(set(), self.ids(f))
         f.seen[0]['wind'] = '胜利'
         self.assertEqual(reins_story.STORY, self.ids(f))
         f.tick(.05)
-        self.assertIn('招手', f.notices[0][1])
+        self.assertIn('等你', f.notices[0][1])
 
     def test_a_lap_earns_the_reins(self):
         for solo in (True, False):
@@ -740,6 +787,14 @@ class Lesson(unittest.TestCase):
                 self.assertEqual(TEACHER, point['id'])
                 self.assertIn('缰绳', point['text'])
                 self.assertTrue(f.keepsake(i, 'reins'))
+            if not solo:
+                # There is one set of her grandfather's; whoever comes second gets one she made.
+                first, second = f.reins_panel(0, TEACHER, 1)['text'], f.reins_panel(1, TEACHER, 1)['text']
+                self.assertIn('我爷爷打的', first)
+                self.assertIn('我自己打的', second)
+                self.assertNotIn('我爷爷打的', second)
+                self.assertNotEqual(*(f.seen[i]['reins'] for i in (0, 1)))
+                self.assertEqual([True, 'own'], [f.view(i)['trip']['reins'] for i in (0, 1)])
             f.panel[:] = [None, None]
             f.reins_give(0)
             self.assertIsNone(f.panel[0])  # only once
@@ -770,11 +825,114 @@ class Lesson(unittest.TestCase):
         run(f, 1.6)
         self.assertEqual(1, f.players[0]['ride']['lent'])
 
+    def test_on_the_course_only_the_horse_counts(self):
+        f = self.start(solo=False)
+        self.talk(f)
+        run(f, 1.6)
+        r = f.players[0]['ride']
+        door = next(n for n, g in enumerate(GATES[RANCH]) if g['kind'] != 'gate')
+        for act in (('interact', door), ('interact', [20, 32]), ('site', 'farm_wool2'), ('sign', RANCH),
+                    ('challenge', 1), ('throw', 1), ('approach', 1), ('interact', {'play': 'ranch_wall'})):
+            f.act(0, *act)
+            run(f, .3)
+            self.assertEqual(('ride', RANCH, 1), (r['ph'], f.players[0]['region'], f.players[0]['ride']['lent']), act)
+            self.assertFalse(f.fights[0] or f.panel[0] or f.paths[0], act)
+        self.assertIn('跑完这一圈', ''.join(n[1] for n in f.notices if n))
+        self.assertTrue(f.left_alone(0) and f.left_alone(1))
+        off(f)
+        self.assertFalse(f.players[0].get('ride'))
+
+    def test_wild_ones_make_way_for_the_course(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        at = f.players[0]['ride']['at'] = f.players[0]['pos'] = center(14, 32)  # out on the grass
+        m = next(m for m in f.local[RANCH].values() if not m.get('water'))
+        m['pos'] = [at[0]-40, at[1]]
+        m['home'] = list(m['pos'])
+        m.update(next=f.now+9, until=0, down=0)
+        far = math.dist(m['pos'], at)
+        run(f, .6)
+        self.assertGreater(math.dist(m['pos'], at), far+20)
+
+    def test_a_broken_round_is_named_and_the_next_talk_is_short(self):
+        f = self.start()
+        first = self.talk(f)
+        run(f, 1.6)
+        f.notices[0] = None
+        off(f)
+        run(f, 1)
+        self.assertIn('没跑完', f.notices[0][1])
+        self.assertNotIn('reins', f.seen[0])
+        run(f, 25)
+        put(f, 0, RANCH, 27, 32)
+        again = self.talk(f)
+        self.assertNotEqual(first['text'], again['text'])
+        self.assertIn('再来一圈', again['text'])
+        run(f, 1.6)
+        self.assertEqual(1, f.players[0]['ride']['lent'])
+
+    def test_a_round_ended_by_closing_the_game_is_named_once(self):
+        def riding(f):
+            f.seen[0]['reins_out'] = 1
+            f.players[0].pop('ride', None)
+        _, f = Saves.reload(self, riding)
+        f.grace[:] = [f.now+9999]*2
+        f.notices[0] = None
+        run(f, 1)
+        self.assertIn('没跑完', f.notices[0][1])
+        f.notices[0] = None
+        run(f, 1)
+        self.assertNotIn('没跑完', str(f.notices[0]))
+
+    def test_on_the_course_the_big_key_does_not_let_one_down(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        still = f.steed_do(0)
+        f.players[0]['ride']['v'] = 150
+        Client.setUpClass()
+        r = Client('node').node('''const go=d=>{ const r={primary:null,chip:null}, got=M.pickRide(r,M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[k,o.what]); return [r.primary,r.chip,got] }
+          out(['''+'go(%s),go(%s)])' % (json.dumps(still), json.dumps(f.steed_do(0))))
+        self.assertEqual(['ride', 'rideSide', [['rideMain', 'pet'], ['rideSide', 'off']]], r[0])
+        self.assertEqual([None, 'rideSide', [['rideSide', 'off']]], r[1])
+
+    def test_a_flag_counts_when_galloping_past(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        r = f.players[0]['ride']
+        x, y = center(*FLAGS[0])
+        r['at'], f.players[0]['pos'] = [x+36, y-36], [x+36, y-36]  # a cell and a half to the side
+        run(f, .1)
+        self.assertEqual(2, r['lent'])
+
+    def test_the_arrow_never_points_into_the_wall(self):
+        way = reins_story.public()
+        for a, b in ((reins_story.HOME, way['over']), (FLAGS[0], way['round']), (way['round'], FLAGS[1])):
+            a, b = (center(*p) if max(p) < 64 else p for p in (a, b))
+            for k in range(41):
+                x, y = (int((a[n]+(b[n]-a[n])*k/40)//24) for n in (0, 1))
+                self.assertTrue(MAPS[RANCH]['rows'][y][x] in PASSABLE or (x, y) in JUMPS[RANCH], (x, y))
+
+    def test_the_arrow_lies_on_nobody(self):
+        out = subprocess.run(['node', '--input-type=module', '-e', f'''
+          const {{ arrowSide }} = await import({json.dumps((Path(__file__).parents[1] / 'web/steeds.js').as_uri())}), at = (x, bodies) => arrowSide(1, Math.PI, x, 400, bodies)
+          const free = at(700, []), near = at(700, [[644, 392]]), on = [702, 698, 704].map(x => at(x, [[644, 392]])), gone = at(700, [[400, 392]])
+          console.log(JSON.stringify([free, near, on, gone]))'''], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        free, near, on, gone = json.loads(out.stdout)
+        self.assertEqual((math.pi, math.pi), (free, gone))
+        self.assertNotEqual(math.pi, near)
+        self.assertEqual([near]*3, on)  # it does not jump about
+        u, v = 700+math.cos(near)*56, 376+math.sin(near)*52
+        self.assertTrue(abs(u-644) > 26 or not 338 <= v <= 404)
+
     def test_the_borrowed_horse_stays_on_the_ranch(self):
         f = self.start()
         self.talk(f)
         run(f, 1.6)
-        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 43))
         f.act(0, 'interact', gate)
         run(f, 5)
         self.assertEqual(RANCH, f.players[0]['region'])
@@ -791,6 +949,59 @@ class Lesson(unittest.TestCase):
         self.assertIn('还有一匹', self.talk(f, i=1)['text'])
         run(f, 1.6)
         self.assertEqual([1, 1], [p['ride']['lent'] for p in f.players])
+
+    def shared(self, presser, change=None):
+        """The lesson out of a talk both read; change happens before the answer. The field, and the
+        words and the button that were on the screen."""
+        f = self.start(False)
+        f.act(presser, 'site', TEACHER)
+        run(f, 3, until=lambda: all(f.panel))
+        if change:
+            change(f)
+            run(f, .1)
+        point = f.actions(presser)
+        f.act(presser, 'resolve', [point['ticket'], 'ride'])
+        run(f, 1.6)
+        return f, point['text'], dict(point['buttons'])['ride']
+
+    def test_out_of_a_talk_both_read_each_gets_a_horse(self):
+        for opener in (0, 1):
+            for presser in (0, 1):
+                f = self.start(False)
+                f.act(opener, 'site', TEACHER)
+                run(f, 3, until=lambda: all(f.panel))
+                self.assertEqual(opener, f.listen[1-opener])
+                self.assertIn('两匹马', f.point_of(presser)['text'])
+                f.act(presser, 'resolve', [f.panel[presser][1], 'ride'])
+                run(f, 1.6)
+                self.assertEqual([(1, 0)]*2, [(p['ride']['lent'], p['ride']['seat']) for p in f.players])
+                self.assertEqual([None, None], f.panel)
+                for i in (0, 1):
+                    self.lap(f, i)
+                self.assertTrue(all('reins' in row for row in f.seen))
+
+    def test_the_words_count_as_many_horses_as_set_off(self):
+        def gone(f):
+            f.offline[1] = True
+
+        def far(f):
+            put(f, 1, RANCH, 50, 36)
+
+        def town(f):
+            f.panel[1] = None
+            f.players[1].update(region=TOWN)
+
+        def fighting(f):
+            f.panel[1] = None
+            f.players[1]['battling'] = True
+
+        def reading(f):
+            f.panel[1] = ('farm_weaver', 999)
+        for change in (gone, far, town, fighting, reading):
+            f, text, label = self.shared(0, change)
+            self.assertEqual(('骑上去试试', False), (label, '两匹马' in text), change.__name__)
+            self.assertTrue(f.players[0]['ride']['lent'])
+            self.assertFalse(f.players[1].get('ride'), change.__name__)
 
     def test_a_friend_who_can_ride_already_sits_behind_the_pupil(self):
         f = self.start(False)
@@ -864,6 +1075,138 @@ class Lesson(unittest.TestCase):
         f = self.start(False, won=(0,))
         self.assertEqual((reins_story.STORY, set()), (self.ids(f, 0), self.ids(f, 1)))
 
+    def places(self, f):
+        """Where Suzuno is to be seen: in the yard, on her way, on the stage of the gym."""
+        room = f.gym_rooms.get(GYM)
+        yard = any(s['id'] == TEACHER for i in (0, 1) for s in f.spots_for(i, RANCH))
+        stage = bool(room and room.seats() and room.stage['state'] != 'away')
+        return [yard, bool(f.suzuno_way), stage]
+
+    def follow(self, f, seconds, until):
+        for _ in range(int(seconds/DT)):
+            f.tick(DT)
+            self.assertLessEqual(sum(self.places(f)), 1)
+            if until():
+                return True
+        return False
+
+    def test_she_is_in_one_place_at_a_time(self):
+        f = self.start(False)
+        run(f, .2)
+        self.assertEqual([True, False, False], self.places(f))
+        put(f, 1, GYM, 12, 5)
+        run(f, DT*2)
+        self.assertEqual([False, True, False], self.places(f))
+        self.assertIn('擂台', f.notices[0][1])
+        f.panel[1] = None
+        f.inspect(1, 'wind_rematch')  # nobody there to fight yet
+        self.assertIsNone(f.panel[1])
+        self.assertIn('铃野', f.notices[1][1])
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[2]))
+        f.inspect(1, 'wind_rematch')
+        self.assertEqual('wind_rematch', f.panel[1][0])
+        f.panel[1] = None
+        put(f, 1, RANCH, 24, 13)
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[0]))
+        self.assertEqual('yard', f.suzuno)
+
+    def test_a_visitor_of_the_gym_waits_for_the_lesson_but_not_for_ever(self):
+        f = self.start(False)
+        put(f, 1, RANCH, 40, 40)
+        self.talk(f)
+        run(f, 1.6)
+        self.assertEqual(1, f.players[0]['ride']['lent'])
+        put(f, 1, GYM, 12, 5)
+        self.follow(f, 3, lambda: False)
+        self.assertEqual([True, False, False], self.places(f))
+        self.assertIn('教人骑马', f.notices[1][1])
+        self.assertTrue(self.follow(f, reins_story.LESSON+20, lambda: self.places(f)[2]))
+        f.players[0]['ride']['lent'] = 3  # back with her horse while she is away: no reins yet
+        f.players[0]['ride'].update(at=list(center(26, 33)), v=0)
+        f.steed_reared[0] = -9
+        run(f, .2)
+        self.assertNotIn('reins', f.seen[0])
+        put(f, 1, RANCH, 24, 13)
+        self.assertTrue(self.follow(f, 20, lambda: 'reins' in f.seen[0]))
+
+    def test_a_friend_who_idles_in_the_gym_does_not_keep_her(self):
+        for spot in ((12, 5), (12, 18)):
+            f = self.start(False)
+            put(f, 1, GYM, 12, 5)
+            self.assertTrue(self.follow(f, 12, lambda: self.places(f)[2]))
+            put(f, 1, GYM, *spot)
+            self.assertTrue(self.follow(f, 25, lambda: self.places(f)[0]))
+            self.assertIn('再到擂台边', f.notices[1][1])
+            self.assertFalse(self.follow(f, 60, lambda: not self.places(f)[0]))
+            put(f, 1, GYM, 12, 18)
+            f.tick(DT)
+            put(f, 1, GYM, 12, 5)  # steps up again
+            self.assertTrue(self.follow(f, 40, lambda: self.places(f)[2]))
+
+    def test_the_two_take_turns_with_her(self):
+        f = self.start(False)
+        put(f, 1, GYM, 12, 5)
+        self.assertTrue(self.follow(f, 12, lambda: self.places(f)[2]))
+        run(f, .5)
+        f.act(1, 'dismiss', None)  # what she says about the wind
+        self.assertTrue(self.follow(f, 25, lambda: self.places(f)[0]))
+        f.inspect(1, 'wind_rematch')  # at once again: the yard comes first
+        self.assertIn('刚回马场', f.notices[1][1])
+        self.assertFalse(self.follow(f, reins_story.TURN-2, lambda: not self.places(f)[0]))
+        self.assertTrue(self.follow(f, 15, lambda: self.places(f)[2]))
+        # An open challenge that nobody answers does not hold her either.
+        f.inspect(1, 'wind_rematch')
+        self.assertTrue(self.follow(f, reins_story.PATIENCE+15, lambda: self.places(f)[0]))
+        self.assertIsNone(f.panel[1])
+
+    def test_she_does_not_leave_her_own_battle(self):
+        f = self.start(False)
+        put(f, 1, GYM, 12, 5)
+        self.assertTrue(self.follow(f, 12, lambda: self.places(f)[2]))
+        f.inspect(1, 'wind_rematch')
+        f.resolve(1, [f.actions(1)['ticket'], 'fight'])
+        self.assertTrue(f.fights[1])
+        for off in (DT, 8):
+            f.offline[1] = True
+            self.assertFalse(self.follow(f, off, lambda: self.places(f)[0] or f.suzuno_way))
+            f.offline[1] = False
+            self.assertFalse(self.follow(f, 2, lambda: self.places(f)[0] or f.suzuno_way))
+        f.finish_trial(f.fights[1], 'A')
+        f.act(1, 'ok', None)
+        self.assertTrue(self.follow(f, 3, lambda: self.places(f)[2]))
+        self.assertTrue(self.follow(f, 40, lambda: self.places(f)[0]))
+
+    def test_both_sides_are_told_once(self):
+        f = self.start(False)
+        put(f, 1, RANCH, 40, 40)
+        self.talk(f)
+        run(f, 1.6)
+        put(f, 1, GYM, 12, 5)
+        heard, last = [[], []], list(f.notices)
+        def listens():
+            for i in (0, 1):
+                if f.notices[i] is not last[i]:
+                    last[i] = f.notices[i]
+                    heard[i].append(str(f.notices[i][1]))
+            return self.places(f)[2]
+        self.assertTrue(self.follow(f, reins_story.LESSON+20, listens))
+        self.assertEqual(['最多等一分半', '马上就到'], [next(k for k in ('最多等一分半', '马上就到') if k in t) for t in heard[1]])
+        self.assertEqual(1, sum('再过一会儿' in t for t in heard[0]))
+        self.assertEqual(1, sum('先跑过去' in t for t in heard[0]))
+
+    def test_nobody_waits_when_nobody_sees_her_go(self):
+        f = self.start()
+        put(f, 0, GYM, 12, 5)
+        self.assertTrue(self.follow(f, .5, lambda: self.places(f)[2]))
+        put(f, 0, TOWN, 26, 16)
+        run(f, .2)
+        self.assertEqual('yard', f.suzuno)
+        f = self.start(False)
+        put(f, 1, GYM, 12, 5)
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[2]))
+        f.offline[1] = True  # dropped out in there: she goes back
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[0]))
+
     def test_saves_from_before_still_meet_her(self):
         """A save with an earlier gym win has none of these records; she is there after loading."""
         with tempfile.TemporaryDirectory() as folder:
@@ -916,7 +1259,10 @@ class Client(unittest.TestCase):
         r = self.node("""const body={},pic=f=>'<'+f+'>'
           const page=(book,trip={})=>{ M.ridesPage(body,index,book,trip,pic); return body.innerHTML }
           out([page([]),page([{form:'rapidash',walked:999,ridden:320,level:30},{form:'lapras',level:20,walked:20}],{reins:true}),page([{form:'rapidash',ridden:50,released:1,level:9}]),
-            M.ridesKey(index,[{form:'rapidash',walked:3}],{}),M.ridesKey(index,[{form:'rapidash',walked:4}],{})])""")
+            M.ridesKey(index,[{form:'rapidash',walked:3}],{}),M.ridesKey(index,[{form:'rapidash',walked:4}],{}),page([],{reins:'own'})])""")
+        self.assertIn('她爷爷打的', r[1])
+        self.assertIn('她自己打的', r[5])
+        self.assertNotIn('爷爷', r[5])
         self.assertNotIn('烈焰马', r[0])  # never ridden, so nothing is given away
         self.assertEqual(3, r[0].count('？？？'))
         self.assertIn('一起跑过 320 步', r[1])
@@ -929,7 +1275,7 @@ class Client(unittest.TestCase):
         r = self.node("""const scene=d=>({trip:{mount:{do:d}}}), on=M.offers(index,scene([['on','land','rapidash']])), off=M.offers(index,scene([['off','','land'],['pet','','rapidash']]))
           const go=(p,c,list,kind,busy,now)=>{ const r={primary:p,chip:c}, got=M.pickRide(r,list,kind,busy,now).map(([k,o])=>[k,o.label]); return [r.primary,r.chip,got] }
           out([on[0].value,go(null,null,on,null,true,1000),go(null,null,on,null,false,1200),go(null,null,on,null,false,1500),go('interact',null,on,'fish',true,2000),go('interact','duel',on,'talk',true,2100),
-            go(null,null,off,null,false,3000),go('interact',null,off,'door',true,3100),go('interact','challenge',off,null,true,3200),go('challenge','throw',off,null,true,3300)])""")
+            go(null,null,off,null,false,3000),go('interact',null,off,'door',true,3100),go('interact','challenge',off,null,true,3200),go('challenge','throw',off,null,true,3300),go('throw','interact',off,'door',true,3400)])""")
         self.assertEqual({'ride': 'on', 'id': 'land'}, r[0])
         # right after a talk, pressing again does not get on the horse at once
         self.assertEqual([None, None, []], r[2])
@@ -942,13 +1288,25 @@ class Client(unittest.TestCase):
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[7])
         # with two other things nearby one can still get off
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[8])
-        # balls can be thrown while riding, and this key stays free for it
+        # balls can be thrown while riding, and this key stays free for it; while a creature lies there,
+        # getting off has the third key
         self.assertEqual(['challenge', 'throw', []], r[9])
+        self.assertEqual(['throw', 'interact', [['rideSide', '下马']]], r[10])
+
+    def test_one_can_always_get_off_while_a_ball_can_be_thrown(self):
+        # Whatever else is near: a door, the friend's battle, a partner that wants out of its ball.
+        r = self.node("""const A=await import(%s), offs=M.offers(index,{trip:{mount:{do:[['wave','','land'],['off','','land']]}}}), res=[]
+          for(const chip of [null,'interact','counter']) for(const joining of [false,true]) for(const ball of [null,['a','pichu',false]]) {
+            const r={primary:'throw',chip}, got=M.pickRide(r,offs,'door',true,1000)
+            A.ballChip(r,{ball}); A.joinFirst(r,joining)
+            res.push([r.primary,[r.chip,r.extra].includes('rideSide'),!joining||r.chip==='join',got.map(([k,o])=>o.label)])}
+          out(res)""" % json.dumps((Path(__file__).parents[1]/'web/actions.js').as_uri()))
+        self.assertEqual([['throw', True, True, ['下马']]]*12, r)
 
     def test_the_horse_has_its_own_icons(self):
         r = self.node("""const pick=d=>M.pickRide({primary:null,chip:null},M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[o.label,o.icon,o.quiet])
           out([pick([['on','land','rapidash']]),pick([['join','','rapidash']]),pick([['wave','','land'],['off','','land']]),pick([['on','','lapras']]),pick([['off','','']])])""")
-        self.assertEqual([[['骑上烈焰马', 'steed', True]], [['坐到后面', 'steed', False]], [['挥挥手', 'wave', True], ['下马', 'down', True]],
+        self.assertEqual([[['骑上烈焰马', 'steed', True]], [['坐到后面', 'steed', False]], [['打招呼', 'wave', True], ['下马', 'down', True]],
                           [['骑上拉普拉斯', 'ride', False]], [['上岸', 'land', False]]], r)
 
     def test_seats_mirror_and_follow_the_body(self):
@@ -1014,6 +1372,14 @@ class Saves(unittest.TestCase):
             self.assertIsNone(new.players[0].get('ride'), change.__name__)
             self.assertTrue(clear(new.players[0]['pos'], RANCH), change.__name__)
 
+    def test_no_damaged_ride_keeps_the_room_from_opening(self):
+        for key in ('hop', 'at', 'to', 'v', 'z', 'seat', 'form', 'n', 'of'):
+            for bad in (7, 'x', True, {'a': 1}, [1], [None, 4], [1, 2, 3, 'x', 5, 6], 1e300, None):
+                _, new = self.reload(lambda f: f.players[0]['ride'].update({key: bad}))
+                p = new.players[0]
+                self.assertTrue(clear(p['pos'], RANCH), (key, bad))
+                run(new, .3, axis=(0, 1))
+
     def test_distance_and_reins_are_kept(self):
         def far(f):
             f.books[0][f.players[0]['ride']['n']]['ridden'] = 90
@@ -1021,6 +1387,55 @@ class Saves(unittest.TestCase):
         _, new = self.reload(far)
         self.assertEqual(90, new.books[0][new.players[0]['ride']['n']]['ridden'])
         self.assertIn('reins', new.seen[0])
+
+
+class PutElsewhere(unittest.TestCase):
+    """Whatever moves a trainer moves the mount: it would carry them back (set_place)."""
+
+    def test_the_little_train_pushes_a_rider_aside(self):
+        from stories.maple_town import TOWN as MAPLE, WOOD
+        from world import town_train
+        for z in (MAPLE, WOOD):
+            f = field()
+            up_at(f, 0, z, [0, 0])
+            car = lambda: (town_train.car(f.now, 0) if z == MAPLE else town_train.wood_cars(f.now)[0])[:2]
+            f.now += 2
+            f.players[0]['pos'] = f.players[0]['ride']['at'] = list(car())
+            f.now -= 2
+            near = 1e9
+            for _ in range(80):
+                f.tick(.05)
+                near = min(near, math.dist(car(), f.players[0]['pos']))
+            self.assertEqual('ride', f.players[0]['ride']['ph'])
+            self.assertGreater(near, 10, z)
+
+    def test_a_horse_is_not_put_where_it_cannot_be(self):
+        f = field()
+        up_at(f, 0, MEADOW, center(50, 25))
+        wall = next(center(x, 0) for x in range(64) if not clear(center(x, 0), MEADOW))
+        self.assertIs(False, f.set_place(0, wall))
+        self.assertEqual([center(50, 25)]*2, [f.players[0]['pos'], f.players[0]['ride']['at']])
+
+    def test_a_rider_makes_room_for_a_person_and_stays_there(self):
+        f = field()
+        girl = f.life.residents[5]
+        girl.z = MEADOW
+        girl.pos = center(46, 24)
+        up_at(f, 0, MEADOW, girl.pos)
+        f.set_apart(0)
+        self.assertGreater(math.dist(girl.pos, f.players[0]['pos']), 14)
+        girl_at = list(girl.pos)
+        f.tick(.05)
+        self.assertGreater(math.dist(girl_at, f.players[0]['pos']), 14)
+
+
+def up_at(f, i, z, pos):
+    """This trainer rides, at this place."""
+    put(f, i, MEADOW, 50, 25)
+    steed(f, i)
+    up(f, i)
+    f.players[i].update(region=z, pos=list(pos))
+    f.players[i]['ride'].update(z=z, at=list(pos))
 
 
 if __name__ == '__main__':

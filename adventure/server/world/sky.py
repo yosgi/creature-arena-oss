@@ -22,4 +22,4 @@ def weather_at(seconds):
 
 
 RAIN = {'小雨', '阵雨', '雷雨'}
-SKY_START = 160  # A new save starts at 08:00, right at the start of the first clear spell
+SKY_START = 480  # A new save starts at 08:00, right at the start of the first clear spell

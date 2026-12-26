@@ -89,7 +89,8 @@ def things():
         add(z, f'signpost ({name})', (x, y), dict(sign=z))
     for p in map_play.SPOTS.values():
         x, y = p['at']
-        add(p['z'], f"thing '{p['id']}' ({p['name']})", (x, y), dict(play=p['id']), play=[dict(p, x=x, y=y)])
+        add(p['z'], f"thing '{p['id']}' ({p['name']})", (x, y), dict(play=p['id']),
+            play=[dict({k: v for k, v in p.items() if not callable(v)}, x=x, y=y)])
     for o in skills.OBSTACLES:
         add(o['z'], f"obstacle {o['id']} ({o['kind']})", (o['x'], o['y']), dict(skill=o['id']), obstacles=[o])
     for egg in eggs.TABLE.values():

@@ -21,8 +21,19 @@ class Capture(NamedTuple):
     down: bool
 
 
+BALL_RESTS = 1.0  # seconds from the throw until the page shows whether it was caught (web/field.js)
+
+
 class Captures:
     """Mixed into Field."""
+    caught_news = (None, None)  # by seat: (when, text) of a catch the friend is told in a moment
+
+    def tick_caught(self):
+        for seat, news in enumerate(self.caught_news):
+            if news and self.now >= news[0]:
+                self.caught_news[seat] = None
+                if not self.offline[seat]:
+                    self.notice(seat, news[1])
 
     def capture(self, i, m):
         """Return the field throw rate, why a throw is not allowed, and active bonuses, or None
@@ -119,8 +130,9 @@ class Captures:
             result = 'caught'
             self.take(m)  # from here on the friend's ball finds nothing: one catch for each
             if info.down and len(self.team(i)) > 1:
-                self.notice(1-i, say('{name}收服了{mon}。', name=self.partner_name(1-i),
-                                     mon=FORMS[m['key']]))
+                # Once the ball lies still, or it would tell the end before the thrower sees it.
+                self.caught_news[1-i] = (self.now+BALL_RESTS,
+                                         say('{name}收服了{mon}。', name=self.partner_name(1-i), mon=FORMS[m['key']]))
             self.downed.discard(m['id'])
             # Coins were already paid when it was knocked down, so the catch does not pay them
             # again.

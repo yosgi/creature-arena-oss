@@ -1,6 +1,7 @@
 """Play any scene of the story from the terminal and look at pictures of it.
 
     python3 adventure/tools/stage/stage.py open [--solo] [--size 1280x720] [--lang en] [--phone] [--battles]
+                                                  [--egg] [--fresh]
     python3 adventure/tools/stage/stage.py scene NAME       # see scenes/, `scenes` lists them
     python3 adventure/tools/stage/stage.py do "walk up 1; key f; film talk 6 9; text"
     python3 adventure/tools/stage/stage.py sheet OUT NAME ... [--cols 3]
@@ -8,9 +9,11 @@
     python3 adventure/tools/stage/stage.py map tide_town    # one picture of the whole map
     python3 adventure/tools/stage/stage.py state | shots | log | close
 
-`do` only uses the keyboard and the mouse, like a player: walk, walk2 (second player), key, hold,
-release, type, click, wait, shot, film, text, size, reload, eval. In couch play the first player
+`do` only uses the keyboard, the mouse and a finger, like a player: walk, walk2 (second player), key, hold,
+release, type, click, press, wait, shot, film, text, size, reload, eval. In couch play the first player
 walks with WASD and confirms with f, the second with the arrows and k; alone, e confirms.
+`--egg` adds the easter egg of the tests, for the scenes egg-*. `--fresh` opens the title page like a first
+visit: no game, no tutorial seen; `run` then works on the game started there.
 `run` executes Python on the server with `s` (class Stage in server.py) and `f` (the Field).
 
 STAGE_NAME keeps several stages apart. At most STAGE_LIMIT (3) browsers are open at once, `open`
@@ -155,12 +158,13 @@ def open_stage(args):
         pids.append(process.pid)
         # This process keeps the place until both are up.
         save(dict(now, pids=[os.getpid(), *pids]))
-    start([sys.executable, str(HERE/'server.py'), '--port', str(game), '--data', str(HOME/'saves')],
+    start([sys.executable, str(HERE/'server.py'), '--port', str(game), '--data', str(HOME/'saves'),
+           *(['--egg'] if args.egg else [])],
           'server.log')
     room = wait_for(lambda: post(game, '/stage', 's.new(solo=%r)' % args.solo), 40, 'The server')
     # Pictures use the usual clock: a few steps, so that the field has a first view.
     options = dict(code=room['code'], keys=room['keys'], solo=args.solo, size=args.size,
-                   lang=args.lang, phone=args.phone, battles=args.battles)
+                   lang=args.lang, phone=args.phone, battles=args.battles, fresh=args.fresh)
     start(['node', str(HERE/'browser.cjs'), str(control), str(game), str(HOME/'shots'),
            json.dumps(options)], 'browser.log')
     answer = wait_for(lambda: post(control, '/', '[]'), 60, 'The browser')
@@ -217,6 +221,8 @@ def main():
     one.add_argument('--solo', action='store_true')
     one.add_argument('--phone', action='store_true')
     one.add_argument('--battles', action='store_true', help='load the arena too, for real battles')
+    one.add_argument('--egg', action='store_true', help='with the easter egg of the tests')
+    one.add_argument('--fresh', action='store_true', help='the title page of a first visit')
     one.add_argument('--size', default='1280x720')
     one.add_argument('--lang', default='zh-CN')
     one.add_argument('--patience', type=int, default=540, help='seconds to wait for a free place')

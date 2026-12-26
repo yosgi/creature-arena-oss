@@ -29,6 +29,14 @@ class BondView(unittest.TestCase):
           out([go({},{moving:true},1000), go({},{},1700), go({},{},2000), go({primary:'challenge'},{},2100),
             go({},{busy:true},2200), go({},{b:{near:false}},9000)])"""))
 
+    def test_whoever_stands_still_beside_the_friend_always_gets_the_button(self):
+        """Looking elsewhere or with somebody else close by it takes a little longer; what is in reach comes first."""
+        self.assertEqual(['', 'mate', '', 'mate', '', 'mate', 'interact', ''], self.run_node(self.PICK + """
+          const at=(o,t,r={})=>go(r,o,t)[0], walk=t=>at({moving:true},t)
+          out([[walk(1000),at({facing:false},2500)][1], at({facing:false},2700), [walk(5000),at({around:true},6500)][1], at({around:true},6700),
+            [walk(9000),at({facing:false,around:true},10500)][1], at({facing:false,around:true},10700),
+            at({facing:false},20000,{primary:'interact'}), at({busy:true},30000)])"""))
+
     def test_a_key_pressed_again_and_again_never_opens_the_friend(self):
         """What it was pressed for has just gone: a talk, Snorlax, somebody who walked on."""
         self.assertEqual([
@@ -72,6 +80,18 @@ class BondView(unittest.TestCase):
         self.assertLessEqual(boxes[0][0] + 120, boxes[1][0])
         for x, y in boxes:
             self.assertTrue(4 <= x <= 516 and y >= 4)
+
+    def test_the_count_of_a_race_keeps_off_the_upper_edge(self):
+        got = self.run_node('''
+          const c=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:t.length*9}):o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+          const view={x:0,y:100,w:640,h:400}, ys=[]
+          let y=0
+          c.translate=(u,v)=>{y=v}
+          c.strokeText=t=>{if(t==='2'||t==='跑！')ys.push([t,y])}
+          const frame=(feet,wait)=>b.draw({},c,{scene:{trip:{bond:{race:[300,300,wait]}}}},{pos:[[200,feet],[224,feet]],me:0,names:[true,true],view,t:1,big:false,room:null})
+          frame(300,1.5); frame(130,1.5); frame(130,-.1)
+          out(ys)''')
+        self.assertEqual([['2', 242], ['2', 134], ['跑！', 134]], got)
 
     def test_one_bubble_over_one_head(self):
         got = self.run_node('''

@@ -9,7 +9,7 @@ import secrets
 
 from activities import shop
 from activities.fishing import HOOK_STAY
-from activities.life import Resident, PEOPLE
+from activities.life import HOUR
 from battle.bridge import PROJECT
 from battle.trials import Trial
 from creatures.field_data import DOWN_SECONDS
@@ -139,7 +139,7 @@ def snapshot(r):
     a = f.life
     monsters = list(f.wild.values())+[b.target for b in dict.fromkeys(f.fights) if b
                                       and not isinstance(b, Trial)]
-    return encode(dict(version=VERSION, gymLayout=2,
+    return encode(dict(version=VERSION, gymLayout=2, hour=HOUR,
                        keys=r.saved_keys or [digest(k) for k in r.tokens], solo=f.solo,
                        players=f.town_saved(),
         data={k: getattr(f, k)
@@ -218,6 +218,7 @@ EXPANDED_GYMS = {Z(r) for r, gym in GYM_ROOMS.items() if 'plan' not in gym}
 REMODELED_REGIONS = {TOWN, *(Z(r) for r in OWN_ROOMS if r in REGION_IDS), *(Z(r) for r in ('fog_harbor', 'clock_district', 'maple_bridge', 'ranch',
                                             'wind_stones', 'deepwood', 'thunder_gorge',
                                             'mist_pines', 'shipwreck_bay', 'north_wind',
+                                            'windmill_meadow',
                                             'maple_wood', 'room.homing_tent',
                                             'room.maple_station', 'room.sprout_lobby'))}
 
@@ -319,6 +320,11 @@ def restore(r, key):
     f.tries = clean_tries(v['data'].get('tries'))
     for k, x in v['life'].items():
         setattr(f.life, k, x)
+    # A game hour took 20 seconds before saves said how long it is: the same day and hour go on.
+    length = v.get('hour', 20)
+    if type(length) in (int, float) and length > 0 and length != HOUR:
+        f.life.offset = (f.life.offset+f.now)*HOUR/length-f.now
+        f.life.deals = [{}, {}]  # the days of the shops have other numbers now
     f.life.found = set(v['found'])
     f.finds = list(map(set, v['finds']))
     f.harvest = {tuple(k): t for k, t in v['harvest']}
@@ -405,7 +411,7 @@ def restore(r, key):
     f.pressed_at = [f.now, f.now]
     f.sky_step = -1
     f.start_weather()
-    f.life.residents = [Resident(n, f.now, f.life.night(f.now)) for n in range(len(PEOPLE))]
+    f.life.gather(f.now, f.life.night(f.now), f.sky)
     # Recompute the cap from the current badges. This only changes the experience shown for the
     # next level.
     for i in range(len(f.books)):
