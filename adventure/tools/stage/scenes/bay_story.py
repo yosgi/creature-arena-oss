@@ -91,7 +91,29 @@ def bay_evening(s):
 
 
 
-SCENES = {'bay-arrive': bay_arrive, 'bay-refuge': bay_refuge, 'bay-brigade': bay_brigade, 'bay-ready': bay_ready,
+def _sky(hour, sky, at):
+    def play(s):
+        _after(s, 6, hour, at)
+        s.f.sky = sky
+        s.f.start_weather = lambda: None
+    return play
+
+
+def _bucket(form):
+    """A partner with the bucket, for every shape of head."""
+    def play(s):
+        _after(s, 6, 11, (45, 30))
+        s.lead(form)
+        s.quiet()
+        s.f.flags['bay_pail'] = '0'
+        s.at('shipwreck_bay', 54, 24, 1)
+    return play
+
+
+SCENES = {**{'bay-sky-%s-%d' % (n, h): _sky(h, sky, (48, 30)) for h in (12, 21) for n, sky in (('clear', '晴'), ('mist', '薄雾'), ('rain', '小雨'))},
+          **{'bay-pail-'+f: _bucket(f) for f in ('squirtle', 'blastoise', 'golduck', 'poliwrath', 'feraligatr', 'azumarill',
+                                                 'quagsire', 'slowpoke', 'lapras', 'staryu', 'tentacruel', 'goldeen', 'swampert')},
+          'bay-arrive': bay_arrive, 'bay-refuge': bay_refuge, 'bay-brigade': bay_brigade, 'bay-ready': bay_ready,
           'bay-down': bay_down, 'bay-day0': bay_day0, 'bay-day2': bay_day2, 'bay-supper': bay_supper,
           'bay-night': bay_night, 'bay-hold': bay_hold, 'bay-split': bay_split,
           'bay-wet': bay_wet, 'bay-evening': bay_evening}

@@ -7,7 +7,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 """
 from math import dist
 
-from stories.bay_data import AUNT, BAY, GYARADOS, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
+from stories.bay_data import AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.homes_data import HOSTS
 from world.places import SPOTS
 from world.regions import center, route
@@ -62,13 +62,16 @@ WORDS = (
 # Said at supper instead of the lines about the big one in the bay, once it travels with the trainers.
 AWAY = {3: ('它不在，水面好平。我给它留了一碗，凉了我就替它喝。',)}
 
-# Auntie Pearl and Manny have no hut of their own. Once the fire is out they eat with the others, and
-# at night Manny keeps the buckets full. The old boatman stays by the water.
-EVENING = {AUNT: dict(supper=(59, 36)), MAN: dict(supper=(59, 38), night=(50, 33))}
+# These three have no hut of their own. Once the fire is out Auntie Pearl and Manny eat with the
+# others, and at night Manny keeps the buckets full. The old boatman watches the water, and comes to
+# the table once an evening.
+EVENING = {AUNT: dict(supper=(59, 36)), MAN: dict(supper=(59, 38), night=(50, 33)), ELDER: dict(visit=(61, 37))}
+VISIT = 18, 19
 EVENING_WORDS = {
-    AUNT: dict(supper=('都坐下，都坐下！今天谁也不许饿着走。', '老船工不肯过来，说水边吃更香。')),
+    AUNT: dict(supper=('都坐下，都坐下！今天谁也不许饿着走。', '老船工嘴上说水边吃更香，可每天总要来桌边站一站。')),
     MAN: dict(supper=('我可没迟到。我是闻着味来的。', '修屋顶的人，汤里多一块鱼。这是老规矩。'),
               night=('夜里我守着这口井。桶都是满的，大家才睡得踏实。', '听，今晚只有浪的声音。')),
+    ELDER: dict(visit=('我就站一站，不坐。……嗯，咸淡正好。', '人都在，碗也够。行，我回水边去了。')),
 }
 
 
@@ -108,9 +111,11 @@ class BayFolk:
                 and self.sky not in WET)
 
     def bay_pair_part(self, key):
-        """What Auntie Pearl or Manny does now, '' at their usual place."""
+        """What one of the three does now, '' at their usual place."""
         if not self.bay_calm() or RAIN not in self.flags and not self.bay_legacy():
             return ''
+        if key == ELDER:
+            return 'visit' if self.bay_supper() and VISIT[0] <= self.life.hour(self.now) < VISIT[1] else ''
         if self.bay_supper():
             return 'supper'
         if key == MAN:
@@ -123,7 +128,9 @@ class BayFolk:
     def bay_folk_goal(self, n, part):
         if n in EVENING:
             at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
-            return at or (SPOTS[n]['x'], SPOTS[n]['y'])
+            if not self.bay_calm() or RAIN not in self.flags and not self.bay_legacy():
+                at = HIDE.get(n)
+            return at or self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
         return {'': (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y']), 'mend': WORK[n], 'ash': WORK[n],
                 'supper': SEATS[n]}.get(part, REFUGE[n])
 

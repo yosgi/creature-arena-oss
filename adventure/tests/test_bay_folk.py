@@ -46,6 +46,29 @@ class FolkTest(BayStoryTest):
             for lane in LANES.values():
                 self.assertGreater(off_lane(center(*at), center(*lane['a']), center(*lane['b'])), 1.5*TILE, at)
 
+    def test_the_refuge_leaves_room_to_talk_and_to_walk(self):
+        """The reason why these people may stand closer than others (CRAMPED in test_layout.py)."""
+        self.enter(0)
+        people = {bay_data.AUNT: (42, 30), **dict(zip(KEYS, REFUGE))}
+        rows, taken = MAPS[BAY]['rows'], set(people.values())
+        free = {(x, y) for y, row in enumerate(rows) for x, k in enumerate(row) if k in PASSABLE}-taken
+        seen, todo = {(41, 30)}, [(41, 30)]
+        while todo:
+            x, y = todo.pop()
+            for c in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                if c in free and c not in seen:
+                    seen.add(c)
+                    todo.append(c)
+        for key, (x, y) in people.items():
+            beside = [c for c in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)) if c in seen]
+            # A place to speak to this one, where nobody else is as near.
+            alone = [c for c in beside if all(dist(c, at) > dist(c, (x, y)) for k, at in people.items() if k != key)]
+            self.assertTrue(alone, key)
+            self.put(0, *alone[0])
+            self.assertIsNotNone(self.f.beside(0, key), key)
+        for gate in GATES[BAY]:  # and every way out is still open
+            self.assertTrue(any((gate['x']+dx, gate['y']+dy) in seen for dx in (-1, 0, 1) for dy in (-1, 0, 1)), gate)
+
     def test_nobody_is_in_two_places(self):
         for days in range(7):
             for hour in (3, 10, 18, 22):
@@ -126,8 +149,19 @@ class FolkTest(BayStoryTest):
             f.tick(.05)
             for who in f.bay_pair.values():
                 self.assertTrue(clear(who.pos, BAY), who.pos)
-        self.assertEqual({'supper'}, {w.part for w in f.bay_pair.values()})
-        self.assertEqual([list(center(59, 36)), list(center(59, 38))], [list(w.pos) for w in f.bay_pair.values()])
+        for key, at in {bay_data.AUNT: (59, 36), bay_data.MAN: (59, 38)}.items():
+            who = f.bay_pair[key]
+            self.assertEqual(('supper', list(center(*at))), (who.part, list(who.pos)))
+
+    def test_the_old_boatman_comes_to_the_table_once_an_evening(self):
+        for hour, part, at in ((17.2, '', (49, 34)), (18.5, 'visit', (61, 37)), (19.5, '', (49, 34)), (22, '', (49, 34))):
+            who = self.stage(5, hour).bay_pair[bay_data.ELDER]
+            self.assertEqual((part, at), (who.part, tuple(who.goal)), hour)
+            self.assertIn(MAPS[BAY]['rows'][at[1]][at[0]], PASSABLE)
+        self.assertEqual('', self.stage(5, 18.5, '小雨').bay_pair[bay_data.ELDER].part)
+        self.assertEqual('', self.stage(1, 18.5).bay_pair[bay_data.ELDER].part)
+        self.stage(5, 18.5)
+        self.assertIn('咸淡', self.open(0, bay_data.ELDER)['text'])
 
     def test_the_night_watch_does_not_repeat_itself(self):
         self.stage(5, 22)

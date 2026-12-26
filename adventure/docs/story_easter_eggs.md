@@ -2,7 +2,7 @@
 
 > **Summary.** **Planned; the shared part is built** (`server/stories/eggs.py`). 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
 
-状态：大家共用的部分做好了（暗示、演出、存档、手记那一页，见 `server/stories/eggs.py`），第 2 个「摇篮曲」（`server/stories/meadow_lullaby.py`）、第 7 个「消防队」（`server/stories/bay_brigade.py`）和「海边烤串」（`server/stories/tide_grill.py`）也做好了；消防队的水桶只在演出里和浇菜时戴，还不能一直戴着，其余彩蛋还是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
+状态：大家共用的部分做好了（暗示、演出、存档、手记那一页，见 `server/stories/eggs.py`），第 2 个「摇篮曲」（`server/stories/meadow_lullaby.py`）、第 7 个「消防队」（`server/stories/bay_brigade.py`）和「海边烤串」（`server/stories/tide_grill.py`）也做好了，其余彩蛋还是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
 
 ## 规矩
 
@@ -30,7 +30,7 @@
 | 4 | 送信的鸟 | 第 9 场 | 会飞的伙伴 | 把信直接送到海上 | 小豆把扣子缝在自己的袖子上；第 48 场大豆的袖子真的少一颗 | 风车草原的青绵鸟 | 能，小豆以后还会写信 |
 | 5 | 跳得最高的鲤鱼王 | 第 11 场 | 鲤鱼王、暴鲤龙 | 每次回来都跳得更高一点，第三次跳过栈道 | 栏杆上多一道刻痕，写着它的名字 | 沉船湾的小鲤鱼王 | 随时 |
 | 6 | 时光倒流 | 第 13 场 | 时拉比 | 带它回到桥头，让雾面狐见到婆婆最后一面 | 雾面狐不再整天守桥，住进会馆；槐叔的话也变了（见第 47 场） | 古树之心 | 随时，每份存档一次 |
-| 7 | 消防队 | 第 14 场 | 水系的伙伴 | 跟着它救下三间屋子 | 那三间屋子不用重修；水桶头盔可以一直戴着 | 开局选杰尼龟，或潮汐镇的玛力露 | 能，平时帮海生婶给菜地浇水，也有水桶戴 |
+| 7 | 消防队 | 第 14 场 | 水系的伙伴 | 跟着它救下三间屋子 | 那三间屋子不用重修；水桶在沉船湾里一直戴着，出了湾就还给海生婶；头上戴不住的，桶放在脚边 | 开局选杰尼龟，或潮汐镇的玛力露 | 能，平时帮海生婶给菜地浇水，也有水桶戴 |
 | 8 | 没有影子的客人 | 第 17 场 | 幽灵系的伙伴 | 村里人把它当成自己人，给它摆了碗筷 | 村子散去以后，墙基边还留着一只小碗 | 沉船湾的鬼斯 | 村子散去以前 |
 | 9 | 别的花 | 第 18 场 | 九尾（同行以后） | 带它看过五种花，它会自己带路回去 | 墓边从此四季都有花 | 赤岩谷，选了让它停下来 | 随时 |
 | 10 | 第四个小人 | 第 19 场 | 鬼斯、鬼斯通、耿鬼 | 跟阿影一起，反过来找你们 | 手记那张画上，三个小人变成了四个 | 沉船湾的鬼斯 | 每天晚上 |

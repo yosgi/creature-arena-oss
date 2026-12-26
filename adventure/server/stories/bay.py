@@ -9,14 +9,14 @@ enough to know where to go without reading.
 from i18n import say
 from creatures.field_data import ability
 from stories.bay_brigade import EGGS, BayBrigade
-from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
+from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
-                              LOOKS, MAN, MAST, MET, NORTH, PANELS, PARTING, PATCH, PHOTO, PIER_HEAD,
+                              LOOKS, MAN, MAST, MET, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO, PIER_HEAD,
                               PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TABLE,
                               TABLE_DAY, TALK,
-                              VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
+                              VILLAGERS, WAIT_AT, WATERED, WATER_REACH, WEST, WON)
 from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
 from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
@@ -79,7 +79,6 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         self.bay_empty = False  # everyone has been on another map since the farewell
         self.bay_left = None  # when Gyarados agreed to come along
         self.init_bay_folk()
-        self.bay_watered = None  # the day the patch was watered
 
     def bay_rescued(self):
         return sum(k in self.flags for k in SITES)
@@ -213,7 +212,6 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
             if key in self.bay_pair:
                 x, y = self.bay_pair[key].pos
                 return (x-TILE/2)/TILE, (y-TILE/2)/TILE
-            return AFTER.get(key)
         return None
 
     def bay_point(self, point):
@@ -262,7 +260,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         return point
 
     def bay_waters(self, i):
-        return ability(self.players[i]['lead']) == '渡水' and self.bay_watered != self.life.day(self.now)
+        return ability(self.players[i]['lead']) == '渡水' and self.flags.get(WATERED) != str(self.life.day(self.now))
 
     def bay_walls(self, z):
         """The pier is closed before all three rescues, and nobody can step into a burning fire. Later
@@ -350,6 +348,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
                    wait=self.bay_offer(), ask=any(p and p[0] == HOMECOMING for p in self.panel),
                    child=self.bay_child(), carp=self.shared_story_claimed(CARP),
                    hold=self.bay_hold_shut(HOLD), back=self.bay_back(i))
+        if PAIL in self.flags:
+            out['pails'] = self.bay_pails()
         if FIRE in self.bay_work:
             out['fireWork'] = [self.bay_work[FIRE][0], round(self.bay_work[FIRE][1], 2)]
         if scene:
@@ -464,7 +464,7 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.bay_resolve(i, key, cmd),
     talk=lambda f, i, resident: f.bay_talk_to(i, resident),
     start=lambda f: f.init_bay(),
-    tick=lambda f, dt: (f.tick_bay_folk(dt), f.tick_bay())[1],
+    tick=lambda f, dt: (f.tick_bay_folk(dt), f.tick_bay_pails(), f.tick_bay())[2],
     shares={GYARADOS: JOINED},
     after_battle=lambda f, trial, outcome: f.bay_trial_result(trial, trial.site['id'], outcome),
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},

@@ -1,8 +1,11 @@
 """Easter egg 7 of Shipwreck Bay: a Water partner leads the fire brigade, and houses are saved by hand."""
-from stories import bay_data
+from rooms import saves
+from rooms.room import Room
+from stories import bay_data, eggs
 from stories.bay_brigade import EGG
 from stories.bay_data import BAY, BRIGADE, DOUSED, FIRE, GYARADOS, HOUSES, PATCH, RAIN, SAVABLE, SITES
 from test_bay_story import BayStoryTest
+from world.regions import TOWN
 
 
 class BrigadeTest(BayStoryTest):
@@ -119,3 +122,50 @@ class BrigadeTest(BayStoryTest):
         self.assertIsNotNone(f.panel[0])
         self.assertFalse(f.bay_waters(0))
         self.assertEqual(BAY, f.players[0]['region'])
+
+    def quiet_village(self):
+        f = self.f
+        f.flags.update({GYARADOS: 'x', RAIN: 'x', bay_data.BYE: 'x', bay_data.SENT: 'x', bay_data.DAY: str(f.life.day(f.now))})
+        self.lead('squirtle')
+        return f
+
+    def water(self):
+        f = self.f
+        self.put(0, 50, 24)
+        for _ in range(bay_data.TUGS):
+            f.act(0, 'site', PATCH)
+            self.run_for(.4)
+        f.act(0, 'dismiss', None)
+
+    def test_the_bucket_is_worn_in_the_bay_and_taken_off_outside(self):
+        f = self.quiet_village()
+        self.assertNotIn('pails', f.bay_view(0, BAY)['bay'])
+        self.water()
+        self.assertEqual(['head', ''], f.bay_view(1, BAY)['bay']['pails'])
+        self.lead('charmander')  # another partner in front has no bucket, and the first one gets it back
+        self.assertEqual(['', ''], f.bay_view(0, BAY)['bay']['pails'])
+        self.lead('squirtle')
+        self.assertEqual(['head', ''], f.bay_view(0, BAY)['bay']['pails'])
+        self.put(0, 32, 30, z=TOWN)
+        self.run_for(.2)
+        self.put(0, 45, 30)
+        self.run_for(.2)
+        self.assertNotIn('pails', f.bay_view(0, BAY)['bay'])
+
+    def test_a_save_remembers_the_watering_and_the_bucket(self):
+        self.quiet_village()
+        self.water()
+        saves.checkpoint(self.room)
+        again = Room()
+        again.path = self.room.path
+        self.assertTrue(saves.restore(again, 'one'))
+        self.assertFalse(again.game.field.bay_waters(0))
+        self.assertEqual(['head', ''], again.game.field.bay_pails())
+
+    def test_a_partner_without_a_head_for_it_keeps_the_bucket_at_its_feet(self):
+        self.quiet_village()
+        self.lead('lapras')
+        self.water()
+        self.assertEqual(['feet', ''], self.f.bay_pails())
+        egg = eggs.TABLE[EGG]
+        self.assertEqual(('worn', 'beside', 'beside'), tuple(egg.who[k] for k in ('squirtle', 'lapras', 'blastoise')))

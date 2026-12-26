@@ -88,16 +88,24 @@ msgid "让暴鲤龙冷静下来"
 msgstr "Calm Gyarados down"
 
 #: server/stories/bay_brigade.py
+msgid "好孩子！那边，那边还有！"
+msgstr "Good job! Over there! There is more over there!"
+
+#: server/stories/bay_brigade.py
+msgid "它顶着水桶当头盔，带着大家去救火。"
+msgstr "With a bucket for a helmet, it led everybody to the fires."
+
+#: server/stories/bay_brigade.py
+msgid "它守着自己的水桶，带着大家去救火。"
+msgstr "With its own bucket beside it, it led everyone to fight the fire."
+
+#: server/stories/bay_brigade.py
 msgid "消防队"
 msgstr "The Fire Brigade"
 
 #: server/stories/bay_brigade.py
 msgid "路口的火"
 msgstr "Fire at the crossroads"
-
-#: server/stories/bay_brigade.py
-msgid "好孩子！那边，那边还有！"
-msgstr "Good job! Over there! There is more over there!"
 
 #: server/stories/bay_brigade.py
 msgid "海生婶把一只水桶倒扣在它头上，正好当头盔。"
@@ -108,8 +116,16 @@ msgid "它走路都挺起胸了。走，我们也提水去！"
 msgstr "Look how proud it walks. Come on, we will carry water, too!"
 
 #: server/stories/bay_brigade.py
-msgid "它顶着水桶当头盔，带着大家去救火。"
-msgstr "With a bucket for a helmet, it led everybody to the fires."
+msgid "海生婶把一只水桶放在它脚边：这只归它了。"
+msgstr "Auntie Pearl puts a bucket down at its feet: this one is its own now."
+
+#: server/stories/bay_brigade.py
+msgid "它把胸都挺起来了。"
+msgstr "Look how proud it stands."
+
+#: server/stories/bay_brigade.py
+msgid "走，我们也提水去！"
+msgstr "Come on, let's carry water too!"
 
 #: server/stories/bay_brigade.py
 msgid "扑灭了路口的小火。"
@@ -777,8 +793,8 @@ msgid "都坐下，都坐下！今天谁也不许饿着走。"
 msgstr "Sit down, everybody, sit! Nobody leaves hungry today."
 
 #: server/stories/bay_folk.py
-msgid "老船工不肯过来，说水边吃更香。"
-msgstr "The old boatman won't come over. He says food tastes better by the water."
+msgid "老船工嘴上说水边吃更香，可每天总要来桌边站一站。"
+msgstr "The old boatman says food tastes better by the water. Still, every day he comes and stands by the table for a bit."
 
 #: server/stories/bay_folk.py
 msgid "我可没迟到。我是闻着味来的。"
@@ -795,6 +811,14 @@ msgstr "I watch the well at night. Everyone sleeps better when the buckets are f
 #: server/stories/bay_folk.py
 msgid "听，今晚只有浪的声音。"
 msgstr "Listen. Nothing but waves tonight."
+
+#: server/stories/bay_folk.py
+msgid "我就站一站，不坐。……嗯，咸淡正好。"
+msgstr "I'll just stand here a moment. No, I won't sit. ...Mm, just salty enough."
+
+#: server/stories/bay_folk.py
+msgid "人都在，碗也够。行，我回水边去了。"
+msgstr "Everyone's here, and there are enough bowls. Good. I'm going back to the water."
 
 #: server/stories/bay_scenes.py
 msgid "沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。"
@@ -831,7 +855,7 @@ msgstr "One by one the onion leaves stand up again, and the drops roll off."
 
 #. said by 海生婶
 #: server/stories/bay_talks.py
-msgid "浇得真匀！来，桶给它戴着玩一会儿，走的时候还我就行。"
+msgid "浇得真匀！来，桶给它玩一会儿，走的时候还我就行。"
 msgstr "Nice and even! Here, let it play with the bucket. Just give it back before you go."
 
 #: server/stories/bay_talks.py

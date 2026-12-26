@@ -5,6 +5,7 @@
 // bay_art.js. World coordinates, 24 px per tile.
 import * as A from './bay_art.js'
 import { bakedFlame, bakedHut } from './sprite_bakery.js'
+export { wear } from './maps/shipwreck_bay_story.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
 import { beam } from './lighting.js'
@@ -108,12 +109,13 @@ function swimmer(art, c, x, y, face, scale, t, hop = 0) {
 // ---- Huts ----
 const FIRES = {
   burning: [[-27, -58, 'm'], [6, -74, 'l'], [33, -52, 'm'], [-9, -36, 's'], [-40, -34, 's'], [44, -30, 's']],
-  collapsed: [[16, -30, 'l'], [37, -26, 'm'], [-4, -42, 'm'], [50, -4, 's'], [-32, -62, 's'], [26, 2, 's']],
+  collapsed: [[16, -30, 'l'], [37, -26, 'm'], [-4, -42, 'm'], [50, -4, 's'], [-38, -34, 's'], [26, 2, 's']],
   charred: [[-22, -6, 's'], [25, -4, 's']],
 }
 const SMOKE = { burning: [9, 1], collapsed: [11, 1.25], charred: [5, .6] }
 // Rain puts the fires out one by one: seconds after it starts until hut n begins to fade.
-export const DRENCH = [1.4, 2.6, 3.6, 4.6, 5.8]
+// When each hut is out after the first drops: the two by the water first, then along the street.
+export const DRENCH = [3.8, 4.6, 5.4, .8, 2]
 function flames(c, list, x, y, t, size, seed) {
   if (size <= .02) return
   list.forEach(([dx, dy, kind], k) => {
@@ -138,7 +140,17 @@ function heat(b, now, n) {
   const s = b.scene
   return s?.kind === 'rain' ? 1 - clamp((now - s.at - 3.2 - DRENCH[n]) / 1.6) : 1
 }
-// The hut as it looks now, or a similar one while prepare() bakes it.
+// The hut as it looks now, or a similar one while prepare() bakes it. A busy sprite worker may need
+// seconds for the first one, and a village without houses is worse than a short stall: after LATE
+// they are painted here, one per frame.
+const LATE = .4
+let lacking = null
+function overdue(t) {
+  if (lacking === null || t < lacking || t - lacking > 5) lacking = t
+  if (t - lacking < LATE) return false
+  lacking = t - LATE + .012
+  return true
+}
 function hutState(b, now, n) {
   // Switch to the soaked look as each fire dies, or the whole row would change when the rain ends.
   const state = FIRES[b.houses[n]] && heat(b, now, n) < .35 ? 'out' : b.houses[n]
@@ -151,7 +163,7 @@ export function hutPicture(b, now, n) {
 function house(art, c, b, now, t, n, x, y, people) {
   const sheet = art.imgs['world-houses']
   if (!sheet) return
-  const state = hutState(b, now, n)
+  const state = hutState(b, now, n) || overdue(t) && b.houses[n]
   if (!state) return // nothing under the entry fade
   const age = now - b.houseAt[n], hit = b.houseAt[n] > 0 && age >= 0 && age < 1.6 && FIRES[b.houses[n]]
   const fire = heat(b, now, n)
@@ -163,9 +175,9 @@ function house(art, c, b, now, t, n, x, y, people) {
     c.globalCompositeOperation = 'lighter'
     shine(c, '#ff7a26', x, y - 34, 74 + Math.sin(t * 9 + n) * 4, .3 * fire)
     c.globalCompositeOperation = 'source-over'
-    smoke(c, 'dark', x + 4, y - 62, t, puffs, Math.min(1, dark) * fire, n * 7 + 1, 104)
-    // Whoever stands behind the flames stays visible.
+    // Whoever stands behind the flames and the smoke stays visible.
     const hidden = people.some(([u, v]) => Math.abs(u - x) < 62 && v < y - 8 && v > y - 128)
+    smoke(c, 'dark', x + 4, y - 62, t, puffs, Math.min(1, dark) * fire * (hidden ? .3 : 1), n * 7 + 1, 104)
     c.globalAlpha = before * (hidden ? .35 : 1)
     flames(c, FIRES[b.houses[n]], x, y, t, fire, n)
     c.globalAlpha = before
@@ -253,7 +265,7 @@ export function pose(b, now, people, t) {
     if (s?.kind === 'rain') {
       const up = ease((age - .5) / 1)
       if (age < .5) return { ...p, y: px(36.7), anim: 'Sleep', frame: 0, sink: 15, mood: 'spent' }
-      p.y = px(mix(36.7, 37.4, up))
+      p.y = px(mix(36.7, 37, up)); if (age > 10.2) { const k = ease((age - 10.2) / 1.7); p.x = px(mix(HOME[0], 51.6, k)); p.y = px(mix(37, 38.4, k)) }
       p.roar = age > 1 && age < 3.6
       if (p.roar) { p.anim = 'Attack'; p.frame = 0; p.lift = 14 + Math.sin(t * 30) * .8 } else p.lift = age < 1 ? up * 14 : 6 * (1 - ease((age - 3.6) / 1.5))
       return p
@@ -561,9 +573,9 @@ function carps(art, c, objects, b, now, t, D, people) {
 const EXIT = {
   [WEST]: [[19, 34], [20.6, 32.7], [23.2, 32.6], [25, 29.5], [27.4, 26.6], [27.6, 21], [27.6, 17]],
   // Round the bow of the wreck, which lies across columns 28 to 38.
-  [MAST]: [[39, 39], [40, 37.4], [39, 35], [40, 33], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]],
+  [MAST]: [[39, 39], [40, 37.4], [39, 35], [40, 33], [40, 31], [38.4, 29], [36, 28.8], [30, 28.4], [27.6, 25], [27.6, 17]],
 }
-const DOOR = [[38.5, 36.3], [39, 35], [40, 33], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]]
+const DOOR = [[38.5, 36.3], [39, 35], [40, 33], [40, 31], [38.4, 29], [36, 28.8], [30, 28.4], [27.6, 25], [27.6, 17]]
 const BOAT = [[56.6, 39.3], [56.5, 41], [54.4, 44.4], [54.2, 49]]
 const reach = nearBy
 const toward = (p, x, y) => heading(p[0] - x, p[1] - y)
@@ -824,20 +836,25 @@ export function lights(stageNow) {
 // Where cutscene cameras go: [second, how far to leave the player, tile x, tile y], interpolated.
 const SHOTS = {
   intro: [[0, 0, 51, 36.4], [1, 1, 51, 36.4], [3.3, 1, 50.6, 35.6], [4.3, 1, 47, 29.6], [6.5, 1, 46.4, 29.4], [7.6, 0, 46.4, 29.4]],
-  rain: [[0, 0, 51.4, 35.6], [.9, 1, 51.4, 35.6], [3.5, 1, 51.4, 35.2], [4.9, 1, 51, 30.4], [11, 1, 51, 30.6], [12, 0, 51, 31]],
-  plank: [[0, 0, 49.6, 37.4], [1, 1, 49.6, 37.4], [4.8, 1, 49.2, 37.4], [5.6, 0, 49.2, 37.4]],
-  part: [[0, 0, 49.4, 37.6], [.7, 1, 49.4, 37.6], [2.4, 1, 49.6, 38], [3, 0, 49.6, 38]],
+  // Gyarados, the trainers on the pier and the two lower huts in one picture; when those are out, slowly
+  // up to the street. FLOOR keeps Gyarados in it.
+  rain: [[0, 0, 51.4, 35], [.9, 1, 51.4, 35], [6.6, 1, 51.4, 34.6], [9.2, 1, 51, 30], [11, 1, 51, 30], [12, 0, 51, 32]],
+  plank: [[0, 0, 49.6, 36.4], [1, 1, 49.6, 36.4], [4.8, 1, 49.2, 36.4], [5.6, 0, 49.2, 36.4]],
+  part: [[0, 0, 49.4, 36.6], [.7, 1, 49.4, 36.6], [2.4, 1, 49.6, 36.8], [3, 0, 49.6, 36.8]],
   home: [[0, 0, 49, 38.6], [1, 1, 49, 38.6], [4.2, 1, 48.8, 38.4], [5, 0, 48.8, 38.4]],
   sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
 }
 // In a merged view both cameras must move together or the picture splits: if the other player is
 // not in this scene, neither moves. The third value: whether the story leads the camera now.
 const lean = [null, null]
-export function camera(trip, me, cx, cy, t, together) {
+// The lowest thing a scene must show, and the room above the feet of a trainer with a name tag.
+const FLOOR = { rain: 36.4 }, HEAD = 78
+export function camera(trip, me, cx, cy, t, together, h = 252) {
+  const own = cy
   const b = trip?.bay, s = b?.scene
   // The lines after the victory are about the sea: lower the view so the dialogue box does not
   // cover Gyarados.
-  const want = (b?.phase === 'rain' && b.step !== 1 || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
+  const want = (b?.phase === 'rain' && b.step !== 1 && s?.kind !== 'rain' || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
   if (b?.now !== undefined || l.k) {
     const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
     cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
@@ -846,7 +863,12 @@ export function camera(trip, me, cx, cy, t, together) {
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)
   if (age < 0 || n < 1) return [cx, cy, l.k > .5]
   const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), far = mix(p[1], q[1], k)
-  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far), far > .5 || l.k > .5]
+  let to = px(mix(p[3], q[3], k))
+  if (FLOOR[s.kind]) to = Math.max(to, px(FLOOR[s.kind]) + 6 - h * .43)
+  // A trainer who stands near is not cut off by the upper bar.
+  const top = own - HEAD + h * .43
+  if (top < to && to - top < 72) to = top
+  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, to, far), far > .5 || l.k > .5]
 }
 
 // ---- Baking hut sprites ahead ----

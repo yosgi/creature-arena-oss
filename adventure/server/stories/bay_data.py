@@ -31,6 +31,8 @@ DOUSED = 'bay_doused'  # the small fire at the crossroads is out
 BRIGADE = 'bay_brigade'  # a Water partner leads the fire brigade (bay_brigade.py)
 SAVED = 'bay_saved'  # with the number of a house the brigade has saved
 SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
+WATERED = 'bay_watered'  # flag: the day somebody last watered the patch
+PAIL = 'bay_pail'  # flag: seats whose partner wears the bucket, until they leave the bay
 PATCH = 'bay_patch'  # the vegetable patch of the aunt
 FED = 'bay_fed'  # fed the little Magikarp
 PHOTO = 'bay_photo'  # the old photo from the wreck, shared by both
@@ -208,7 +210,7 @@ TABLE, TABLE_DAY = ((58, 37), (59, 37), (60, 37)), 4
 # Villagers: look, outfit and where they stand in each stage (cells). Without an entry they stay
 # at the registered place.
 LOOKS = {AUNT: (3, 'baker'), MAN: (0, 'explorer'), ELDER: (4, 'fisher')}
-HIDE = {MAN: (35, 30), ELDER: (40, 29)}  # hiding outside the entrance, watching from afar
+HIDE = {MAN: (37, 29), ELDER: (40, 29)}  # hiding outside the entrance, watching from afar
 AFTER = {ELDER: (49, 34)}  # after the rain the old boatman watches it from the inlet
 # Where Aman stands while repairing: day -> cell.
 MEND_AT = {0: (48, 30), 1: (48, 30), 2: (54, 30), 3: (54, 30)}

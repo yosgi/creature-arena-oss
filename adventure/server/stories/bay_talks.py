@@ -9,7 +9,7 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
-                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH,
+                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH, WATERED,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
                               READY_LINES, REPAIR, SITES, SITE_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
@@ -24,7 +24,7 @@ class BayTalks:
         self.bay_mode[i] = None
         if key in KEYS:
             self.bay_folk_heard(i, KEYS.index(key))
-        elif key in (AUNT, MAN):
+        elif key in (AUNT, MAN, ELDER):
             self.bay_folk_heard(i, key)
         if key in SITES and key+WON in self.flags and key not in self.flags:
             return self.bay_tug(i, key)
@@ -63,9 +63,10 @@ class BayTalks:
             return self.bay_save_house(i, HOUSES.index(key))
         if key == PATCH:
             del self.bay_work[key]
-            self.bay_watered = self.life.day(self.now)
+            self.flags[WATERED] = str(self.life.day(self.now))
+            self.bay_wear(i)
             return self.tell(i, (('旁白', '葱叶子一根一根站了起来，水珠往下滚。'),
-                                 ('海生婶', '浇得真匀！来，桶给它戴着玩一会儿，走的时候还我就行。')), '菜地')
+                                 ('海生婶', '浇得真匀！来，桶给它玩一会儿，走的时候还我就行。')), '菜地')
         _, _, _, text, n = FREE[key]
         self.flags[key] = text
         self.bay_freed[key] = self.now
@@ -97,7 +98,7 @@ class BayTalks:
         elif key == MAN:
             rows = self.bay_pair_words(i, key) or self.bay_man(i)
         elif key == ELDER:
-            rows = self.bay_elder(i)
+            rows = self.bay_pair_words(i, key) or self.bay_elder(i)
         elif key in SITES:
             title = '黑衣人头目' if key == EAST else '黑衣人'
             if key+WON in self.flags:
