@@ -528,7 +528,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const lead=(k,u,v,aside=false)=>{
     const to=([a,b,on,off])=>{ turned||=a!==u||b!==v; u=a; v=b; led||=!!on; if(off)left[k]=off }
     if(!indoor)to(tide.camera(k,u,v,t,joined))
-    if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
+    if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined,h))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
     if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
@@ -920,6 +920,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         const dry=env.shake*Math.sin(t*46+i)*1.8
         if(env.shake)for(let k=0;k<4;k++)rect(px+(k-1.5)*7*(2-env.shake),py-14-Math.sin((1-env.shake)*Math.PI)*9+k%2*5,1,2,'#dff3ff')
         sprite(id,px+dry,py,part?egg.faceOf(part,t):follower.face,anim,size*(p.scale||1),anim==='Walk'?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
+        if(!part)bay.wear(c,s.scene.trip,i,px,py,bounds,size*(p.scale||1))
         if(p.lead==='machamp' && s.scene.trip?.north_scarf)north.knot(art,px+9,py-17,t)
         c.restore()
       }])
