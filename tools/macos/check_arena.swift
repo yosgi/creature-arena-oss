@@ -43,53 +43,60 @@ func verifyArena(_ app: Adventure) {
         app.playLocal()   // ignored while the arena starts
         if app.window.title != "正在打开对战竞技场…" { fail("the menu waits for the arena") }
         wait("the arena takes the window's place", 30, hidden) {
-            guard let seen = arenaBounds() else { fail("arena window on screen") }
             let top = NSScreen.screens[0].frame.maxY - before.maxY
-            print("home", before, "arena", seen)
-            if abs(seen.minX-before.minX) > 3 || abs(seen.minY-top) > 3 || abs(seen.width-before.width) > 3 || abs(seen.height-before.height) > 3 {
-                fail("the arena opens at the same place and size")
+            func inPlace() -> Bool {
+                guard let seen = arenaBounds() else { return false }
+                return abs(seen.minX-before.minX) <= 3 && abs(seen.minY-top) <= 3
+                    && abs(seen.width-before.width) <= 3 && abs(seen.height-before.height) <= 3
             }
-            pass("arena opened in place, home hidden")
-            DispatchQueue.main.asyncAfter(deadline: .now()+1.5) {
-                if NSWorkspace.shared.frontmostApplication?.processIdentifier != app.arena?.processIdentifier { print("NOTE: arena is not frontmost") }
-                app.arena!.terminationHandler = { p in DispatchQueue.main.async { app.arenaEnded(p) } }
-                kill(app.arena!.processIdentifier, SIGKILL)
-                wait("home after a crash", 5, atHome) {
-                    guard let sheet = app.window.attachedSheet else { fail("crash is explained") }
-                    app.window.endSheet(sheet)
-                    pass("a crash leads home with a message")
-                    openFromHome {
-                        wait("the arena opens again", 30, hidden) {
-                            // Stands in for the arena's own "Back to Home", whose exit code check_pad.gd tests.
-                            let real = app.arena!
-                            real.terminationHandler = nil
-                            real.terminate()
-                            let done = Process()
-                            done.executableURL = URL(fileURLWithPath: "/bin/sh")
-                            done.arguments = ["-c", "exit 10"]
-                            done.terminationHandler = { p in DispatchQueue.main.async { app.arenaEnded(p) } }
-                            app.arena = done
-                            try! done.run()
-                            wait("Back to Home", 5, atHome) {
-                                if app.window.attachedSheet != nil { fail("no message after a normal return") }
-                                pass("Back to Home returns to the title page")
-                                app.window.toggleFullScreen(nil)
-                                DispatchQueue.main.asyncAfter(deadline: .now()+2) { openFromHome {
-                                    wait("the arena opens from full screen", 30, hidden) {
-                                        guard let full = arenaBounds(), full.size == NSScreen.screens[0].frame.size else {
-                                            fail("the arena is full screen as well: \(String(describing: arenaBounds()))")
+            // Stage Manager shows a new window as a thumbnail at the side for a moment.
+            wait("the arena opens at the same place and size", 3, inPlace) {
+                pass("arena opened in place, home hidden")
+                DispatchQueue.main.asyncAfter(deadline: .now()+1.5) {
+                    if NSWorkspace.shared.frontmostApplication?.processIdentifier != app.arena?.processIdentifier { print("NOTE: arena is not frontmost") }
+                    app.arena!.terminationHandler = { p in DispatchQueue.main.async { app.arenaEnded(p) } }
+                    kill(app.arena!.processIdentifier, SIGKILL)
+                    wait("home after a crash", 5, atHome) {
+                        guard let sheet = app.window.attachedSheet else { fail("crash is explained") }
+                        app.window.endSheet(sheet)
+                        pass("a crash leads home with a message")
+                        openFromHome {
+                            wait("the arena opens again", 30, hidden) {
+                                // Stands in for the arena's own "Back to Home", whose exit code check_pad.gd tests.
+                                let real = app.arena!
+                                real.terminationHandler = nil
+                                real.terminate()
+                                let done = Process()
+                                done.executableURL = URL(fileURLWithPath: "/bin/sh")
+                                done.arguments = ["-c", "exit 10"]
+                                done.terminationHandler = { p in DispatchQueue.main.async { app.arenaEnded(p) } }
+                                app.arena = done
+                                try! done.run()
+                                wait("Back to Home", 5, atHome) {
+                                    if app.window.attachedSheet != nil { fail("no message after a normal return") }
+                                    pass("Back to Home returns to the title page")
+                                    app.window.toggleFullScreen(nil)
+                                    DispatchQueue.main.asyncAfter(deadline: .now()+2) { openFromHome {
+                                        wait("the arena opens from full screen", 30, hidden) {
+                                            guard let full = arenaBounds(), full.size == NSScreen.screens[0].frame.size else {
+                                                fail("the arena is full screen as well: \(String(describing: arenaBounds()))")
+                                            }
+                                            pass("full screen carries over")
+                                            // An ordinary quit of the arena ends the app: check_arena.sh looks at the exit code.
+                                            pass("quitting the arena")
+                                            // Godot drops a quit request that arrives while it is still loading, so ask again.
+                                            func quit(_ asked: Int) {
+                                                guard let arena = app.arena else { return }
+                                                print("quit request", asked)
+                                                fflush(stdout)
+                                                NSRunningApplication(processIdentifier: arena.processIdentifier)?.terminate()
+                                                DispatchQueue.main.asyncAfter(deadline: .now()+2) { quit(asked+1) }
+                                            }
+                                            DispatchQueue.main.asyncAfter(deadline: .now()+4) { quit(1) }
+                                            DispatchQueue.main.asyncAfter(deadline: .now()+15) { fail("the app ends with the arena; arena still running: \(app.arena?.isRunning ?? false)") }
                                         }
-                                        pass("full screen carries over")
-                                        // An ordinary quit of the arena ends the app: check_arena.sh looks at the exit code.
-                                        pass("quitting the arena")
-                                        // Godot drops a quit request that arrives while it is still loading.
-                                        DispatchQueue.main.asyncAfter(deadline: .now()+4) {
-                                            guard let arena = app.arena else { fail("arena still open") }
-                                            NSRunningApplication(processIdentifier: arena.processIdentifier)?.terminate()
-                                        }
-                                        DispatchQueue.main.asyncAfter(deadline: .now()+15) { fail("the app ends with the arena; arena still running: \(app.arena?.isRunning ?? false)") }
-                                    }
-                                } }
+                                    } }
+                                }
                             }
                         }
                     }
