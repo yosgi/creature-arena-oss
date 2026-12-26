@@ -47,6 +47,7 @@ PATHS = [
 STREAM = [(44, 1), (43.4, 5), (41.4, 9), (40, 13), (38.6, 17), (39.4, 21), (40.2, 25), (42.6, 29),
           (44, 33), (43.4, 37), (40.6, 40), (37.6, 43), (36.6, 47)]
 POOL = (8.5, 36.5, 4.4, 3.1)
+ISLET = (8, 9)  # two rocks in the pool; without them the deep water draws a hard rectangle
 HOLLOW = (30, 17.6, 6.4, 4.1)
 CLEARING = (53.5, 13.4, 6.6, 5.0)
 GLADES = [HOLLOW, CLEARING, (23.4, 14, 3, 1.4), (25.2, 9.4, 5.6, 3.1), (28.6, 11.6, 3.2, 1.7), (16.4, 6.2, 5.9, 2.9), (9, 12.6, 4.6, 3.8),
@@ -95,6 +96,8 @@ def shape(rows, pave):
                 rows[y][x] = '+'
             elif rows[y][x] == 'T':
                 rows[y][x] = '.'
+    for x in ISLET:
+        rows[36][x] = 'R'
     # The lake reaches in from the west; the misty bridge comes over it and lands in column 6.
     for y, reach in zip(range(18, 32), (2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 5, 4, 3, 2)):
         for x in range(reach):
