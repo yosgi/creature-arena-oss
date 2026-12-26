@@ -78,7 +78,11 @@ class BayScenes:
         self.tick_bay_home()
         self.tick_bay_north()
         if self.bay_scene:
-            return self.tick_bay_scene()
+            self.tick_bay_scene()
+        if self.bay_scene:
+            return
+        # In the very tick in which a scene ends the houses follow and the next talk opens: no picture
+        # in between shows the huts burning again after the rain.
         here = self.bay_here()
         if not here:
             # Nobody is in the bay: the beam stops and the houses follow the progress, so the next
