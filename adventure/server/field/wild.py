@@ -176,7 +176,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             if value == ['seen', self.players[i]['region']]:
                 self.unseen[i] = 0  # their picture has opened
             elif menu:
-                self.menus[i] = value[1]
+                self.menus[i] = self.now if value[1] else None
             return  # reading or in a menu
         if self.held(i):
             return

@@ -4,7 +4,7 @@ import dataclasses
 import unittest
 from unittest import mock
 
-from field.both import WAIT
+from field.both import MENU_SAID, WAIT
 from field.dialogue import WORD
 from field.together import AWAY
 from field.wild import Field
@@ -17,6 +17,7 @@ RANCH, MEADOW, HOUSE = Z('ranch'), Z('windmill_meadow'), OUTDOORS
 STEP = .075
 KEYS = sorted(key for key, once in registry.ONCE.items() if once.both)
 RESULT = dict(kind='wildResult', result='victory', key='rattata', level=2)
+OPEN = 1e9  # a menu whose page keeps saying so
 KINDS = ('free', 'result', 'evolution', 'words', 'fishing', 'menu', 'resident', 'elsewhere', 'offline')
 
 
@@ -65,7 +66,7 @@ class Two(unittest.TestCase):
         for i in range(2):
             f.panel[i] = f.listen[i] = f.mirror[i] = f.leftover[i] = f.results[i] = f.closed[i] = None
             f.life.lines[i] = f.life.talk[i] = f.offered[i] = f.passed[i] = f.reading[i] = None
-            f.unread[i], f.words[i], f.menus[i] = [], [], False
+            f.unread[i], f.words[i], f.menus[i] = [], [], None
             f.seen[i] = {k: v for k, v in f.seen[i].items() if not k.startswith('once:')}
             f.players[i].update(region=TOWN, pos=center(30+i, 22))
         f.offline, f.gathering, f.heard = [False, False], {}, set()
@@ -99,6 +100,8 @@ class EveryTalk(Two):
             f.life.lines[j] = dict(phase='wait')
         elif kind == 'menu':
             f.act(j, 'here', ['menu', True])
+            self.assertTrue(f.in_menu(j))
+            f.menus[j] = OPEN
         elif kind == 'resident':
             f.life.talk[j] = dict(name='x')
         elif kind == 'elsewhere':
@@ -166,6 +169,35 @@ class EveryTalk(Two):
                         self.tick(1)
                         self.assertEqual([1, 1], self.count('tide_reveal'))
 
+    def test_a_menu_nobody_speaks_of_any_more_is_closed(self):
+        """The page went into a battle, or the room went back to a moment when the menu was open."""
+        self.start()
+        f = self.again()
+        f.act(1, 'here', ['menu', True])
+        f.tide_reveal(0)
+        self.tick(1)
+        self.assertEqual([0, 0], self.count('tide_reveal'))
+        self.tick(MENU_SAID+1)
+        self.assertEqual([1, 1], self.count('tide_reveal'))
+
+    def test_a_battle_closes_the_menu(self):
+        self.start()
+        f = self.again()
+        f.act(1, 'here', ['menu', True])
+        with mock.patch.object(f, 'fights', [None, object()]):
+            f.tick_reading()
+        self.assertFalse(f.in_menu(1))
+
+    def test_a_page_whose_button_goes_on_gives_way_to_the_waiting(self):
+        self.start()
+        f = self.again()
+        f.panel[0] = ('help_friend', 3)
+        f.menus[1], f.by_hand = OPEN, True
+        f.tide_open(0, 'tide_reveal')
+        f.by_hand = False
+        self.assertIsNone(f.panel[0])
+        self.assertIn('text', f.gather_view(0))
+
     def test_nobody_waits_for_ever(self):
         key = 'tide_reveal'
         with mock.patch('activities.life.Life.tick', lambda *a: None):
@@ -216,7 +248,7 @@ class Restart(Rooms):
         for kind, before in (('waiting', []), ('one has read it', [0]), ('both have', [0, 1])):
             with self.subTest(kind):
                 f = await self.start()
-                f.menus[1] = kind != 'both have'
+                f.menus[1] = OPEN if kind != 'both have' else None
                 f.tide_reveal(0)
                 for _ in range(WAIT+2 if kind == 'one has read it' else 2):
                     f.pressed_at = [f.now]*2

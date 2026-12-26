@@ -315,7 +315,7 @@ class Dialogue:
         """Nobody can read on the water, so what is unread goes along to the shore, on whichever map."""
         z = self.players[i]['region']
         for row in self.unread[i] if self.at_sea[i] is not None else ():
-            if row[1] == self.at_sea[i]:
+            if row[1] == self.at_sea[i] and not once_talks()[row[0]].near:  # that one belongs to its place
                 row[1] = z
         self.at_sea[i] = z if self.owes(i) and self.afloat(i) else None
 

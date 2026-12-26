@@ -942,7 +942,8 @@ EPISODE = Episode(
                              ready=lambda f, i: f.tide_hear(), mark='tideStory'),
         'tide_departure': Once(),
         'tide_outcome': Once(still=lambda f, i: not f.dragon_photo()),
-        'meadow_result': Once(mark='meadowStory'),
+        # "Look, it leaves" is for who stood there. The others have the journal and a notice.
+        'meadow_result': Once(mark='meadowStory', still=lambda f, i: f.mead_there is None or i in f.mead_there),
         PRINT: Once(),
         SAME: Once(still=lambda f, i: bool(f.tide_story['letters'])),
     },

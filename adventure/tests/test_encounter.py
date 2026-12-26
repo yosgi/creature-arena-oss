@@ -21,6 +21,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         for i in range(2):
             game.choose(i,[i])
         self.field = game.field
+        self.field.panel = [None, None]  # the opening is read
         self.ident = max(self.field.wild)-1
         for p in self.field.players:
             p['pos'] = self.field.wild[self.ident]['pos'].copy()  # in reach of it
@@ -36,8 +37,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         game = self.room.game
         rev = game.revision_for(0)
         self.play(1,'challenge',self.ident)
-        self.play(0,'challenge',self.ident)
-        self.play(0,'throw',self.ident)
+        self.play(0,'throw',self.ident)  # it is in the battle of the other
         self.assertEqual(game.view(1)['scene']['kind'],'wildFight')
         self.assertEqual(game.view(1)['fight']['loaded'],[True,False])
         self.assertEqual(game.view(0)['scene']['kind'],'field')

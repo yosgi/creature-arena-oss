@@ -74,6 +74,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_open = -99  # when the lane opened
         self.mead_result = []  # who still has to hear what the three say about it
         self.mead_watched = None  # seats that saw it leave the lane; None: nobody knows
+        self.mead_there = None  # seats that stood there then, also with a page open; None: nobody knows
         self.mead_seen = -99  # when Snorlax was last on its way close by
         self.mead_notices = [None, None]  # text and sound, kept back by hold_notice
         self.mead_late = False  # the cart could not leave on the evening the lane opened
@@ -357,6 +358,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.changes[i] += 1
         # What the three say about it is for those who watched and still stand there.
         self.mead_result = [i for i in move['seats'] if self.road_watching(i)]
+        self.mead_there = tuple(self.mead_result)
         for i in self.tide_seats() if move.get('alone') else ():
             if not self.road_watching(i):
                 self.notice(i, LEFT_ALONE if move['waited'] else LEFT_AT_ONCE)  # nobody saw it go
