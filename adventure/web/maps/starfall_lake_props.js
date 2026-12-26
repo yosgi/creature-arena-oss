@@ -97,9 +97,24 @@ export const PROPS = {
     }
     p.edge(); p.fill(78, -48, 12, 10, WOOD, 3); p.fill(78, -48, 12, 2, WOOD, 5); p.fill(80, -52, 8, 4, CREAM, 4); p.edge()
   }],
+  // A boat that will not swim again, planted with whatever came up by itself.
+  sl_planted: [96, 60, 22, 50, p => {
+    p.leaves([[2, -19, 8], [16, -23, 9], [31, -22, 9], [46, -19, 8]], LEAF, 7)
+    for (const [x, y, c] of [[-2, -24, PLUM], [7, -28, CREAM], [14, -31, GOLD], [22, -28, '#d98a9a'], [30, -31, CREAM], [38, -27, PLUM], [46, -25, GOLD], [52, -20, '#d98a9a']]) { p.ball(x, y, 2.6, 2.4, c); p.set(x, y, K(GOLD)[5]) }
+    range(71, i => { const u = (i - 35) / 35, top = -14 - u * u * 6, low = 1 - u ** 4 * 7; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top); if (i > 48 && i < 54 && k > .5) continue; p.set(-11 + i, y, K(SILVER)[clamp(Math.round(k < .16 ? 5 : (Math.floor(k * 4) !== Math.floor(k * 4 - .2) ? 1.6 : 3.6) - (u > .5 ? .8 : 0)), 0, 5)]) } })
+    range(4, i => p.line(38 + i, -7, 37 + i * 2, 1, LEAF, 2 + i % 3)); p.edge().shadow(24, 1, 36, 5)
+  }],
   // Across a closed road: posts, a rope of reed with straw tufts, a lantern and a board. v: 0 across, 1 along the bridge.
-  sl_shut: [100, 78, 50, 70, (p, v) => {
-    if (v) { for (const y of [-2, -44]) p.post(-2, y - 16, 5, 18, SILVER); range(42, i => p.fill(-1 + Math.round(Math.sin(i / 42 * 3.14) * 5), -14 - 42 + i, 2, 1, DRY, i % 4 ? 3 : 5)); p.fill(-15, -34, 16, 11, WOOD, 3); p.fill(-15, -34, 16, 1, WOOD, 5); p.fill(-12, -31, 10, 1, DARK, 1); p.fill(-12, -28, 7, 1, DARK, 1); p.fill(4, -40, 6, 8, '#ffe6a0', 4); p.fill(3, -42, 8, 2, BRASS, 4); p.edge(); return }
+  sl_shut: [100, 100, 50, 92, (p, v) => {
+    if (v) {
+      // Seen along the rope: three posts one behind the other over the whole width of the bridge, two ropes, straw between.
+      for (const y of [-64, -32, 0]) p.post(-3, y - 22, 7, 22, SILVER)
+      for (const [from, low] of [[-82, 4], [-72, 5]]) for (const y of [0, 32]) range(33, i => p.fill(-1 + Math.round(Math.sin(i / 32 * Math.PI) * low), from + y + i, 3, 1, DRY, i % 4 ? 3 : 5))
+      for (const y of [-68, -56, -36, -24]) range(3, k => p.line(3, y, 5 + k * 2, y + 8, DRY, 2 + k))
+      p.fill(8, -46, 30, 15, WOOD, 3); p.fill(8, -46, 30, 2, WOOD, 5); p.fill(12, -41, 21, 1, DARK, 1); p.fill(12, -37, 14, 1, DARK, 1); p.fill(21, -31, 4, 9, WOOD, 2)
+      p.fill(-5, -66, 11, 2, BRASS, 4); p.fill(-4, -64, 9, 9, '#ffe6a0', 4); p.fill(-4, -64, 1, 9, BRASS, 2); p.fill(4, -64, 1, 9, BRASS, 2)
+      p.edge(); return
+    }
     for (const x of [-40, 0, 38]) p.post(x - 2, -24, 5, 24, SILVER)
     range(78, i => { const y = -20 + Math.abs(Math.sin(i / 39 * Math.PI)) * 7; p.fill(-40 + i, Math.round(y), 1, 2, DRY, i % 4 ? 3 : 5); if (i % 13 === 6) range(3, k => p.line(-40 + i, y + 2, -42 + i + k * 2, y + 9, DRY, 2 + k)) })
     p.fill(9, -30, 24, 13, WOOD, 3); p.fill(9, -30, 24, 1, WOOD, 5); p.fill(12, -26, 17, 1, DARK, 1); p.fill(12, -22, 12, 1, DARK, 1)

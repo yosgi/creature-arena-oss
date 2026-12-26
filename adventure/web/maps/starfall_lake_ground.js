@@ -181,9 +181,6 @@ function water(X, Y, cx, cy, map, w) {
     if (p < 8 && foot && y === foot) return [205, 230, 236]
     shade = y < 13 ? .55 : y < 18 + noise(60, X / 6, 1) * 5 ? .74 : 1
   }
-  // No foam towards the stepping stones: the pond goes on between them.
-  if (k(1, 0) === 'o' && x > 15) return map.look(X - (x - 15) * 2 - 1, Y)
-  if (k(-1, 0) === 'o' && x < 8) return map.look(X + (8 - x) * 2, Y)
   if (decked(k(-1, 0)) && x < 6) shade = Math.min(shade, .74)
   if (w > 2.5 && w < 15) {
     const gx = X >> 3, gy = Y >> 2, q = hash3(gx, gy, 61)
@@ -204,21 +201,20 @@ function weir(X, Y, cx, cy, map) {
   if (y < 13) return PILE[(y - 4) % 4 === 3 ? 0 : hash3(X >> 2, y >> 2, 99) < .3 ? 2 : 3]
   return FALL[clamp(Math.round(3 + (hash3(X >> 1, 5, 100) - .4) * 3 + (y > 20 ? 1 : 0)), 2, 5)]
 }
-// Flat stones across the frog pond, worn in the middle, with the pond around them.
-function stepping(X, Y, cx, cy, POND, look) {
-  const mx = cx * T + 12 + (hash3(cx, cy, 63) - .5) * 5, my = cy * T + 12, u = (X - mx) / 10.5, v = (Y - my) / 8, d = Math.hypot(u, v) + (noise(64, X / 5, Y / 5) - .5) * .2
-  if (d < .88) return SLATE[(cy + 1) % 4][clamp(Math.round(3.6 - u * .8 - v * 1.2), 2, 5)]
-  if (d < 1 && v > 0) return SEAM[1]
-  if (d < 1.22) return v > 0 ? POND[1] : [196, 224, 234]
-  const x = X - cx * T
-  return look(x < 12 ? cx * T - 9 - x : (cx + 1) * T + 9 + 23 - x, Y) || POND[3]
+// The causeway across the frog pond: one broad slab a cell, moss in the joints, a wet foot at both sides. No water shows
+// in these cells, since the light of the evening is laid on water cells only.
+function causeway(X, Y, cx, cy) {
+  const x = X - cx * T, y = Y - cy * T, wave = (noise(64, Y / 6, cx) - .5) * 4, e = Math.min(x + wave, T - 1 - x - wave)
+  if (e < 2) return SEAM[1]
+  if (e < 4) return LIP[hash3(X >> 1, Y >> 1, 63) < .5 ? 1 : 2]
+  const joint = y + Math.round((noise(65, X / 7, cy) - .5) * 4)
+  if (joint < 2 || joint > 22) return hash3(X >> 1, Y, 66) < .5 ? LIP[2] : SEAM[2]
+  return SLATE[(cy + 1) % 4][clamp(Math.round(3.7 - (x - 12) / 12 * .7 - (joint - 12) / 12 * .9 + (hash3(X >> 1, Y >> 1, 62) - .5) * .8), 2, 5)]
 }
 
 const ROOFED = 'gSKB'
 export function lakeGround({ data, w, h }, x0, y0, drawing, model) {
-  // look: the colour painted so far at a pixel of the map, null outside this chunk.
-  const look = (X, Y) => { const i = X - x0 * T, j = Y - y0 * T, o = (j * w + i) * 4; return i < 0 || j < 0 || i >= w || j >= h ? null : [data[o], data[o + 1], data[o + 2]] }
-  const map = Object.assign([...drawing], { look })
+  const map = drawing
   for (let cy = y0; cy < y0 + h / T; cy++) for (let cx = x0; cx < x0 + w / T; cx++) {
     const own = at(map, cx, cy)
     const sea = model.fields[WATER](cx, cy), bank = model.fields[SHORE](cx, cy), road = model.fields[PATH](cx, cy)
@@ -232,7 +228,7 @@ export function lakeGround({ data, w, h }, x0, y0, drawing, model) {
       let c = null
       if (decked(own)) { c = deck(X, Y, cx, cy, map) || (s >= 0 ? null : earth(X, Y, 9)); if (c) c = inlay(X, Y, c) }
       else if (own === 'B') c = footbridge(X, Y, cx, cy, map)
-      else if (own === 'o') c = stepping(X, Y, cx, cy, model.pal.ramps.shallow, map.look)
+      else if (own === 'o') c = causeway(X, Y, cx, cy)
       else if (own === 'w') c = weir(X, Y, cx, cy, map)
       else if (own === 'S') c = steps(X, Y, cx, cy, map)
       else if (own === 'K') c = ledge(X, Y, cx, cy, map)

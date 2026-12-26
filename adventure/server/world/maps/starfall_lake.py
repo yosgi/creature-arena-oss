@@ -99,7 +99,7 @@ SOLID = {
     'sl_halves': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'sl_star': [(x, y) for y in (-1, 0) for x in (-1, 0, 1)],
     'sl_lamp': row_of(1), 'sl_scope': row_of(1), 'sl_bench': row_of(2), 'sl_rack': row_of(3), 'sl_bottles': row_of(1),
-    'sl_shelf': row_of(3), 'sl_rock': row_of(1),
+    'sl_shelf': row_of(3), 'sl_planted': row_of(3), 'sl_rock': row_of(1),
 }
 
 
@@ -125,8 +125,13 @@ PROPS = [
     # Auntie Sedge's yard in the west, the ferry stage and what the lake gave back
     ('sl_rack', 3, 30), ('sl_mat', 3, 33), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
     ('sl_boat', 39, 31, 0),
+    # The meadow in the south west: an old boat full of flowers, a drifted trunk, stones
+    ('sl_planted', 16, 42), ('sl_rock', 10, 41, 1), ('sl_rock', 21, 43, 0), ('sl_sedge', 12, 39, 1), ('sl_sedge', 17, 40, 2),
 ]
-DECALS = [('lake_ground', 0, 0, 63, 47, GROUND_PLAN)]
+DECALS = [
+    ('lake_ground', 0, 0, 63, 47, GROUND_PLAN),
+    ('daisies', 3, 38, 13, 43), ('flowers', 14, 39, 24, 44), ('daisies', 49, 43, 55, 44), ('flowers', 4, 14, 6, 17), ('daisies', 40, 3, 46, 5),
+]
 PLAY = [
     # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why.
     dict(id='lake_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的草绳', shut='red_rock_valley', aim=(0, -1),
