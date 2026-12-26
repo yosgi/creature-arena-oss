@@ -191,7 +191,7 @@ function ship(E) {
   E.objects.push([v - 1, () => E.sprite('sb_mizzen', 0, u - 196, v - 124)])
 }
 // ---- The sea ----
-const BUOYS = [[9, 34, '#c8604a'], [13, 41, '#e0c070'], [30, 43, '#c8604a'], [54, 43, '#5c8c8b']]
+const BUOYS = [[9, 34, '#c8604a'], [13, 41, '#e0c070'], [26, 43, '#c8604a'], [54, 43, '#5c8c8b']]
 const LEAPS = [[8, 38], [18, 43], [36, 44], [53, 40], [12, 30]]
 function sea(E) {
   const { art, t } = E
