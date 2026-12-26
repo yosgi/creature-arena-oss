@@ -76,6 +76,21 @@ class Boxes(unittest.TestCase):
           out([a>w/2+10&&a<w-10,b-44>0,b+8<=132])""" % self.BOX)
         self.assertEqual([True, True, True], got)
 
+    def test_upright_halves_show_nothing_beyond_the_map(self):
+        """They stand the other way round than their panels, at every edge, without and with a box."""
+        got = node(ARRANGE+"""
+          const res=[], most=[0,0,0,0]
+          for(const [x,y] of [[40,60],[40,600],[40,1185],[700,60],[700,1185],[1460,60],[1460,600],[1460,1185]]) for(const boxes of [[],%s]) for(const seat of [0,1]) for(const up of [-150,0,150]) {
+            const q=[x<W/2?x+500:x-500,clamp(y+up,60,1185)], pts=seat?[q,[x,y]]:[[x,y],q]; look([700,600],[720,600],{},120) // side by side again: the halves turn back
+            // Whoever stands on the left has the panels on the right.
+            const right=pts[0][0]<pts[1][0]?0:1, o=look(...pts,{boxes,right}), top=boxes.length?132:h
+            res.push(Math.abs(o.u[1])<.01&&(o.u[0]>0)===!!right&&o.bodies.every(b=>b[1]>=0&&b[3]<=top))
+            o.at.forEach(([u,v],i)=>{ const l=(i===0)===(o.u[0]>0)?0:w/2; [-(u+l),u+l+w/2-W,-v,v+top-H].forEach((n,k)=>most[k]=Math.max(most[k],n)) })
+          }
+          out([res.length,res.every(Boolean),most])""" % self.BOX)
+        self.assertEqual([96, True], got[:2])
+        self.assertLess(max(got[2]), 1, 'west, east, north, south')
+
     def test_a_box_with_room_above_leaves_the_split_alone(self):
         got = node(ARRANGE+"""
           const o=look([400,600],[900,620],{boxes:[[45,170,435,264]]}); out([o.u[0]>.99,o.bodies.every(b=>b[3]<=171)])""")

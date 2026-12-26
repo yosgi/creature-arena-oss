@@ -159,8 +159,10 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   // The place of the trainer in an upright half glides, so that nothing jumps when the line, the box or the
   // speaker changes; once all is closed it stays while the halves turn back.
   function beside(i, side) {
+    // Below the map there is nothing to see: the half goes no further down than the box over it is high.
+    const [low] = glide('low' + i, t, open ? [h - topBeside(side), 0] : aimed('low' + i))
     const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at
-    const [u, v] = glide('side' + i, t, open ? placeBeside(i, side) : aimed('side' + i)), [a, b] = corner(x - u, y - v, h)
+    const [u, v] = glide('side' + i, t, open ? placeBeside(i, side) : aimed('side' + i)), [a, b] = corner(x - u, y - v, low)
     // At the edge of the map the half looks past it rather than cut anybody off.
     const g = around(i, side), [before, after] = glide('margin' + i, t, open ? [Math.max(SIDE, PAD - g[0]), Math.max(SIDE, PAD + g[2])] : aimed('margin' + i))
     return [clamp(a, x - r + after, x - l - before), b]

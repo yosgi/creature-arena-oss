@@ -116,6 +116,22 @@ for(const [w,h] of [[450,253],[360,270]]) for(const x of [40,120,204]) {
 }
 out(res)"""
 
+# 2P stands by the ditch at the southern edge of the misty woods, on the other side of 1P than the panels.
+SOUTH = """
+const ready=new Error('the cameras are known'), paper=new Proxy({},{get:(o,k)=>k==='save'?()=>{throw ready}:none,set:()=>true}), res=[]
+for(const [w,h] of [[450,253],[360,270],[640,360]]) for(const y of [1044,1092]) for(const right of [0,1]) {
+  now+=30
+  const at=[[768,600],[right?500:1050,y]]
+  for(let n=0;n<180;n++) {
+    now+=1/60
+    const seats=[0,1].map(me=>{const v=D.view[me];return {me,s:{...v,scene:{...v.scene,trip:{...v.scene.trip,spots:[],point:null}},players:v.players.map((p,i)=>({...p,pos:at[i]}))}}})
+    W.frame(now,seats)
+    for(const {s,me} of seats) try{W.drawView(paper,s,me,w,h,now,{split:true,clip:me===1,defer:true,pts:at,right,tags:['1P','2P'],focus:[null,null]})}catch(e){if(e!==ready)throw e}
+  }
+  res.push(Math.max(...[0,1].map(i=>W.viewOf(i).y+h-48*24)))
+}
+out(res)"""
+
 
 class OnePicture(unittest.TestCase):
     def test_coming_back_from_a_house_or_a_battle_keeps_the_sides(self):
@@ -151,6 +167,11 @@ class OnePicture(unittest.TestCase):
     def test_a_half_at_the_edge_of_the_map_still_shows_its_trainer(self):
         got = draw(game('ranch', ((40, 26), (41, 26))), EDGE)
         self.assertEqual([[True, True]]*6, got)
+
+    def test_a_half_at_the_southern_edge_ends_with_the_map(self):
+        got = draw(game('fog_woods', ((32, 25), (43, 43))), SOUTH)
+        self.assertEqual(12, len(got))
+        self.assertLessEqual(max(got), 0, got)
 
 
 if __name__ == '__main__':
