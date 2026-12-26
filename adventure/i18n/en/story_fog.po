@@ -316,11 +316,11 @@ msgstr "Mist wells up from under the bridge. You call out, and nothing comes bac
 
 #: server/stories/fog_data.py
 msgid "……这不是桥头。前面有嗡嗡的声音。"
-msgstr "…This isn’t the bridge. Something is humming up ahead."
+msgstr "…This isn't the bridge. Something is humming up ahead."
 
 #: server/stories/fog_data.py
 msgid "……这不是桥头。有人在喊谁的名字。"
-msgstr "…This isn’t the bridge. Somebody is calling a name."
+msgstr "…This isn't the bridge. Somebody is calling a name."
 
 #. said by 双弹瓦斯
 #: server/stories/fog_data.py
@@ -378,8 +378,8 @@ msgid "我这身子，自己知道，走不了几步了。就想再听听它的�
 msgstr "I know this old body. It has few steps left. I only want to hear its paws once more."
 
 #: server/stories/fog_data.py
-msgid "再往里就是幼崽待的地方。那些孩子刚换了窝，今晚经不起再搬一次。"
-msgstr "But that's where the little ones are. They've only just moved to a new nest. They can't be moved again tonight."
+msgid "再往里就是幼崽待的地方。那些孩子刚换了窝，经不起再搬一次。"
+msgstr "But that's where the little ones are. They've only just moved to a new nest. They can't be moved again so soon."
 
 #: server/stories/fog_data.py
 msgid "再往里是幼崽待的地方，它们刚换了窝。绕着走，就得让您多等一会儿。"
@@ -498,7 +498,7 @@ msgstr "It can't see who we are. Here, tap the back of the comb twice with your 
 
 #: server/stories/fog_data.py
 msgid "它看不清我。用指甲敲两下梳背试试。"
-msgstr "It can’t make me out. I’ll try tapping the back of the comb twice."
+msgstr "It can't make me out. I'll try tapping the back of the comb twice."
 
 #. said by 旁白
 #: server/stories/fog_data.py
@@ -825,8 +825,8 @@ msgstr "Talk to Ear"
 
 #. said by 芯伯
 #: server/stories/fog_folk.py
-msgid "雾里走路，别信眼睛。一只铃一个声，听着走，丢不了。"
-msgstr "Never trust your eyes in the mist. Each bell has its own voice. Follow them and you will not get lost."
+msgid "雾里走路，别信眼睛。听着铃走，丢不了。"
+msgstr "Never trust your eyes in the mist. Follow the bells and you will not get lost."
 
 #. said by B
 #: server/stories/fog_folk.py
@@ -871,7 +871,7 @@ msgstr "Right! There was a moment ago!"
 #. said by 珠姨
 #: server/stories/fog_folk.py
 msgid "来，往里站，别淋着。"
-msgstr "Come, stand further in, or you’ll get wet."
+msgstr "Come, stand further in, or you'll get wet."
 
 #. said by A
 #: server/stories/fog_folk.py
@@ -936,7 +936,7 @@ msgstr "Want a cup? It tastes a little of pine."
 
 #: server/stories/fog_folk.py
 msgid "这几罐送到雾港去。那边的人说，拿它泡茶，茶会打哈欠。"
-msgstr "These jars go to Misty Harbor. They say tea made with it yawns."
+msgstr "These jars go to Mist Harbour. They say tea made with it yawns."
 
 #: server/stories/fog_folk.py
 msgid "下雨天最气人。水全从天上来了，要我的网干什么？"
@@ -975,8 +975,8 @@ msgid "栖婆婆带着狐狸过桥了。她走得慢，我的灯就多亮了一�
 msgstr "Granny Roost crossed the bridge with her fox. She walks slowly, so I kept my lamp lit a little longer."
 
 #: server/stories/fog_folk.py
-msgid "林子中间静下来了。那几只小的，今早自己排着队来喝露水。"
-msgstr "It is quiet in the middle of the wood now. The little ones lined up by themselves for dew this morning."
+msgid "林子中间静下来了。那几只小的，会自己排着队来喝露水了。"
+msgstr "It is quiet in the middle of the wood now. The little ones have learned to line up for dew by themselves."
 
 #: server/stories/fog_folk.py
 msgid "有一只小瓦斯弹学得可像了！就是一鼓气，会「噗」一声。"
@@ -987,8 +987,8 @@ msgid "栖婆婆每回路过，都敲两下灯柱。……往后我替她敲。"
 msgstr "Granny Roost knocked on the lamppost whenever she passed. …From now on I will do it for her."
 
 #: server/stories/fog_folk.py
-msgid "双弹瓦斯今早来了，后面跟着一串。一只喝一口，它数着呢。"
-msgstr "Weezing came this morning with a whole string behind it. One sip each, and it kept count."
+msgid "双弹瓦斯刚来过，后面跟着一串。一只喝一口，它数着呢。"
+msgstr "Weezing was just here with a whole string behind it. One sip each, and it kept count."
 
 #: server/stories/fog_folk.py
 msgid "桥那边有敲梳子的声音，嗒，嗒。敲一下，狐狸的耳朵就转一下。"

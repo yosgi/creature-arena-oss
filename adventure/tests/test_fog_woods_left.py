@@ -120,6 +120,21 @@ class Left(Helpers):
                     self.assertTrue(f.fog_apart())
                     self.assertEqual(at, list(f.players[gone]['pos']))
 
+    def test_the_fox_stays_with_a_trainer_in_a_battle(self):
+        """A long battle is no controller put down; only after it, and a minute without a press, does the fox change over."""
+        f = self.f
+        self.enter()
+        f.flags.update({HEARD[LEAD]: '0', HEARD[GRANNY]: '1', THIN: '1', ROUTE: DETOUR, FOX: '0'})
+        self.put(0, (20, 24))
+        self.put(1, (22, 24))
+        f.pressed_at = [f.now-90, f.now]
+        f.fights[0] = object()
+        f.fog_hand_over([0, 1])
+        self.assertEqual('0', f.flags[FOX])
+        f.fights[0] = None
+        f.fog_hand_over([0, 1])
+        self.assertEqual('1', f.flags[FOX])
+
     def leave(self, i, how):
         f = self.f
         if how == 'offline':

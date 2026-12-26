@@ -187,7 +187,7 @@ class FogStory(FogApart, FogDream):
     def fog_hand_over(self, here):
         """Whoever leads the fox has put the controller down: it goes with the friend, who can still walk."""
         i = self.fog_follow()
-        if i is None or self.solo or len(here) < 2 or self.now-self.pressed_at[i] < AWAY or self.now-self.pressed_at[1-i] >= AWAY:
+        if i is None or self.solo or len(here) < 2 or self.fights[i] or self.now-self.pressed_at[i] < AWAY or self.now-self.pressed_at[1-i] >= AWAY:
             return
         self.flags[FOX] = str(1-i)
         self.want_save = True
