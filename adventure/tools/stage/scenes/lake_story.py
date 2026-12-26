@@ -89,6 +89,8 @@ SCENES = {
     'lake_dipper_black': people(27, 23, 22, done=()),
     'lake_brothers_rain': people(33, 23, 14, '小雨'),
     'lake_brothers_evening': people(52, 43, 19),
+    'lake_brothers_door': people(52, 43, 22),
+    'lake_brothers_home': people(52, 43, 23.2),
     'lake_sedge_morning': people(8, 27, 7),
     'lake_sedge_mends': people(16, 24, 18),
     'lake_dipper_day': people(7, 10, 13),
