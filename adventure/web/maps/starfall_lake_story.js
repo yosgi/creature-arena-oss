@@ -18,7 +18,7 @@ export function along(way, seconds, speed) {
   let left = Math.max(0, seconds) * speed
   for (let n = 1; n < way.length; n++) {
     const [a, b] = way[n - 1], [u, v] = way[n], far = Math.hypot(u - a, v - b)
-    const face = (Math.round(Math.atan2(u - a, b - v) * 4 / Math.PI) + 8) % 8
+    const face = (Math.round(Math.atan2(a - u, v - b) * 4 / Math.PI) + 8) % 8
     if (left < far) return [a + (u - a) * left / far, b + (v - b) * left / far, face, true]
     left -= far
     if (n === way.length - 1) return [u, v, face, false]
@@ -58,6 +58,11 @@ function person(art, objects, s, t) {
   }])
 }
 
+// The orange triangle on the corner of the net. Drawn here, for town.js does not run in the terrain worker.
+function tag(art, x, y) {
+  art.line(x, y - 3, x, y + 1, '#54402f', 1)
+  for (let j = 0; j < 9; j++) art.rect(x - j * .62 - 1, y + j, j * 1.24 + 2, 1, j && j < 8 ? '#f08a24' : '#4a2a18')
+}
 function post(art, x, y, tied) {
   art.rect(x - 4, y - 21, 8, 24, '#4a3324')
   art.rect(x - 3, y - 21, 6, 22, '#9a7048')
@@ -71,6 +76,18 @@ export function scene({ art, c, trip, t, objects }) {
   const lake = trip?.lake
   if (!lake) return
   const { cells } = lake, now = clock(lake, t), s = lake.scene
+  // The net lies over her until the second knot is undone, and sags a little after the first.
+  if (lake.net && !lake.net.every(Boolean)) {
+    const [u, v] = cells.net.map(px), sag = lake.net.some(Boolean) ? 3 : 0
+    objects.push([v + 1, () => {
+      art.line(u - 23, v - 15 + sag, u + 26, v - 12 + sag, '#695043', 5)
+      for (let j = -2; j <= 2; j++) {
+        art.line(u - 23, v - 17 + j * 4 + sag, u + 23, v - 13 + j * 4 + sag, '#dfcba5', 1.5)
+        art.line(u + j * 8 - 5, v - 28 + sag, u + j * 8 + 4, v - 5 + sag, '#dfcba5', 1.5)
+      }
+      tag(art, u + 21, v - 12 + sag)
+    }])
+  }
   if (lake.net) lake.net.forEach((loose, n) => {
     const [x, y] = cells.posts[n].map(px), [u, v] = cells.net.map(px), tie = lake.ties?.[n]
     // A rope that is being untied goes slack before it falls.
@@ -94,7 +111,7 @@ export function scene({ art, c, trip, t, objects }) {
   }
   const walks = s && (s.kind === 'men' || s.kind === 'off')
   if (walks || lake.men) cells.men.forEach((at, n) => {
-    const [x, y, face, moving] = walks ? along(s.paths[n], now - s.at, s.kind === 'men' ? 52 : 74) : [...at.map(px), 6, false]
-    objects.push([y, () => art.hero(14 + n, x, y, moving ? face : 6, moving ? t * 8 : null, .95)])
+    const [x, y, face, moving] = walks ? along(s.paths[n], now - s.at, s.kind === 'men' ? 52 : 74) : [...at.map(px), 2, false]
+    objects.push([y, () => art.hero(14 + n, x, y, moving ? face : 2, moving ? t * 8 : null, .95)])
   })
 }

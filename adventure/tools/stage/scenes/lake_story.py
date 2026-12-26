@@ -16,6 +16,8 @@ def ready(s, x, y, hour=10, sky='晴', done=()):
     f.flags.update({'ranch_fraud': 'done', **dict(done)})
     f.grace = [f.now+1e6]*2
     f.init_lake_folk()
+    for seen in f.title_seen:
+        seen.add('starfall_lake')  # its card would lie over the people
     s.at('starfall_lake', x, y)
     s.clock(hour)
     f.start_weather()

@@ -20,7 +20,7 @@ import {umbrella} from './weather.js'
 import {markedLook} from './face_marks.js'
 import {folkAct,folkSize,holdsUmbrella,isFolk} from './tide_folk.js'
 import {placeScale, personScale} from './world/place_size.js'
-import {spot as townSpot, orangeTag} from './town.js'
+import {spot as townSpot} from './town.js'
 import {prop} from './rooms/rooms.js'
 import {onTop} from './world/on_top.js'
 import {watcher,faceNear} from './world/watcher.js'
@@ -344,15 +344,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
         if(!riding && !trip.mount?.out && (k==='lake_island')===onIsland)sprite(ids.lapras,u,v,2,'Idle',.9)
         return
       }
-      if(k==='lake_net'){
+      if(k==='lake_net'){ // the net over it is drawn by starfall_lake_story.js
         sprite(ids.lapras,u,v,2,'Idle',.9)
-        line(u-23,v-15,u+26,v-12,'#695043',5)
-        for(let j=-2;j<=2;j++){
-          line(u-23,v-17+j*4,u+23,v-13+j*4,'#dfcba5',1.5)
-          line(u+j*8-5,v-28,u+j*8+4,v-5,'#dfcba5',1.5)
-        }
-        // A small tag on the corner of the net.
-        orangeTag(art,u+21,v-12)
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return

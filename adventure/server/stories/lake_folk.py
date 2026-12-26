@@ -20,16 +20,16 @@ NAMES = {BOBBER: '浮伯', SINKER: '沉叔', SEDGE: '苇姨', DIPPER: '阿勺'}
 # (figure, look in web/lake_folk_looks.js)
 LOOKS = {BOBBER: (4, 'lake_bobber'), SINKER: (0, 'lake_sinker'), SEDGE: (5, 'lake_sedge'), DIPPER: (3, 'lake_dipper')}
 SPEED = 34
-# (from this hour, cell, what they do there, which way they look). The last entry also holds for the
+# (from this hour, cell, what they do there, which way they look: 0 down, 2 left, 4 up, 6 right). The last entry also holds for the
 # hours before the first.
 DAYS = {
-    BOBBER: ((6, (40, 21), 'fish', 4), (18, (50, 41), 'evening', 2), (21, (50, 40), 'door', 0)),
-    SINKER: ((6, (43, 23), 'fish', 0), (18, (54, 41), 'evening', 6), (21, (54, 40), 'door', 0)),
-    SEDGE: ((5, (9, 28), 'cut', 2), (10, (5, 28), 'mat', 0), (17, (18, 24), 'mend', 0), (21, (4, 20), 'door', 0)),
+    BOBBER: ((6, (40, 21), 'fish', 4), (18, (50, 41), 'evening', 6), (21, (50, 40), 'door', 0)),
+    SINKER: ((6, (43, 23), 'fish', 0), (18, (54, 41), 'evening', 2), (21, (54, 40), 'door', 0)),
+    SEDGE: ((5, (9, 28), 'cut', 6), (10, (5, 28), 'mat', 0), (17, (18, 24), 'mend', 0), (21, (4, 20), 'door', 0)),
     DIPPER: ((6, (8, 9), 'doze', 0), (19, (26, 22), 'scoop', 6)),
 }
 # Where they wait for the rain to end; whoever stands before the own door already stays there.
-WET = {BOBBER: ((34, 22), 6), SINKER: ((35, 22), 2), SEDGE: ((6, 20), 0), DIPPER: ((11, 7), 0)}
+WET = {BOBBER: ((34, 22), 2), SINKER: ((35, 22), 6), SEDGE: ((6, 20), 0), DIPPER: ((11, 7), 0)}
 ROOF = {WET[BOBBER][0], WET[SINKER][0]}
 STAYS = ('door', 'evening')
 
