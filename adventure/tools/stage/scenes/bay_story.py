@@ -60,10 +60,8 @@ def bay_night(s):
 
 def bay_hold(s):
     _after(s, 1, 14)
-    from world.places import SPOTS
-    p = SPOTS['hold_box']
-    s.at('room.wreck_hold', p['x']+1, p['y'], 0)
-    s.at('room.wreck_hold', p['x']+2, p['y'], 1)
+    s.at('room.wreck_hold', 1, 7, 0)  # in front of the blanket
+    s.at('room.wreck_hold', 2, 7, 1)
 
 
 def _held(s):

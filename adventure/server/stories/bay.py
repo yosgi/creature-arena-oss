@@ -407,8 +407,9 @@ def guards(field, z):
 
 
 def posts(field, person):
-    """Lizi does not stroll about while the village burns: she stands north of the wreck and looks over."""
-    if person.shown[0] != '砾子' or person.z != BAY or not field.bay_burning() and field.bay_phase() != 'before':
+    """Lizi does not stroll about while the village burns: by day she stands north of the wreck and looks over."""
+    if (person.shown[0] != '砾子' or person.z != BAY or field.life.night(field.now)
+            or not field.bay_burning() and field.bay_phase() != 'before'):
         return False
     person.pos, person.moving, person.direction = center(*LOOKOUT), False, 6
     person.waypoints.clear()
