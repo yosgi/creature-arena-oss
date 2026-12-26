@@ -199,6 +199,8 @@ export function placeHints(c, rows, size) {
   const both = sameHint(rows[0], rows[1]), out = []
   const list = both ? [{ ...rows[0], x: (rows[0].x + rows[1].x) / 2, y: Math.min(rows[0].y, rows[1].y), up: Math.max(rows[0].up, rows[1].up), low: Math.max(rows[0].y, rows[1].y),
     crowds: rows.some(r => r.crowds) ? Object.assign(box => rows.reduce((n, r) => n + (r.crowds?.(box) || 0), 0), { about: rows.map(r => r.crowds?.about).join() }) : null, second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
+  // Two who may talk to different people: each prompt stands at its own person, or the two would seem crossed.
+  const apart = !both && rows[0]?.head && rows[1]?.head
   for (const r of list) {
     const spoils = r.crowds && (at => r.crowds([at[0], at[1], at[0] + w, at[1] + HIGH]))
     if (spoils) spoils.about = r.crowds.about
@@ -212,8 +214,10 @@ export function placeHints(c, rows, size) {
     // head: over whom it is about (feet x and the top of the head). Before it goes far below, where it would
     // seem to belong to somebody else, it stands there.
     const rings = UNDER.map(ring => ring.map(([u, n]) => [left + u, low + line(n)]))
-    if (r.head) rings.splice(1, 0, [0, -14, 14, -28, 28].map(u => [r.head[0] - w / 2 + u, r.head[1] - HIGH - 2]))
-    const near = !r.below ? [] : rings.map(ring => ring.filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, solid))).find(ring => ring.length) || []
+    const over = r.head && [0, -14, 14, -28, 28].map(u => [r.head[0] - w / 2 + u, r.head[1] - HIGH - 2])
+    if (apart) rings.unshift(over, [0, -14, 14, -28, 28].map(u => [r.head[0] - w / 2 + u, r.head[1] + 50]))
+    else if (over) rings.splice(1, 0, over)
+    const near = !r.below && !apart ? [] : rings.map(ring => ring.filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, solid))).find(ring => ring.length) || []
     const corners = near.length ? near : [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
       [left - 14, low], [left + 14, low], [left - 28, low], [left + 28, low], [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
     const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils, near.length ? solid : open)
