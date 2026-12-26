@@ -130,6 +130,7 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
+    each = [teams]  # by trainer
     lead = teams[0]['form']
     if ally:
         # In solo play the AI companion joins this wild battle.
@@ -140,7 +141,8 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
         if field.helped(site['id']):
             power *= .75
         if coop:
-            teams += [field.books[1-i][n] for n in active_slots(field, 1-i)]
+            each = [teams, [field.books[1-i][n] for n in active_slots(field, 1-i)]]
+            teams = each[0]+each[1]
             health = coop_budget(site, power) * site.get('coop_health',
                                                          COOP_TUNING.get(site['id'], COOP_HEALTH))
             strength = site.get('coop_strength', COOP_STRENGTH)
@@ -158,7 +160,7 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
         places = len(teams) if site.get('starter_only') else BATTLE_SIZE*(2 if coop else 1)
         label = gym_difficulty(teams, level, places)
         if site['id'] in GOALS:  # the same judgement as the journal and the leader
-            return 'strong' if not up_to_it(teams, site['id'], places) else 'weak' if label == 'weak' else 'medium'
+            return 'strong' if not all(up_to_it(team, site['id']) for team in each) else 'weak' if label == 'weak' else 'medium'
         return label
     own = sum(rating(mon, form) * (1 if n == 0 else .55) for n, mon in enumerate(teams))
     enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5

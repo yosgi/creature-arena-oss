@@ -23,12 +23,12 @@ OPEN = 'gym_open:'
 FROM = {'tide': 'tide', 'tide_rematch': 'tide', 'wind': 'wind', 'wind_rematch': 'wind',
         'maple': 'maple'}
 # Lines of the leader: entrance, entrance for a rematch, the challenger won, the challenger lost.
-# To a team that is not up to Coraline or Bellamy they say what it lacks instead (stories/gym_practice.py).
+# Coraline and Bellamy tell a trainer without their badge what to train instead (stories/gym_practice.py).
 LINES = {
     'tide': dict(enter='听见铃了吧？潮水把你们送来了。', again='又是涨潮的日子。我就知道你会来。',
-                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='别泄气。你们已经够厉害了，歇口气再来。'),
+                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='输赢都算一场好浪，歇口气再来。'),
     'wind': dict(enter='接住我——哈，站稳啦！风正好！', again='风铃挂高了一格，你听出来没有？',
-                 lost='哎呀，风跟着你跑了！我服气。', won='差一点点！你们已经够厉害了，歇口气再来！'),
+                 lost='哎呀，风跟着你跑了！我服气。', won='输赢都算一场好风，歇口气再来！'),
     'maple': dict(enter='便当好了！——两份！', again='今天多放了一片胡萝卜！',
                   lost='阿麦，把那盒最好的端出来！——早就端好啦！', won='先吃一口！再去林子里抓几个伙伴，练一练再来。'),
 }

@@ -13,7 +13,7 @@ from collections import namedtuple
 from functools import lru_cache
 from math import dist
 
-from battle.readiness import BATTLE_SIZE, GOALS, lack, level_for, up_to_it
+from battle.readiness import BATTLE_SIZE, GOALS, gap, lack, level_for, up_to_it
 from battle.trials import active_slots
 from creatures.field_data import FORMS, POOLS, WEIGHTS
 from i18n import listing, say
@@ -34,8 +34,11 @@ FEW = '上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级�
 BRING = '上场能带三只，还少 {n} 只。带上在家的伙伴，都到 {level} 级再去道馆。'
 HELPER = '让{mon}也上场，它不怎么怕电。三只都到 {level} 级再去道馆。'
 SWAP = '换{who}上场，就可以去道馆了。'
-LEVELS = '上场的三只都到 {level} 级再去道馆。还没到的：{who}。'
-READY = '上场的三只都到 {level} 级了，可以去道馆了。'
+LEVELS = '自己的三只都到 {level} 级再去道馆。还没到的：{who}。'
+READY = '自己的三只都到 {level} 级了，可以去道馆了。'
+# The same while the friend is not ready: together the label at the gym says strong.
+WAIT = '你的伙伴准备好了，等{name}也练到 {level} 级，一起去更稳。独自挑战也可以。'
+WAIT_MORE = '你的伙伴准备好了，等{name}也准备好，一起去更稳。独自挑战也可以。'
 # The same from the leader, after the battle.
 TELL = {
     'few': '上场能带三只呢，凑齐了，都练到 {level} 级再来！',
@@ -45,7 +48,9 @@ TELL = {
     'swap': '换{who}上场，再来一次！',
     'levels': '上场的三只都练到 {level} 级，再来一次！',
 }
+NAMED = '{name}的伙伴再练到 {level} 级，就更稳了。'  # after a battle together
 WITH_MATE = '挑战时选「邀请同伴」，{name}就一起上。'
+AFTER_THAT = '练好了，挑战时选「邀请同伴」，{name}就一起上。'
 OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比一个人强。下回带上我！')
 OFFER_AFTER = 4.5  # seconds after the result is closed: the leader speaks first
 # The wild ones to practise with: how many stay near the place, how far from it (cells), how often this is
@@ -95,11 +100,21 @@ def told(field, i, gym):
     return words(field, i, short, TELL[short.what])
 
 
-def leader_line(field, i, gym):
-    """What the leader says to a trainer who lost, or '' when there is nothing to train."""
-    if not untrained(field, i, gym):
+def leader_line(field, gym, seats):
+    """What the leader says after a battle lost by these trainers: to the one without the badge whose team
+    lacks most, or '' when there is nothing to tell them."""
+    new = [i for i in seats if gym in PLACES and field.seen[i].get(gym) != '胜利']
+    if not new:
+        return ''
+    i = max(new, key=lambda n: gap(fighters(field, n), gym))
+    short = missing(field, i, gym)
+    if not short:
         return ''
     line, first = told(field, i, gym), PLACES[gym].beaten
+    if len(seats) > 1:
+        name = field.partner_name(1-i)
+        line = (say(NAMED, name=name, level=short.level) if short.what == 'levels' else
+                say('{name}，{advice}', name=name, advice=line))
     return say('{beaten}{advice}', beaten=say(first), advice=line) if first else line
 
 
@@ -123,7 +138,7 @@ def fitting(field, i, gym):
     place = PLACES[gym]
     if short.what == 'find':
         return place.home, GOALS[gym].helper, (1, 100)
-    top = min(short.level, max(m['level'] for m in fighters(field, i)))
+    top = min(short.level-1, min(m['level'] for m in fighters(field, i))+1)
     return place.grass, '', (max(1, top-1), top)
 
 
@@ -182,9 +197,16 @@ def goal_place(field, i, gym):
 def goal_location(field, i, key):
     if not lost(field, i, key):
         return None
-    hint = advice(field, i, key)
-    if field.solo:
-        hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=field.partner_name(i)))
+    hint, name = advice(field, i, key), field.partner_name(i)
+    if untrained(field, i, key):
+        if field.solo:
+            hint = say('{hint}{mate}', hint=hint, mate=say(AFTER_THAT, name=name))
+    elif not field.offline[1-i]:
+        mate = missing(field, 1-i, key)
+        if mate:
+            hint = say(WAIT if mate.what == 'levels' else WAIT_MORE, name=name, level=mate.level)
+        elif field.solo:
+            hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=name))
     return dict(SPOTS[key], **dict(zip('zxy', goal_place(field, i, key))), next=hint)
 
 

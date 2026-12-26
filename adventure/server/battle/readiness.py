@@ -10,19 +10,20 @@ from collections import namedtuple
 # The rest of the six travel along but sit out, so choosing who goes first matters.
 BATTLE_SIZE = 3
 
-# The level each of the three who fight should have. alone, together: with two or more trainers it is
-# their average. helper: a wild partner that does well against this leader; without one among them
-# the levels of bare apply (alone, together).
-Goal = namedtuple('Goal', 'alone together helper bare', defaults=('', None))
-# Measured with the battles of tools/balance_report.py. See the test for the levels before you change them.
+# level: what each of the three who fight should have, alone and in a battle together. helper: a wild
+# partner that does well against this leader; without one among the three it takes the level of bare.
+Goal = namedtuple('Goal', 'level helper bare', defaults=('', 0))
 GOALS = {
-    'tide': Goal(4, 4),
+    'tide': Goal(4),
     # Bellamy has nothing but Electric partners at level 9, and no Ground type can be reached before her.
-    'wind': Goal(8, 7, 'hoppip', (10, 9)),
+    # Won alone (balance_report.run_battles with these teams): with a Hoppip among three of level 7, 65 of
+    # 96; of level 8, 85 of 96; of level 9, 44 of 48. At 9, 8 and Hoppip 4 only 5 of 48. Without one 15 of
+    # 32 at level 9, and 24 of 32 at level 10, the cap at that time.
+    'wind': Goal(8, 'hoppip', 10),
 }
 
 # What a team still lacks. what: 'few' (another one has to be caught), 'bring' (one waits at home),
-# 'find' (no helper yet), 'helper' (it does not fight), 'swap' (those on the bench would do) or
+# 'find' (no helper yet), 'helper' (it does not fight), 'swap' (others of theirs would do) or
 # 'levels'. who: the partners concerned.
 Lack = namedtuple('Lack', 'what level who', defaults=((),))
 
@@ -31,18 +32,21 @@ def has_helper(team, goal):
     return any(m['key'] == goal.helper for m in team)
 
 
-def level_for(team, gym, together=False):
-    """The level that this team should have."""
+def level_for(team, gym):
+    """The level that these partners should have."""
     goal = GOALS[gym]
-    levels = goal[:2] if not goal.helper or has_helper(team, goal) else goal.bare
-    return levels[together]
+    return goal.level if not goal.helper or has_helper(team, goal) else goal.bare
 
 
-def up_to_it(team, gym, places=BATTLE_SIZE):
-    """Whether these partners are up to the leader. An empty place counts as level 0."""
-    if places == BATTLE_SIZE:
-        return len(team) == BATTLE_SIZE and all(m['level'] >= level_for(team, gym) for m in team)
-    return sum(m['level'] for m in team) >= level_for(team, gym, True)*places
+def gap(team, gym):
+    """How many levels these partners still lack, together. An empty place counts as level 0."""
+    level = level_for(team, gym)
+    return (BATTLE_SIZE-len(team))*level + sum(max(0, level-m['level']) for m in team)
+
+
+def up_to_it(team, gym):
+    """Whether the three of one trainer are up to the leader. Together, both teams have to be."""
+    return not gap(team, gym)
 
 
 def best_three(team, gym):
@@ -61,10 +65,12 @@ def lack(field, i, gym, team):
     if up_to_it(team, gym):
         return None
     goal, book = GOALS[gym], field.books[i]
-    level = goal.alone  # the goal that is told: with the helper, where there is one
+    level = goal.level  # the goal that is told: with the helper, where there is one
     party, kept = [book[n] for n in field.party[i]], [book[n] for n in field.kept(i)]
-    if up_to_it(best_three(party, gym), gym):
-        return Lack('swap', level, tuple(m for m in best_three(party, gym) if not any(m is t for t in team)))
+    for some in (party, kept):  # those along first, then those at home
+        best = best_three(some, gym)
+        if up_to_it(best, gym):
+            return Lack('swap', level, tuple(m for m in best if not any(m is t for t in team)))
     if goal.helper and not has_helper(team, goal):
         own = [m for m in kept if m['key'] == goal.helper]
         return Lack('helper', level, (max(own, key=lambda m: m['level']),)) if own else Lack('find', level)

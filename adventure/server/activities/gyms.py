@@ -228,7 +228,7 @@ class Gyms():
                 room.unlock(say('{name}让开了路，「你们已经用不着我教了。」', name=staff['name']))
         leader = FROM.get(site['id'])
         if leader and outcome in ('A', 'B'):
-            after = (leader, 'lost' if outcome == 'A' else 'won')
+            after = (leader, 'lost' if outcome == 'A' else 'won', site['id'], trial.seats)
             for i in trial.seats:
                 self.gym_after[i] = after  # the same one for both, see gym_result
 
@@ -239,7 +239,7 @@ class Gyms():
         after, self.gym_after[i] = self.gym_after[i], None
         room = self.gym_room(i)
         if after and room and room.leader == after[0] and room.ready():
-            advice = gym_practice.leader_line(self, i, after[0]) if after[1] == 'won' else ''
+            advice = gym_practice.leader_line(self, *after[2:]) if after[1] == 'won' else ''
             room.act_out(after[1], advice or LINES[after[0]][after[1]])
             if self.gym_after[1-i] is after:
                 self.gym_after[1-i] = None

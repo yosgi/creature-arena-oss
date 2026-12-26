@@ -354,7 +354,7 @@ class Staff(unittest.TestCase):
     def test_leader_reacts_after_the_result_is_closed(self):
         for outcome,state in (('A','lost'),('B','won')):
             f, room = field('tide')
-            f.gym_after[0] = ('tide','lost' if outcome == 'A' else 'won')
+            f.gym_after[0] = ('tide','lost' if outcome == 'A' else 'won','tide_rematch',[0])
             f.results[0] = dict(kind='wildResult')
             f.act(0,'ok',None)
             self.assertEqual(state,room.stage['state'])

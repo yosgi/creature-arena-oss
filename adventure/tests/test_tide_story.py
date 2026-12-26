@@ -1317,7 +1317,7 @@ class TideStoryTest(unittest.TestCase):
         # Coraline, her bubble after the battle and the journal say the same.
         advice = '上场能带三只呢，凑齐了，都练到 4 级再来'
         self.assertIn(advice, again['text'])
-        self.assertIn(advice, str(gym_practice.leader_line(f, 0, 'tide')))
+        self.assertIn(advice, str(gym_practice.leader_line(f, 'tide', [0])))
         self.assertIn('还差一点', f.actions(0)['text'], 'an open page keeps its words')
         self.assertNotIn('还差一点', self.look(0, 'tide')['text'], 'she says it once')
         f.load_tide_story(deepcopy(f.tide_state()))

@@ -11,6 +11,7 @@ from unittest import mock
 from battle.encounter import member
 from field.interact import GOODS
 from rooms.room import Room
+from activities.gym_puzzles import LINES
 from battle.readiness import GOALS
 from battle.trials import difficulty
 from creatures.field_data import FORMS
@@ -387,13 +388,13 @@ class Defeat(Journal):
         for levels, ready, words in (((6, 8, 7, 7), False, name+' 6 级、'+FORMS['sentret']+' 7 级。'),
                                      ((8, 8, 7, 7), False, '还没到的：'+FORMS['sentret']+' 7 级。'),
                                      ((8, 8, 7, 8), False, '换'+FORMS['pidgey']+'上场'),
-                                     ((9, 9, 6, 6), False, '6 级'), ((8, 8, 8, 5), True, '都到 8 级了'),
-                                     ((10, 10, 10, 5), True, '都到 8 级了')):
+                                     ((9, 9, 6, 6), False, '6 级'), ((8, 8, 8, 5), True, '你的伙伴准备好了'),
+                                     ((10, 10, 10, 5), True, '你的伙伴准备好了')):
             with self.subTest(levels):
                 self.train(*levels)
                 self.assertEqual('medium' if ready else 'strong', self.label()[0])
                 self.assertEqual(not ready, gym_practice.untrained(f, 0, 'wind'))
-                line = str(gym_practice.leader_line(f, 0, 'wind'))
+                line = str(gym_practice.leader_line(f, 'wind', [0]))
                 self.assertEqual(ready, not line)
                 self.assertNotIn('抓', line)
                 self.assertIn(words, self.goal()['hint'])
@@ -404,7 +405,7 @@ class Defeat(Journal):
         hoppip['key'] = hoppip['form'] = 'sentret'
         self.train(9, 9, 9)
         self.assertEqual(('strong', True), (self.label()[0], gym_practice.untrained(f, 0, 'wind')))
-        self.assertIn('抓一只', str(gym_practice.leader_line(f, 0, 'wind')))
+        self.assertIn('抓一只', str(gym_practice.leader_line(f, 'wind', [0])))
         self.assertIn('去风车草原上抓一只', self.goal()['hint'])
         self.train(*[f.level_cap(0)]*3)
         self.assertEqual(('medium', False), (self.label()[0], gym_practice.untrained(f, 0, 'wind')))
@@ -420,11 +421,69 @@ class Defeat(Journal):
                 self.stand(z, 12, 6)
                 self.lose()
                 room = f.gym_room(0)
-                f.gym_after[0] = ('wind', 'won')
+                f.gym_after[0] = ('wind', 'won', 'wind', [0])
                 with mock.patch.object(room, 'ready', return_value=True):
                     f.gym_result(0)
                 self.assertIn(line, str(room.stage['line']))
                 self.assertEqual(not team and team is not None, '抓' in str(room.stage['line']))
+
+    def both(self, mine, theirs, helper=True):
+        """Two trainers with teams of these levels; the wind gym has been lost together."""
+        self.setUp()
+        f = self.f
+        for i, levels in enumerate((mine, theirs)):
+            for key in ('hoppip' if helper else 'sentret', 'sentret')[:len(levels)-1]:
+                f.add_mon(i, member(key, 3, 9))
+            for n, level in zip(f.party[i], levels):
+                f.books[i][n]['level'] = level
+        f.seen[1]['tide'] = '胜利'
+        self.stand(RANCH, 30, 26)
+        gym_practice.after_battle(f, mock.Mock(site=SPOTS['wind'], seats=[0, 1], duel=False), 'B')
+        return str(gym_practice.leader_line(f, 'wind', [0, 1]))
+
+    def test_after_a_battle_together_all_agree(self):
+        f, sevens, eights = self.f, (7, 7, 7), (8, 8, 8)
+        for mine, theirs, who, hints in ((sevens, sevens, 0, ('都到 8 级再去', '都到 8 级再去')),
+                                         (eights, (3, 3, 3), 1, ('也练到 8 级，一起去更稳', '都到 8 级再去')),
+                                         ((6, 7, 8), (8, 8, 7), 0, ('都到 8 级再去', '都到 8 级再去')),
+                                         (eights, eights, None, ('可以去道馆了', '可以去道馆了'))):
+            with self.subTest(mine=mine, theirs=theirs):
+                line = self.both(mine, theirs)
+                f = self.f
+                self.assertEqual('medium' if who is None else 'strong', self.label()[1])
+                self.assertEqual('' if who is None else
+                                 f.partner_name(1-who)+'的伙伴再练到 8 级，就更稳了。', line)
+                for i in (0, 1):
+                    self.assertIn(hints[i], f.goal(i)['hint'])
+        self.assertIn('也准备好', self.both(eights, (9,)) and self.f.goal(0)['hint'])
+        self.f.offline[1] = True
+        self.assertIn('可以去道馆了', self.f.goal(0)['hint'])
+
+    def test_the_leader_judges_nobody_who_has_the_badge(self):
+        weak, eights = (3, 3, 3), (8, 8, 8)
+        self.both(weak, eights)
+        f = self.f
+        f.seen[0]['wind'] = '胜利'
+        self.assertEqual('', gym_practice.leader_line(f, 'wind', [0, 1]))  # the other one is up to it
+        self.both(weak, (5, 5, 5))
+        f = self.f
+        f.seen[0]['wind'] = '胜利'
+        line = str(gym_practice.leader_line(f, 'wind', [0, 1]))
+        self.assertTrue(line.startswith(f.partner_name(0)), line)
+        self.assertEqual('', gym_practice.leader_line(f, 'wind_rematch', [0]))
+        for leader in ('wind', 'tide'):  # what is said instead is no judgement
+            self.assertRegex(LINES[leader]['won'], '^输赢都算一场好.，歇口气再来')
+
+    def test_whoever_waits_at_home_and_is_ready_is_named(self):
+        f = self.f
+        self.stand(RANCH, 30, 26)
+        self.lose()
+        self.catch('hoppip', 8)
+        self.catch('sentret', 8)
+        self.catch('pidgey', 8)
+        f.party[0].remove(3)
+        self.train(3)
+        self.assertIn('换'+FORMS['pidgey']+'上场', self.goal()['hint'])
 
     def test_wild_ones_of_a_fitting_level_wait_at_the_place(self):
         f, place = self.f, PLACES['wind']
@@ -437,7 +496,7 @@ class Defeat(Journal):
         f.tick(gym_practice.CHECK)
         self.assertFalse(f.local[RANCH])  # only after a defeat
         self.lose()
-        for levels, band in (((6, 5, 5), (5, 6)), ((8, 8, 6), (7, 8)), ((10, 9, 5), (7, 8))):
+        for levels, band in (((6, 5, 5), (5, 6)), ((8, 8, 6), (6, 7)), ((8, 8, 7), (6, 7)), ((10, 9, 4), (4, 5))):
             with self.subTest(levels):
                 self.train(*levels)
                 for _ in range(4):

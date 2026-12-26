@@ -36,12 +36,20 @@ msgid "换{who}上场，就可以去道馆了。"
 msgstr "Put {who} among your first three, and you are ready for the gym."
 
 #: server/stories/gym_practice.py
-msgid "上场的三只都到 {level} 级再去道馆。还没到的：{who}。"
-msgstr "Go to the gym once your first three are at Lv. {level}. Not there yet: {who}."
+msgid "自己的三只都到 {level} 级再去道馆。还没到的：{who}。"
+msgstr "Go to the gym once your own three are at Lv. {level}. Not there yet: {who}."
 
 #: server/stories/gym_practice.py
-msgid "上场的三只都到 {level} 级了，可以去道馆了。"
-msgstr "Your first three are at Lv. {level}. You are ready for the gym."
+msgid "自己的三只都到 {level} 级了，可以去道馆了。"
+msgstr "Your own three are at Lv. {level}. You are ready for the gym."
+
+#: server/stories/gym_practice.py
+msgid "你的伙伴准备好了，等{name}也练到 {level} 级，一起去更稳。独自挑战也可以。"
+msgstr "Your partners are ready. Going together is safer once {name}'s are at Lv. {level} too. You can also go alone."
+
+#: server/stories/gym_practice.py
+msgid "你的伙伴准备好了，等{name}也准备好，一起去更稳。独自挑战也可以。"
+msgstr "Your partners are ready. Going together is safer once {name}'s are ready too. You can also go alone."
 
 #: server/stories/gym_practice.py
 msgid "上场能带三只呢，凑齐了，都练到 {level} 级再来！"
@@ -68,8 +76,16 @@ msgid "上场的三只都练到 {level} 级，再来一次！"
 msgstr "Train your first three to Lv. {level} and try again!"
 
 #: server/stories/gym_practice.py
+msgid "{name}的伙伴再练到 {level} 级，就更稳了。"
+msgstr "{name}'s partners will do better once they reach Lv. {level}."
+
+#: server/stories/gym_practice.py
 msgid "挑战时选「邀请同伴」，{name}就一起上。"
 msgstr " Choose “Invite your AI friend” for the battle, and {name} joins in."
+
+#: server/stories/gym_practice.py
+msgid "练好了，挑战时选「邀请同伴」，{name}就一起上。"
+msgstr " When they are trained, choose “Invite your AI friend” for the battle, and {name} joins in."
 
 #: server/stories/gym_practice.py
 msgid "下回叫上我嘛，我们一起上！"
@@ -82,3 +98,7 @@ msgstr "Two are better than one. Take me along next time!"
 #: server/stories/gym_practice.py
 msgid "{mon} {level} 级"
 msgstr "{mon} Lv. {level}"
+
+#: server/stories/gym_practice.py
+msgid "{name}，{advice}"
+msgstr "{name}, {advice}"
