@@ -14,7 +14,7 @@ SETUP = """
 const url=%s, L=await import(url+'world/labels.js'), B=await import(url+'world/bond.js'), F=await import(url+'world/free_room.js')
 const R=await import(url+'world/reveal.js'), T=await import(url+'field/toast_place.js'), O=await import(url+'world/overlays.js')
 const drawn=[]
-const c={font:'',measureText:s=>({width:[...s].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)}),save(){},restore(){},beginPath(){},fill(){},moveTo(){},lineTo(){},translate(){},scale(){},roundRect(x,y,w,h){drawn.push([x,y,x+w,y+h])},fillText(s){drawn.push(s)}}
+const c={font:'',measureText:s=>({width:[...s].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)}),save(){},restore(){},beginPath(){},fill(){},moveTo(){},lineTo(){},quadraticCurveTo(){},translate(){},scale(){},roundRect(x,y,w,h){drawn.push([x,y,x+w,y+h])},fillText(s){drawn.push(s)}}
 const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]
 const out=v=>console.log(JSON.stringify(v))
 """
