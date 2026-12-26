@@ -353,7 +353,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
         art.hero(art.dressed(s.trainer,s.outfit),u,v,d<40?face(u,v):6,null,.95)
         return folkAct(art,c,'fan',u,v,t)
       }
-      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
+      if(s.trainer!=null&&!s.form){art.hero(s.outfit?art.dressed(s.trainer,s.outfit):s.trainer,s.px??u,s.py??v,s.moving||d>70&&s.face!=null?s.face:face(u,v),s.moving?t*8:null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
         // The small table with the photo; after the group photo a second one stands beside it.
