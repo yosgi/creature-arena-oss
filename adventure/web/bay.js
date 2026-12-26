@@ -764,7 +764,6 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
 function hold(art, c, objects, b, t) {
   objects.push([px(6) + 6, () => {
     c.drawImage(A.blanket(b.photo), px(1) + 9, px(6) - 9, 38, 18)
-    c.drawImage(A.crate(), px(1) - 17, px(6) - 22, 34, 32)
     if (!b.photo) { const a = t * .5 % 1; if (a < .3) { const r = Math.sin(a / .3 * Math.PI) * 4; art.rect(px(1) + 36 - r, px(6) - 3, r * 2 + 1, 1, '#fff8d0'); art.rect(px(1) + 36, px(6) - 3 - r, 1, r * 2 + 1, '#fff8d0') } }
   }])
   objects.push([px(6) + 8, () => c.drawImage(A.bell(), px(9) - 20, px(6) - 36, 40, 48)])
