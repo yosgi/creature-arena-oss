@@ -67,8 +67,8 @@ EGGS = (Egg(
     label='路口的火', when=lambda f: f.bay_visible(FIRE) and f.bay_phase() in ('burn', 'ready'), grows=False,
     cast={'aunt': Cast(spot=AUNT)}, props={'pail': (46, 33)},
     takes={
-        'worn': brigade(line('', '海生婶把一只水桶倒扣在它头上，正好当头盔。'), line('B', '它走路都挺起胸了。走，我们也提水去！')),
-        'beside': brigade(line('', '海生婶把一只水桶放在它脚边：这只归它了。'), line('B', '它把胸都挺起来了。'), line('A', '走，我们也提水去！')),
+        'worn': brigade(line('', '海生婶把一只水桶倒扣在它头上，正好当头盔。'), line('B', '它走路都挺起胸了。走，我们也提水去！', either=True)),
+        'beside': brigade(line('', '海生婶把一只水桶放在它脚边：这只归它了。'), line('B', '它把胸都挺起来了。', either=True), line('A', '走，我们也提水去！', either=True)),
     }),)
 
 

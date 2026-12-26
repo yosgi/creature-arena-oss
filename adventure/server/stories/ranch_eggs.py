@@ -34,7 +34,7 @@ def beside(x, y, big):
 def twelfth():
     """At eleven the old dog stops; the partner nods once more."""
     return (eggs.wait(1), eggs.pose('partner', 'nod', .7), eggs.prop('count', '12'),
-            eggs.face('dog', 'partner'), eggs.emote('dog', 'question', 1.4), eggs.line('B', '……十二。'),
+            eggs.face('dog', 'partner'), eggs.emote('dog', 'question', 1.4), eggs.line('B', '……十二。', either=True),
             eggs.mark(), eggs.pose('dog', 'hop', .8), eggs.emote('dog', 'heart'), eggs.wait(1.2))
 
 
@@ -51,7 +51,7 @@ def counting(big):
 def together(big):
     return Take(steps=(*beside(46, 31, big)[:1], eggs.face('partner', 'west'),
                        eggs.pose('partner', 'sit', 1), *nods(1, 12), eggs.emote('ewe', 'heart'),
-                       eggs.line('B', '十二只，一只不少。'), eggs.mark(),
+                       eggs.line('B', '十二只，一只不少。', either=True), eggs.mark(),
                        eggs.together(eggs.emote('dog', 'heart'), eggs.pose('partner', 'hop', .8)),
                        eggs.wait(1)),
                 short=(eggs.go('partner', 46, 31), eggs.face('partner', 'west'), *nods(10, 12)),

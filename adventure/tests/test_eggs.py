@@ -14,7 +14,7 @@ from rooms.room import Room
 from sample_egg import SAMPLE
 from stories import eggs
 from stories.eggs import Cast, Picture, Take
-from stories.registry import hooks
+from stories.registry import EPISODES, hooks
 from world.places import SPOTS
 from world.regions import REGION_IDS, Z, center
 
@@ -323,6 +323,13 @@ class Scene(EggCase):
         self.f.egg_log['sample_fire'] = {'small': 1}
         self.press()
         self.assertIn('火烧得正好', self.f.point_of(0)['text'])
+
+    def test_no_line_is_lost_when_the_friend_is_away(self):
+        """What one trainer says in an egg the other one says when they are not there."""
+        lines = [(egg.id, step[2], step[3]) for story in EPISODES for egg in story.eggs or () for take in egg.takes.values()
+                 for step in eggs.flat((*take.steps, *(take.short or ()))) if step[0] == 'line' and step[1] in ('A', 'B')]
+        self.assertGreater(len(lines), 10)
+        self.assertEqual([], [row for row in lines if not row[2]])
 
 
 class Later(EggCase):
