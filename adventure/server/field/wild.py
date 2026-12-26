@@ -142,11 +142,12 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.notices[i] = [self.now, text, cue or cue_for(text)]
 
     def act(self, i, action, value):
-        was, self.by_hand = self.by_hand, action != 'ok'  # what follows a result begins by itself
+        was = self.by_hand, self.hand_page
+        self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself
         try:
             self.carry_out(i, action, value)
         finally:
-            self.by_hand = was
+            self.by_hand, self.hand_page = was
 
     def carry_out(self, i, action, value):
         if type(action) is not str:

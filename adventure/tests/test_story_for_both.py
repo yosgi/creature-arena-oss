@@ -191,12 +191,11 @@ class EveryTalk(Two):
     def test_a_page_whose_button_goes_on_gives_way_to_the_waiting(self):
         self.start()
         f = self.again()
-        f.panel[0] = ('help_friend', 3)
-        f.menus[1], f.by_hand = OPEN, True
-        f.tide_open(0, 'tide_reveal')
-        f.by_hand = False
-        self.assertIsNone(f.panel[0])
-        self.assertIn('text', f.gather_view(0))
+        f.panel[:] = [('some_talk', 3), ('other_talk', 4)]
+        with mock.patch.object(Field, 'carry_out', lambda f, i, *a: [f.tide_open(seat, 'tide_reveal') for seat in (0, 1)]):
+            f.act(1, 'resolve', None)
+        self.assertEqual([('some_talk', 3), None], f.panel)  # what the friend reads stays open
+        self.assertIn('text', f.gather_view(1))
 
     def test_nobody_waits_for_ever(self):
         key = 'tide_reveal'

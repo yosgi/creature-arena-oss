@@ -93,9 +93,10 @@ class StoryPartners(unittest.TestCase):
             f.tide_open(i, SHORE)
         tickets = [f.actions(i)['ticket'] for i in (0, 1)]
         for i in (0, 1):
-            f.resolve(i, [tickets[i], 'join'])
+            f.act(i, 'resolve', [tickets[i], 'join'])
         self.assertEqual([1, 1], count(f, LAPRAS))
-        self.assertEqual(['lake_welcome']*2, [p[0] for p in f.panel])
+        f.tick(.05)  # the welcome waited until both pages were answered
+        self.assertEqual(['lake_welcome']*2, [p and p[0] for p in f.panel])
 
     def test_an_old_save_gives_it_to_the_other_exactly_once(self):
         with tempfile.TemporaryDirectory() as folder:

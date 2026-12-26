@@ -33,6 +33,7 @@ class Both:
         self.reading_since = [0, 0]
         self.told_now = {}  # ticket: whether that page holds words said only once
         self.by_hand = False  # while something a trainer pressed is carried out
+        self.hand_page = None  # the page they pressed it in
 
     def for_both(self, key):
         once = once_talks().get(key)
@@ -60,6 +61,9 @@ class Both:
         """A story opens this talk for trainer i: now, or as soon as both can hear it."""
         if not self.waits_for_both(i, key):
             self.open_talk(i, key)
+        elif self.by_hand and self.panel[i] and self.hand_page and self.panel[i][0] == self.hand_page[0] and self.owes(i, key):
+            self.panel[i] = None  # the page whose button brought this talk is done, also the friend's own of it
+            self.changes[i] += 1
 
     def open_talk(self, i, key):
         self.unread[i] = [row for row in self.unread[i] if row[0] != key]
@@ -83,9 +87,6 @@ class Both:
             self.owe_talk(seat, key)
         self.gathering[key] = self.now
         self.want_save = True
-        if self.by_hand and self.panel[i]:
-            self.panel[i] = None  # the page whose button brought this talk is done, as if it had opened
-            self.changes[i] += 1
         return True
 
     def would_say_once(self, i, key):
