@@ -506,6 +506,7 @@ class TideStoryTest(unittest.TestCase):
         self.look(0, 'lamplight')
         self.resolve(0, 'photo')
         self.resolve(0, 'shoot')
+        f.act(0, 'dismiss', None)  # told once: only reading it closes it
         after = self.look(0, 'old_photo')
         self.assertIn('它在等的人', after['text'])
         self.assertNotIn('白川', before['text']+after['text'])
@@ -516,6 +517,7 @@ class TideStoryTest(unittest.TestCase):
         f = self.to_outcome(solo=True)
         self.resolve(0, 'continue')
         self.resolve(0, 'shoot')
+        f.act(0, 'dismiss', None)  # told once: only reading it closes it
         said = [self.look(0, 'lamplight')['text']]
         for key in ('ranch_fraud', 'lake_net'):
             f.flags[key] = 'x'
