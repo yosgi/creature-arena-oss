@@ -59,6 +59,13 @@ class Words(unittest.TestCase):
             told = str(f.lake_point(0, 'lake_welcome', 'x'))
             self.assertEqual(sky == '小雨', '雨点' in told, sky)
 
+    def test_an_open_page_alone_keeps_no_button_back(self):
+        f = field(NET_SPOT, **FREE, **{LAPRAS: 'yes'})
+        f.tide_open(0, 'lake_welcome')
+        self.assertFalse(f.lake_leads(0))
+        f = field(FRONT, **MET)
+        self.assertTrue(f.lake_leads(0))  # between the talks after the fight
+
 
 class Walks(unittest.TestCase):
     def watch(self, f, done, step=.075, limit=40, read=True):

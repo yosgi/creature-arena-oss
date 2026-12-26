@@ -145,9 +145,10 @@ class LakeStage(LakeWalks):
                     or any(tie and tie['seat'] == i for tie in self.lake_ties))
 
     def lake_leads(self, i):
-        """Whether nothing but the story is offered to this trainer: during its scenes and talks, and in the
-        moments between them."""
-        return bool(self.lake_held(i) or self.players[i]['region'] == LAKE and self.panel[i]
+        """Whether nothing but the story is offered to this trainer: during its scenes and in the moments
+        between its talks. An open page alone does not count: the browser closes it at once and offers
+        the next thing without waiting for the server."""
+        return bool(self.lake_held(i)
                     or FIRST in self.flags and HEARD not in self.flags and self.lake_near(i, FRONT))
 
     def lake_scenes(self):
