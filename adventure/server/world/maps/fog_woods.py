@@ -49,7 +49,7 @@ STREAM = [(44, 1), (43.4, 5), (41.4, 9), (40, 13), (38.6, 17), (39.4, 21), (40.2
 POOL = (8.5, 36.5, 4.4, 3.1)
 HOLLOW = (30, 17.6, 6.4, 4.1)
 CLEARING = (53.5, 13.4, 6.6, 5.0)
-GLADES = [HOLLOW, CLEARING, (23.4, 14, 3, 1.4), (25.2, 9.4, 5.6, 3.1), (16.4, 6.2, 5.9, 2.9), (9, 12.6, 4.6, 3.8),
+GLADES = [HOLLOW, CLEARING, (23.4, 14, 3, 1.4), (25.2, 9.4, 5.6, 3.1), (28.6, 11.6, 3.2, 1.7), (16.4, 6.2, 5.9, 2.9), (9, 12.6, 4.6, 3.8),
           (10, 24.4, 5.8, 5.2), (32, 27.4, 3.2, 2.4), (27.4, 29.6, 4, 2.4), (8.6, 36.5, 6.6, 5.2),
           (24.4, 34.6, 4.6, 4.2), (29.6, 39.6, 4.4, 2.9), (48.4, 33, 3.7, 5.4), (45, 42.6, 5.6, 2.7),
           (57, 23.6, 4.6, 3.4), (52.4, 28.6, 4, 2.4), (15, 30, 4, 2.4), (36, 28.6, 3, 2)]
@@ -57,7 +57,7 @@ GLADES = [HOLLOW, CLEARING, (23.4, 14, 3, 1.4), (25.2, 9.4, 5.6, 3.1), (16.4, 6.
 KEEP = [(30, 18), (8, 11), (7, 22), (32, 27), (38, 12), (48, 35), (43, 43), (24, 38), (30, 40), (20, 12),
         (24, 32), (52, 14), (48, 30), (34, 16), (27, 30)]
 # The oldest trees: the middle of their roots. Pines keep one cell away.
-ELDERS = [(29, 13), (34, 13), (5, 11)]
+ELDERS = [(34, 13), (5, 11)]
 CROSSINGS = [(12, 36, 43, True), (13, 36, 43, True), (34, 41, 46, False)]  # row, columns, planks
 
 
@@ -129,15 +129,15 @@ SOLID = {
 PROPS = [
     # ---- The bell road and its lamps ----
     ('fw_bellpost', 15, 22), ('fw_bellpost', 23, 24), ('fw_bellpost', 35, 22), ('fw_bellpost', 49, 22),
-    ('fw_lamp', 19, 22), ('fw_lamp', 29, 22), ('fw_lamp', 44, 22), ('fw_lamp', 47, 26), ('fw_lamp', 16, 13),
+    ('fw_lamp', 19, 22), ('fw_lamp', 33, 22), ('fw_lamp', 44, 22), ('fw_lamp', 47, 26), ('fw_lamp', 16, 13),
     # ---- Bridge head and the old woman's side ----
-    ('fw_bench', 9, 27), ('fw_boulder', 13, 28), ('fw_elder', 5, 11, 1), ('fw_stump', 11, 10), ('fw_fern', 10, 16), ('fw_fern', 7, 14, 1),
+    ('fw_bridgelight', 6, 22), ('fw_bench', 9, 27), ('fw_boulder', 13, 28), ('fw_elder', 5, 11, 1), ('fw_stump', 11, 10), ('fw_fern', 10, 16), ('fw_fern', 7, 14, 1),
     # ---- Halt of the little train ----
     ('fw_halt', 16, 5), ('fw_lamp', 12, 7), ('fw_fern', 18, 8),
     # ---- Fog nets ----
     ('fw_net', 23, 9), ('fw_net', 22, 13, 1), ('fw_jars', 28, 10),
     # ---- The hollow ----
-    ('fw_elder', 29, 13), ('fw_elder', 34, 13, 1), ('fw_stump', 25, 15), ('fw_stump', 26, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 37, 17),
+    ('fw_elder', 34, 13, 1), ('fw_stump', 24, 15), ('fw_stump', 25, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 37, 17),
     ('fw_fern', 26, 21), ('fw_fern', 34, 20, 1),
     # ---- Clearing ----
     ('fw_logs', 55, 10), ('fw_nursery', 51, 12), ('fw_stump', 50, 10), ('fw_stump', 54, 16), ('fw_stump', 59, 13), ('fw_stump', 50, 15),
@@ -154,10 +154,12 @@ PROPS = [
     ('fw_echo', 14, 35), ('fw_reeds', 4, 38), ('fw_reeds', 13, 39, 1), ('fw_fern', 9, 32, 1), ('fw_stump', 7, 40), ('fw_boulder', 10, 40),
 ]
 
+# Where wood was cut: around the stumps, the pile of logs and the saplings (x, y, how far).
+SAWN = [(50, 10, 2.2), (56, 11, 3), (54, 16, 2.2), (59, 13, 2), (50, 15, 2.2), (57, 15, 2.2), (53, 13, 3)]
 DECALS = [
-    ('fw_floor', 2, 2, 61, 45), ('fw_hollow', 23, 13, 37, 22, HOLLOW), ('fw_sawdust', 47, 8, 60, 18),
+    ('fw_floor', 2, 2, 61, 45), ('fw_hollow', 23, 13, 37, 22, HOLLOW), ('fw_sawdust', 47, 8, 61, 18, SAWN),
     *(('fw_path', 2, 2, 61, 45, curve(p)[::2]) for p in PATHS), ('fw_platform', 16, 6, 20, 6),
-    ('fw_stones', 48, 21, 61, 26, 59), ('fw_mud', 45, 32, 50, 37), ('fw_mud', 40, 40, 50, 45),
+    ('fw_stones', 48, 21, 61, 26, 59), ('fw_mud', 44, 31, 51, 38, [(47.5, 34.5, 3.2)]), ('fw_mud', 39, 39, 51, 46, [(43, 42.5, 2.6), (47, 42.5, 3.2)]),
     ('fw_tracks', 40, 26, 53, 45, curve([(44, 41), (47, 41.8), (49, 40.4), (49.4, 37), (49.6, 33), (49.8, 29.6), (48.6, 26)])[::2]),
 ]
 
@@ -186,7 +188,7 @@ PLAY = [
     dict(id='fw_shore', at=(9, 28), do='seat', verb='坐下', name='岸边的长椅',
          seats=[(0, -20, 'sit', 0, -14), (24, -20, 'sit', 0, -14)],
          lines=dict(day='看不见湖，听得见。水一下一下地拍着桥脚。', night='桥头的灯在雾里化开了，像四颗糖。', rain='雨落在湖上，沙沙的，很远。')),
-    dict(id='fw_listen', at=(25, 16), do='seat', verb='坐下听听', name='老树桩', seats=[(0, -24, 'sit', 0, -14), (24, -24, 'sit', 0, -14)],
+    dict(id='fw_listen', at=(24, 16), do='seat', verb='坐下听听', name='老树桩', seats=[(0, -24, 'sit', 0, -14), (24, -24, 'sit', 0, -14)],
          lines=dict(day='闭上眼睛。有水，有叶子，还有谁在轻轻地呼气。', night='整片林子都放低了声音。', rain='雨先打在叶子上，过一会儿，才打在你身上。')),
     dict(id='fw_echo', at=(14, 36), wide=(0, 1), do='try', verb='喊一声', name='回声石',
          turns=('「喂——」……「喂——」', '「有人吗——」……「有人——」', '「晚饭吃什么——」……石头想了好久。'),

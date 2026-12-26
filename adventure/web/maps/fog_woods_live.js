@@ -44,7 +44,7 @@ export const live = {
     }
   },
 }
-export const lamps = { fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
+export const lamps = { fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
 
 // ---- What the fog has to know. `scene` runs before the fog of the same picture is drawn. ----
 const opens = []

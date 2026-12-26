@@ -9,6 +9,10 @@ const open = q => '.,'.includes(q.rows[q.y][q.x])
 const nearest = (q, reach) => q.v.slice(1).map((b, i) => [q.v[i], b]).filter(([a, b]) => Math.min(Math.abs(a[0] - q.x), Math.abs(b[0] - q.x)) < reach && Math.min(Math.abs(a[1] - q.y), Math.abs(b[1] - q.y)) < reach)
 const each = (q, f) => { for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) f(i, j, q.x * 12 + i / 2, q.y * 12 + j / 2) }
 
+// 1 in the middle of the nearest round place of `v` ([x, y, how far]), 0 at its edge.
+const round = (q, i, j) => Math.max(0, ...q.v.map(([x, y, far]) => 1 - Math.hypot(q.x + i / 24 - .5 - x, (q.y + j / 24 - .5 - y) * 1.25) / far))
+const bare = q => '.,#'.includes(q.rows[q.y][q.x])
+
 export const overRoad = ['fw_stones', 'fw_platform']
 export default {
   // Worn by feet: thin and pale in the middle, crumbling into the moss, fading out at both ends.
@@ -44,9 +48,9 @@ export default {
     })
   },
   fw_sawdust(r, x, y, q) {
-    if (!open(q)) return
-    each(q, (i, j, X, Y) => { const m = soft(X, Y, 11, 8), n = h2(X, Y, 10); if (m > .55 && n < (m - .5) * 4.5) r(x + i, y + j, 2, 2, n < .25 ? '#c4aa80' : '#a99673') })
-    if (q.n(40) < .2) { const a = x + 3 + q.n(41) * 12, b = y + 5 + q.n(42) * 12; r(a, b, 8, 2, '#8a684a'); r(a + 1, b, 5, 1, '#d8b98a') }
+    if (!bare(q)) return
+    each(q, (i, j, X, Y) => { const m = round(q, i, j) * 1.3 + (soft(X, Y, 8, 8) - .5) * .7, n = h2(X, Y, 10); if (n < m * 1.5 - .12) r(x + i, y + j, 2, 2, n < .25 ? '#c4aa80' : '#a99673') })
+    if (open(q) && q.n(40) < .12) { const a = x + 3 + q.n(41) * 12, b = y + 5 + q.n(42) * 12; r(a, b, 8, 2, '#8a684a'); r(a + 1, b, 5, 1, '#d8b98a') }
   },
   // Flat stones let into the road, more of them the nearer to the gate (v: the column of the gate).
   fw_stones(r, x, y, q) {
@@ -63,7 +67,7 @@ export default {
   },
   // Soft mud by the water.
   fw_mud(r, x, y, q) {
-    if (open(q)) each(q, (i, j, X, Y) => { const m = soft(X, Y, 10, 12), n = h2(X, Y, 13); if (n < (m - .3) * 3.2) r(x + i, y + j, 2, 2, m > .62 ? '#857760' : n < .2 ? '#8b7d64' : '#75694f') })
+    if (bare(q)) each(q, (i, j, X, Y) => { const m = soft(X, Y, 10, 12), n = h2(X, Y, 13); if (n < round(q, i, j) * 3 + (m - .5) * 1.4 - .1) r(x + i, y + j, 2, 2, m > .62 ? '#857760' : n < .2 ? '#8b7d64' : '#75694f') })
   },
   // Two wheels of a heavy cart, still wet.
   fw_tracks(r, x, y, q) {
