@@ -21,6 +21,7 @@ asks fog_keeper_gone).
 from math import dist
 
 from field.dialogue import ALONE, JOINT
+from field.together import AWAY
 from i18n import Line, say
 from stories.episode import Episode, Once
 from stories.fog_apart import COVER, HOLD, FogApart
@@ -82,7 +83,7 @@ class FogStory(FogApart, FogDream):
         self.fog_stroke = -9  # time of the last stroke, for the drawing
         self.fog_acts = {}  # what is shown just now: name -> its data and `at`, when it began
         self.fog_brought = 0  # who led the fox to the bridge
-        self.fog_quiet = -1  # until when the map keeps still after an ending
+        self.fog_quiet = [-1, -1]  # until when the map keeps still for each trainer after an ending
         self.fog_settled = True  # the ending is read: she sleeps, or the fox has lain down
         self.fog_pairs = {}  # ticket -> whether the friend stood beside when this talk opened
         self.init_fog_apart()
@@ -134,13 +135,26 @@ class FogStory(FogApart, FogDream):
         both = HEARD[GRANNY] in self.flags and self.flags[HEARD[GRANNY]] == self.flags.get(HEARD[LEAD])
         return lead, lead if both else 1-lead
 
-    def fog_lines(self, rows, me=0):
-        lead, comb = self.fog_cast()
+    def fog_lines(self, rows, me=0, both=True):
+        """Who says it. Without the friend (fog_both) nobody speaks or acts for them: whoever is there says it, in
+        other words where the line has a third part."""
+        lead, comb = self.fog_cast() if both else (me, me)
         seat = {'me': 'AB'[me], 'lead': 'AB'[lead], 'comb': 'AB'[comb]}
+        if not both:
+            seat.update(A='AB'[me], B='AB'[me])
         name = self.players[lead].get('name') or '同伴'
         who = self.players[me].get('name') or '同伴'
+        told = [(s, alone[0] if alone and not both else line) for s, line, *alone in rows]
         return self.tide_lines([(seat.get(s, s),
-                                 line if type(line) is Line else say(line, lead=name, who=who)) for s, line in rows])
+                                 line if type(line) is Line else say(line, lead=name, who=who)) for s, line in told])
+
+    def fog_both(self, i, ticket):
+        """Whether the friend is here too: on this map, near, connected and not in a battle. Settled when the page
+        is first read, so its words do not change."""
+        if ticket not in self.fog_pairs:
+            self.fog_pairs = dict(list(self.fog_pairs.items())[-7:])
+            self.fog_pairs[ticket] = self.solo or len(self.witnesses(i)) == 2
+        return self.fog_pairs[ticket]
 
     def fog_record(self, text):
         for i in self.fog_seats():
@@ -166,6 +180,15 @@ class FogStory(FogApart, FogDream):
         here = [i for i in ([0] if self.solo else [first, 1-first])
                 if self.players[i]['region'] == WOODS]
         return next((i for i in here if not self.offline[i]), here[0] if here else None)
+
+    def fog_hand_over(self, here):
+        """Whoever leads the fox has put the controller down: it goes with the friend, who can still walk."""
+        i = self.fog_follow()
+        if i is None or self.solo or len(here) < 2 or self.now-self.pressed_at[i] < AWAY or self.now-self.pressed_at[1-i] >= AWAY:
+            return
+        self.flags[FOX] = str(1-i)
+        self.want_save = True
+        self.changes = [n+1 for n in self.changes]
 
     def fog_visible(self, k):
         if k == KNOCK or not self.fog_on():
@@ -337,7 +360,7 @@ class FogStory(FogApart, FogDream):
                     return other
                 return self.fog_task_near(i) or BELL
             left = [k for k in HEARD if HEARD[k] not in self.flags]
-            return (left[-1] if i else left[0]) if left else BRIDGE
+            return (left[-1] if i else left[0]) if left else BELL
         route = self.fog_route()
         if not route or FOX in self.flags:
             return BRIDGE
@@ -416,7 +439,7 @@ class FogStory(FogApart, FogDream):
             title, rows = '湖东雾桥', ENTER_ALONE if self.seen[i].get(ENTER) == 2 else ENTER_LINES
         elif key == TAG:
             title = '新挖的沟'
-            rows = self.fog_beside(i, ticket, TAG_LINES) if self.told_long(i, 'fog_tag', ticket) else TAG_AGAIN
+            rows = TAG_LINES if self.told_long(i, 'fog_tag', ticket) else TAG_AGAIN
         elif key == THIN_TALK:
             rows = (('旁白', THIN_LINE),)
         elif key == ASIDE:
@@ -460,7 +483,7 @@ class FogStory(FogApart, FogDream):
                 rows = (('旁白', '栖婆婆靠着桥栏睡得正香，雾面狐枕着她的膝盖，耳朵动了动。'), *self.fog_after(end))
             elif not route:
                 title, rows, more = '桥边', ARGUE_LINES, BRIDGE
-                if len(set(self.fog_cast())) == 1:
+                if len(set(self.fog_cast())) == 1 or not self.fog_both(i, ticket):
                     more = None  # there is nobody to argue with
                 buttons = [[STRAIGHT, '从中间过去。双弹瓦斯，我要挑战你。'], [DETOUR, '让它守着幼崽。我们沿脚印绕过去。']]
             elif FOX in self.flags:
@@ -473,8 +496,8 @@ class FogStory(FogApart, FogDream):
                 buttons = self.fog_switch(i)
         elif key == CHANGE:
             title = '换一条路'
-            rows = (('旁白', '你们说好从林子中间过去。现在要改主意吗？' if route == STRAIGHT
-                     else '你们说好沿脚印绕过去。现在要改主意吗？'),)
+            rows = (('旁白', '已经说好从林子中间过去。现在要改主意吗？' if route == STRAIGHT
+                     else '已经说好沿脚印绕过去。现在要改主意吗？'),)
             if route and self.fog_switch(i):
                 buttons = [[STRAIGHT, '从中间过去'], [DETOUR, '沿脚印绕过去']]
         elif key == FADE:
@@ -507,7 +530,7 @@ class FogStory(FogApart, FogDream):
             buttons = [*buttons, ['more', '再聊聊']]
         still = {'hush': STILL[end]} if key == ENDING else {}
         return self.story_panel(dict(ticket=ticket, id=key, title=title,
-                                     text=self.fog_lines(rows, me), buttons=buttons, form=form,
+                                     text=self.fog_lines(rows, me, self.fog_both(i, ticket)), buttons=buttons, form=form,
                                      level=0, **still))
 
     def fog_after(self, end):
@@ -515,19 +538,19 @@ class FogStory(FogApart, FogDream):
         hair = HAIR_END[end] if len(self.flags.get(HAIR, '')) == len(TUFTS) else ()
         return (*hair, *MORE[end])[:2]
 
-    def fog_hushed(self):
-        """The last words of an ending and the quiet after them: the map shows no marks (web/fog_dream.js)."""
-        if any(q and q[0] == ENDING for q in self.panel):
-            self.fog_quiet = self.now+QUIET
-        return self.now < self.fog_quiet
+    def fog_hushed(self, i):
+        """The last words of an ending and the quiet after them, for this trainer alone: how long the friend reads
+        holds up nobody. The map shows no marks and takes no press (web/fog_dream.js)."""
+        if self.panel[i] and self.panel[i][0] == ENDING:
+            self.fog_quiet[i] = self.now+QUIET
+        return self.now < self.fog_quiet[i] and self.fog_near_bridge(i)
 
     def fog_holds(self, i):
         """Under the white, and in the quiet after an ending: nobody walks and no news opens. Never while there is
         still something to read, or nobody could close it."""
         if self.panel[i] or self.offline[i] and not self.solo:
             return False
-        return self.fog_swept(i) or self.fog_led(i) or (self.now < self.fog_quiet and self.fog_near_bridge(i)
-                                     and not any(q and q[0] == ENDING for q in self.panel))
+        return self.fog_swept(i) or self.fog_led(i) or self.fog_hushed(i)
 
     def fog_resolve(self, i, key, cmd):
         p = self.players[i]
@@ -654,18 +677,11 @@ class FogStory(FogApart, FogDream):
             out['part'] = {str(n): 'rise' if self.now-at < COVER+HOLD else 'lift' for n, at in self.fog_parting.items()}
         if self.fog_arrives(i) or self.fog_led(i):
             out['arrive'] = True
-        if self.fog_hushed() and self.fog_near_bridge(i):
+        if self.fog_hushed(i):
             out['hush'] = True
         if self.fog_rung:
             out['rung'] = [round(self.fog_rung[0], 2), self.fog_rung[1]]
         return out
-
-    def fog_beside(self, i, ticket, rows):
-        """Whoever is alone says the lines of both. The same for all pages of a talk."""
-        if ticket not in self.fog_pairs:
-            self.fog_pairs = dict(list(self.fog_pairs.items())[-7:])
-            self.fog_pairs[ticket] = self.solo or len(self.witnesses(i)) == 2
-        return rows if self.fog_pairs[ticket] else tuple(('me' if s in 'AB' else s, line) for s, line in rows)
 
     def fog_near_bridge(self, i):
         s, p = SPOTS[BRIDGE], self.players[i]
@@ -697,7 +713,8 @@ class FogStory(FogApart, FogDream):
             self.fog_stay = False
         self.fog_settle()
         blink = self.fog_blink()
-        self.fog_hushed()
+        for i in self.fog_seats():
+            self.fog_hushed(i)
         if not here:
             return
         if self.fog_waiting():
@@ -711,6 +728,7 @@ class FogStory(FogApart, FogDream):
         # players can still start battles themselves.
         for i in here:
             self.grace[i] = max(self.grace[i], self.now+1)
+        self.fog_hand_over(here)
         if self.fog_meet is not None and self.fog_found():
             self.fog_meet = None
             if self.fog_free(0):
@@ -735,7 +753,9 @@ class FogStory(FogApart, FogDream):
                 self.seen[i]['fog_due'] = 1
                 self.want_save = True
                 self.fog_tell(i, ENTER)
-        if self.fog_talking():
+        if not self.solo:
+            self.tick_fog_apart(here)
+        if self.fog_talking() and not self.fog_read_enough():
             return
         if all(flag in self.flags for flag in HEARD.values()):
             self.flags[THIN] = '1'
@@ -759,8 +779,6 @@ class FogStory(FogApart, FogDream):
             self.fog_tell(0, ASIDE)
             self.flags[HEARD[left]] = '1'
             self.want_save = True
-        elif not self.solo:
-            self.tick_fog_apart(here)
 
     def fog_notice_tag(self, here):
         """Whoever comes near the new ditch after the ending sees the tag."""

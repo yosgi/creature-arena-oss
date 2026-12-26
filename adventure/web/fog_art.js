@@ -256,8 +256,7 @@ export function trappedFox(art, c, u, v, me, t) {
   c.beginPath(); c.rect(u - 40, v - 50, 80, 52); c.clip()
   stamp(art, c, 'trapped', TRAPPED, TRAPPED_INK, u + 2 + shy * 3 * Math.sign(u - me[0] || 1) - pull * 1.5, v + 9 - pull * 1.5, { k: 1.35, lean: .16 - pull * .05 })
   c.restore()
-  // Mud in front covers the sunken legs.
-  art.oval(u + 5, v + 5, 15, 4.6, '#5b4229'); art.oval(u + 5, v + 6.5, 14, 3.4, '#7a5c39')
+  // Its legs are covered by the front wall of the ditch (maps/fog_woods_live.js).
   if (pull > .4) for (const n of [-1, 0, 1]) art.oval(u + 10 + n * 6, v - 3 - pull * 6 - Math.abs(n) * -2, 1.4, 1.4, '#4b3722')
 }
 

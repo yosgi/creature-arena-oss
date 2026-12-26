@@ -65,6 +65,20 @@ class Dream(Helpers):
             self.f.tick(dt)
         self.fail('never reached '+str(phase))
 
+    def test_a_restart_in_the_middle_puts_them_back(self):
+        def halfway():
+            self.before(new=False)
+            self.ask()
+            self.was = [list(p['pos']) for p in self.f.players]
+            self.until('walk')
+        f = self.reload(halfway)
+        self.assertIsNone(f.fog_dream)
+        self.tick()
+        for p, at in zip(f.players, self.was):
+            self.assertLess(abs(p['pos'][0]-at[0])+abs(p['pos'][1]-at[1]), 60)
+        self.assertFalse(any('fog_back' in row for row in f.seen))
+        self.assertFalse(f.egg_seen(EVENING))  # and it can be asked for again
+
     def test_without_celebi_the_fox_only_waits(self):
         self.before(celebi=False)
         a = self.look(0, BRIDGE)

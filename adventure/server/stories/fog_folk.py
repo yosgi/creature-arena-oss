@@ -110,7 +110,7 @@ class FogFolk:
     def fog_folk_panel(self, i, key, ticket):
         if self.told_long(i, key, ticket):
             doing = self.fog_posts.get(key, self.fog_post(key))[1]
-            rows = self.fog_beside(i, ticket, FIRST_ELSE.get(doing, FIRST[key]) if key == DEWY else FIRST[key])
+            rows = FIRST_ELSE.get(doing, FIRST[key]) if key == DEWY else FIRST[key]
         else:
             if ticket not in self.fog_said_now:
                 doing = self.fog_posts.get(key, self.fog_post(key))[1]
@@ -120,7 +120,7 @@ class FogFolk:
                 self.fog_said_now = dict(list(self.fog_said_now.items())[-7:])
                 self.fog_said_now[ticket] = lines[n % len(lines)]
             rows = ((NAMES[key], self.fog_said_now[ticket]),)
-        return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], text=self.fog_lines(rows, i),
+        return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], text=self.fog_lines(rows, i, self.fog_both(i, ticket)),
                                      buttons=[], form='', level=0))
 
 

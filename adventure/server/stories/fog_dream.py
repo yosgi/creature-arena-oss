@@ -12,6 +12,7 @@ loops go through data alone (scene['next']), because the game is copied while it
 from math import dist
 
 from stories import eggs, scenes
+from stories.fog_apart import BLINK
 from stories.eggs import Cast, Egg, Picture, Take
 from stories.fog_data import (
     AGAIN, BRIDGE, DETOUR, END, EVENING, FRONT, KEEPER_LOOK, KNOCK, LEAD, LEAF, LEAF_LEFT, NOW_YOU, STAY, STRAIGHT, WOODS)
@@ -26,6 +27,7 @@ SIDE = (28, 20)  # the place of the second one, on the left
 TARDY = 6  # seconds the first one in place stands there before the second goes by itself
 IDLE = 25  # seconds without a step after which the fox or the little one walks on by itself
 LONGEST = 80  # seconds after which it does in any case
+LAST = 100  # and after which it simply is there, whatever kept it
 STRAY_FAR = {EVENING: 8.5*TILE, FRONT: 5.5*TILE}  # and as soon as it is about to walk out of the scene
 HERS = 3*TILE  # so near the fox knows where she is
 BESIDE = 1.7*TILE
@@ -200,6 +202,7 @@ class FogDream:
             p = self.players[n]
             self.stop(n)
             d['back'][n] = [*p['pos'], p.get('face', 0)]
+            self.seen[n]['fog_back'] = [*map(round, p['pos'])]  # for a restart in the middle
             p.update(pos=center(*spots[role]), face={'fox': 2, 'granny': 6}.get(role, 0), moving=False)
         if self.solo and d['kind'] == FRONT:
             d.update(there=[1], placed_at=self.now)  # playing alone, the companion is in place already
@@ -208,6 +211,7 @@ class FogDream:
     def fog_dream_over(self):
         d, self.fog_dream = self.fog_dream, None
         for n, (x, y, face) in d['back'].items():
+            self.seen[n].pop('fog_back', None)
             p = self.players[n]
             if p['region'] == WOODS and not self.fights[n]:
                 self.stop(n)
@@ -221,11 +225,18 @@ class FogDream:
         roles = ('second',) if there == SIDE else ('fox', 'little')
         return next((n for n, role in self.fog_dream['seats'].items() if role in roles), None)
 
+    def fog_gone(self, n):
+        """Without a connection, and not only for the moment in which a page loads again."""
+        return not self.solo and self.offline[n] and (self.fog_blinked is None or self.now-self.fog_blinked >= BLINK)
+
     def fog_dream_arrived(self, there):
         d, n = self.fog_dream, self.fog_dream_seat(there)
         if n is None or there == SIDE and n in d['there']:
             return True
         p, goal = self.players[n], center(*there)
+        if self.now-d['since'] > LAST or self.fog_gone(n):
+            self.stop(n)
+            p.update(pos=list(goal), moving=False)  # nobody waits for a friend who is not there
         if p['moving'] and not d['led'][n]:
             d['step'][n] = self.now
         far = dist(p['pos'], goal)
@@ -268,6 +279,10 @@ class FogDream:
             self.fog_ask_egg()
         d = self.fog_dream
         if not d:
+            for n in (0, 1):
+                at = self.seen[n].pop('fog_back', None)
+                if at and self.players[n]['region'] == WOODS:
+                    self.players[n].update(pos=at, moving=False)  # the evening was cut off by a restart
             return False
         s = self.egg_scene
         if not s or s['id'] != d['id'] or s['home'] is not None:
