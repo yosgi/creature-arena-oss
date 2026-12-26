@@ -288,9 +288,10 @@ export function herd(art, c, ids, u, v, me, mood, boss, t) {
     if (n === 3) { x += out * 26; y += out * 15 }
     if (mood === 'guard') {
       // Two at each side of it and never lower than its feet: they are seen wherever the player stands, and no
-      // dialogue box covers them.
-      const side = n < 2 ? -1 : 1
-      x = mix(x, u + dx / d * 10 + side * (n % 2 ? 28 : 42), near); y = mix(y, v + dy / d * 7 - (n % 2 ? 6 : 16), near)
+      // dialogue box covers them. When the player stands beside it, all four are on the other side.
+      const side = n < 2 ? -1 : 1, over = side * dx > 0 ? ease(((Math.abs(dx) - Math.abs(dy)) / d - .1) / .4) : 0
+      const out = mix(n % 2 ? 28 : 42, n % 2 ? -26 : -48, over), up = mix(n % 2 ? 6 : 16, n % 2 ? 27 : 32, over)
+      x = mix(x, u + dx / d * 10 + side * out, near); y = mix(y, v + dy / d * 7 - up, near)
     } else if (mood === 'calm') {
       x = mix(x, u + dx * .55 + (n - 1.5) * 13, near * clamp(d / 40 - .4, 0, 1)); y = mix(y, v + dy * .55 - 6 + (n % 2) * 8, near * clamp(d / 40 - .4, 0, 1))
     } else if (mood === 'past') {

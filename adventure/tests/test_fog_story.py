@@ -994,7 +994,10 @@ class WhereThingsAre(Helpers):
             const a=n*Math.PI/8, me=[Math.cos(a)*d,Math.sin(a)*d], young=[]; let big
             const art={imgs:{},glow(){},oval(){},rect(){},line(){},sprite:(id,x,y)=>id==='k'?young.push([x,y]):big=[x,y]}
             F.herd(art,{},{koffing:'k',weezing:'w'},0,0,me,'guard',false,3)
-            res.push(young.length===4 && young.every(([x,y])=>Math.abs(x-big[0])>=20 && Math.abs(x-big[0])<=52 && y<=big[1]+4 && y>=big[1]-40))
+            res.push(young.length===4 && young.every(([x,y])=>Math.abs(x-big[0])>=20 && Math.abs(x-big[0])<=52 && y<=big[1]+4 && y>=big[1]-40)
+              // Who stands beside it has none of them before the face: all are on the other side.
+              && (Math.abs(me[0])<1.5*Math.abs(me[1]) || young.every(([x])=>(x-big[0])*me[0]<0))
+              && young.every((p,i)=>young.every((q,j)=>i===j || Math.hypot(p[0]-q[0],p[1]-q[1])>=12)))
           }
           console.log(JSON.stringify(res))""" % json.dumps((web/'fog_art.js').as_uri())
         out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
