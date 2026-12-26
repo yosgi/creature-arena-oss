@@ -1,6 +1,8 @@
 // Sprites for Shipwreck Bay: huts in every stage of damage, flames, smoke, net, cage, barrel, mast
 // and boat. Each is baked once on first use, because per-pixel work inside a frame causes stutter.
 import { paintHut } from './maps/shipwreck_bay_huts.js'
+import { Pix, K, clamp, WOOD } from './maps/pix.js'
+import { hash3 } from './terrain.js'
 
 const canvas = (w, h, paint) => {
   // Also runs in sprite_worker.js, which has no document.
@@ -240,14 +242,38 @@ export const rack = () => part('rack', 56, 46, g => {
     stroke(g, [[x, y - 2], [x, y + 1]], '#efe0b8', .8); disc(g, x, y + 5, 2.6, 4.8, '#54402f'); disc(g, x, y + 4.6, 1.8, 4, ['#c99a68', '#b9c0bd', '#d8ab74'][(k + r) % 3]); box(g, x - 2.5, y + 9, 5, 2, '#54402f')
   }
 })
-export const hay = () => part('hay', 52, 30, g => {
-  disc(g, 26, 25, 24, 4.5, '#1d140f77'); disc(g, 26, 18, 21, 10, '#4a2f18'); disc(g, 26, 17, 19, 9, '#a8752f'); disc(g, 21, 13, 12, 6, '#d6a144')
-  for (let k = 0; k < 22; k++) { const x = 9 + rand(k) * 34, y = 9 + rand(k + 9) * 14; stroke(g, [[x, y], [x + rand(k + 3) * 8 - 4, y - 5]], ['#f0c868', '#7a5020', '#3a2415'][k % 3], 1) }
-  disc(g, 30, 14, 9, 4, '#241712')
+// Pixel paintings at one pixel to one, drawn at their own size: name, size, ground point.
+const drawn = (name, w, h, ax, ay, paint) => parts[name] ||= canvas(w, h, g => {
+  const p = new Pix(w, h, ax, ay), im = g.createImageData(w, h)
+  paint(p); im.data.set(p.data); g.putImageData(im, 0, 0)
 })
-export const ashes = () => part('ashes', 52, 30, g => {
-  disc(g, 26, 24, 23, 5, '#1d140f88'); disc(g, 26, 22, 17, 5, '#3a302b'); disc(g, 23, 20, 9, 3, '#5d534d')
-  for (let k = 0; k < 9; k++) box(g, 10 + rand(k) * 30, 18 + rand(k + 5) * 7, 4, 1.5, k % 2 ? '#1b1411' : '#746a62')
+const STACK = '#d9ab4c'
+// The stack of straw at the crossroads: thatched in three skirts around a pole, one sheaf leaning on it. 60x56, the
+// ground is 8 above the lower edge.
+export const hay = () => drawn('hay', 60, 56, 30, 48, p => {
+  p.post(-2, -47, 4, 12, WOOD)
+  const R = K(STACK)
+  for (const [top, low, a, b] of [[-15, 3, 17, 24], [-28, -9, 11, 20], [-42, -22, 2, 14]]) for (let x = -b; x <= b; x++) {
+    const ragged = hash3(x, top, 51) * 5
+    for (let y = top; y <= low - ragged - Math.abs(x) / b * 4; y++) {
+      const q = (y - top) / (low - top), wide = a + (b - a) * Math.sqrt(q)
+      if (Math.abs(x) > wide) continue
+      const blade = hash3(Math.round(x / (.45 + q * .55) * 1.4), top, 52), v = 3.4 - x / b * 1.3 + (blade - .5) * 2.4 - (q > .84 ? 1.3 : 0) + (q < .2 ? .5 : 0)
+      p.set(x, y, R[clamp(Math.round(v), 1, 5)])
+    }
+  }
+  p.fill(-5, -38, 10, 2, '#8a5a34', 2)
+  // The sheaf: tied in the middle, ears up.
+  for (let k = 0; k < 13; k++) { const u = k - 6; p.line(18 + u * .9, 4 - Math.abs(u) * .3, 16 + u * .35, -8, STACK, 2 + k % 3); p.line(16 + u * .35, -8, 14 + u * 1.05, -19 - (k * 7 % 4), STACK, k % 3 ? 4 : 5) }
+  p.fill(13, -9, 7, 2, '#8a5a34', 2)
+  p.edge(); for (let k = 0; k < 18; k++) p.set(-26 + hash3(k, 1, 53) * 52, 2 + hash3(k, 2, 53) * 4, R[3 + k % 2])
+  p.shadow(1, 2, 27, 5)
+})
+export const ashes = () => drawn('ashes', 60, 56, 30, 48, p => {
+  p.ball(0, 0, 21, 6, '#5a504b', { noise: .5, half: false }); p.ball(-5, -3, 11, 4, '#7a6f68', { noise: .4 })
+  p.line(2, -2, 5, -21, '#3a2f2b', 2, 3); p.line(-14, 1, -3, -7, '#3a2f2b', 1, 2); p.line(9, 2, 18, -3, '#3a2f2b', 1, 2)
+  p.edge(); for (let k = 0; k < 16; k++) p.set(-26 + hash3(k, 1, 54) * 52, 1 + hash3(k, 2, 54) * 5, K(k % 3 ? '#4a413d' : STACK)[k % 3 ? 1 : 2])
+  p.shadow(0, 2, 26, 5)
 })
 // Old wounds: scorch marks left on the sand for a while by the beam.
 export const scorch = () => part('scorch', 30, 14, g => {
@@ -269,10 +295,31 @@ export const crate = () => part('crate', 34, 32, g => {
   for (const y of [4, 12, 20]) box(g, 3, y, 28, 1, '#d49a5e'); for (const y of [11, 19]) box(g, 3, y, 28, 1, '#5b3a22')
   beam(g, 5, 26, 29, 6, 3, '#b67c48', '#e2b27a'); box(g, 3, 4, 3, 24, '#7d5030'); box(g, 28, 4, 3, 24, '#7d5030')
 })
-export const blanket = open => part('blanket' + open, 38, 18, g => {
-  disc(g, 19, 13, 18, 4, '#00000044')
-  if (open) { disc(g, 12, 9, 11, 6, '#3b2c4e'); disc(g, 12, 8.4, 10, 5, '#7b6aa0'); stroke(g, [[4, 7], [20, 9]], '#c9bde0', 1.4); disc(g, 28, 12, 7, 3, '#8a7a5a') }
-  else { disc(g, 19, 9, 17, 7.4, '#3b2c4e'); disc(g, 19, 8.4, 16, 6.4, '#7b6aa0'); for (const y of [5, 9, 12]) stroke(g, [[6, y], [19, y + 1.6], [32, y]], '#a99ac6', 1.2); disc(g, 27, 7, 4, 2.4, '#9c8cc0') }
+// A woven wool blanket with stripes and fringes, spread over something round; open: thrown back to the left, and the
+// straw somebody slept on shows, with the clear patch where the photo lay. 60x46, the lower edge is the floor.
+const WOOL = '#9a5f74', YARN = '#ecd9b4'
+function cloth(p, x0, y0, wide, deep, hump, seed) {
+  const R = K(WOOL), C = K(YARN), up = (u, v) => hump(u, v) * Math.min(1, Math.min(u, 1 - u) * 7) * Math.min(1, v * 5, (1 - v) * 4) + 1.5 + Math.sin(u * 17 + v * 5 + seed) * .8 * Math.sin(v * 3.1)
+  for (let j = 0; j <= deep * 2; j++) for (let i = 0; i <= wide * 2; i++) {
+    const v = j / deep / 2, u = i / wide / 2, h = up(u, v), x = x0 + u * wide - v * 5 + Math.sin(v * 9 + seed) * .9, y = y0 + v * deep + Math.sin(u * 8 + seed) * 1.1
+    const slope = (up(u + .03, v) - h) * .75 + (h - up(u, v + .05)) * -.8, k = Math.floor(u * wide), yarn = k % 13 === 3 || k % 13 === 5 || Math.floor(v * deep) % 9 === 4
+    const c = clamp(Math.round(3 + slope + (hash3(i >> 1, j >> 1, seed) - .5) * .5), 1, 5)
+    for (let z = 0; z <= h; z++) p.set(x, y - z, (yarn ? C : R)[z < h - 1.5 && v > .9 ? 1 : c])
+  }
+  for (let j = 1; j < deep; j += 2) for (const s of [0, 1]) p.line(x0 + s * wide - j / deep * 5, y0 + j, x0 + s * wide - j / deep * 5 + (s ? 3 : -3), y0 + j + 1, YARN, s ? 3 : 4)
+}
+export const blanket = open => drawn('blanket' + !!open, 60, 46, 32, 40, p => {
+  const bump = (u, v, a, b, r, h) => h * Math.exp(-(((u - a) / r) ** 2 + ((v - b) / (r * 1.5)) ** 2))
+  if (open) {
+    for (let k = 0; k < 90; k++) { const x = -12 + hash3(k, 1, 61) * 34, y = -14 + hash3(k, 2, 61) * 15, a = hash3(k, 3, 61) * 6.3; p.line(x, y, x + Math.cos(a) * 6, y + Math.sin(a) * 2.4, STACK, 2 + k % 3) }
+    p.fill(4, -10, 14, 9, '#e9d9ac', 4); p.fill(4, -10, 14, 1, '#e9d9ac', 2)
+    cloth(p, -23, -17, 23, 17, (u, v) => bump(u, v, .45, .5, .34, 13) + Math.max(0, Math.sin(u * 15)) * 3, 2)
+  } else {
+    cloth(p, -23, -19, 46, 19, (u, v) => bump(u, v, .26, .45, .17, 13) + bump(u, v, .68, .5, .2, 5), 1)
+    // One corner is turned over: the paler side of the wool.
+    for (let k = 0; k < 9; k++) for (let i = 0; i < 9 - k; i++) p.set(10 + i + k * .2, -8 + k + i * .1, K('#c79aa4')[i === 8 - k ? 2 : 4])
+  }
+  p.edge().shadow(0, 1, 28, 4)
 })
 export const oldPhoto = () => part('oldPhoto', 14, 12, g => {
   box(g, 0, 0, 14, 12, '#5a4a38'); box(g, 1, 1, 12, 10, '#f3e6c6'); box(g, 2, 2, 10, 7, '#7fa3a8'); box(g, 9, 2, 2, 7, '#f3efe2'); box(g, 9, 4, 2, 1, '#c8584a'); box(g, 4, 5, 3, 4, '#4a4452'); box(g, 6, 6, 3, 2, '#fff')
