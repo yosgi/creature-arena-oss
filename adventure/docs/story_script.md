@@ -348,6 +348,13 @@
 
 **往前走**：【新加】黑衣人往湖东撤了，湖东就是城外雾林。
 
+> **搭建情况（第 10、11 场）**：已搭好，规则在 `server/stories/lake.py`、`lake_stage.py`，台词和格子在 `lake_data.py`。
+> 走上西段栈道，水君才出现；读完战后的话，电龙回去，再听见泉眼那边的声音。网边的黑衣人从芦苇里走出来，打赢后往东走掉；
+> 两根木桩各有一个绳结，亲手解开，路才放行。【新加】的两句已放进去。
+> **还没有的动作**：水君踏水走来和走开、电龙沿栈道走回去、拉普拉斯游出去再掉头，现在只有台词和停顿，没有画面。
+>
+> *English summary: scenes 10 and 11 are playable step by step. The walks of Suicune and Ampharos and the swim of Lapras are told, not shown yet.*
+
 ### 彩蛋 5 · 跳得最高的鲤鱼王
 
 **鲤鱼王、暴鲤龙走在前面。** 它在栈道边一直跳。第一次，跳到木板那么高。
@@ -357,6 +364,9 @@
 第二次来，它够到了栏杆。第三次，它从栈道这边跳到了那边，落水的时候溅了 A 一身。湖边钓鱼的人全站起来鼓掌。
 
 后来它长成了暴鲤龙再回来，会把头低到栈道边，让小鲤鱼王们从它背上跳过去。
+
+> **搭建情况（彩蛋 5）**：还没做。栈道东段 (38–40, 21–23) 和刻痕柱子 (41, 23) 的位置已经留好。
+> *English summary: easter egg 5 is not built yet; its place on the east boardwalk is kept free.*
 
 ## 第 12 场 · 走散
 
