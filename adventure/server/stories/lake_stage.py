@@ -214,6 +214,8 @@ class LakeStage:
 
     def lake_meets(self):
         """They see the lake first. On the boardwalk Suicune comes to them, over the water."""
+        if any(page and page[0] == FIRST for page in self.panel):
+            self.flags.setdefault(SEEN, '1')  # they are talking to it already, so it need not come again
         if FIRST in self.busy_sites:
             return
         who = next((i for i in self.team(0) if self.lake_on_stage(i) and not self.offline[i]), None)
