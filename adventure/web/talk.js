@@ -298,7 +298,9 @@ export function speakerMarks(art, t, talks, cast) {
     const key = at && at.map(Math.round).join()
     if (!at || done.has(key)) continue
     done.add(key)
-    const x = at[0], y = at[1] - 13 + Math.sin(t * 5) * 1.2
+    // Whoever stands just behind the speaker keeps their face free: the mark goes beside the head.
+    const top = at[1] - 13, hidden = talk.who && (cast.faces || []).find(([u, v]) => Math.abs(u - at[0]) < 11 && v - 30 < top + 14 && v - 8 > top)
+    const x = at[0] + (hidden ? hidden[0] > at[0] ? -13 : 13 : 0), y = top + (hidden ? 12 : 0) + Math.sin(t * 5) * 1.2
     art.rect(x - 3, y, 6, 13, '#253342')
     // Same colour as the name tag.
     art.rect(x - 2, y + 1, 4, 7, talk.color || '#ffda4a')

@@ -524,6 +524,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // lone: in two halves, how far beside each other the two are, 0-1; null in one picture.
   let lone=null
   // Tide Town's scenes follow the line on screen, so the dialogue is known before the camera.
+  bay.listen(talks,t)
   tide.begin(s.scene.trip,talks,pos.map((p,i)=>s.players[i].region===region?p:null),t)
   const lead=(k,u,v,aside=false)=>{
     const to=([a,b,on,off])=>{ turned||=a!==u||b!==v; u=a; v=b; led||=!!on; if(off)left[k]=off }
@@ -1018,6 +1019,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       const full=c.globalAlpha
       c.globalAlpha=full*egg.tagAlpha(i)
       if (tag) onTop(c,()=>{
+        // A tag belongs to somebody in the picture; without them it would lie on the bar of a scene.
+        if(bay.barred(bayNow,view,me,joined,b-24-up))return
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
@@ -1120,6 +1123,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   paintTop(c)
   if(!indoor)meadow.overlay(art,c,s,view,pos.map((q,i)=>s.players[i].region===region?q:null),t)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
+    faces:pos.filter((q,i)=>q && s.players[i].region===region),
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
