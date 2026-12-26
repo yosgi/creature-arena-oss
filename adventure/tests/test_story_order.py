@@ -166,7 +166,8 @@ class StoryOrder(unittest.TestCase):
             f.tick_order()
             done, told = [], []
             f.big_all = lambda text, who='旁白': told.append(str(text))
-            parts = iter([{FRAUD: '1'}, 'wind', {FIRST: 'met'}, {NET: 'free'}, {LAPRAS: 'joined'},
+            freed = {NET: 'free', 'lake_freed': '1', 'lake_swum': '1', 'lake_above': '1'}  # and heard all about it
+            parts = iter([{FRAUD: '1'}, 'wind', {FIRST: 'met'}, freed, {LAPRAS: 'joined'},
                           PARTS[2], {GYARADOS: '1'}, {PHOTO: '1'}, *PARTS[4:]])
             for _ in range(80):
                 goal = f.view(0)['goal']

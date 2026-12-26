@@ -108,6 +108,14 @@ class Rescue(unittest.TestCase):
             self.assertTrue(clear(center(*at), LAKE), at)
             self.assertTrue(route(center(8, 24), center(*at), LAKE, travel=True), at)
 
+    def test_whoever_runs_off_finds_her_at_the_landing(self):
+        f = field()
+        f.flags.update({SEEN: '1', FIRST: '1', HOME: '1', HEARD: '1', CAME: 'gone', KNOT[0]: '1', KNOT[1]: '1', NET: '1'})
+        lake_steps.put(f, [0, 1], (8, 24))
+        lake_steps.wait(f, lambda: SWUM in f.flags, limit=2)
+        self.assertTrue(f.lake_visible('lake_shore'))
+        self.assertFalse(f.lake_in_cove())
+
     def test_two_who_read_one_page_do_not_ask_each_other_forever(self):
         f = field()
         f.panel = [('lake_welcome', 4), ('lake_welcome', 4)]

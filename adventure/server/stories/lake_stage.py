@@ -192,6 +192,11 @@ class LakeStage:
                 return self.lake_men_come()
             return
         if SWUM not in flags:
+            if not any(self.lake_near(i, NET_CELL) for i in self.lake_people()):
+                # They ran off: she is at the landing already when they come there.
+                flags.update({'lake_freed': '1', SWUM: '1'})
+                self.want_save = True
+                return
             if flags.get('lake_freed') != '1':
                 return self.lake_open(FREED, 'lake_freed', NET_CELL)
             if not self.lake_reads(FREED):
@@ -341,8 +346,6 @@ class LakeStage:
             return
         if near:
             self.lake_play('swim', near, LENGTH['swim'])
-        elif not self.lake_people():
-            self.flags[SWUM] = '1'  # nobody is there: she waits at the landing
 
     def lake_swum(self, seats):
         self.flags[SWUM] = '1'
