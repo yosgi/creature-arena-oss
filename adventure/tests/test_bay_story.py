@@ -1,6 +1,7 @@
 """Shipwreck bay, "The burning village": every step of the story, the beam, two trainers apart,
 loading and old saves.
 """
+import itertools
 import json
 import subprocess
 import tempfile
@@ -184,6 +185,46 @@ class StoryTest(BayStoryTest):
             self.assertEqual(n, self.f.bay_rescued())
         self.assertEqual(GYARADOS, self.f.goal(0)['id'])
         self.assertEqual(6, self.f.stats[0]['rescues'])
+
+    def test_the_rescues_can_be_shared_out_in_any_order(self):
+        for order in itertools.permutations(SITES):
+            for seats in ((0, 1, 0), (0, 1, 1), (0, 0, 1)):
+                with self.subTest(order=order, seats=seats):
+                    self.start(False)
+                    self.enter(0, 1)
+                    for n, (seat, key) in enumerate(zip(seats, order), 1):
+                        self.rescue(seat, key)
+                        self.assertEqual(n, self.f.bay_rescued())
+                    self.assertEqual([GYARADOS]*2, [self.f.goal(i)['id'] for i in (0, 1)])
+
+    def test_two_rescues_side_by_side(self):
+        """Battles take turns, as everywhere in the game. Freeing the Magikarp does not."""
+        for one, two in itertools.permutations(SITES, 2):
+            with self.subTest(one=one, two=two):
+                self.start(False)
+                f = self.f
+                self.enter(0, 1)
+                self.open(0, one)
+                self.choose(0, 'fight')
+                self.open(1, two)
+                self.assertEqual('help_friend', f.panel[1][0])
+                f.act(1, 'dismiss', None)
+                f.finish_trial(f.fights[0], 'A')
+                f.close_result(0)
+                self.beat(1, two)
+                f.close_result(1)
+                for _ in range(8):
+                    for i in (0, 1):
+                        if f.panel[i]:
+                            f.act(i, 'dismiss', None)
+                    self.run_for(.3)
+                for _ in range(TUGS):
+                    for i, key in enumerate((one, two)):
+                        self.at(i, key)
+                        f.act(i, 'site', key)
+                    self.run_for(.4)
+                self.assertEqual(['free']*2, [f.bay_site(k)['state'] for k in (one, two)])
+                self.assertEqual(2, f.bay_rescued())
 
     def test_grunt_talks_then_walks_off(self):
         self.enter()

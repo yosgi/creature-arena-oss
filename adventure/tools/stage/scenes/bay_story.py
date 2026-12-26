@@ -66,6 +66,32 @@ def bay_hold(s):
     s.at('room.wreck_hold', p['x']+2, p['y'], 1)
 
 
+def _held(s):
+    """All three rescues at once: both men beaten and gone, the knots, the cage and the stone still to do."""
+    _bay(s, flags=('bay_met', 'bay_talk', *(k+'_won' for k in SITES)))
+
+
+def bay_split(s):
+    """Two trainers at two different rescues."""
+    from world.places import SPOTS
+    _held(s)
+    for seat, key in enumerate(('bay_west', 'bay_mast')):
+        s.at('shipwreck_bay', SPOTS[key]['x'], SPOTS[key]['y'], seat)
+
+
+def bay_wet(s):
+    """An ordinary rainy afternoon in the mended village."""
+    _after(s, 5, 14, (46, 30))
+    s.f.sky = '小雨'  # the weather of a day is fixed, so hold it
+    s.f.start_weather = lambda: None
+
+
+def bay_evening(s):
+    _after(s, 2, 18, (47, 30))
+
+
+
 SCENES = {'bay-arrive': bay_arrive, 'bay-refuge': bay_refuge, 'bay-brigade': bay_brigade, 'bay-ready': bay_ready,
           'bay-down': bay_down, 'bay-day0': bay_day0, 'bay-day2': bay_day2, 'bay-supper': bay_supper,
-          'bay-night': bay_night, 'bay-hold': bay_hold}
+          'bay-night': bay_night, 'bay-hold': bay_hold, 'bay-split': bay_split,
+          'bay-wet': bay_wet, 'bay-evening': bay_evening}
