@@ -769,7 +769,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       if(hides) front(j*tile+21,hides[0],i*tile+12+hides[1],j*tile+21+hides[2],hides[3],hides[4])
       school.building(art,c,objects,i,j,s.scene.trip,view,t)
     }
-    else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]||detail.house(k)?210:140)) add(i,j,k)
+    else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+Math.max(110,detail.house(k)?.paint[2]||0) &&
+      Math.abs(j*tile-y-h/2)<h/2+Math.max(TALL[k]||detail.house(k)?210:140,detail.house(k)?.paint[3]||0)) add(i,j,k) // as far as its picture reaches: the wreck is 11 cells long
   // The low sun: long shadows below everything that stands, and at the feet of everyone.
   const sun=moodAt(clockNow,lowSun,{sky:dusk.sky,clear:env.fair,rain:env.wet,look:look(region),indoor})
   // The light on the water comes before everything that swims, sails or stands above it.
