@@ -31,6 +31,8 @@ function broken(p) {
   p.fill(-17, -17, 30, 9, DARK, 0); range(28, k => p.fill(-16 + k, -13 + Math.round(Math.sin(k * .7) * 1.5), 1, 5, CLOTH, 3 + (k % 7 < 3 ? 1 : 0))); box(p, -18, 32, 10, WOOD); p.fill(-6, -10, 7, 9, DARK, 0); p.fill(-6, -6, 7, 5, CLOTH, 3)
   p.line(15, 0, 24, -20, IRON, 4, 2); p.line(24, -20, 21, -23, IRON, 4, 2); p.line(-23, 3, -4, 6, OAK, 4, 3); range(7, k => p.set(-20 + k * 7, 4 + hash3(k, 1, 4) * 4, K(IRON)[5])); p.edge().shadow(1, 1, 24, 4)
 }
+// A bed of straw; the blanket on it belongs to the story and is drawn by bay.js.
+function straw(p) { range(150, k => { const x = -29 + hash3(k, 1, 21) * 56, y = -4 + hash3(k, 2, 21) * 14, a = hash3(k, 3, 21) * 6.3; p.line(x, y, x + Math.cos(a) * 6, y + Math.sin(a) * 2, STRAW, 2 + k % 3) }); p.shadow(0, 6, 32, 8) }
 
 export const ROOMS = {
   'room.wreck_hold': {
@@ -44,8 +46,9 @@ export const ROOMS = {
       { kind: hammock, x: 276, y: 95, of: 3, o: { size: [84, 52, 42, 48] } },
       { kind: coil, x: 226, y: 95, of: 4, o: { size: [40, 26, 18, 20] } },
       { kind: lid, x: 288, y: 143, of: 5, o: { size: [76, 50, 38, 43] } },
-      { kind: kegs, x: 72, y: 215, of: 6, o: { size: [60, 36, 28, 28] } },
+      { kind: kegs, x: 74, y: 239, of: 6, o: { size: [60, 36, 28, 28] } },
       { kind: broken, x: 288, y: 239, of: 7, o: { size: [64, 38, 32, 26] } },
+      { kind: straw, x: 60, y: 155, of: 8, o: { size: [76, 30, 38, 13] } },
     ],
     decor(p, { floor, W }) {
       const on = (x, y) => floor[y * W + x]

@@ -270,7 +270,8 @@ export function promptNear(x,y) {
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach((f,prop)=>{
-      const [,a,b,w,h]=f
+      const [name,a,b,w,h]=f
+      if(!name) return // it only stands there; a thing of the story speaks for it
       const col=clamp(Math.floor(x/tile),a,a+w-1)
       const row=clamp(Math.floor(y/tile),b,b+h-1)
       const [i,j]=map.room?.keeper||[], shop=serves && i>=a && i<a+w && b===j+1

@@ -28,7 +28,9 @@ ROOMS = {
             # What the men in black left in a hurry, all on the right where their crates stood.
             ('吊货的滑轮', 9, 3, 1, 1, '绳子还是新的。钩子上挂着一只黑手套，没人回来拿。'),
             ('箱板桌', 11, 5, 2, 1, '茶还剩半杯，牌才发到一半，人就走了。'),
-            ('木桶', 2, 8, 2, 1, '空的淡水桶。敲一敲，嗡嗡响。'),
+            ('木桶', 2, 9, 2, 1, '空的淡水桶。敲一敲，嗡嗡响。'),
             ('撬开的箱子', 11, 9, 2, 1, '板子里面垫了一层软布，是后来才塞进去的。'),
+            # The bed of straw under the blanket of the story (hold_box), so that nobody walks over it.
+            ('', 1, 6, 3, 1, ''),
         ]),
 }
