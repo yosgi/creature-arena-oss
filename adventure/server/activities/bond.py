@@ -18,7 +18,7 @@ from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, G
 from creatures.field_data import FORMS
 from field.movement import WALK, direction
 from i18n import say
-from stories import scenes
+from stories import registry, scenes
 from stories.episode import Episode
 from world.regions import (OUTDOORS, REGION_IDS, TILE, Z, ZONES, cell, center, clear, near_gate,
                            route, visible)
@@ -158,6 +158,8 @@ class Bond:
         from stories.fog import WOODS
         from stories.valley import VALLEY, inside
         p = self.players[0]
+        if any(tense(self, q['region']) for tense in registry.hooks('tense') for q in self.players):
+            return True
         return bool(self.fog_apart() or p['region'] == WOODS and self.fog_on()
                     and not self.fog_done()
                     or p['region'] == VALLEY and 'village' not in self.flags
@@ -302,7 +304,7 @@ class Bond:
             self.telling = None  # she tells it again
             self.speech = [row if row and row[3] else None for row in self.speech]
             return
-        ease = self.at_ease(0) and self.at_ease(1)
+        ease = self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
         gap = self.bond_gap()
         if not ease or gap is None or gap > HEAR*1.6:
             self.calm = self.now

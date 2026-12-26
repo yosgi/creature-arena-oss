@@ -110,6 +110,10 @@ class Episode:
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
     hush: Hook = None
+    # (field, z) -> True while something grave goes on in this zone: the two make no small talk.
+    tense: Hook = None
+    # (field, z) -> True while nobody can fish in this zone.
+    dry: Hook = None
     # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
     hands: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or
