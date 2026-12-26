@@ -133,6 +133,11 @@ DECALS = [
     ('daisies', 3, 38, 13, 43), ('flowers', 14, 39, 24, 44), ('daisies', 49, 43, 55, 44), ('flowers', 4, 14, 6, 17), ('daisies', 40, 3, 46, 5),
 ]
 PLAY = [
+    # Nobody is asked in: the hut is Auntie Sedge's own, and she is mostly out among the reeds.
+    dict(id='lake_hut', at=(4, 20), do='look', verb='看看', name='芦苇屋的门帘',
+         lines=dict(day='门帘后面飘出一股干芦苇的香味。别人家，不好随便进。',
+                    night='门帘缝里漏出一点灯光。这么晚了，不吵人家了。',
+                    rain='雨点打在芦苇顶上，沙沙沙沙。屋檐底下一滴也没漏。')),
     # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why.
     dict(id='lake_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的草绳', shut='red_rock_valley', aim=(0, -1),
          walls=block(30, 3, 34, 5),

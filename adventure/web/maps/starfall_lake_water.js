@@ -53,10 +53,12 @@ function falling({ art, c, t, rows }, k) {
 function angry(E) {
   const { art, c, t, rows } = E
   c.save()
-  // First all of it loses its colour. One path for all cells, so that nothing is laid over itself; twice, for a soft rim.
+  // First all of it loses its colour. One path for all cells, so that nothing is laid over itself; in many
+  // thin layers, each a little smaller, so that the rim is soft.
   c.fillStyle = '#1b2a48'
-  for (const [alpha, rx, ry] of [[.3, 30, 27], [.3, 21, 19]]) {
-    c.globalAlpha = alpha
+  for (let n = 0; n < 7; n++) {
+    const rx = 35 - n * 3, ry = 32 - n * 2.6
+    c.globalAlpha = .125
     c.beginPath()
     inView(E, (x, y) => { if (open(rows, x, y)) { const u = x * T + 12, v = y * T + 12; c.moveTo(u + rx, v); c.ellipse(u, v, rx, ry, 0, 0, 7) } })
     c.fill()

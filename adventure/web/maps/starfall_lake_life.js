@@ -26,7 +26,9 @@ export const ROPES = [[32, 3, 780, 138, 0], [32, 43, 780, 1008, 0], [61, 24, 139
 function shut(E) {
   for (const g of E.shut || []) for (const [x, y, u, v, n] of ROPES) {
     if (g.x !== x || g.y !== y || u < E.view.x - 60 || u > E.view.x + E.view.w + 60 || v < E.view.y - 10 || v > E.view.y + E.view.h + 60) continue
-    E.objects.push([v, () => { E.sprite('sl_shut', n, u, v); if (E.dark > .1) E.art.glow(u + 1, v - (n ? 60 : 29), 19 + Math.sin(E.t * 3) * 2, '#ffcf7a99') }])
+    E.objects.push([v, () => E.sprite('sl_shut', n, u, v)])
+    // Its lantern is a lamp like every other: it cuts through the night (world.js draws what stands in `shine`).
+    E.shine?.push({ x: u + .5, y: v - (n ? 59 : 28), r: 46, color: '#ffcf7a' })
   }
 }
 // The old spring in the south: a ring of slate, and bubbles in it. Its water follows the lake.

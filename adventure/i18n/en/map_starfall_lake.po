@@ -4,6 +4,22 @@ msgstr ""
 "Language: en\n"
 
 #: server/world/maps/starfall_lake.py
+msgid "芦苇屋的门帘"
+msgstr "Curtain of the reed hut"
+
+#: server/world/maps/starfall_lake.py
+msgid "门帘后面飘出一股干芦苇的香味。别人家，不好随便进。"
+msgstr "It smells of dry reeds behind the curtain. This is somebody’s home. You do not just walk in."
+
+#: server/world/maps/starfall_lake.py
+msgid "门帘缝里漏出一点灯光。这么晚了，不吵人家了。"
+msgstr "A little light comes through the curtain. It is late. Better not disturb anybody."
+
+#: server/world/maps/starfall_lake.py
+msgid "雨点打在芦苇顶上，沙沙沙沙。屋檐底下一滴也没漏。"
+msgstr "The rain rustles on the reed roof. Under the eaves, not a drop gets through."
+
+#: server/world/maps/starfall_lake.py
 msgid "拦路的草绳"
 msgstr "Rope across the road"
 
