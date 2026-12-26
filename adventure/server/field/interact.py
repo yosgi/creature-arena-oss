@@ -174,7 +174,7 @@ class Interactions:
     def arrive_at(self, i, kind, obj, dest):
         p = self.players[i]
         if kind != 'gate':
-            self.on_way[i] = None  # through a door the way may go on (way.py)
+            self.end_way(i)  # they are there; a door is on the way
         if kind in WAITING_KINDS and self.mate_fights(i):
             return self.think_of_friend(i)
         if kind == 'spot':

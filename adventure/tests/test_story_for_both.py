@@ -2,16 +2,19 @@
 just then (field/both.py)."""
 import dataclasses
 import unittest
+from math import dist
 from unittest import mock
 
 from field.both import MENU_SAID, WAIT
 from field.dialogue import WORD
 from field.together import AWAY
+from field.way import LIMIT
 from field.wild import Field
 from stories import home_gyms, ranch, registry
 from test_gyms import field as gym_field
 from test_unread_talks import Talks as Rooms
-from world.regions import OUTDOORS, TOWN, Z, center
+from world.places import SPOTS
+from world.regions import GATES, MAPS, OUTDOORS, TOWN, Z, center, clear, route
 
 RANCH, MEADOW, HOUSE = Z('ranch'), Z('windmill_meadow'), OUTDOORS
 STEP = .075
@@ -392,6 +395,153 @@ class ClosedInTheMiddle(Two):
         self.assertIsNotNone(self.f.panel[0])
 
 
+# What the journal points at along the main road, as far as it has a place of its own that stays (Suicune's is staged, and
+# the Gyarados lies in the water).
+GOALS = ('tide', 'lamplight', 'road', 'ranch_fraud', 'wind', 'lake_first', 'lake_net', 'lake_shore', 'lake_island',
+         'school', 'maple', 'village', 'north_mubo', 'bridge', 'north_bird', 'north_soup', 'north_den', 'stone', 'bay_aunt',
+         'hold_box')
+
+
+class OnePress(Two):
+    """"Go now" is one journey, from wherever it is pressed: there, one page, and nothing more by itself. The
+    walking and the opening are the real ones; only what each story says and does there is left out."""
+
+    def setUp(self):
+        plain = {key: dataclasses.replace(once, first=None, still=None, ready=None, near=None)
+                 for key, once in registry.ONCE.items()}
+        spot = lambda f, i, key: dict(SPOTS[key]) if key == self.key and f.players[i]['region'] == SPOTS[key]['z'] else None
+        for change in (mock.patch.object(registry, 'ONCE', plain), mock.patch.object(Field, 'actions', page),
+                       mock.patch.object(Field, 'nearest', spot), mock.patch.object(Field, 'gate_open', lambda *a: True),
+                       mock.patch('field.points.place_hook', lambda key, what: None)):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def places(self, key):
+        """Where they start from: beside the goal, further off, and a room next door (None where there is none)."""
+        s = SPOTS[key]
+        z, at = s['z'], center(s['x'], s['y'])
+        walls = self.f.walls(0, z)
+        cells = [center(s['x']+a, s['y']+b) for a in range(-12, 13) for b in range(-12, 13)]
+        cells = [q for q in cells if clear(q, z, walls) and dist(q, at) > 12]
+        near = min(cells, key=lambda q: dist(q, at))
+        far = max((q for q in cells if dist(q, at) < 300 and route(q, near, z, travel=True, blocked=walls)), key=lambda q: dist(q, at))
+        room = next(((r, n) for r in range(OUTDOORS, len(MAPS)) for n, gate in enumerate(GATES[r]) if z == gate['to'] < OUTDOORS), None)
+        return near, far, room
+
+    def begin(self, key):
+        self.key = key
+        f = self.start(SPOTS[key]['z'])
+        f.panel, f.unread = [None, None], [[], []]
+        return f
+
+    def journey(self, f, key, start, via, seconds=60):
+        s, asks = SPOTS[key], start == 'asks'
+        f.travel_view = lambda i: dict(goal=dict(id=key, z=s['z'], x=s['x'], y=s['y'], **(
+            {'via': via} if f.players[i]['region'] >= OUTDOORS > s['z'] else {})))
+        pages, since, done, told = [], {}, None, False
+        with mock.patch('field.together.NEAR', 1 if asks else 144):
+            f.act(0, 'goal', None)
+            for n in range(int((seconds+20)/STEP)):
+                f.tick(STEP)
+                f.pressed_at = [f.now]*2
+                if start == 'story' and n == 8:
+                    f.stop(0)
+                    f.open_talk(0, 'tide_reveal')
+                asked = f.departing_view(1)
+                if asks and asked:
+                    f.act(1, 'along', [asked['ticket'], True])
+                    told = True
+                for i in (0, 1):
+                    panel = f.panel[i]
+                    if panel and panel not in since:
+                        since[panel] = f.now
+                    if i == 0 and panel and panel not in pages:
+                        pages.append(panel)
+                    if panel and f.now-since[panel] > 1.2:  # read for a while
+                        f.act(i, 'dismiss', panel[1])
+                        if panel[0] == key and done is None:
+                            done = f.now, list(f.players[0]['pos'])
+                if done and f.now-done[0] > 20:
+                    break
+        names = [name for name, _ in pages]
+        self.assertEqual(asks, told)
+        self.assertIsNotNone(done, (names, f.players[0], f.on_way))
+        self.assertEqual(1, names.count(key), names)
+        self.assertEqual(start == 'story', 'tide_reveal' in names)
+        self.assertLess(dist(f.players[0]['pos'], done[1]), 30)  # they may be moved a step aside
+        self.assertLess(dist(f.players[0]['pos'], center(s['x'], s['y'])), 80)
+        self.assertEqual([None, None], f.on_way)
+
+    def test_every_goal_from_everywhere(self):
+        for key in GOALS:
+            self.begin(key)
+            near, far, room = self.places(key)
+            for start in ('beside', 'far', 'story')+(('room', 'asks') if room else ()):
+                with self.subTest(key, start=start):
+                    f, here, via = self.begin(key), near if start == 'beside' else far, None
+                    if start in ('room', 'asks'):
+                        z, via = room
+                        door = center(GATES[z][via]['x'], GATES[z][via]['y'])
+                        rows = MAPS[z]['rows']
+                        here = max((q for q in (center(x, y) for y in range(len(rows)) for x in range(len(rows[0])))
+                                    if clear(q, z, f.walls(0, z)) and route(q, door, z, travel=True)), key=lambda q: dist(q, door))
+                        for p in f.players:
+                            p['region'] = z
+                    for i, p in enumerate(f.players):
+                        p['pos'] = list(door if start == 'room' and i else here)
+                    f.set_apart(1)
+                    self.journey(f, key, start, via)
+
+    def test_a_goal_without_a_page(self):
+        """A patch of grass or somebody to talk to: they go there once, and stay."""
+        for goal in (dict(id='tide_practice', x=44, y=9), dict(id='tide_letter', x=1, y=1, talk=4)):
+            with self.subTest(goal['id']):
+                f = self.begin('lamplight')
+                f.players[0]['pos'] = center(40, 14)
+                if 'talk' in goal:
+                    z, x, y = f.life.post(4)
+                    self.assertEqual(TOWN, z)
+                    walls = f.walls(0, TOWN)
+                    f.players[0]['pos'] = next(q for n in range(3, 9) for q in (center(x+n, y), center(x-n, y), center(x, y+n), center(x, y-n))
+                                               if clear(q, TOWN, walls) and route(q, center(40, 14), TOWN, travel=True, blocked=walls))
+                f.travel_view = lambda i: dict(goal=dict(goal, z=TOWN))
+                f.act(0, 'goal', None)
+                talks = []
+                for _ in range(int(50/STEP)):
+                    f.tick(STEP)
+                    talk = f.panel[0]  # he answers with a page of the story
+                    if talk and talk not in talks:
+                        talks.append(talk)
+                        end = f.now+1.2
+                    if talk and f.now > end:
+                        f.act(0, 'dismiss', talk[1])
+                self.assertIsNone(f.on_way[0])
+                self.assertFalse(f.players[0]['moving'])
+                if 'talk' in goal:
+                    self.assertEqual(1, len(talks), talks)
+                else:
+                    self.assertLess(dist(f.players[0]['pos'], center(44, 9)), 60)
+
+    def test_a_friend_who_says_no_ends_it(self):
+        for answers in (True, False):
+            with self.subTest(answers=answers):
+                f = self.begin('lamplight')
+                z = next(r for r in range(OUTDOORS, len(MAPS)) if GATES[r][0]['to'] == TOWN)
+                door = center(GATES[z][0]['x'], GATES[z][0]['y'])
+                for p, q in zip(f.players, (door, [door[0], door[1]-96])):
+                    p.update(region=z, pos=list(q))
+                f.travel_view = lambda i: dict(goal=dict(id='lamplight', z=TOWN, x=30, y=30, via=0))
+                with mock.patch('field.together.NEAR', 1):
+                    f.act(0, 'goal', None)
+                    for _ in range(int(60/STEP)):
+                        f.tick(STEP)
+                        f.pressed_at = [f.now]*2
+                        if answers and (asked := f.departing_view(1)):
+                            f.act(1, 'along', [asked['ticket'], False])
+                self.assertEqual(z, f.players[0]['region'])
+                self.assertIsNone(f.on_way[0])
+
+
 class GoNow(Two):
     """The way to the next goal, pressed once in the journal."""
 
@@ -439,16 +589,22 @@ class GoNow(Two):
             self.tick(2)
             self.assertEqual(not moved, self.far() > x+60)
 
-    def test_it_goes_on_outside_the_door(self):
+    def test_only_out_of_a_room(self):
         f = self.f
-        for room, goes in ((OUTDOORS+1, True), (Z('windmill_meadow'), False)):
-            f.players[1]['region'] = room  # as if they had come out of there just now
-            f.act(1, 'goal', None)
-            f.stop(1)
-            f.players[1].update(region=TOWN, pos=center(20, 25))
+        for before, goes in ((OUTDOORS+1, True), (MEADOW, False)):
+            f.players[1]['pos'] = center(20, 25)
             x = self.far()
+            f.stop(1)
+            f.begin_way(1)
+            f.on_way[1]['region'] = before
             self.tick(2)
-            self.assertEqual(goes, self.far() > x+60, room)
+            self.assertEqual(goes, self.far() > x+60, before)
+
+    def test_nothing_goes_on_for_ever(self):
+        f = self.f
+        f.on_way[1]['at'] = f.now-LIMIT
+        self.tick(.2)
+        self.assertIsNone(f.on_way[1])
 
     def test_walking_elsewhere_ends_it(self):
         self.f.act(1, 'axis', [0, 1])

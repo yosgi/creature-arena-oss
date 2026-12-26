@@ -135,6 +135,7 @@ class Points:
             self.errand[i] = (self.visit, key)
 
     def inspect(self, i, key):
+        self.end_way(i)  # they are there
         s = self.nearest(i, key)
         if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
             return self.notice(i, '这里已经没有动静了。')

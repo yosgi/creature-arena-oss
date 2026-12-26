@@ -146,6 +146,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself
         try:
             self.carry_out(i, action, value)
+            if action == 'goal':
+                self.set_off(i)
         finally:
             self.by_hand, self.hand_page = was
 
@@ -160,7 +162,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             if not way:
                 return
             action, value = way
-            self.note_way(i)
+            self.begin_way(i)
         if action == 'heard':
             return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
         menu = (action == 'here' and isinstance(value, list) and len(value) == 2 and value[0] == 'menu'
@@ -169,7 +171,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         if action not in ('run', 'timingMode') and not menu and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
             self.pressed_at[i] = self.now
             if not goal and action not in READING:
-                self.on_way[i] = None
+                self.end_way(i)
         if action == 'axis':
             self.feel_stick(i, value)
         if action == 'here':
