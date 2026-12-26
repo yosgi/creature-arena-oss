@@ -25,8 +25,8 @@ def spray(count):
 
 
 # Whose head carries a bucket, seen in pictures from the front and from the side. For all others
-# (long necks, fish, those that lean forward) it stands at their feet.
-HEADS = ('squirtle', 'wartortle', 'psyduck', 'poliwag', 'poliwhirl', 'poliwrath', 'marill', 'azumarill', 'wooper')
+# (long necks, long ears, fish, those that lean forward) it stands at their feet.
+HEADS = ('squirtle', 'wartortle', 'psyduck', 'poliwag', 'poliwhirl', 'poliwrath', 'marill', 'wooper')
 FEET = '_feet'
 
 
