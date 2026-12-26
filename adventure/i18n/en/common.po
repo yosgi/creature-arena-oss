@@ -743,6 +743,10 @@ msgstr "Sit down"
 msgid "爬上去"
 msgstr "Climb up"
 
+#: server/world/maps/fog_woods.py server/world/rooms/fog_woods.py
+msgid "露水罐"
+msgstr "Dew jar"
+
 #: server/world/maps/moonview_cave.py server/world/maps/ranch.py
 msgid "敲一敲"
 msgstr "Tap it"

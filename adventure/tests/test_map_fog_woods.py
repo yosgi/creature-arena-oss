@@ -19,8 +19,8 @@ HERE = {k: s for k, s in P.SPOTS.items() if s['z'] == WOODS}
 FAKE = '''
   let made=0
   const context=log=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createRadialGradient'?()=>({addColorStop(){}}):k==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4)}):(...a)=>{log?.push([String(k),o.globalCompositeOperation,...a.filter(v=>typeof v==='number')])},set:(o,k,v)=>(o[k]=v,true)})
-  const logs=[]
-  globalThis.document={createElement:()=>{made++;const log=[];logs.push(log);const c=context(log);return {width:0,height:0,getContext:()=>c,log}}}
+  const logs=[], canvases=[]
+  globalThis.document={createElement:()=>{made++;const log=[];logs.push(log);const c=context(log);const o={height:0,getContext:()=>c,log};let w=0;Object.defineProperty(o,'width',{get:()=>w,set:v=>{w=v;if(v%128===0&&v>128)canvases.push(v)}});return o}}
 '''
 
 
@@ -44,7 +44,7 @@ class Layout(unittest.TestCase):
     def test_every_district_story_place_and_small_thing_can_be_walked_to(self):
         seen = self.reach((10, 24))
         places = {'halt': (18, 6), 'nets': (24, 10), 'hollow': (30, 18), 'clearing': (53, 13), 'gate': (59, 24),
-                  'still pool': (14, 36), 'lower shore': (48, 35), 'ditch': (47, 42), 'deep wood': (30, 40),
+                  'still pool': (14, 36), 'lower shore': (48, 35), 'ditch': (47, 42), 'deep wood': (30, 40), 'cabin': (23, 6),
                   **{k: (s['x'], s['y']) for k, s in SPOTS.items() if s['z'] == WOODS},
                   **{g['name']: (g['x'], g['y']) for g in GATES[WOODS]}, **{k: s['at'] for k, s in HERE.items()}}
         for name, at in places.items():
@@ -69,7 +69,7 @@ class Layout(unittest.TestCase):
 class Fog(unittest.TestCase):
     def draw(self, body):
         return node(f'''{FAKE}
-          import {{fog, hue, noiseAt}} from {json.dumps((WEB / 'maps/fog_woods_fog.js').as_uri())}
+          import {{fog, hue, noiseAt, THICK}} from {json.dumps((WEB / 'maps/fog_woods_fog.js').as_uri())}
           const view={{x:400,y:300,w:430,h:240}}, c=context()
           {body}''')
 
@@ -89,9 +89,90 @@ class Fog(unittest.TestCase):
         out = self.draw('console.log(JSON.stringify([0,31,77].map(y=>Math.abs(noiseAt(0,y)-noiseAt(128,y)))))')
         self.assertLess(max(out), 1e-9)
 
+    def test_every_bank_is_one_draw_from_within_its_picture(self):
+        """Two draws side by side show their common edge as a line across the fog."""
+        out = self.draw('''fog(c,view,{t:1});let bad=0,n=0
+          for(let k=0;k<400;k++){for(const l of logs)l.length=0
+            const big=k%9===0?{x:0,y:0,w:1536,h:1152}:{...view,x:k*7.3,y:k*3.1}
+            fog(c,big,{t:k*2.7,thick:k%3,opens:[]})
+            const banks=logs.flat().filter(q=>q[0]==='drawImage'&&q[1]==='source-over');n+=banks.length
+            for(const [,,u,v,w,h] of banks)if(!(u>=0&&v>=0&&u+w<=canvases.at(-1)&&v+h<=canvases.at(-1)))bad++}
+          console.log(JSON.stringify([bad,n]))''')
+        self.assertEqual([0, 800], out)
+
+    def test_apart_one_sees_only_what_is_near(self):
+        thick = self.draw('console.log(JSON.stringify(THICK))')
+        self.assertGreater(thick['2'][0], .95)
+        self.assertLess(thick['1'][0], .3)
+
+    def test_the_evening_is_grey_and_violet_not_golden(self):
+        js = f'''import {{moodAt}} from {json.dumps((WEB / 'daylight.js').as_uri())}
+          const at=(h,look)=>{{const m=moodAt(h*60,undefined,{{look}});return [...m.land,m.sun[3]]}}
+          console.log(JSON.stringify([16.9,17.8,18.2].map(h=>[at(h,{{fog:true,veil:true}}),at(h,{{fog:true}})])))'''
+        for (r, _, b, sun), (r0, _, b0, sun0) in node(js):
+            self.assertGreater(b, r-.03)
+            self.assertGreater(r0, b0)
+            self.assertLess(sun, sun0)
+
     def test_it_is_darker_at_night(self):
         day, night = self.draw('console.log(JSON.stringify([hue(720),hue(0)]))')
         self.assertLess(sum(night), sum(day) * .7)
+
+
+class Trees(unittest.TestCase):
+    def test_they_differ_and_hide_nobody(self):
+        rows = [''.join(r) for r in MAPS[WOODS]['rows']]
+        js = f'''import trees from {json.dumps((WEB / 'maps/fog_woods_trees.js').as_uri())}
+          const rows={json.dumps(rows)}, at=[]
+          rows.forEach((r,j)=>[...r].forEach((k,i)=>{{if(k==='T')at.push([i,j,trees.pick(rows,i,j)])}}))
+          const high=[...Array(trees.count).keys()].map(n=>{{const p=trees.paint(n);let y=0
+            while(y<p.h&&!p.data.subarray(y*p.w*4,(y+1)*p.w*4).some(v=>v))y++;return [p.ay-y,p.w,p.h,p.ax,p.ay]}})
+          console.log(JSON.stringify([at,high,trees.count]))'''
+        at, high, count = node(js)
+        kind = {(x, y): n for x, y, n in at}
+        self.assertEqual(count, len(set(kind.values())))  # every picture is used
+        self.assertLess(max(list(kind.values()).count(n) for n in range(count)), len(at) * .12)
+        same = [c for c, n in kind.items() if n in (kind.get((c[0]-1, c[1])), kind.get((c[0], c[1]-1)))]
+        self.assertLess(len(same), len(at) * .06)
+        for tall, w, h, ax, ay in high:
+            self.assertEqual((144, 140, 72, 128), (w, h, ax, ay))
+            self.assertLess(tall, 126)
+        # Right below open ground nothing stands higher than somebody who walks there needs to be seen.
+        for (x, y), n in kind.items():
+            if y and rows[y-1][x] in '.,=+':
+                self.assertLess(high[n][0], 76, (x, y))
+
+
+class Bridges(unittest.TestCase):
+    def test_every_deck_is_a_whole_rectangle(self):
+        rows = MAPS[WOODS]['rows']
+        left = {(x, y) for y, r in enumerate(rows) for x, k in enumerate(r) if k == '+'}
+        while left:
+            deck, todo = set(), [next(iter(left))]
+            while todo:
+                q = todo.pop()
+                if q in left:
+                    left.discard(q)
+                    deck.add(q)
+                    todo.extend(neighbours(*q))
+            xs, ys = [x for x, _ in deck], [y for _, y in deck]
+            self.assertEqual(len(deck), (max(xs)-min(xs)+1)*(max(ys)-min(ys)+1), sorted(deck))
+
+
+class Parting(unittest.TestCase):
+    def test_the_mist_can_put_the_two_down_anywhere_there(self):
+        for columns, lines in ((range(28, 33), range(19, 23)), (range(7, 11), range(12, 16))):
+            self.assertEqual([], [(x, y) for y in lines for x in columns if not clear(center(x, y), WOODS)])
+
+
+class Cabin(unittest.TestCase):
+    def test_one_can_go_in_and_out(self):
+        cabin = Z('room.fog_halt')
+        door = next(g for g in GATES[WOODS] if g['to'] == cabin)
+        back = next(g for g in GATES[cabin] if g['to'] == WOODS)
+        self.assertEqual((23, 6), (door['x'], door['y']))
+        self.assertTrue(clear(center(*door['landing']), cabin))
+        self.assertTrue(clear(center(*back['landing']), WOODS))
 
 
 if __name__ == '__main__':

@@ -50,15 +50,18 @@ POOL = (8.5, 36.5, 4.4, 3.1)
 ISLET = (8, 9)  # two rocks in the pool; without them the deep water draws a hard rectangle
 HOLLOW = (30, 17.6, 6.4, 4.1)
 CLEARING = (53.5, 13.4, 6.6, 5.0)
-GLADES = [HOLLOW, CLEARING, (23.4, 14, 3, 1.4), (25.2, 9.4, 5.6, 3.1), (28.6, 11.6, 3.2, 1.7), (16.4, 6.2, 5.9, 2.9), (9, 12.6, 4.6, 3.8),
+GLADES = [HOLLOW, CLEARING, (23.4, 14, 3, 1.4), (25.2, 9.4, 5.6, 3.1), (28.6, 11.6, 3.2, 1.7), (16.4, 6.2, 5.9, 2.9),
+          (23, 6.6, 2.6, 1.4), (9, 12.6, 4.6, 3.8),
           (10, 24.4, 5.8, 5.2), (32, 27.4, 3.2, 2.4), (27.4, 29.6, 4, 2.4), (8.6, 36.5, 6.6, 5.2),
           (24.4, 34.6, 4.6, 4.2), (29.6, 39.6, 4.4, 2.9), (48.4, 33, 3.7, 5.4), (45, 42.6, 5.6, 2.7),
           (57, 23.6, 4.6, 3.4), (52.4, 28.6, 4, 2.4), (15, 30, 4, 2.4), (36, 28.6, 3, 2)]
 # Cells that stories stand on; these and their neighbours stay open.
 KEEP = [(30, 18), (8, 11), (7, 22), (32, 27), (38, 12), (48, 35), (43, 43), (24, 38), (30, 40), (20, 12),
-        (24, 32), (52, 14), (48, 30), (34, 16), (27, 30)]
+        (24, 32), (52, 14), (48, 30), (34, 16), (27, 30), (29, 21)]
 # The oldest trees: the middle of their roots. Pines keep one cell away.
 ELDERS = [(34, 13), (5, 11)]
+# Whole decks (first and last column, first and last row): no plank sticks out, none is missing.
+DECKS = [(39, 41, 23, 25), (39, 42, 12, 13)]
 CROSSINGS = [(12, 36, 43, True), (13, 36, 43, True), (34, 41, 46, False)]  # row, columns, planks
 
 
@@ -96,6 +99,13 @@ def shape(rows, pave):
                 rows[y][x] = '+'
             elif rows[y][x] == 'T':
                 rows[y][x] = '.'
+    for x0, x1, y0, y1 in DECKS:
+        for y in range(y0-1, y1+2):
+            for x in range(x0-1, x1+2):
+                if x0 <= x <= x1 and y0 <= y <= y1:
+                    rows[y][x] = '+'
+                elif rows[y][x] == '+':
+                    rows[y][x] = '~'
     for x in ISLET:
         rows[36][x] = 'R'
     # The lake reaches in from the west; the misty bridge comes over it and lands in column 6.
@@ -126,8 +136,10 @@ SOLID = {
     'fw_halt': [(x, 0) for x in range(5)], 'fw_lamp': [(0, 0)], 'fw_elder': [(-1, 0), (0, 0), (1, 0)],
     'fw_echo': [(0, 0), (1, 0)], 'fw_stump': [(0, 0)], 'fw_logs': [(0, 0), (1, 0), (2, 0)],
     'fw_nursery': [(x, 0) for x in range(5)], 'fw_gate': [(0, 0)], 'fw_glow': [(0, 0)], 'fw_reeds': [(0, 0)],
-    'fw_boulder': [(0, 0)], 'fw_bench': [(0, 0), (1, 0)],
+    'fw_hollowlog': [(-1, 0), (0, 0), (1, 0)], 'fw_boulder': [(0, 0)], 'fw_bench': [(0, 0), (1, 0)],
 }
+
+SIZE = {'fog_cabin': 1}
 
 PROPS = [
     # ---- The bell road and its lamps ----
@@ -143,24 +155,24 @@ PROPS = [
     ('fw_elder', 34, 13, 1), ('fw_stump', 24, 15), ('fw_stump', 25, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 37, 17),
     ('fw_fern', 26, 21), ('fw_fern', 34, 20, 1),
     # ---- Clearing ----
-    ('fw_logs', 55, 10), ('fw_nursery', 51, 12), ('fw_stump', 50, 10), ('fw_stump', 54, 16), ('fw_stump', 59, 13), ('fw_stump', 50, 15),
-    ('fw_stump', 57, 15),
+    ('fw_logs', 55, 10), ('fw_nursery', 54, 15), ('fw_stump', 50, 10), ('fw_stump', 52, 17), ('fw_stump', 59, 13), ('fw_stump', 50, 15),
+
     # ---- Stone gate ----
     ('fw_gate', 58, 21), ('fw_gate', 58, 26, 1), ('fw_boulder', 54, 21, 1), ('fw_boulder', 55, 26),
     # ---- Lower shore and the ditch ----
     ('fw_reeds', 46, 30), ('fw_reeds', 46, 31, 1), ('fw_reeds', 46, 33), ('fw_reeds', 46, 36, 1), ('fw_reeds', 39, 26, 1),
     ('fw_boulder', 51, 33), ('fw_fern', 50, 31), ('fw_stake', 47, 41), ('fw_stump', 49, 44),
     # ---- Deep wood ----
-    ('fw_glow', 21, 34), ('fw_glow', 28, 35, 1), ('fw_glow', 26, 40), ('fw_glow', 32, 38, 1), ('fw_boulder', 27, 33), ('fw_fern', 25, 34),
+    ('fw_hollowlog', 28, 38), ('fw_glow', 21, 36), ('fw_glow', 28, 35, 1), ('fw_glow', 26, 40), ('fw_glow', 32, 38, 1), ('fw_boulder', 27, 33), ('fw_fern', 25, 34),
     ('fw_fern', 22, 37, 1), ('fw_fern', 30, 36), ('fw_boulder', 17, 29, 1), ('fw_fern', 25, 29),
     # ---- Still pool ----
     ('fw_echo', 14, 35), ('fw_reeds', 4, 38), ('fw_reeds', 13, 39, 1), ('fw_fern', 9, 32, 1), ('fw_stump', 7, 40), ('fw_boulder', 10, 40),
 ]
 
 # Where wood was cut: around the stumps, the pile of logs and the saplings (x, y, how far).
-SAWN = [(50, 10, 2.2), (56, 11, 3), (54, 16, 2.2), (59, 13, 2), (50, 15, 2.2), (57, 15, 2.2), (53, 13, 3)]
+SAWN = [(50, 10, 2.2), (56, 11, 3), (52, 17, 2), (59, 13, 2), (50, 15, 2.2), (56, 15, 3)]
 DECALS = [
-    ('fw_floor', 2, 2, 61, 45), ('fw_hollow', 23, 13, 37, 22, HOLLOW), ('fw_sawdust', 47, 8, 61, 18, SAWN),
+    *(('fw_road', 2, 2, 61, 45, curve(p)[::2]) for p, _ in ROADS), ('fw_floor', 2, 2, 61, 45), ('fw_hollow', 23, 13, 37, 22, HOLLOW), ('fw_sawdust', 47, 8, 61, 18, SAWN),
     *(('fw_path', 2, 2, 61, 45, curve(p)[::2]) for p in PATHS), ('fw_platform', 16, 6, 20, 6),
     ('fw_stones', 48, 21, 61, 26, 59), ('fw_mud', 44, 31, 51, 38, [(47.5, 34.5, 3.2)]), ('fw_mud', 39, 39, 51, 46, [(43, 42.5, 2.6), (47, 42.5, 3.2)]),
     ('fw_tracks', 40, 26, 53, 45, curve([(44, 41), (47, 41.8), (49, 40.4), (49.4, 37), (49.6, 33), (49.8, 29.6), (48.6, 26)])[::2]),
@@ -196,14 +208,17 @@ PLAY = [
     dict(id='fw_echo', at=(14, 36), wide=(0, 1), do='try', verb='喊一声', name='回声石',
          turns=('「喂——」……「喂——」', '「有人吗——」……「有人——」', '「晚饭吃什么——」……石头想了好久。'),
          pair='你们一起喊。回来的声音，听着像有四个人。'),
-    dict(id='fw_plant', at=(53, 13), wide=(-2, 2), do='build', verb='种一棵', name='小树苗', top=5,
+    dict(id='fw_plant', at=(56, 14), wide=(-2, 2), do='build', verb='种一棵', name='小树苗', top=5,
          steps=('第一棵站住了。土拍实一点。', '第二棵，根上还带着青苔。', '第三棵有点歪，扶一扶。', '第四棵。叶子上已经挂了一颗水珠。',
                 '五棵都种好了。等它们长高，雾就有地方歇了。'),
-         full='五棵小树都站得好好的。明天再来看。', full_rain='小树喝着雨，叶子一点一点的。'),
+         face=0, full='五棵小树都站得好好的。明天再来看。', full_rain='小树喝着雨，叶子一点一点的。'),
     dict(id='fw_logs', at=(56, 11), wide=(-1, 1), do='look', verb='看看', name='木头堆',
          lines=dict(day='切口还是新的，摸着有点黏。年轮多得数不过来。', night='木头堆黑黑的，闻起来还是一棵树。', rain='雨水顺着年轮，一圈一圈地流。')),
-    dict(id='fw_mushroom', at=(21, 35), wide=(-1, 1), do='try', verb='碰一碰', name='夜光菇',
+    dict(id='fw_mushroom', at=(21, 35), wide=(-1, 1), do='try', face=0, verb='碰一碰', name='夜光菇',
          turns=('它亮了一下，像被挠了痒痒。', '亮了。旁边那朵也跟着亮了。', '噗，冒出一小团亮粉。'), pair='你碰一下，我碰一下，两朵蘑菇聊起天来了。'),
+    dict(id='fw_den', at=(28, 39), wide=(-1, 0), do='try', verb='碰碰铃铛', name='倒下的老树',
+         turns=('叮。树洞里亮起两只眼睛，眨了一下，又没了。', '叮。里面窸窸窣窣的。一颗橡果滚了出来。', '叮。洞口多了一小片羽毛。是谢礼吗？'),
+         turns_rain=('叮。两只眼睛往里挪了挪，给你让出一块干的地方。',), pair='你们一人碰一下。里面也小声地回了一下：叮。'),
     dict(id='fw_stone', at=(58, 22), wide=(-1, 0), do='look', verb='看看', name='石门',
          lines=dict(day='石头上刻着一只手，掌心磨得发亮。过路的人都摸过它。', night='石门比天还黑一点，青苔凉凉的。', rain='雨水沿着石缝往下走，走得比人慢。')),
 ]

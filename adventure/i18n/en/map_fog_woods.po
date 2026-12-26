@@ -76,10 +76,6 @@ msgid "你们一人弹一头，中间下了一场小雨。"
 msgstr "You flick one end each, and a little rain falls in between."
 
 #: server/world/maps/fog_woods.py
-msgid "露水罐"
-msgstr "Dew jar"
-
-#: server/world/maps/fog_woods.py
 msgid "满满一罐。水里有树，还有一张凑过来的脸。"
 msgstr "Full to the brim. There are trees in the water, and a curious face."
 
@@ -238,6 +234,34 @@ msgstr "Puff! Out comes a small shining cloud."
 #: server/world/maps/fog_woods.py
 msgid "你碰一下，我碰一下，两朵蘑菇聊起天来了。"
 msgstr "One tap here, one tap there, and the two mushrooms start to chat."
+
+#: server/world/maps/fog_woods.py
+msgid "碰碰铃铛"
+msgstr "Tap the bell"
+
+#: server/world/maps/fog_woods.py
+msgid "倒下的老树"
+msgstr "Fallen old tree"
+
+#: server/world/maps/fog_woods.py
+msgid "叮。树洞里亮起两只眼睛，眨了一下，又没了。"
+msgstr "Ding. Two eyes light up in the hollow, blink once, and are gone."
+
+#: server/world/maps/fog_woods.py
+msgid "叮。里面窸窸窣窣的。一颗橡果滚了出来。"
+msgstr "Ding. Something rustles inside. An acorn rolls out."
+
+#: server/world/maps/fog_woods.py
+msgid "叮。洞口多了一小片羽毛。是谢礼吗？"
+msgstr "Ding. A small feather now lies at the opening. A thank-you, perhaps?"
+
+#: server/world/maps/fog_woods.py
+msgid "叮。两只眼睛往里挪了挪，给你让出一块干的地方。"
+msgstr "Ding. Two eyes shuffle further in and leave you a dry spot."
+
+#: server/world/maps/fog_woods.py
+msgid "你们一人碰一下。里面也小声地回了一下：叮。"
+msgstr "You tap it once each. From inside comes a very small answer: ding."
 
 #: server/world/maps/fog_woods.py
 msgid "石门"

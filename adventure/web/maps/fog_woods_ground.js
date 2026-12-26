@@ -13,8 +13,24 @@ const each = (q, f) => { for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24;
 const round = (q, i, j) => Math.max(0, ...q.v.map(([x, y, far]) => 1 - Math.hypot(q.x + i / 24 - .5 - x, (q.y + j / 24 - .5 - y) * 1.25) / far))
 const bare = q => '.,#'.includes(q.rows[q.y][q.x])
 
-export const overRoad = ['fw_stones', 'fw_platform']
+export const overRoad = ['fw_road', 'fw_stones', 'fw_platform']
+const LEAVES = ['#9a7048', '#7c5a40', '#b08a4e', '#84803f', '#6d4f3d']
 export default {
+  // The road of a damp wood: dark wet earth, two ruts with a strip of grass between them, water that
+  // stays in the ruts, and leaves.
+  fw_road(r, x, y, q) {
+    if (q.rows[q.y][q.x] !== '=') return
+    const near = nearest(q, 3.2)
+    if (!near.length) return
+    each(q, (i, j, X, Y) => {
+      const u = q.x + i / 24 - .5, w = q.y + j / 24 - .5, d = Math.min(...near.map(([a, b]) => seg(u, w, a, b))), n = h2(X, Y, 21), wet = soft(X, Y, 12, 22), rut = Math.abs(d - .46 - (soft(X, Y, 14, 23) - .5) * .16)
+      if (rut < .12 && wet > .74) r(x + i, y + j, 2, 2, n < .08 ? '#b9c4c0' : '#869088')
+      else if (rut < .13 && n < .9) r(x + i, y + j, 2, 2, n < .4 ? '#8a7662' : '#7d6a58')
+      else if (d < .2 && soft(X, Y, 7, 24) > .52 && n < .62) r(x + i, y + j, 2, 2, n < .2 ? '#7f9a6c' : '#6e8c66')
+      else if (d < 1.15 && n < (wet - .34) * 1.5) r(x + i, y + j, 2, 2, n < .2 ? '#9a8872' : '#a39079')
+    })
+    for (let k = 0; k < 3; k++) if (q.n(k + 50) < .4) { const a = x + 2 + q.n(k + 53) * 18, b = y + 2 + q.n(k + 56) * 19, c = LEAVES[Math.floor(q.n(k + 59) * 5)]; r(a, b, 4, 2, c); r(a + 1, b - 1, 2, 4, c); r(a + 1, b, 1, 1, '#d0a66a') }
+  },
   // Worn by feet: thin and pale in the middle, crumbling into the moss, fading out at both ends.
   fw_path(r, x, y, q) {
     if (!open(q)) return

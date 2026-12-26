@@ -19,13 +19,17 @@ export function noiseAt(x, y, seed = 1) {
   }
   return sum / all
 }
-let banks = null, hole = null
-function bake() {
+let banks = null, hole = null, copies = 0
+// `wide` cells have to fit into one draw from any starting point: two draws side by side would show
+// their common edge as a line, because the edge of a picture at half a cell is half transparent.
+function bake(wide) {
+  copies = Math.ceil(wide / SIZE) + 1
   banks = [1, 2].map(seed => {
     const c = canvasOf(SIZE, SIZE), g = c.getContext('2d'), image = g.createImageData(SIZE, SIZE)
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const n = (y * SIZE + x) * 4; image.data[n] = image.data[n + 1] = image.data[n + 2] = 255; image.data[n + 3] = 255 * ease(clamp((noiseAt(x, y, seed) - .3) / .42)) }
-    g.putImageData(image, 0, 0)
-    return c
+    const all = canvasOf(SIZE * copies, SIZE * copies), to = all.getContext('2d')
+    for (let j = 0; j < copies; j++) for (let i = 0; i < copies; i++) to.putImageData(image, i * SIZE, j * SIZE)
+    return all
   })
   hole = canvasOf(HOLE * 2, HOLE * 2)
   const g = hole.getContext('2d'), q = g.createRadialGradient(HOLE, HOLE, 0, HOLE, HOLE, HOLE)
@@ -35,8 +39,8 @@ function bake() {
 
 // How thick it lies: [everywhere, in the banks, how far a trainer sees]. 2 while the two are apart, 1
 // while the fog is at home here, 0 where it has run out.
-export const THICK = { 0: [.05, .42, 128], 1: [.16, .56, 118], 2: [.62, .5, 104] }
-const DAY = [220, 232, 234], DUSK = [232, 212, 200], NIGHT = [104, 124, 152]
+export const THICK = { 0: [.05, .42, 128], 1: [.16, .56, 118], 2: [.975, .6, 138] }
+const DAY = [220, 232, 234], DUSK = [198, 190, 212], NIGHT = [104, 124, 152]
 export function hue(minutes) {
   const h = minutes / 60, night = clamp(Math.abs(h - 12.5) - 6, 0, 1.6) / 1.6, dusk = clamp(1 - Math.abs(Math.abs(h - 12.2) - 5.9) / 1.1)
   return DAY.map((v, i) => { const w = v + (DUSK[i] - v) * dusk * .8; return Math.round(w + (NIGHT[i] - w) * ease(night)) })
@@ -45,8 +49,8 @@ export function hue(minutes) {
 // opens: [x, y, radius, strength] in map pixels. slot keeps the pictures of two cameras apart.
 const slots = new Map(), level = new Map()
 export function fog(c, view, { t, thick = 1, minutes = 720, opens = [], slot = 0 }) {
-  if (!banks) bake()
   const w = Math.ceil(view.w / CELL) + 3, h = Math.ceil(view.h / CELL) + 3
+  if (!banks || Math.max(w, h) + 2 > (copies - 1) * SIZE) bake(Math.max(w, h, 100) + 2)
   let s = slots.get(slot)
   if (!s || s.width !== w || s.height !== h) slots.set(slot, s = canvasOf(w, h))
   // It thickens and thins out over seconds, never at once.
@@ -62,8 +66,8 @@ export function fog(c, view, { t, thick = 1, minutes = 720, opens = [], slot = 0
   g.fillStyle = '#fff'; g.globalAlpha = base; g.fillRect(0, 0, w, h)
   banks.forEach((picture, n) => {
     g.globalAlpha = bank * (n ? .8 : 1)
-    const dx = x0 - t * (n ? .55 : 1.1), dy = y0 + (n ? t * .22 : Math.sin(t * .07) * 4), u = -(((dx % SIZE) + SIZE) % SIZE), v = -(((dy % SIZE) + SIZE) % SIZE)
-    for (let y = v; y < h; y += SIZE) for (let x = u; x < w; x += SIZE) g.drawImage(picture, x, y)
+    const dx = x0 - t * (n ? .55 : 1.1), dy = y0 + (n ? t * .22 : Math.sin(t * .07) * 4), u = ((dx % SIZE) + SIZE) % SIZE, v = ((dy % SIZE) + SIZE) % SIZE
+    g.drawImage(picture, u, v, w, h, 0, 0, w, h)
   })
   g.globalCompositeOperation = 'destination-out'
   for (const [x, y, r, k = 1] of opens) {

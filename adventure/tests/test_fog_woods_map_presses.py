@@ -4,6 +4,7 @@ import unittest
 
 from presses import press_all
 from stories.fog import WOODS
+from world.regions import Z
 from test_fog_story import ready
 from test_meadow_story import game
 
@@ -16,7 +17,7 @@ class EveryPress(unittest.TestCase):
             f.flags.update(fog_started='1', fog_heard_lead='0', fog_heard_granny='1', fog_thinned='1',
                            fog_route='detour', fog_found0='1', fog_found1='1', fog_fox='0', fog_end='detour')
             return f
-        press_all(self, make, (WOODS,), tour=(4, 8, 12, 15, 19, 22))
+        press_all(self, make, (WOODS, Z('room.fog_halt')), tour=(4, 8, 12, 15, 19, 22))
 
 
 if __name__ == '__main__':

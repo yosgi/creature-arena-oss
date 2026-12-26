@@ -256,6 +256,9 @@ ROOM_TABLE = [
      '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
     # The house of Uncle Dowell under a turned boat (stories/tide_folk.py).
     ('room.boat_home', 'tide_town', 24, 28, 'tide_boat', '船底屋', '铜舷窗', '玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。'),
+    # The cabin beside the halt of the little train (rooms/fog_woods.py).
+    ('room.fog_halt', 'fog_woods', 23, 5, 'fog_cabin', '候车小屋', '小站的本子',
+     '每一页都记着几点起雾、几点点灯。今天那一行写着：「好像有人要来，水多烧一壶。」'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have

@@ -12,10 +12,26 @@ const RING = 7
 const ago = (E, id) => E.row(id)?.ago ?? 99
 const lamp = (E, x, y, r) => { if (E.dark > .05) { E.art.rect(x - 3, y - 4, 7, 8, '#fff0bd'); E.art.glow(x, y, r + Math.sin(E.t * 2 + x) * 1.4, '#ffd99266') } }
 
+// Smoke from the stove, and the lamp behind the glass, which always burns.
+export function cabinLive(E, u, v) {
+  const { art, t } = E
+  for (let i = 0; i < 4; i++) { const k = (t * .16 + i / 4) % 1; art.oval(u + 21 + Math.sin(t * .5 + i * 2) * 4 * k + k * 12, v - 108 - k * 34, 3 + k * 7, 2 + k * 5, '#dfe6e6' + alpha(.34 * (1 - k))) }
+  art.glow(u + 23, v - 37, 11, '#ffd99255'); if (E.dark > .05) for (const x of [23, -24]) { art.rect(u + x - 5, v - 43, 11, 12, '#ffdf9a' + alpha(E.dark * .55)); art.glow(u + x, v - 36, 16, '#ffd99266') }
+}
 export const live = {
+  // Whoever lives in the hollow trunk: two eyes that open when the bell rings, and are gone again.
+  fw_hollowlog(E, u, v) {
+    const { art, t } = E, s = ago(E, 'fw_den'), a = s < 3 ? Math.sin(s * 11) * .7 * (1 - s / 3) : Math.sin(t * 1.1) * .06, x = u - 30 + Math.sin(a) * 6, y = v - 35 + Math.cos(a) * 6
+    art.line(u - 30, v - 35, x, y, '#5b4a3c', 1); art.oval(x, y + 2, 3.6, 3.4, '#7a5523'); art.oval(x, y + 1.6, 2.7, 2.6, '#e8c05a'); art.rect(x - 3, y + 4, 7, 1, '#7a5523')
+    if (s > .5 && s < 3.4) {
+      const wide = clamp((s - .5) * 5) * clamp((3.4 - s) * 5) * (s > 1.7 && s < 1.86 ? .1 : 1), back = s > 2.6 ? (s - 2.6) * 3 : 0
+      for (const d of [-3, 3]) { art.oval(u - 29 + d + back, v - 18, 1.9, 2.2 * wide, '#fff3b8'); if (wide > .5) art.rect(u - 29.5 + d + back, v - 19, 1, 3, '#33292c') }
+    }
+  },
   fw_bellpost(E, u, v) {
     const { art, t } = E, mine = BELLS.find(([, x, y]) => U(x) === u && V(y) === v), s = mine ? ago(E, mine[0]) : 99
     const a = s < RING ? Math.sin(s * 7) * .6 * (1 - s / RING) : Math.sin(t * .9 + u) * .05, x = u + 18 + Math.sin(a) * 9, y = v - 54 + Math.cos(a) * 9
+    lamp(E, u - 10, v - 36, 11)  // by night the bell can be found by its little lantern
     art.line(u + 18, v - 54, x, y, '#5b4a3c', 1)
     art.oval(x, y + 3, 6, 6, '#7a5523'); art.oval(x, y + 2.4, 5, 5, '#d9a84a'); art.oval(x - 1.6, y + 1, 1.6, 2.4, '#ffe6a0'); art.rect(x - 6, y + 6, 13, 2, '#7a5523'); art.oval(x + Math.sin(a) * 4, y + 9, 1.6, 1.6, '#5b4a3c')
     if (s < 2.4) for (let i = 0; i < 3; i++) { const k = clamp(s / 2.4 - i * .14); if (k > 0) note(art, x + 8 + i * 8 + k * 10, y - 6 - k * 26, '#fff1c4' + alpha(1 - k)) }
@@ -44,26 +60,29 @@ export const live = {
     }
   },
 }
-export const lamps = { fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
+export const lamps = { fw_bellpost: [-10, -36, 62, '#ffd99a', .5], fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
 
 // ---- What the fog has to know. `scene` runs before the fog of the same picture is drawn. ----
-const opens = []
+const opens = [], lit = []
 let minutes = 720
 export function scene(E) {
   const { look, people, t, art, objects, view } = E
-  opens.length = 0; minutes = E.minutes
+  opens.length = lit.length = 0; minutes = E.minutes
   for (const [x, y] of people) opens.push([x, y - 10, 0, 1])
   for (const [kind, i, j] of look.things) {
-    if (kind === 'fw_lamp') opens.push([U(i), V(j) - 30, 62 + E.dark * 26, .7])
-    else if (kind === 'fw_halt') opens.push([U(i) + 54, V(j) - 30, 96, .75])
+    if (kind === 'fw_lamp') lit.push([U(i), V(j) - 30, 62 + E.dark * 26, .7])
+    else if (kind === 'fw_halt') lit.push([U(i) + 54, V(j) - 30, 96, .75])
+    else if (kind === 'fw_bellpost') lit.push([U(i), V(j) - 30, 40 + E.dark * 26, .5 + E.dark * .3])
   }
   // The four fog lamps of the bridge (bridgeRails in fog_art.js).
-  for (const y of [22.6, 26]) opens.push([6 * T, y * T - 20, 74, .75])
+  for (const y of [22.6, 26]) lit.push([6 * T, y * T - 20, 74, .75])
   // The tone runs outwards and the fog follows it, then it closes again.
   for (const [id, x, y] of BELLS) {
     const s = ago(E, id)
     if (s < RING) { const k = clamp(s / .9), r = 40 + 190 * k * (2 - k); opens.push([U(x) + 18, V(y) - 40, r, clamp((RING - s) / 3)]); if (s < 1.6) objects.push([-1, () => art.oval(U(x) + 6, V(y), 14 + s * 60, 5 + s * 22, '#fff1c4' + alpha(.22 * (1 - s / 1.6)))]) }
   }
+  const den = ago(E, 'fw_den')
+  if (den < 6) opens.push([U(28) - 10, V(38) - 16, 70 + 50 * clamp(den), clamp((6 - den) / 2)])
   const s = ago(E, 'fw_echo')
   if (s < 5) opens.push([U(14), V(35), 60 + s * 26, clamp((5 - s) / 2.5)])
   // Wisps close to the ground, soft and few, in front of the roots and behind people.
@@ -73,4 +92,10 @@ export function scene(E) {
   }
 }
 // Called for this map in place of the plain mist (life.js `weather`), after lamps and night.
-export const veil = (c, trip, view, t, slot) => fog(c, view, { t, thick: trip.fog ?? 0, minutes, opens, slot })
+// While the two are apart a lamp is only a pale spot far away: nothing beside it can be made out.
+export const veil = (c, trip, view, t, slot) => {
+  const thick = trip.fog ?? 0, k = thick === 2 ? .2 : 1
+  for (const [x, y, r, s] of lit) opens.push([x, y, r * (k < 1 ? .5 : 1), s * k])
+  lit.length = 0
+  fog(c, view, { t, thick, minutes, opens, slot })
+}

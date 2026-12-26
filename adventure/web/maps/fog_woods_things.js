@@ -1,5 +1,6 @@
 // What stands about in the Misty Woods: what people built to live with the fog, and what the wood
 // grew by itself. Shapes only; what moves is in fog_woods_live.js.
+import { boards, door, pane, stones, tint } from './ranch_houses.js'
 import { DARK, IRON, clamp, rock, hash3, K } from './pix.js'
 
 const WET = '#7f6a58', PALE = '#b59a78', MOSS = '#6f9a5c', DEEP = '#3f6b57', BRASS = '#d9a84a', LINEN = '#dfe8e4', CLAY = '#a8705a', SLATE = '#7d8a90', FERN = '#5a9468'
@@ -7,11 +8,31 @@ const tuft = (p, x, y, n = 3, hex = FERN) => { for (let k = -n; k <= n; k++) p.l
 const moss = (p, x, y, w, seed = 1) => { for (let i = 0; i < w; i++) { const d = 1 + Math.floor(hash3(i >> 1, seed, 3) * 3); for (let j = 0; j < d; j++) p.set(x + i, y + j, K(MOSS)[j ? 2 : 4]) } }
 const shingles = (p, x0, x1, top, rows, lean) => { for (let r = 0; r < rows; r++) for (let x = x0 - r * lean; x <= x1 + r * lean; x++) for (let j = 0; j < 5; j++) { const n = Math.floor((x + r * 3 + 300) / 7), seam = (x + r * 3 + 300) % 7 === 0; p.set(x, top + r * 5 + j, (hash3(n, r, 4) < .22 ? K(MOSS) : K('#6b7f86'))[clamp((j === 0 ? 4 : j === 4 ? 1 : 3) - (seam ? 1 : 0) - (hash3(n, r, 5) < .3 ? 1 : 0), 0, 5)]) } }
 
+// The cabin beside the halt: planks, a mossy roof that joins the one of the shelter, a stovepipe, and a lamp in the window.
+export const cabin = [112, 124, 50, 112, p => {
+  stones(p, -36, -10, 72, 10, '#8f978f', 4); boards(p, -36, -56, 72, 47, '#8f6f55', { size: 8, seed: 3 })
+  for (const x of [-38, 33]) p.post(x, -58, 6, 58, WET, .25)
+  tint(p, -36, -56, 72, 7, .68); door(p, 22, 38, '#5d7f70', { x: 0 }); pane(p, 17, -44, 12, 14, { frame: '#c9a87c' }); pane(p, -30, -44, 12, 14, { frame: '#c9a87c' })
+  p.edge()
+  p.post(18, -104, 7, 22, IRON, 0); p.fill(16, -106, 11, 3, IRON, 4)
+  shingles(p, -32, 32, -90, 7, 1.7); p.plank(-45, -55, 90, 3, WET, 3); p.plank(-32, -92, 65, 3, WET, 4); moss(p, -30, -92, 44, 9); moss(p, -42, -66, 26, 4)
+  // Firewood under the eaves and a kettle to catch the drops.
+  for (const [x, y] of [[-31, -4], [-24, -4], [-28, -10]]) { p.ball(x, y, 3.8, 3.8, WET); p.ball(x, y, 2.4, 2.4, PALE, { flat: .8 }) }
+  p.ball(28, -5, 6, 5, CLAY); p.fill(23, -10, 11, 1, '#8fc3c9', 4); p.edge().shadow(3, 1, 44, 6)
+}]
 export default {
+  // A great fallen trunk, hollow at its left end, with a nest inside and a little bell over the opening.
+  fw_hollowlog: [116, 56, 54, 46, p => {
+    for (let x = -30; x <= 48; x++) { const q = 17 - (x + 30) / 78 * 6, y = -17 + (x + 30) * .05; for (let j = -q; j <= q; j++) { const u = j / q; p.set(x, y + j, (u < -.35 && hash3(x + 60 >> 2, j + 40 >> 1, 5) < .66 ? K(MOSS) : K(WET))[clamp(Math.round(3.2 - u * 1.7 - (hash3(x + 60 >> 3, j + 40 >> 1, 6) < .24 ? 1 : 0)), 0, 5)]) } }
+    p.ball(-30, -17, 10, 17, PALE, { flat: .6 }); p.ball(-30, -16, 7.5, 13.5, '#33292c', { flat: 1, lo: 0 }); p.ball(-30, -6, 6.5, 3.6, '#b9a07a', { noise: .8 }); p.ball(-31, -8, 2, 1.4, '#e8e0d0'); p.ball(-27, -5, 1.6, 1.6, '#a8703f')
+    p.line(20, -28, 27, -43, WET, 3, 3); p.line(27, -43, 34, -46, WET, 3); p.line(27, -43, 24, -49, WET, 2)
+    for (const [x, y] of [[-6, -33], [2, -32], [10, -31]]) p.ball(x, y, 4.4, 2.6, '#d9c39c', { half: true })
+    p.edge().shadow(9, 0, 46, 6); tuft(p, -44, 1, 2); tuft(p, 44, 1, 3)
+  }],
   // The bell itself hangs from the arm and is drawn by fog_woods_live.js, because it swings.
   fw_bellpost: [44, 74, 16, 66, p => {
     rock(p, 0, -1, 8, 5, SLATE, 3); p.post(-2, -56, 5, 54, WET, .2); p.plank(-4, -58, 26, 4, PALE); p.line(2, -46, 13, -55, WET, 2, 2)
-    p.fill(-4, -61, 9, 3, WET, 4); moss(p, -4, -62, 9, 2); p.edge().shadow(2, 1, 11, 4); tuft(p, -8, 1, 2)
+    p.fill(-4, -61, 9, 3, WET, 4); moss(p, -4, -62, 9, 2); p.line(-3, -46, -10, -46, IRON, 2); p.fill(-13, -43, 7, 2, IRON, 3); p.fill(-12, -41, 5, 8, '#ffe2a0', 3); p.fill(-13, -33, 7, 2, IRON, 2); p.fill(-10, -46, 1, 3, IRON, 2); p.edge().shadow(2, 1, 11, 4); tuft(p, -8, 1, 2)
   }],
   // Mesh between two tall poles, a gutter below it and a jar at its end.
   fw_net: [112, 92, 16, 82, p => {
