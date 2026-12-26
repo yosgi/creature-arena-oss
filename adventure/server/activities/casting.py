@@ -1,9 +1,11 @@
 """Where the float lands when somebody fishes from the shore: on water that can be seen, and not on
-anybody. The button is only there while such a place exists, so a press always casts.
+anybody or on a boat. The button is only there while such a place exists, so a press always casts.
 """
+from functools import lru_cache
 from math import atan2, cos, dist, pi
 
-from world.regions import MAPS, OUTDOORS, TILE, ZONES, cell, center
+from world import map_detail, seas
+from world.regions import MAPS, OUTDOORS, REGION_IDS, TILE, ZONES, cell, center
 
 SHORE = 40  # pixels from the feet to the nearest water: one stands right at the edge
 NEAR, FAR = 26, 92  # pixels to the float
@@ -24,6 +26,31 @@ def seen(z, x, y):
     rows = MAPS[z]['rows']
     return water(z, x, y) and all(
         y+n >= len(rows) or rows[y+n][x] not in hides for n, hides in ((1, 'TR'), (2, 'T')))
+
+
+def drawn(pos, x, y):
+    """The point where the float in this cell is drawn for somebody at pos (floatAt in web/rod.js)."""
+    u, v = center(x, y)
+    a, b = u-pos[0], v-pos[1]
+    return (u+(-6 if a < 0 else 6), v) if abs(a) >= abs(b) else (u, v+(-14 if b < 0 else 4))
+
+
+@lru_cache(None)
+def screens(z):
+    """What hides water on this map, as it is drawn: boats and tall things at the shore, in pixels."""
+    out = list(seas.HULLS.get(REGION_IDS[z], ()))
+    for kind, x, y, *_ in map_detail.PROPS.get(REGION_IDS[z], ()):
+        if kind in map_detail.COVERS:
+            u, v = x*TILE+12, y*TILE+21  # where a prop stands in its cell
+            a, b, c, d = map_detail.COVERS[kind]
+            out.append((u+a, v+b, u+c, v+d))
+    return out
+
+
+def hidden(z, pos, x, y):
+    """Whether the float would lie on a boat or behind something."""
+    u, v = drawn(pos, x, y)
+    return any(a < u+5 and u-5 < c and b < v+4 and v-8 < d for a, b, c, d in screens(z))
 
 
 def covers(body, at):
@@ -58,7 +85,7 @@ def landing(f, i, toward=None):
         for u in range(x-4, x+5):
             at = center(u, v)
             d = dist(at, pos)
-            if not NEAR <= d <= FAR or not seen(z, u, v):
+            if not NEAR <= d <= FAR or not seen(z, u, v) or hidden(z, pos, u, v):
                 continue
             turn = 1-cos(atan2(pos[0]-at[0], at[1]-pos[1])-way)
             # The bank is drawn over the edge of the water: rather a cell with water all round.

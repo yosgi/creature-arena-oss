@@ -143,6 +143,32 @@ class Float(unittest.TestCase):
         self.assertGreater(places, 3000)
         self.assertLess(none, places*.03)
 
+    def test_never_on_a_boat_or_behind_something(self):
+        """Whichever way one looks, the drawn float is in sight: not on the roof of the ferry, not behind reeds."""
+        f, shut_in = self.f, 0
+        for z, at in self.shores():
+            boxes = casting.screens(z)
+            if not boxes:
+                continue
+            pos = center(*at)
+            f.players[1]['region'] = -1
+            for face in range(8):
+                f.players[0].update(region=z, pos=pos, face=face)
+                spot = casting.landing(f, 0)
+                if not spot:
+                    continue
+                u, v = casting.drawn(pos, *spot)
+                shut_in += any(a-60 < u < c+60 and b-60 < v < d+60 for a, b, c, d in boxes)
+                self.assertFalse([q for q in boxes if q[0] < u < q[2] and q[1] < v < q[3]], (z, at, face, spot))
+        self.assertGreater(shut_in, 500)
+
+    def test_the_boats_hidden_from_the_float_are_those_one_swims_around(self):
+        from world import seas
+        for rid, rows in seas.MOORED.items():
+            for u, v, w, h in rows:
+                if (rid, u) != ('tide_town', 1262):  # the slip on the shore, where nothing floats
+                    self.assertTrue(any(a < u < c and b < v < d+2*h for a, b, c, d in seas.HULLS[rid]), (rid, u, v))
+
     def test_the_button_casts_at_once_or_is_not_there(self):
         """Without a place the view says so; a press that comes late anyway does nothing at all."""
         f = self.f

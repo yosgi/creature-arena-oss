@@ -49,6 +49,7 @@ SOLID = {
 
 GROUND, PROPS, DECALS = (maps.rows_of(t) for t in ('GROUND', 'PROPS', 'DECALS'))
 SOLID = maps.merged('SOLID', SOLID)
+COVERS = maps.merged('COVERS')
 
 # Small things to do. `at` is the cell to walk to. `seats` lists the seated positions: pixels from
 # the centre of `at` to the seat (dx, dy), pose, facing and draw order (pixels from `at`).

@@ -51,6 +51,11 @@ ARCHES = {
 MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (943, 920, 79, 56), (318, 950, 28, 9), (1262, 922, 28, 9)],
           'starfall_lake': [(396, 778, 56, 14)]}
 
+# The same boats and a rowing boat as they are drawn, roofs and masts included: (left, top, right, bottom) in
+# pixels. No float lands on them (activities/casting.py).
+HULLS = {'tide_town': [(1234, 886, 1344, 980), (674, 924, 736, 952), (912, 878, 1036, 974), (286, 916, 350, 956)],
+         'starfall_lake': [(338, 704, 456, 788), (928, 731, 1008, 772)]}
+
 # Things to find in the water and on islets. Found once, and both players receive the item.
 # id, zone, cell, look, item, count, text, keepsake title (none: only the item)
 FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'page'), row))

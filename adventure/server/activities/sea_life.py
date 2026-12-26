@@ -1,6 +1,7 @@
 """What a rider meets at sea: finds, islets, and wild partners swimming beside the mount."""
 import math
 
+from activities.casting import hidden
 from activities.fishing import HOOK_STAY
 from activities.mount_rules import ELBOW, LIFE_COUNT, RIDES, SHORE, facing, roomy
 from i18n import say
@@ -22,7 +23,7 @@ class SeaLife:
             a = r['a']+turn*math.pi/4
             for far in (3, 2):
                 u, v = x+round(math.cos(a)*far), y+round(math.sin(a)*far)
-                if 0 <= v < len(rows) and 0 <= u < len(rows[0]) and rows[v][u] == '~':
+                if 0 <= v < len(rows) and 0 <= u < len(rows[0]) and rows[v][u] == '~' and not hidden(r['z'], r['at'], u, v):
                     return u, v
         return None
 
