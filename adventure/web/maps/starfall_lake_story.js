@@ -1,7 +1,7 @@
 // The people of Starfall Lake and the things of its story (server/stories/lake_folk.py, lake_stage.py):
 // rods, bucket, lamp, the mooring posts with their knots, the net and the two men in black.
 // Suicune, Ampharos and Lapras walk here too (lake_walks.py). The jumps of easter egg 5 are in starfall_lake_carp.js.
-import { oneScreen, playsHere, running } from '../world/ear.js'
+import { ears, oneScreen, playsHere, running } from '../world/ear.js'
 import { placeScale } from '../world/place_size.js'
 import { faceTo } from '../world/watcher.js'
 import * as carp from './starfall_lake_carp.js'
@@ -255,12 +255,11 @@ export function sounds(state, me) {
   const trip = state.scene?.trip, couch = oneScreen(), out = []
   const goes = running('lake', state, me) && playsHere(state, me, couch), now = trip?.lake?.now ?? trip?.lakeFolk?.clock
   if (now == null) { heard.clear(); return out }
-  const mine = state.players[me], other = state.players[1 - me]
-  const ears = couch && !state.solo && other?.region === mine.region && !other.offline ? [mine, other] : [mine]
+  const near = ears(state, me, couch)
   for (const [id, at, cue, pitch, spot] of cues(trip)) {
     if (now < at || heard.get(id) === at) continue
     heard.set(id, at)
-    const far = Math.min(...ears.map(p => Math.hypot(p.pos[0] - px(spot[0]), p.pos[1] - px(spot[1])))), volume = clamp(1.2 - far / 420)
+    const far = Math.min(...near.map(p => Math.hypot(p.pos[0] - px(spot[0]), p.pos[1] - px(spot[1])))), volume = clamp(1.2 - far / 420)
     if (goes && now - at < 1.2 && volume > .03) out.push([cue, { pitch, volume }])
   }
   return out
@@ -307,9 +306,9 @@ export function scene(E) {
       for (let k = -3; k <= 3; k++) { art.line(x + k * 5 - 4, y - 6, x + k * 5 + 4, y + 2, '#8d7850', 1); art.line(x + k * 5 + 4, y - 6, x + k * 5 - 4, y + 2, '#e6d8b0', 1) }
     }])
   }
-  const walks = s && (s.kind === 'men' || s.kind === 'off')
+  const walks = s?.kind === 'men' ? s : lake.off // they come, or walk off until nobody sees them
   if (walks || lake.men) cells.men.forEach((at, n) => {
-    const [x, y, face, moving] = walks ? along(s.paths[n], now - s.at, s.kind === 'men' ? 52 : 74) : [...at.map(px), 2, false]
+    const [x, y, face, moving] = walks ? along(walks.paths[n], now - walks.at, walks === lake.off ? 74 : 52) : [...at.map(px), 2, false]
     objects.push([y, () => art.hero(14 + n, x, y, moving ? face : 2, moving ? t * 8 : null, .95)])
   })
 }

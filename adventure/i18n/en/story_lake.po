@@ -90,10 +90,13 @@ msgstr "The sky grows dark, and fine drops of rain fall on the lake. Lapras lift
 msgid "拉普拉斯抬起头，朝湖心轻轻叫了一声。"
 msgstr "Lapras lifts its head and calls softly out over the water."
 
-#. said by B
 #: server/stories/lake.py
 msgid "水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯，两个人一起过去。今天不去也没事，它又不会跑。"
 msgstr "Suicune is on that little island. If you want to go, walk to the water and ride Lapras, both of you. It can wait for another day, too."
+
+#: server/stories/lake.py
+msgid "水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯就行。今天不去也没事，它又不会跑。"
+msgstr "Suicune is on that little island. If I want to go, I just walk to the water and ride Lapras. It can wait for another day, too."
 
 #. said by B
 #: server/stories/lake.py
@@ -109,8 +112,12 @@ msgid "废网已经拖上岸，清水从石缝里流了出来。"
 msgstr "The old net is on the shore, and clear water is running out between the stones."
 
 #: server/stories/lake.py
-msgid "积水发黑。绳结从泉边的木桩一直拖到拉普拉斯的鳍上。"
-msgstr "The water has gone black. A knotted rope runs from the post by the spring all the way to Lapras's flippers."
+msgid "积水发黑。水底有根绳子，从这儿一直拖向湖湾那边。"
+msgstr "The water has turned black. A rope lies on the bottom. It runs from here towards the cove."
+
+#: server/stories/lake.py
+msgid "积水发黑，泉水堵住了，一个泡也不冒。"
+msgstr "The water has turned black. The spring is blocked. Not one bubble comes up."
 
 #. said by 旁白
 #: server/stories/lake.py
@@ -125,10 +132,13 @@ msgstr "Ask Lapras to join your team"
 msgid "湖心航线"
 msgstr "Across the lake"
 
-#. said by B
 #: server/stories/lake.py
 msgid "拉普拉斯在等我们。想回岸边，随时都能走。"
 msgstr "Lapras is waiting for us. We can go back to the shore whenever we like."
+
+#: server/stories/lake.py
+msgid "拉普拉斯还等在水边。想回岸边，随时都能走。"
+msgstr "Lapras is still waiting by the water. I can go back to the shore whenever I like."
 
 #: server/stories/lake.py
 msgid "骑拉普拉斯回岸"
@@ -143,6 +153,11 @@ msgstr "Raindrops patter on the water. The little island in the middle of the la
 msgid "水君在那里。拉普拉斯，你愿意带我们过去吗？"
 msgstr "Suicune's over there. Lapras, will you take us across?"
 
+#: server/stories/lake.py
+msgid "水君在那里。拉普拉斯，你愿意带我过去吗？"
+msgstr "Suicune's over there. Lapras, will you take me across?"
+
+#. said by A
 #: server/stories/lake.py
 msgid "拉普拉斯，我们再去岛上看看吧。"
 msgstr "Lapras, let's go and see the island again."
@@ -365,20 +380,26 @@ msgstr "It jumped with all its might by the boardwalk. That notch on the post is
 msgid "它把背放低，让小的们一条一条跳过去。"
 msgstr "It lowered its back and let the little ones jump over, one by one."
 
-#. said by 旁白
 #: server/stories/lake_data.py
 msgid "栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。"
 msgstr "The drops of water on the boardwalk roll backwards, against the wind. A Suicune comes walking over the lake and stops in front of you."
+
+#: server/stories/lake_data.py
+msgid "栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你面前。"
+msgstr "The drops of water on the boardwalk roll backwards, against the wind. A Suicune comes walking over the lake and stops before you."
 
 #. said by 水君
 #: server/stories/lake_data.py
 msgid "（意念）网。污水。现在又是你们。这片湖，还剩什么可拿？"
 msgstr "(In your mind) Nets. Foul water. And now you. What is left in this lake for you to take?"
 
-#. said by A
 #: server/stories/lake_data.py
 msgid "我们什么都没拿！这湖到底怎么了？"
 msgstr "We haven't taken anything! What's happened to this lake?"
+
+#: server/stories/lake_data.py
+msgid "我什么都没拿！这湖到底怎么了？"
+msgstr "I haven't taken anything! What happened to this lake?"
 
 #. said by 水君
 #: server/stories/lake_data.py
@@ -400,10 +421,13 @@ msgstr "Its wounds just kept closing... Without Ampharos, we'd never have held o
 msgid "电龙！你怎么会在这儿？"
 msgstr "Ampharos! What are you doing here?"
 
-#. said by 旁白
 #: server/stories/lake_data.py
 msgid "电龙用鼻子碰了碰你们的口袋。灯塔下拍的那张合照，就放在里面。"
 msgstr "Ampharos touches your pocket with its nose. That's where you keep the photo you took together under the lighthouse."
+
+#: server/stories/lake_data.py
+msgid "电龙用鼻子碰了碰你的口袋。灯塔下拍的那张合照，就放在里面。"
+msgstr "Ampharos touches your pocket with its nose. The photo from under the lighthouse is in there."
 
 #. said by B
 #: server/stories/lake_data.py
@@ -425,25 +449,34 @@ msgstr "You can see the weather turn from the lighthouse... Did it run here, all
 msgid "谢啦，电龙。你主人的事，我们没忘。"
 msgstr "Thanks, Ampharos. We haven't forgotten about your trainer."
 
-#. said by B
 #: server/stories/lake_data.py
 msgid "等一下，你听。南岸泉眼那边，有东西在撞木桩。"
 msgstr "Wait, listen. Over by the spring on the south shore. Something's banging against a post."
 
-#. said by A
+#: server/stories/lake_data.py
+msgid "等一下，什么声音？南岸泉眼那边，有东西在撞木桩。"
+msgstr "Wait, what's that sound? Over by the spring on the south shore. Something's banging against a post."
+
 #: server/stories/lake_data.py
 msgid "走走走，过去看看！"
 msgstr "Come on, come on, let's go and see!"
+
+#: server/stories/lake_data.py
+msgid "得过去看看！"
+msgstr "I have to go and look!"
 
 #. said by 旁白
 #: server/stories/lake_data.py
 msgid "一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。"
 msgstr "A heavy net is wrapped around Lapras's back and front flippers. The rope is still tied to a post by the spring."
 
-#. said by B
 #: server/stories/lake_data.py
 msgid "先别拉。它越挣扎，绳子就收得越紧。"
 msgstr "Don't pull. The more it struggles, the tighter the rope gets."
+
+#: server/stories/lake_data.py
+msgid "不能硬拉。它越挣扎，绳子就收得越紧。"
+msgstr "Pulling won't help. The more it struggles, the tighter the rope gets."
 
 #. said by 黑衣人
 #: server/stories/lake_data.py
@@ -455,10 +488,13 @@ msgstr "Hands off. We found it first, and that's our net."
 msgid "绑成这样，还好意思说是你们的？"
 msgstr "You tie it up like that and then say it's yours?"
 
-#. said by 黑衣人
 #: server/stories/lake_data.py
 msgid "上面交代的，要一只能过湖的。你们非要管，就先赢了我。"
 msgstr "Orders from above. They want one that can cross the lake. If you're going to meddle, you'll have to beat me first."
+
+#: server/stories/lake_data.py
+msgid "上面交代的，要一只能过湖的。你非要管，就先赢了我。"
+msgstr "Orders from above. They want one that can cross the lake. If you must meddle, beat me first."
 
 #. said by 黑衣人
 #: server/stories/lake_data.py
@@ -490,20 +526,26 @@ msgstr "(A soft cry) Thank you. If you want to cross the lake, I will take you."
 msgid "「上面交代的」……他们上面是谁？"
 msgstr "“Orders from above”… Who is above them?"
 
-#. said by A
 #: server/stories/lake_data.py
 msgid "不知道。可是他们说「另找」，那就是还会去抓别的。"
 msgstr "No idea. But they said they would find another way. So they will go and catch somebody else."
+
+#: server/stories/lake_data.py
+msgid "他们还说「另找」，那就是还会去抓别的。"
+msgstr "And they said they would find another way. So they will go and catch somebody else."
 
 #. said by 水君
 #: server/stories/lake_data.py
 msgid "（意念）泉水又流了。它是自己愿意跟着你们的。"
 msgstr "(In your mind) The spring is flowing again. And that one follows you by its own choice."
 
-#. said by B
 #: server/stories/lake_data.py
 msgid "网我们拖上岸了，再也缠不到谁了。"
 msgstr "We pulled the net ashore. It won't catch anyone else."
+
+#: server/stories/lake_data.py
+msgid "网已经拖上岸了，再也缠不到谁了。"
+msgstr "The net is ashore now. It won't catch anyone else."
 
 #. said by A
 #: server/stories/lake_data.py
@@ -514,6 +556,38 @@ msgstr "Let's battle again! You won't knock us off our feet this time."
 #: server/stories/lake_data.py
 msgid "（意念）……好。让你们的伙伴自己回答我。"
 msgstr "(In your mind) ...Very well. Let your partners give me the answer."
+
+#: server/stories/lake_data.py
+msgid "一只水君踏着湖面来过。它以为污水和网都是你们带来的。"
+msgstr "A Suicune came walking over the lake. It thought the dirty water and the net were your doing."
+
+#: server/stories/lake_data.py
+msgid "泉眼边有个黑衣人，用网缠住了拉普拉斯。他说这是上面交代的，要一只能过湖的。"
+msgstr "By the spring, a man in black had caught Lapras in a net. Orders from above, he said. They wanted one that can cross the lake."
+
+#: server/stories/lake_data.py
+msgid "电龙顺着栈道跑来，一道闪电落在水上，水君转身去了湖心。它的伤口一直在合上，要不是电龙，谁也撑不到最后。"
+msgstr "Ampharos came running along the boardwalk. Lightning struck the water, and Suicune turned away to the middle of the lake. Its wounds kept closing. Without Ampharos, nobody could have held out."
+
+#: server/stories/lake_data.py
+msgid "电龙用鼻子碰了碰放合照的那个口袋。它还记得照片里的人，这么远的路，是跑过来的。"
+msgstr "Ampharos touched the pocket with the photo in it. It still knows the people in the picture. It ran all that way."
+
+#: server/stories/lake_data.py
+msgid "电龙回头望了望潮汐镇，尾巴上的灯一明一暗。它从灯塔上看见这边变天，就一路跑过来了。"
+msgstr "Ampharos looked back towards Tide Town, and the light on its tail went bright and dim. It saw the sky change from the lighthouse and ran all the way here."
+
+#: server/stories/lake_data.py
+msgid "电龙慢慢走回灯塔去了。它主人的事，谁都没忘。就在那时候，南岸泉眼那边有东西在撞木桩。"
+msgstr "Ampharos walked slowly home to the lighthouse. Nobody has forgotten about its trainer. Just then, something was banging against a post by the spring on the south shore."
+
+#: server/stories/lake_data.py
+msgid "黑衣人认输了，扔下网就走，路口的人也都撤了。临走他说，过湖的办法得另找。"
+msgstr "The man in black gave up, dropped the net and left. The ones at the crossing are gone, too. They would have to find another way across the lake, he said."
+
+#: server/stories/lake_data.py
+msgid "绳结全解开了，拉普拉斯的前鳍又能动了。"
+msgstr "All the knots are undone. Lapras can move its flippers again."
 
 #: server/stories/lake_folk.py
 msgid "沉叔"
@@ -574,6 +648,51 @@ msgstr "Turn round? I haven’t in eleven years. I won’t lose today."
 
 #. said by 浮伯
 #: server/stories/lake_folk.py
+msgid "走慢点，走慢点。……他跟上来没有？"
+msgstr "Slowly, slowly. ... Is he keeping up?"
+
+#. said by A
+#: server/stories/lake_folk.py
+msgid "您说谁呀？"
+msgstr "Who do you mean?"
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "没谁。路过的。"
+msgstr "Nobody. Somebody passing by."
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "我看的是篱笆上那盏灯。可不是在看他。"
+msgstr "I’m looking at the lamp on the fence. I’m certainly not looking at him."
+
+#. said by A
+#: server/stories/lake_folk.py
+msgid "您二位不说话吗？"
+msgstr "Don’t you two talk?"
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "十一年没说过了，不能败在今天。"
+msgstr "Not in eleven years. I won’t lose today."
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "帮我瞧瞧，隔壁那盏灯，熄了没有？"
+msgstr "Have a look for me. Is the light next door out yet?"
+
+#. said by A
+#: server/stories/lake_folk.py
+msgid "还亮着呢。您怎么不自己问？"
+msgstr "It’s still on. Why don’t you ask him yourself?"
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "问？十一年没问过了，不能败在今天。"
+msgstr "Ask? I haven’t in eleven years. I won’t lose today."
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
 msgid "这顶棚是我先来的。"
 msgstr "I was under this roof first."
 
@@ -606,6 +725,46 @@ msgstr "No, it’s me asking."
 #: server/stories/lake_folk.py
 msgid "哦。那没有。"
 msgstr "Oh. Then no."
+
+#. said by B
+#: server/stories/lake_folk.py
+msgid "您好，您这是去哪儿？"
+msgstr "Hello. Where are you going?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "那个老头问的？"
+msgstr "Is that the old man asking?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "哦。走走。"
+msgstr "Oh. For a walk."
+
+#. said by B
+#: server/stories/lake_folk.py
+msgid "晚上好，您吃过了吗？"
+msgstr "Good evening. Have you eaten?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "隔壁那个问的？"
+msgstr "Is that him next door asking?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "哦。吃了。"
+msgstr "Oh. I have."
+
+#. said by B
+#: server/stories/lake_folk.py
+msgid "这么晚了，您还没睡？"
+msgstr "It’s late. Are you still up?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "哦。快了。"
+msgstr "Oh. Not for long."
 
 #. said by B
 #: server/stories/lake_folk.py
@@ -649,6 +808,36 @@ msgstr "Stars. I can’t scoop them by day, so I count them in my dreams first."
 
 #. said by 阿勺
 #: server/stories/lake_folk.py
+msgid "让一让，让一让！"
+msgstr "Let me through, let me through!"
+
+#. said by B
+#: server/stories/lake_folk.py
+msgid "你急着去哪儿呀？"
+msgstr "Where are you off to in such a hurry?"
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
+msgid "找星星！夜里在湖边找，白天在梦里找！"
+msgstr "To find stars! At night by the lake, by day in my dreams!"
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
+msgid "星星怕雨。我也怕。"
+msgstr "Stars don’t like rain. Neither do I."
+
+#. said by A
+#: server/stories/lake_folk.py
+msgid "你在等星星出来？"
+msgstr "Are you waiting for the stars to come out?"
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
+msgid "嗯。先数着，三百零一，三百零二……"
+msgstr "Mm. I’m counting already. Three hundred and one, three hundred and two..."
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
 msgid "别踩水！星星会碎的！"
 msgstr "Don’t step in the water! The stars will break!"
 
@@ -676,6 +865,31 @@ msgstr "Have any come?"
 #: server/stories/lake_folk.py
 msgid "还没有。水太黑了，它们找不着路。"
 msgstr "Not yet. The water's so black, they can't find the way."
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "嘘。你听没听说？我跟那个老头，说上话了。"
+msgstr "Shh. Have you heard? That old man and I, we’re talking."
+
+#. said by A
+#: server/stories/lake_folk.py
+msgid "您二位以前不说话吗？"
+msgstr "Didn’t you two talk before?"
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "十一年没说过。……可把我憋坏了。"
+msgstr "Not in eleven years. ... It nearly killed me."
+
+#. said by B
+#: server/stories/lake_folk.py
+msgid "您好。那条鱼跳得可真高。"
+msgstr "Hello. That fish really jumped high."
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "嗯。刻上了。"
+msgstr "Mm. It’s on the post."
 
 #: server/stories/lake_folk.py
 msgid "苇子割到脚脖子就停。根留着，明年它自己回来。"
@@ -844,6 +1058,82 @@ msgid "快点快点，天黑了它们就出来了！"
 msgstr "Hurry, hurry! They come out when it gets dark!"
 
 #: server/stories/lake_folk.py
+msgid "柱子上的道道是我刻的。它跳到哪儿，我刻到哪儿。"
+msgstr "I cut those notches. As high as it jumps, that’s where I cut."
+
+#: server/stories/lake_folk.py
+msgid "我问他饿不饿，他说「嗯」。你听听，这不就聊上了！"
+msgstr "I asked him if he was hungry. He said “Mm.” You see? That’s a conversation!"
+
+#: server/stories/lake_folk.py
+msgid "那条鱼呀，有这栈道这么长！……不信你问他，他也看见了。"
+msgstr "That fish was as long as this boardwalk! ... Ask him if you don’t believe me. He saw it too."
+
+#: server/stories/lake_folk.py
+msgid "后头那个下竿还是比我重。我跟他说了，他说「哦」。"
+msgstr "The one behind me still casts too hard. I told him so. He said “Oh.”"
+
+#: server/stories/lake_folk.py
+msgid "他问我汤咸不咸。我说咸。他说「哦」。"
+msgstr "He asked me if the soup was salty. I said yes. He said “Oh.”"
+
+#: server/stories/lake_folk.py
+msgid "篱笆还留着。灯挂在那儿，正好说话。"
+msgstr "We’re keeping the fence. With the lamp on it, it’s a good place to talk."
+
+#: server/stories/lake_folk.py
+msgid "我喊了声「睡了」，他也喊了声「睡了」。"
+msgstr "I called “Good night,” and he called “Good night” back."
+
+#: server/stories/lake_folk.py
+msgid "夜里湖里有动静，一准儿是那条鱼翻身。明天我跟他说说。"
+msgstr "When something stirs in the lake at night, it’s that fish turning over. I’ll tell him tomorrow."
+
+#: server/stories/lake_folk.py
+msgid "棚子小，挤挤暖和。"
+msgstr "It’s a small roof. Close together, it’s warm."
+
+#: server/stories/lake_folk.py
+msgid "雨打在湖上，一个圈套一个圈。那两根线的事，我俩谁也不提了。"
+msgstr "The rain falls on the lake, ring inside ring. Those two lines? Neither of us brings that up any more."
+
+#: server/stories/lake_folk.py
+msgid "走，一块儿走。……他说的。"
+msgstr "Come on, we’re walking together. ... He said so."
+
+#: server/stories/lake_folk.py
+msgid "他问我饿不饿。我说嗯。"
+msgstr "He asked if I was hungry. I said mm."
+
+#: server/stories/lake_folk.py
+msgid "他那浮漂，红的。……挺好看。"
+msgstr "His float is red. ... It’s nice."
+
+#: server/stories/lake_folk.py
+msgid "汤多了一碗。给他的。……没有猫。"
+msgstr "One bowl of soup too many. It’s for him. ... There is no cat."
+
+#: server/stories/lake_folk.py
+msgid "嗯。睡了。他也睡了，他说的。"
+msgstr "Mm. Off to bed. So is he. He said so."
+
+#: server/stories/lake_folk.py
+msgid "挤。……挤着吧。"
+msgstr "Tight. ... Let it be tight."
+
+#: server/stories/lake_folk.py
+msgid "等他一下。"
+msgstr "I’m waiting for him."
+
+#: server/stories/lake_folk.py
+msgid "篱笆上那盏灯还留着。两个老头隔着它说话，总得看得见脸。"
+msgstr "The lamp on the fence stays. Those two old men talk across it now. They should see each other’s faces."
+
+#: server/stories/lake_folk.py
+msgid "下雨好。雨一下，那两个老头就挤在一块儿说话。"
+msgstr "Rain is good. When it rains, those two old men squeeze together and talk."
+
+#: server/stories/lake_folk.py
 msgid "竿子我擦了三遍了，再擦就细了。"
 msgstr "I've polished this rod three times. Once more and it'll be a twig."
 
@@ -908,8 +1198,8 @@ msgid "昨晚有人在南岸拖东西，拖得很沉。我听了半宿，没敢�
 msgstr "Somebody dragged something along the south shore last night, something heavy. I listened half the night and didn’t dare light a lamp."
 
 #: server/stories/lake_folk.py
-msgid "水又看得见底了。昨晚我数了数，底下的石头一块没少。"
-msgstr "You can see the bottom again. I counted the stones last night. Not one is missing."
+msgid "水又看得见底了。我趴在栈道边数了数，底下的石头一块没少。"
+msgstr "You can see the bottom again. I lay down on the boardwalk and counted the stones. Not one is missing."
 
 #: server/stories/lake_folk.py
 msgid "收竿了，今天谁也不钓。这水黑得，鱼都不认识它了。"
@@ -920,8 +1210,8 @@ msgid "南边有动静，咚，咚，像撞在木头上。鱼可没这么大力�
 msgstr "There is a noise in the south. Thump, thump, like something hitting wood. No fish is that strong."
 
 #: server/stories/lake_folk.py
-msgid "清了！我一早就看见底下有个大影子。你别告诉后头那个。"
-msgstr "It’s clear! I saw a big shadow down there first thing this morning. Don’t tell the one behind me."
+msgid "清了！我看见底下有个大影子。你别告诉那边那个老头。"
+msgstr "It’s clear! I saw a big shadow down there. Don’t tell that old man over there."
 
 #: server/stories/lake_folk.py
 msgid "水不对。鱼都沉底了。"
@@ -948,8 +1238,28 @@ msgid "回来了！全回来了！你看，这儿，这儿，还有那儿！"
 msgstr "They’re back! All of them! Look, here, and here, and over there!"
 
 #: server/stories/lake_folk.py
-msgid "柱子上的道道是我刻的。它跳到哪儿，我刻到哪儿。"
-msgstr "I cut those notches. As high as it jumps, that’s where I cut."
+msgid "呼……没有……湖里一颗都没有……昨天还有的……"
+msgstr "Zzz... none... not one in the lake... they were there yesterday..."
+
+#: server/stories/lake_folk.py
+msgid "湖里一颗星星都没有了。等雨停了，它们会回来吗？"
+msgstr "There isn’t a single star left in the lake. Will they come back when the rain stops?"
+
+#: server/stories/lake_folk.py
+msgid "呼……两个黑衣服的……往泉眼那边去了……我夜里看见的……"
+msgstr "Zzz... two people in black... went over to the spring... I saw them at night..."
+
+#: server/stories/lake_folk.py
+msgid "呼……回来了……全回来了……三百零三，三百零四……"
+msgstr "Zzz... they’re back... all of them... three hundred and three, three hundred and four..."
+
+#: server/stories/lake_folk.py
+msgid "苇姨说水清了！等雨一停，星星就全回来了！"
+msgstr "Auntie Sedge says the water is clear! When the rain stops, all the stars will be back!"
+
+#: server/stories/lake_folk.py
+msgid "水清了！今晚星星全都要回来了！"
+msgstr "The water is clear! Tonight all the stars are coming back!"
 
 #. said by 浮伯
 #: server/stories/lake_folk.py
@@ -1036,8 +1346,8 @@ msgid "夜里到湖上捞星星，白天在望远镜旁边补觉。"
 msgstr "Scoops stars out of the lake at night and sleeps by the telescope in the daytime."
 
 #: server/stories/lake_folk.py
-msgid "湖里的星星全回来了，一颗一颗指给我们看。"
-msgstr "All the stars came back to the lake, and Dipper showed us every one."
+msgid "水清了，他的星星全回来了，一颗都没少。"
+msgstr "The water is clear, and all his stars are back. Not one is missing."
 
 #. said by 苇姨
 #: server/stories/lake_hut.py

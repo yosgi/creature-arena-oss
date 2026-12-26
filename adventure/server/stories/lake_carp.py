@@ -84,16 +84,16 @@ def jump(n, *words):
 
 
 BLOCKS = {
-    1: jump(1, eggs.line('A', '你跳这个干嘛？'), eggs.pose(eggs.PARTNER, 'hop', .9),
+    1: jump(1, eggs.line('A', '你跳这个干嘛？', either=True), eggs.pose(eggs.PARTNER, 'hop', .9),
             eggs.line(SINKER, '……到这儿。记上了。')),
-    2: jump(2, eggs.line('B', '这回够到栏杆了！'), eggs.pose(eggs.PARTNER, 'hop', .9),
+    2: jump(2, eggs.line('B', '这回够到栏杆了！', either=True), eggs.pose(eggs.PARTNER, 'hop', .9),
             eggs.line(SINKER, '又高了一截。')),
-    3: jump(3, eggs.line('A', '……我全湿了。'),
+    3: jump(3, eggs.line('A', '……我全湿了。', either=True),
             eggs.face(BOBBER, SINKER), eggs.wait(.7), eggs.line(BOBBER, '……看见了？'),
             eggs.wait(.6), eggs.face(SINKER, BOBBER), eggs.wait(.8), eggs.line(SINKER, '看见了。'),
             eggs.line(BOBBER, '比咱们那条跳得还高。'), eggs.line(SINKER, '嗯。还高。'),
-            eggs.emote('B', 'heart'), eggs.line('B', '他们说话了！')),
-    4: jump(4, eggs.line('A', '又是我！')),
+            eggs.emote('B', 'heart'), eggs.line('B', '他们说话了！', either=True)),
+    4: jump(4, eggs.line('A', '又是我！', either=True)),
 }
 FIRST_STEPS = (eggs.go(eggs.PARTNER, *AT), eggs.face(eggs.PARTNER, 'south'), eggs.wait(.4))
 STARTS, CARPS = {}, ()
@@ -114,10 +114,10 @@ GYARADOS = (
     eggs.go(eggs.PARTNER, *AT), eggs.face(eggs.PARTNER, 'south'), eggs.wait(.4), eggs.run(dives), eggs.wait(1),
     eggs.face(BOBBER, 'south'), eggs.face(SINKER, 'west'),
     eggs.together(eggs.emote(BOBBER, 'alert', 1.2), eggs.emote(SINKER, 'alert', 1.2)),
-    eggs.line('B', '它把背放低了。……后面有好多小的！'), eggs.wait(1.6), eggs.sound('clap'),
+    eggs.line('B', '它把背放低了。……后面有好多小的！', either=True), eggs.wait(1.6), eggs.sound('clap'),
     eggs.together(eggs.pose(BOBBER, 'hop', 1.2), eggs.pose(SINKER, 'hop', 1.2),
                   eggs.emote(BOBBER, 'note'), eggs.emote(SINKER, 'note')),
-    eggs.wait(.1), eggs.run(lies), eggs.run(lands), eggs.mark(), eggs.run(seen), eggs.line('A', '一个都没掉队。'))
+    eggs.wait(.1), eggs.run(lies), eggs.run(lands), eggs.mark(), eggs.run(seen), eggs.line('A', '一个都没掉队。', either=True))
 
 
 def ready(f):
@@ -160,7 +160,8 @@ class LakeCarp:
     def tick_lake_carp(self):
         if self.lake_leap and not self.lake_carp_plays():
             self.lake_leap = None  # they walked away in the middle
-        if self.lake_visit is not None and not any(p['region'] == LAKE for p in self.players):
+        if self.lake_visit is not None and not any(
+                p['region'] == LAKE and not self.offline[i] for i, p in enumerate(self.players)):
             self.lake_visit = None
 
     def lake_leap_view(self):

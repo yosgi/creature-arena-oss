@@ -5,14 +5,16 @@ back (scenes 10 and 11). How the creatures walk is in lake_walks.py.
 One rule for all of it. The flags say how far the story is, and `lake_next` reads from them what comes
 next, at every step and also after a restart: a scene to watch or a talk. So nothing is lost when somebody
 closes a page or a connection breaks. Whoever is near stands and watches; every scene ends by the clock.
+Whoever is not connected or has put the controller down holds up no step (field/awake.py) and hears later what
+was said, in other words (LATE in lake_data.py).
 The server says what goes on since when, web/maps/starfall_lake_story.js moves the pictures.
 """
 from math import dist
 
+from field.awake import awake, waits_for
 from stories.lake_data import (ASIDE, BOLT, EAST, FRONT, HER_BANK, HER_WAY, LAKE, MEN, NET_CELL, POSTS, REEDS,
                                STAGE, TIES, WATCH, WATER)
-from stories.lake_walks import DRAGON, LAPRAS, SUICUNE, LakeWalks, long, way
-from field.together import AWAY
+from stories.lake_walks import DRAGON, LAPRAS, SUICUNE, LakeWalks, along, long, way
 from stories.scenes import watches
 from world.regions import TILE, cell, center, route
 
@@ -35,6 +37,7 @@ GIVEN_UP, FREED, RESCUE, WELCOME, WONDER = 'lake_give_up', 'lake_loose', 'lake_r
 GAIT = dict(men=52, off=74, suicune=100, run=180, closer=34, home=46, swim=62)  # pixels per second
 TIE = 2.2  # seconds a knot takes
 LENGTH = dict(loose=3.2)
+WATCH_THEM = 2.4  # seconds they look after the two in black
 STARTS = 1.1  # seconds the rings run ahead of Suicune
 RUSH = 3.4  # seconds Ampharos runs at most
 # After it has arrived: the lightning, Suicune turns, and the talk begins when it is far out on the lake.
@@ -60,6 +63,7 @@ class LakeStage(LakeWalks):
         self.lake_scene = None  # dict(kind, at, till, holds, seats, paths): what is to be seen now
         self.lake_go = [None, None]  # on the way to one's place: dict(path, face, till)
         self.lake_ties = [None, None]  # who unties each knot: dict(seat, at)
+        self.lake_off = None  # the two in black on their way out of sight: dict(at, paths)
         self.lake_hears = 0  # when they notice the noise
         self.init_lake_walks()
 
@@ -86,11 +90,35 @@ class LakeStage(LakeWalks):
         """The seats that watch what happens at this cell, or [] while nobody can, or a friend beside
         them still has their hands full."""
         humans = [0] if self.solo else [i for i in self.lake_people() if self.lake_near(i, spot)]
-        # Whoever has put the controller down in a menu or before a result holds nobody up.
-        humans = [i for i in humans if self.lake_calm(i) or self.now-self.pressed_at[i] < AWAY]
-        if not humans or not all(self.lake_near(i, spot) and self.lake_calm(i) for i in humans):
+        # Nobody can watch from the saddle: whoever rides gets down. On the water one simply swims on.
+        riders = [i for i in humans if self.steed_mine(i)]
+        for i in riders:
+            self.lake_get_down(i)
+        humans = [i for i in humans if not self.afloat(i) and (self.lake_calm(i) or waits_for(self, i))]
+        if riders or not humans or not all(self.lake_near(i, spot) and self.lake_calm(i) for i in humans):
             return []
         return [0, 1] if self.solo else humans
+
+    def lake_get_down(self, i):
+        if (self.players[i].get('ride') or {}).get('ph') == 'ride' and not self.steed_then[i]:
+            self.mount_off(i)
+
+    def lake_watchers(self, spot):
+        """Who is at this cell and can watch now or soon: not whoever sleeps over an open page there."""
+        return [i for i in self.lake_people() if not (self.solo and i) and self.lake_near(i, spot)
+                and (self.lake_calm(i) or waits_for(self, i))]
+
+    def lake_beside(self):
+        """Who sees what happens at the net now, or None while somebody there still has their hands full."""
+        near = [i for i in self.lake_people() if self.lake_near(i, NET_CELL)]
+        if any(waits_for(self, i) and not self.lake_calm(i) for i in near):
+            return None
+        return [i for i in near if self.solo and i or self.lake_calm(i)]
+
+    def lake_reader(self, seats):
+        """The one of them for whom a talk opens: rather somebody who is awake."""
+        free = [i for i in seats if not (self.solo and i) and self.lake_free(i) and not self.panel[i]]
+        return min(free, key=lambda i: not awake(self, i), default=None)
 
     # ---- Scenes ----
     def lake_play(self, kind, seats, till, holds=None, **more):
@@ -180,7 +208,8 @@ class LakeStage(LakeWalks):
     # ---- What comes next ----
     def lake_open(self, key, flag, spot, far=NEAR):
         """The story tells this talk now, to whoever is there; both hear it (field/both.py)."""
-        i = next((n for n in self.team(0) if self.lake_near(n, spot, far) and self.lake_calm(n)), None)
+        i = min((n for n in self.team(0) if self.lake_near(n, spot, far) and self.lake_calm(n)), default=None,
+                key=lambda n: (not awake(self, n), dist(self.players[n]['pos'], center(*spot))))
         if i is None:
             return
         self.flags[flag] = '1'
@@ -189,7 +218,11 @@ class LakeStage(LakeWalks):
 
     def lake_reads(self, *keys):
         """Whether somebody here still reads one of these, or is about to."""
-        return any(self.attends(i, key) for i in self.team(0) for key in keys if not self.offline[i])
+        return any(self.attends(i, key) for i in self.team(0) for key in keys if waits_for(self, i))
+
+    def lake_results(self):
+        """Whether somebody still looks at the result of a battle."""
+        return any(self.results[i] and waits_for(self, i) for i in range(2))
 
     def lake_next(self):
         if not self.tide_story['active'] or self.lake_scene or any(self.lake_go) or any(self.lake_ties):
@@ -202,7 +235,7 @@ class LakeStage(LakeWalks):
                 return self.lake_after()
             if self.lake_reads(HEAR):
                 return
-            if flags.get(CAME) == 'beaten' and not self.lake_reads(GIVEN_UP) and not any(self.results):
+            if flags.get(CAME) == 'beaten' and not self.lake_reads(GIVEN_UP) and not self.lake_results():
                 return self.lake_men_leave()
             if flags.get(CAME) == 'gone' and all(k in flags for k in KNOT):
                 return self.lake_net_off()
@@ -210,7 +243,7 @@ class LakeStage(LakeWalks):
                 return self.lake_men_come()
             return
         if SWUM not in flags:
-            if not any(self.lake_near(i, NET_CELL) for i in self.lake_people()):
+            if not self.lake_watchers(NET_CELL):
                 # They ran off: she is at the landing already when they come there.
                 flags.update({'lake_freed': '1', SWUM: '1'})
                 self.want_save = True
@@ -237,15 +270,14 @@ class LakeStage(LakeWalks):
             self.flags.setdefault(SEEN, '1')  # they are talking to it already, so it need not come again
         if FIRST in self.busy_sites:
             return
-        who = next((i for i in self.team(0) if self.lake_on_stage(i) and not self.offline[i]), None)
-        if who is None or SEEN in self.flags:
+        here = [i for i in self.team(0) if self.lake_on_stage(i) and not self.offline[i]]
+        if not here or SEEN in self.flags:
             return
-        if self.players[who].get('ride'):
-            if (self.players[who]['ride'] or {}).get('ph') == 'ride':
-                self.act(who, 'interact', {'ride': 'off'})
-            return
-        seats = self.lake_audience(FRONT)
-        if who not in seats:
+        riders = [i for i in here if self.players[i].get('ride')]
+        for i in riders:
+            self.lake_get_down(i)
+        seats = [] if riders else self.lake_audience(FRONT)
+        if not any(i in seats for i in here):
             return
         for i in seats:
             self.lake_walk(i, WATCH[i], 4)
@@ -253,7 +285,7 @@ class LakeStage(LakeWalks):
 
     def lake_came(self, seats):
         self.lake_mark(SEEN)
-        i = next((n for n in seats if not (self.solo and n) and self.lake_free(n) and not self.panel[n]), None)
+        i = self.lake_reader(seats)
         if i is not None:
             self.tide_open(i, FIRST)
 
@@ -265,19 +297,20 @@ class LakeStage(LakeWalks):
         """From the end of the battle to the noise at the spring: Ampharos comes and Suicune goes, they are
         surprised, it comes closer, they learn why, it walks home, and they hear something."""
         flags = self.flags
-        if any(self.results) or self.lake_reads(AFTERMATH, POCKET):
+        if self.lake_results() or self.lake_reads(AFTERMATH, POCKET):
             return
         if LEFT not in flags:
-            if any(self.lake_near(i, NET_CELL, 6*TILE) for i in self.lake_people()):
-                return self.lake_mark(*AFTER, HEARD)  # nobody stayed to look
+            if not self.lake_watchers(FRONT) and any(self.lake_near(i, NET_CELL, 6*TILE) for i in self.lake_people()):
+                return self.lake_mark(LEFT, NEARED, OFF, HOME)  # nobody stayed to look: they only hear of it
             return self.lake_parts()
         if TOLD not in flags:
             return self.lake_open(AFTERMATH, TOLD, FRONT, far=1e9)
         if NEARED not in flags or KNOWS not in flags:
             at = cell(self.lake_place_of(DRAGON) or center(*FRONT))
-            if not any(self.lake_near(i, at) for i in self.lake_people()):
-                return self.lake_mark(NEARED, KNOWS)  # they have gone on without it
-            return self.lake_nears(at) if NEARED not in flags else self.lake_open(POCKET, KNOWS, at)
+            beside = self.lake_watchers(at)
+            if NEARED in flags:
+                return self.lake_open(POCKET, KNOWS, at, NEAR if beside else 1e9)
+            return self.lake_nears(at) if beside else self.lake_mark(NEARED)  # they have gone on without it
         if OFF not in flags:
             self.lake_mark(OFF)
             self.lake_dragon_leaves(GAIT['home'], STAYS)
@@ -352,19 +385,26 @@ class LakeStage(LakeWalks):
     def lake_men_out(self, seats):
         self.flags[CAME] = 'out'
         self.want_save = True
-        i = next((n for n in seats if not (self.solo and n) and self.lake_free(n) and not self.panel[n]), None)
+        i = self.lake_reader(seats)
         if i is not None:
             self.tide_open(i, NET)
 
     def lake_men_leave(self):
-        near = [i for i in self.lake_people() if self.lake_near(i, NET_CELL)]
-        if near and not all(self.lake_calm(i) for i in near if not (self.solo and i)):
+        near = self.lake_beside()
+        if near is None:
             return
         self.flags[CAME] = 'gone'
         self.want_save = True
+        if not self.lake_unseen(center(*MEN[0])):
+            self.lake_off = dict(at=self.now, paths=[on_foot(a, b) for a, b in zip(MEN, EAST)])
         if near:
-            paths = [on_foot(a, b) for a, b in zip(MEN, EAST)]
-            self.lake_play('off', near, min(12, max(map(long, paths))/GAIT['off']+.4), holds=2.4, paths=paths)
+            self.lake_play('off', near, WATCH_THEM)
+
+    def tick_lake_off(self):
+        """The two in black walk on until nobody sees them any more; at the bridge they wait for that."""
+        off = self.lake_off
+        if off and all(self.lake_unseen(along(path, self.now-off['at'], GAIT['off'])[0]) for path in off['paths']):
+            self.lake_off = None
 
     def lake_knots(self):
         """The knots that are still tied and may be untied now."""
@@ -411,16 +451,16 @@ class LakeStage(LakeWalks):
                 self.changes[i] += 1
 
     def lake_net_off(self):
-        near = [i for i in self.lake_people() if self.lake_near(i, NET_CELL)]
-        if near and not all(self.lake_calm(i) for i in near if not (self.solo and i)):
+        near = self.lake_beside()
+        if near is None:
             return
         self.lake_net_open()
         if near:
             self.lake_play('loose', near, LENGTH['loose'])
 
     def lake_swims(self):
-        near = [i for i in self.lake_people() if self.lake_near(i, NET_CELL)]
-        if near and not all(self.lake_calm(i) for i in near if not (self.solo and i)):
+        near = self.lake_beside()
+        if near is None:
             return
         if near:
             # Two lengths out, a turn, and back to the bank.
@@ -430,7 +470,7 @@ class LakeStage(LakeWalks):
     def lake_swum(self, seats):
         self.flags[SWUM] = '1'
         self.want_save = True
-        i = next((n for n in seats if not (self.solo and n) and self.lake_free(n)), None)
+        i = self.lake_reader(seats)
         if i is not None and not self.shared_story_claimed('lake_lapras'):
             self.tide_open(i, RESCUE)
 
@@ -439,6 +479,7 @@ class LakeStage(LakeWalks):
         self.tick_lake_walk(dt)
         self.tick_lake_ties()
         self.tick_lake_figures()
+        self.tick_lake_off()
         s = self.lake_scene
         if s:
             dark = [i for i in s['seats'] if self.unseen[i] > self.now and not (self.solo and i)]
@@ -460,7 +501,7 @@ class LakeStage(LakeWalks):
             self.lake_next()
 
     def lake_moves(self):
-        return bool(self.lake_people() and (self.lake_scene or self.lake_walks or any(self.lake_go) or any(self.lake_ties)))
+        return bool(self.lake_people() and (self.lake_scene or self.lake_walks or self.lake_off or any(self.lake_go) or any(self.lake_ties)))
 
     def lake_attends(self, i):
         """What this trainer looks at, so that their partner keeps out of the way."""
@@ -495,6 +536,8 @@ class LakeStage(LakeWalks):
             out['ties'] = [tie and dict(seat=tie['seat'], at=tie['at'] and round(tie['at'], 2)) for tie in self.lake_ties]
             if flags.get(CAME) in ('out', 'beaten'):
                 out['men'] = 1
+        if self.lake_off:
+            out['off'] = dict(self.lake_off, at=round(self.lake_off['at'], 2))
         if NET in flags:
             out['heap'] = 1
             out['low'] = int(SWUM in flags)  # she offers her back

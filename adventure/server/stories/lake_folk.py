@@ -15,7 +15,7 @@ from stories.episode import Episode
 from stories.lake_carp import EGGS, LakeCarp
 from stories.lake_data import LAKE
 from stories.lake_stage import FIRST, NET
-from world.regions import cell, center
+from world.regions import TILE, cell, center, clear
 from world.sky import RAIN
 
 BOBBER, SINKER, SEDGE, DIPPER = 'lake_bobber', 'lake_sinker', 'lake_sedge', 'lake_dipper'
@@ -50,20 +50,38 @@ MEET = {
     BOBBER: {
         '': (('浮伯', '嘘。帮我听听，我后头那个老头，还在不在？'), ('A', '在呢。您怎么不自己回头看？'),
              ('浮伯', '回头？十一年没回过了，不能败在今天。')),
+        'walk': (('浮伯', '走慢点，走慢点。……他跟上来没有？'), ('A', '您说谁呀？'), ('浮伯', '没谁。路过的。')),
+        'evening': (('浮伯', '我看的是篱笆上那盏灯。可不是在看他。'), ('A', '您二位不说话吗？'),
+                    ('浮伯', '十一年没说过了，不能败在今天。')),
+        'door': (('浮伯', '帮我瞧瞧，隔壁那盏灯，熄了没有？'), ('A', '还亮着呢。您怎么不自己问？'),
+                 ('浮伯', '问？十一年没问过了，不能败在今天。')),
         'wet': (('浮伯', '这顶棚是我先来的。'), ('B', '可是您二位都快挤成一个人了。'), ('浮伯', '那是他挤。')),
     },
     SINKER: {
         '': (('沉叔', '……'), ('B', '您好，今天钓着了吗？'), ('沉叔', '后头那个问的？'), ('B', '不是，是我问的。'),
              ('沉叔', '哦。那没有。')),
+        'walk': (('沉叔', '……'), ('B', '您好，您这是去哪儿？'), ('沉叔', '那个老头问的？'), ('B', '不是，是我问的。'),
+                 ('沉叔', '哦。走走。')),
+        'evening': (('沉叔', '……'), ('B', '晚上好，您吃过了吗？'), ('沉叔', '隔壁那个问的？'), ('B', '不是，是我问的。'),
+                    ('沉叔', '哦。吃了。')),
+        'door': (('沉叔', '……'), ('B', '这么晚了，您还没睡？'), ('沉叔', '隔壁那个问的？'), ('B', '不是，是我问的。'),
+                 ('沉叔', '哦。快了。')),
         'dry': (('沉叔', '……'), ('B', '您好，今天不钓吗？'), ('沉叔', '后头那个问的？'), ('B', '不是，是我问的。'),
                 ('沉叔', '哦。水黑。不钓。')),
         'wet': (('沉叔', '棚子漏。'), ('B', '是漏在您那边了。'), ('沉叔', '他那边不漏就行。……别跟他说。')),
     },
     DIPPER: {
         '': (('阿勺', '呼……三百零一……呼……'), ('A', '他在数羊吗？'), ('阿勺', '星星。白天捞不着，我先在梦里数。')),
+        'walk': (('阿勺', '让一让，让一让！'), ('B', '你急着去哪儿呀？'), ('阿勺', '找星星！夜里在湖边找，白天在梦里找！')),
+        'wet': (('阿勺', '星星怕雨。我也怕。'), ('A', '你在等星星出来？'), ('阿勺', '嗯。先数着，三百零一，三百零二……')),
         'scoop': (('阿勺', '别踩水！星星会碎的！'), ('B', '你在捞星星呀？'), ('阿勺', '嗯。捞上来就不亮了。可我还是想捞。')),
         'watch': (('阿勺', '嘘……我在等星星。'), ('B', '等到了吗？'), ('阿勺', '还没有。水太黑了，它们找不着路。')),
     },
+}
+# The first talk with a brother after the two have spoken again.
+MEET_AFTER = {
+    BOBBER: (('浮伯', '嘘。你听没听说？我跟那个老头，说上话了。'), ('A', '您二位以前不说话吗？'), ('浮伯', '十一年没说过。……可把我憋坏了。')),
+    SINKER: (('沉叔', '……'), ('B', '您好。那条鱼跳得可真高。'), ('沉叔', '嗯。刻上了。')),
 }
 LINES = {
     SEDGE: {
@@ -100,6 +118,30 @@ LINES = {
         'walk': ('快点快点，天黑了它们就出来了！',),
     },
 }
+# Once there is a notch on the post, instead of the last line of Sinker's day (and among SPOKEN after the third).
+NOTCHED = '柱子上的道道是我刻的。它跳到哪儿，我刻到哪儿。'
+# What they say instead once the two have spoken again (the third jump).
+SPOKEN = {
+    BOBBER: {
+        'fish': ('我问他饿不饿，他说「嗯」。你听听，这不就聊上了！', '那条鱼呀，有这栈道这么长！……不信你问他，他也看见了。', '后头那个下竿还是比我重。我跟他说了，他说「哦」。'),
+        'evening': ('他问我汤咸不咸。我说咸。他说「哦」。', '篱笆还留着。灯挂在那儿，正好说话。'),
+        'door': ('我喊了声「睡了」，他也喊了声「睡了」。', '夜里湖里有动静，一准儿是那条鱼翻身。明天我跟他说说。'),
+        'wet': ('棚子小，挤挤暖和。', '雨打在湖上，一个圈套一个圈。那两根线的事，我俩谁也不提了。'),
+        'walk': ('走，一块儿走。……他说的。',),
+    },
+    SINKER: {
+        'fish': ('他问我饿不饿。我说嗯。', '他那浮漂，红的。……挺好看。', NOTCHED),
+        'evening': ('汤多了一碗。给他的。……没有猫。',),
+        'door': ('嗯。睡了。他也睡了，他说的。',),
+        'wet': ('挤。……挤着吧。', '他站里头。他腿不好。'),
+        'walk': ('等他一下。',),
+    },
+    SEDGE: {
+        'mend': ('栈道为什么拐来拐去？让鸭子的窝呀。直走谁不会。', '锤子？不用。这块板子，坐一坐它就服了。',
+                 '篱笆上那盏灯还留着。两个老头隔着它说话，总得看得见脸。'),
+        'wet': ('下雨好。雨一下，那两个老头就挤在一块儿说话。', '席子收了，苇子喝饱了，就我闲着。'),
+    },
+}
 # What they say instead while the water is black.
 DARK = {
     BOBBER: {
@@ -119,15 +161,21 @@ DARK = {
 # Before Suicune was met the lake is wrong; while the net is there somebody heard it; then all is well.
 NEWS = {
     SEDGE: dict(dark='今天别伸手碰水。水珠往回滚，我修了三十年栈道，头一回见。',
-                net='昨晚有人在南岸拖东西，拖得很沉。我听了半宿，没敢点灯。', clear='水又看得见底了。昨晚我数了数，底下的石头一块没少。'),
+                net='昨晚有人在南岸拖东西，拖得很沉。我听了半宿，没敢点灯。', clear='水又看得见底了。我趴在栈道边数了数，底下的石头一块没少。'),
     BOBBER: dict(dark='收竿了，今天谁也不钓。这水黑得，鱼都不认识它了。',
-                 net='南边有动静，咚，咚，像撞在木头上。鱼可没这么大力气。', clear='清了！我一早就看见底下有个大影子。你别告诉后头那个。'),
+                 net='南边有动静，咚，咚，像撞在木头上。鱼可没这么大力气。', clear='清了！我看见底下有个大影子。你别告诉那边那个老头。'),
     SINKER: dict(dark='水不对。鱼都沉底了。', net='泉眼那边。木桩在响。', clear='清了。……他看见那条鱼了？我也看见了。'),
     DIPPER: dict(dark='湖里一颗星星都没有了。昨天还有的……', net='星星还没回来。可是夜里有两个黑衣服的人，往泉眼那边去了。',
                  clear='回来了！全回来了！你看，这儿，这儿，还有那儿！'),
 }
-# Once there is a notch on the post, instead of the last line of Sinker's day.
-NOTCHED = '柱子上的道道是我刻的。它跳到哪儿，我刻到哪儿。'
+# The same news from somebody who does something else just now: Dipper sleeps by day, and no star shines in the rain.
+NEWS_NOW = {
+    DIPPER: dict(
+        dark=dict(doze='呼……没有……湖里一颗都没有……昨天还有的……', wet='湖里一颗星星都没有了。等雨停了，它们会回来吗？'),
+        net=dict(doze='呼……两个黑衣服的……往泉眼那边去了……我夜里看见的……'),
+        clear=dict(doze='呼……回来了……全回来了……三百零三，三百零四……', wet='苇姨说水清了！等雨一停，星星就全回来了！',
+                   walk='水清了！今晚星星全都要回来了！')),
+}
 # Said once each after the third jump, when the two have spoken for the first time in eleven years.
 LEAPT = {
     BOBBER: (('浮伯', '他回我了！你听见了吧？你得给我作证。'), ('B', '听见了，「看见了」。'), ('浮伯', '对。三个字。……我数了好几遍。')),
@@ -161,6 +209,7 @@ class LakeFolk(LakeCarp):
     def init_lake_folk(self):
         self.init_lake_carp()
         self.lake_folk = {}  # key -> dict(pos, goal, path, doing, face, moving)
+        self.lake_steps_aside = {}  # seat -> ticket of the talk in which they stepped out of the picture of somebody
         self.lake_turn = {}  # (seat, key) -> lines heard, so that nobody repeats at once
 
     def lake_plan(self, key):
@@ -225,6 +274,31 @@ class LakeFolk(LakeCarp):
                     who['pos'] = [x+(u-x)*left/far, y+(v-y)*left/far]
                     left = 0
 
+    def tick_lake_front(self):
+        """Whoever talks to somebody that looks away over the water does not stand right before their back, or
+        there would be nothing to see of them: one steps to their left, the other to their right."""
+        from field.placing import way_to  # placing.py imports the stories
+        for host in self.team(0):
+            key, ticket = self.panel[host] or (None, None)
+            who = self.lake_folk.get(key)
+            if not who or who['face'] != 4 or who['moving']:
+                continue
+            (x, y), z = who['pos'], LAKE
+            for i in (0, 1) if self.solo else (host,):
+                p = self.players[i]
+                if (self.lake_steps_aside.get(i) == ticket or p['region'] != z or self.offline[i] and not self.solo
+                        or p.get('ride') or self.paths[i] or not (abs(p['pos'][0]-x) < 18 and 4 < p['pos'][1]-y < 40)):
+                    continue
+                self.lake_steps_aside[i] = ticket
+                friend, walls = self.taken(i), self.walls(i, z)
+                spots = [q for q in ([x-TILE, y], [x+TILE, y], [x-TILE, y+TILE], [x+TILE, y+TILE])
+                         if clear(q, z, walls) and not (friend and dist(q, friend) < TILE*.8)]
+                for q in sorted(spots, key=lambda q: (q[1], dist(q, p['pos']))):
+                    way = way_to(p['pos'], q, z, walls)
+                    if way:
+                        self.turn_aside(i, way, [x, y])
+                        break
+
     def lake_folk_view(self, z):
         if z != LAKE:
             return {}
@@ -279,12 +353,14 @@ class LakeFolk(LakeCarp):
         doing = self.lake_folk_of(key)['doing']
         if part == 'meet':
             self.lake_folk_flag('lake_met:'+key)
-            return MEET[key].get(doing, MEET[key][''])
+            return MEET_AFTER[key] if key in MEET_AFTER and self.lake_leaps() >= 3 else MEET[key].get(doing, MEET[key][''])
         if part == 'news':
             self.lake_folk_flag(f'lake_news:{key}:{now}')
-            return LEAPT[key] if now == 'leapt' else ((NAMES[key], NEWS[key][now]),)
-        lines = self.lake_black() and DARK.get(key, {}).get(doing) or LINES[key][doing]
-        if key == SINKER and doing == 'fish' and self.lake_leaps():
+            return LEAPT[key] if now == 'leapt' else (
+                (NAMES[key], NEWS_NOW.get(key, {}).get(now, {}).get(doing, NEWS[key][now])),)
+        other = DARK if self.lake_black() else SPOKEN if self.lake_leaps() >= 3 else {}
+        lines = other.get(key, {}).get(doing) or LINES[key][doing]
+        if key == SINKER and doing == 'fish' and 0 < self.lake_leaps() < 3:
             lines = (*lines[:-1], NOTCHED)
         n = self.lake_turn.get((i, key, doing), 0)
         self.lake_turn[i, key, doing] = n+1
@@ -294,7 +370,7 @@ class LakeFolk(LakeCarp):
         part = self.lake_folk_part(i, key, ticket)
         rows = self.page(ticket, lambda: self.lake_folk_rows(i, key, *part), part)
         return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], buttons=[], form='', level=0,
-                                     text=self.tide_lines(rows)))
+                                     text=self.lake_say(i, rows)))
 
 
 CARDS = {
@@ -313,7 +389,7 @@ CARDS = {
     ]),
     DIPPER: dict(name='阿勺', look=LOOKS[DIPPER], zone=LAKE, line='捞上来就不亮了。可我还是想捞。', moments=[
         ('lake_met:'+DIPPER, '夜里到湖上捞星星，白天在望远镜旁边补觉。'),
-        (f'lake_news:{DIPPER}:clear', '湖里的星星全回来了，一颗一颗指给我们看。'),
+        (f'lake_news:{DIPPER}:clear', '水清了，他的星星全回来了，一颗都没少。'),
     ]),
 }
 
@@ -332,5 +408,5 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: None,
     start=lambda f: f.init_lake_folk(),
     eggs=EGGS,
-    tick=lambda f, dt: (f.tick_lake_carp(), f.tick_lake_folk(dt)) and (f.lake_folk_moves() or bool(f.lake_leap)),
+    tick=lambda f, dt: (f.tick_lake_carp(), f.tick_lake_folk(dt), f.tick_lake_front()) and (f.lake_folk_moves() or bool(f.lake_leap)),
     cards=CARDS)

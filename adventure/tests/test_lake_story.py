@@ -339,11 +339,13 @@ class Starfall(unittest.TestCase):
         """
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
-        def sky(x):
-            for p in f.players:p.update(region=LAKE,pos=center(x,23 if x<22 else 27))
+        def sky(x,y):
+            for p in f.players:p.update(region=LAKE,pos=center(x,y))
             f.tick(.05)
             return f.sky
-        self.assertEqual(['晴','晴','小雨','小雨','晴','晴'],[sky(x) for x in (11,20,30,20,11,20)])
+        # From the west to the dock, a step back, and on to where the two brothers fish; then the island itself.
+        way=((11,23),(27,22),(32,21),(33,23),(38,22),(33,23),(34,15),(28,13),(43,22))
+        self.assertEqual(['晴','晴','小雨','小雨','晴','晴','小雨','小雨','晴'],[sky(*at) for at in way])
 
     def test_rainbow_fades_after_a_few_seconds(self):
         import json,subprocess

@@ -3,7 +3,7 @@
 // How long ago a thing was used comes from the server (`ago` in PLAY rows), so both screens show the same.
 import { clamp } from './pix.js'
 import { BOTTLES } from './starfall_lake_props.js'
-import { playsHere } from '../world/ear.js'
+import { ears, playsHere } from '../world/ear.js'
 
 const T = 24, ago = (E, id) => E.row(id)?.ago ?? 99
 const inView = ({ view }, x, y, w, h) => x + w > view.x && x < view.x + view.w && y + h > view.y && y < view.y + view.h
@@ -122,11 +122,11 @@ const PLACE = { lake_bottles: [1260, 70], lake_sluice: [1008, 790], lake_frogs: 
 const heard = new Map()
 // Each cue once for every touch.
 export function answerCues(state, me) {
-  const out = [], play = state.scene.play, plays = playsHere(state, me), [x, y] = state.players[me].pos
+  const out = [], play = state.scene.play, plays = playsHere(state, me), near = ears(state, me).map(p => p.pos)
   CUES.forEach(([id, after, cue, how], n) => {
     const row = play?.find(q => q.id === id), late = (row?.ago ?? 99) - after
     if (late < 0) heard.delete(n)
-    else if (late < 1 && !heard.has(n)) { heard.set(n, 1); const near = 1.25 - Math.hypot(x - PLACE[id][0], y - PLACE[id][1]) / FAR; if (plays && near > .05) out.push([cue, { ...how, volume: how.volume * Math.min(1, near) }]) }
+    else if (late < 1 && !heard.has(n)) { heard.set(n, 1); const loud = 1.25 - Math.min(...near.map(([x, y]) => Math.hypot(x - PLACE[id][0], y - PLACE[id][1]))) / FAR; if (plays && loud > .05) out.push([cue, { ...how, volume: how.volume * Math.min(1, loud) }]) }
   })
   return out
 }

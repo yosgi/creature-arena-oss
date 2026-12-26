@@ -7,9 +7,9 @@ from math import dist
 
 from stories.episode import COMMON, Episode, Once
 from stories.lake_data import (ABOVE, BACK, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
-                               LAKE, LOOSE, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH, TIES,
+                               LAKE, LATE, LATE_MEN, LATE_SUICUNE, LOOSE, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH, TIES,
                                WATER, WHY_LIGHT, WHY_PHOTO)
-from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GIVEN_UP, HEAR, HEARD, KNOT, LEFT, NET,
+from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GIVEN_UP, HEAR, HEARD, KNOT, LEFT, NEAR, NET,
                                 OFF, POCKET, RESCUE, SEEN, SWUM, WELCOME, WONDER, LakeStage)
 from stories.ranch import FRAUD, RANCH
 from world import swimmers
@@ -102,17 +102,18 @@ class LakeStory(LakeStage):
         return 'wait' if any(self.panel) else True
 
     def lake_waiting(self):
-        """Lapras is along, Suicune is not beaten or has not joined, and someone is near the dock
+        """Lapras is along, Suicune is not beaten or has not joined, and someone is at the dock
         or the island. The rain stays around Suicune and stops when they leave.
-        It starts within 10 cells and stops beyond 15, so that walking along the edge does not
-        switch it on and off. After a win it still rains nearby, so that Suicune can be invited
+        It starts within 4 cells and stops beyond 5.2, so that walking along the edge does not
+        switch it on and off. The east boardwalk with the two brothers keeps its own weather: they fish there, and
+        a Magikarp jumps there only on a dry day (lake_carp.py). After a win it still rains nearby, so that Suicune can be invited
         later; the sky clears once it joins.
         """
         # The first weather is chosen before the story state exists.
-        reach = (15 if getattr(self, 'lake_wet', False) else 10)*TILE
+        reach = (5.2 if getattr(self, 'lake_wet', False) else 4)*TILE
         self.lake_wet = bool(
             getattr(self, 'tide_story', {}).get('active') and LAPRAS in self.flags
-            and any(p['region'] == LAKE and self.from_island(p['pos']) < reach
+            and any(p['region'] == LAKE and (self.from_island(p['pos']) < reach or self.on_island(p['pos']))
                     for p in self.players[:1 if self.solo else 2])
             and not (self.lake_cleared() and self.shared_story_claimed(LEGEND)))
         return self.lake_wet
@@ -193,12 +194,14 @@ class LakeStory(LakeStage):
                 buttons = [['accept', '迎战水君']]
         elif key == AFTERMATH:
             title = '水君去了湖心'
-            rows = DRIVEN_OFF
+            rows = self.lake_late(i, key, ticket) or DRIVEN_OFF
         elif key == POCKET:
-            title, rows = '电龙', WHY_PHOTO if 'tide_photo' in self.flags else WHY_LIGHT
+            title = '电龙'
+            rows = self.lake_late(i, key, ticket) or (WHY_PHOTO if 'tide_photo' in self.flags else WHY_LIGHT)
         elif key in (HEAR, GIVEN_UP, FREED, WONDER):
             title, rows = {HEAR: ('泉眼那边', FAREWELL), GIVEN_UP: ('黑衣人', GIVE_UP),
                            FREED: ('拉普拉斯', LOOSE), WONDER: ('黑衣人', ABOVE)}[key]
+            rows = self.lake_late(i, key, ticket) or rows
         elif key == DRAGON:
             title, rows = '电龙', (('电龙', '（轻鸣）'),)
         elif key == TIED:
@@ -212,12 +215,14 @@ class LakeStory(LakeStage):
             # The rain round Suicune only begins near the landing: say it falls only where it does.
             rows = (('A', '以后就是一家人啦，拉普拉斯！'), ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。')
                     if rainbow and not self.lake_cleared() else ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
-                    ('B', '水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯，两个人一起过去。今天不去也没事，它又不会跑。') if not self.lake_cleared()
+                    ('B', '水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯，两个人一起过去。今天不去也没事，它又不会跑。',
+                     '水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯就行。今天不去也没事，它又不会跑。') if not self.lake_cleared()
                     else ('B', '以后要过湖，走到水边叫它一声就行。'))
         elif key == 'spring':
             title = '星落湖的泉眼'
             rows = (('旁白', '废网已经拖上岸，清水从石缝里流了出来。' if NET in self.flags else
-                     '积水发黑。绳结从泉边的木桩一直拖到拉普拉斯的鳍上。'),)
+                     '积水发黑。水底有根绳子，从这儿一直拖向湖湾那边。' if FIRST in self.flags else
+                     '积水发黑，泉水堵住了，一个泡也不冒。'),)
         elif key == RESCUE or key == SHORE and LAPRAS not in self.flags:
             title = '拉普拉斯'
             rows = BACK if key == RESCUE else (('旁白', '拉普拉斯靠在岸边，抬起头看着你。'),)
@@ -226,13 +231,13 @@ class LakeStory(LakeStage):
         elif key in (SHORE, ISLAND):
             title = '湖心航线'
             if key == ISLAND:
-                rows = (('B', '拉普拉斯在等我们。想回岸边，随时都能走。'),)
+                rows = (('B', '拉普拉斯在等我们。想回岸边，随时都能走。', '拉普拉斯还等在水边。想回岸边，随时都能走。'),)
                 buttons = [['ride', '骑拉普拉斯回岸']]
             elif rainbow:
                 rows = (
                     ('旁白', '雨点落在水面上，湖心的小岛在雨里若隐若现。'),
-                    ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？' if self.lake_visible(LEGEND)
-                     else '拉普拉斯，我们再去岛上看看吧。'),
+                    ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？', '水君在那里。拉普拉斯，你愿意带我过去吗？')
+                    if self.lake_visible(LEGEND) else ('A', '拉普拉斯，我们再去岛上看看吧。'),
                     ('旁白', '拉普拉斯靠近栈道，把背贴到水边。'),
                 )
                 buttons = [['ride', '骑拉普拉斯登岛']]
@@ -259,8 +264,29 @@ class LakeStory(LakeStage):
             elif not won and not caught and key not in self.busy_sites:
                 buttons = self.fight_buttons(i)
         form = SPOTS[key]['form'] if key in SPOTS else ''
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.lake_say(i, rows),
                                      buttons=buttons, form=form, level=0))
+
+    def lake_say(self, i, rows):
+        """The words as they fit who is there: a friend who is away or not connected says nothing."""
+        return self.tide_cast_lines(i, [row[:2] for row in rows], [
+            ('*' if row[0] in ('A', 'B') else row[0], row[-1]) for row in rows])
+
+    def lake_late(self, i, key, ticket):
+        """What somebody reads who hears of it only when it is over, or None for whoever is there."""
+        return self.page(ticket, lambda: self.lake_late_rows(i, key), 'late')
+
+    def lake_late_rows(self, i, key):
+        flags, dragon = self.flags, self.lake_place_of('ampharos')
+        beside = dragon and self.players[i]['region'] == LAKE and dist(self.players[i]['pos'], dragon) < NEAR
+        over = {AFTERMATH: not beside, POCKET: not beside, HEAR: CAME in flags or not dragon,
+                GIVEN_UP: flags.get(CAME) == 'gone', FREED: SWUM in flags}
+        if not over.get(key):
+            return None
+        met = {AFTERMATH: (FIRST, LATE_SUICUNE), GIVEN_UP: (NET, LATE_MEN)}.get(key)
+        told = {AFTERMATH: 'aftermath', POCKET: 'photo' if 'tide_photo' in flags else 'light', HEAR: 'hear',
+                GIVEN_UP: 'give_up', FREED: 'loose'}[key]
+        return (*((('旁白', met[1]),) if met and not self.heard_long(i, met[0]) else ()), ('旁白', LATE[told]))
 
     def lake_record(self, message):
         for seat in ([0] if self.solo else [0, 1]):
@@ -389,8 +415,10 @@ class LakeStory(LakeStage):
         self.lake_record(self.flags[NET])
 
     def lake_save(self):
-        """Where Ampharos is and whether Lapras lies in the cove, so that both are there again."""
-        return dict(dragon=[round(v, 1) for v in self.lake_dragon] if self.lake_dragon else None, cove=self.lake_cove)
+        """Where Ampharos is and whether Lapras lies in the cove, so that both are there again, and the morning on
+        which the Magikarp has jumped (lake_carp.py)."""
+        return dict(dragon=[round(v, 1) for v in self.lake_dragon] if self.lake_dragon else None, cove=self.lake_cove,
+                    leapt=self.lake_visit)
 
     def lake_load(self, saved):
         at = saved.get('dragon') if isinstance(saved, dict) else None
@@ -398,6 +426,8 @@ class LakeStory(LakeStage):
                 and clear(at, LAKE)):
             self.lake_dragon = [float(v) for v in at]
         self.lake_cove = isinstance(saved, dict) and saved.get('cove') is True
+        leapt = saved.get('leapt') if isinstance(saved, dict) else None
+        self.lake_visit = leapt if type(leapt) is int else None
 
     def settle_lake(self, save):
         """A save from before these scenes could be watched: what lies behind them has happened."""
@@ -494,13 +524,13 @@ EPISODE = Episode(
     places=frozenset(SITES | {LEGEND, 'spring'}),
     talks=frozenset(STORY),
     once={
-        # After a restart one first sees what it is about.
-        AFTERMATH: Once(still=lambda f, i: LEFT in f.flags and NET not in f.flags, mark='lakeStory'),
-        POCKET: Once(still=lambda f, i: NET not in f.flags),
-        HEAR: Once(still=lambda f, i: NET not in f.flags),
-        GIVEN_UP: Once(still=lambda f, i: f.flags.get(CAME) == 'beaten', mark='lakeStory'),
-        FREED: Once(still=lambda f, i: SWUM not in f.flags),
-        RESCUE: Once(still=lambda f, i: not f.shared_story_claimed(LAPRAS)),
+        # After a restart one first sees what it is about. Whoever was away hears of all of it later (lake_late).
+        AFTERMATH: Once(still=lambda f, i: LEFT in f.flags, mark='lakeStory'),
+        POCKET: Once(),
+        HEAR: Once(),
+        GIVEN_UP: Once(mark='lakeStory'),
+        FREED: Once(),
+        RESCUE: Once(),
         WELCOME: Once(),
         WONDER: Once(),
     },
