@@ -60,12 +60,14 @@ function flat(X, Y) {
 }
 function loose(k, X, Y, w) { return k === 'd' ? path(X, Y) : k === ',' ? marram(X, Y) : k === 'f' ? flat(X, Y) : sand(X, Y, w) }
 // What lies at a point: a wobble moves the lookup, wide and slow for the shape, small and quick for the rim.
+const AROUND = [[0, 1], [1, 0], [-1, 0], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]
 function material(X, Y, map, own, cx, cy) {
   const u = X + (noise(241, X / 19, Y / 19) - .5) * 30 + (noise(242, X / 5, Y / 5) - .5) * 7, v = Y + (noise(243, X / 19, Y / 19) - .5) * 26 + (noise(244, X / 5, Y / 5) - .5) * 7
   const k = at(map, Math.floor(u / T), Math.floor(v / T))
   if (LOOSE.includes(k)) return k
   if (LOOSE.includes(own)) return own
-  for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (LOOSE.includes(at(map, cx + i, cy + j))) return at(map, cx + i, cy + j)
+  // Bare ground at the edge of a cliff or a bed: the nearest kind around it, with a wavering border as well.
+  for (const r of [10, 18, 27, 36]) for (const [i, j] of AROUND) { const q = at(map, Math.floor((u + i * r) / T), Math.floor((v + j * r) / T)); if (LOOSE.includes(q)) return q }
   return '.'
 }
 
@@ -195,11 +197,15 @@ function ridge(X, Y) {
   if (salt > .7 && hash3(X, Y, 322) < .55) return CRUST
   return edge < 15 && bayer(X & 1023, Y & 1023) > (edge - 4) / 11 ? null : RIDGE[clamp(3 + (noise(323, X / 15, Y / 8) > .6 ? 1 : 0) - (hash3(X >> 1, Y >> 1, 324) < .1 ? 1 : 0), 1, 5)]
 }
+// The garden seen from above: three heaped rows, which the plants of shipwreck_bay_life.js stand on, and a border of
+// beach stones. Its edge wavers, or an empty bed looks like a board.
 function bed(X, Y, cx, cy, map) {
-  const y = Y - cy * T, rim = at(map, cx, cy - 1) !== 'n' && y < 4 || at(map, cx, cy + 1) !== 'n' && y > 19 || at(map, cx - 1, cy) !== 'n' && X - cx * T < 4 || at(map, cx + 1, cy) !== 'n' && X - cx * T > 19
-  if (rim) return TINT[Math.floor(hash3(X >> 5, cy, 331) * 5)][y === 0 || y === 20 ? 5 : y === 3 || y === 23 ? 0 : 3]
-  const f = Y % 12
-  return SOIL[clamp(3 - (f < 2 ? 2 : f > 9 ? -1 : 0) - (hash3(X >> 1, Y >> 1, 332) < .15 ? 1 : 0), 0, 5)]
+  const x = X - cx * T, y = Y - cy * T, n = (i, j) => at(map, cx + i, cy + j) === 'n', west = n(-1, 0) ? 99 : x, east = n(1, 0) ? 99 : 23 - x, up = n(0, -1) ? 99 : y, low = n(0, 1) ? 99 : 23 - y
+  const a = Math.min(west, east), b = Math.min(up, low), e = (a < 10 && b < 10 ? 10 - Math.hypot(10 - a, 10 - b) : Math.min(a, b)) + (noise(333, X / 9, Y / 8) - .5) * 6 - 1
+  if (e < 0) return null
+  if (e < 4) { const q = hash3(X >> 2, Y >> 2, 334); return q < .5 ? PAVE[Math.floor(q * 8)][(X & 3) === 3 || (Y & 3) === 3 ? 1 : (Y & 3) === 0 ? 5 : 3] : SOIL[1] }
+  const f = (Y - 22 * T + 144 + (noise(335, X / 14, Y / 30) - .5) * 5) % 13, heap = Math.cos((f - 1) / 13 * Math.PI * 2)
+  return SOIL[clamp(Math.round(2.4 + heap * 1.5 - (hash3(X >> 1, Y >> 1, 332) < .2 ? 1 : 0) + (hash3(X, Y, 336) < .05 ? 1 : 0)), 0, 5)]
 }
 // Land that reaches into a sea cell shows what lies next to it.
 function foot(X, Y, cx, cy, map, w) {
@@ -223,7 +229,7 @@ function pixel(X, Y, cx, cy, map, own) {
   if (own === 'v' || own === 'o') return spill(X, Y, cx, cy, map, own)
   if (own === 'B') return bridge(X, Y, cx, cy)
   if (cx > 14 && cx < 28 && cy > 3 && cy < 19) { const c = pan(X, Y) || ('tm'.includes(own) ? ridge(X, Y) : null); if (c) return c }
-  if (own === 'n') return bed(X, Y, cx, cy, map)
+  if (own === 'n') { const c = bed(X, Y, cx, cy, map); if (c) return c }
   if (own === 'c') return paving(X, Y)
   if (own === 'K') { const c = cliff(X, Y, cx, cy, map); if (c) return c }
   if (own === 'p') { const c = duckboards(X, Y, cx, cy, map); if (c) return c }

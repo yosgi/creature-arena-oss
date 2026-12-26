@@ -76,8 +76,8 @@ export function wreckLive(E, u, v) {
   const { art, t, dark } = E
   for (let n = 0; n < 5; n++) if (n !== 3) pane(E, u - 228 + n * 12, v - 113, 8, 14, n + 3)
   if (dark > .05) {
-    art.glow(u - 98, v - 36, 34 + Math.sin(t * 4) * 1.5, '#ffb35a55'); art.glow(u - 237, v - 164, 24, '#ffd58a77')
-    art.glow(u, v - 16, 22, '#ffc76a44'); art.rect(u - 151, v - 70, 11, 9, '#ffd98a')
+    art.glow(u - 98, v - 31, 34 + Math.sin(t * 4) * 1.5, '#ffb35a55'); art.glow(u - 237, v - 164, 24, '#ffd58a77')
+    art.glow(u, v - 16, 22, '#ffc76a44'); art.rect(u - 151, v - 53, 11, 9, '#ffd98a')
   }
 }
 
@@ -123,12 +123,14 @@ function birds(E) {
 }
 // The garden behind the second hut: cabbages, onions and beans on canes, bare earth for two days after the fire.
 function garden(E) {
-  const { day, fire } = village(E.trip?.bay), { art, t } = E
-  if (!seen(E, U(50), V(22)) || fire) return
+  const { day } = village(E.trip?.bay), { art, t } = E
+  if (!seen(E, U(50), V(22))) return
   const young = day >= 0 && day < 4
   for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) {
+    const x = 49 * T + 9 + k * 10, y = 22 * T + 14 + r * 13
+    if (young && day < 2) { art.rect(x, y - 3, 1, 4, '#8a7049'); art.rect(x + 1, y - 4, 2, 1, '#a58a55') }   // stalks
     if (young && (day < 2 || hash(k, r) < .4)) continue
-    const x = 49 * T + 9 + k * 10, y = 22 * T + 14 + r * 13, s = young ? .55 : 1, sway = Math.sin(t * 1.6 + k + r) * .8
+    const s = young ? .55 : 1, sway = Math.sin(t * 1.6 + k + r) * .8
     if (r === 0) { art.rect(x, y - 15 * s, 1, 15 * s, '#b48d62'); for (let i = 0; i < 4; i++) art.rect(x - 2 + (i % 2) * 3 + sway * .5, y - 3 - i * 3 * s, 3, 2, i % 3 ? '#6f9a4f' : '#87b15c'); if (!young && k % 2) art.rect(x + 2, y - 9, 1, 4, '#c8604a') }
     else if (r === 1) { art.oval(x, y - 3, 4.5 * s, 3.6 * s, '#4f7a45'); art.oval(x - .6, y - 4, 3 * s, 2.4 * s, '#8fbb6a'); art.rect(x - 1, y - 5, 2, 1, '#c3dc96') }
     else for (let i = -1; i < 2; i++) art.line(x + i, y, x + i * 3 + sway, y - 9 * s, i ? '#6f9a4f' : '#9cc06a', 1)

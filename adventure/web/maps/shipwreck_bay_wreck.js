@@ -8,13 +8,13 @@ const LEFT = -238, RIGHT = 44
 // The line of the rail: lowest amidships, a high stern on the left, the bow broken off on the right.
 const sheer = x => {
   if (x < -158) return -126 - (x + 158) * -.09
-  const k = (x + 62) / 120, low = -80 - 15 * k * k
+  const k = (x + 62) / 120, low = -64 - 13 * k * k
   return x < 6 ? low : low + (x - 6) * .42 + (hash3(x >> 2, 3, 5) - .5) * 13 + (hash3(x, 4, 5) - .5) * 5
 }
 const stern = y => LEFT + (y < -96 ? (y + 96) * .16 : (y + 96) * .30)   // the counter falls inwards to the keel
 const bow = y => RIGHT - 4 + (-y) * .10 + (hash3(y >> 2, 7, 5) - .5) * 12
 // Holes: [x, y, half width, half height]. The hatch is one, the great wound amidships another.
-const HOLES = [[0, -19, 15, 24], [-98, -40, 31, 18], [-176, -25, 11, 8]]
+const HOLES = [[0, -19, 15, 24], [-98, -34, 31, 17], [-176, -25, 11, 8]]
 const torn = (x, y) => {
   let best = 9
   for (const [a, b, p, q] of HOLES) best = Math.min(best, Math.hypot((x - a) / p, (y - b) / q) + (hash3((x + 300) >> 3, (y + 300) >> 2, 9) - .5) * .34)
@@ -100,8 +100,8 @@ function details(p) {
     if (x !== LIT[0]) { p.plank(x - 7, y - 15, 15, 8, '#7d6450', 3); p.fill(x - 4, y - 8, 2, 3, IRON, 2); p.fill(x + 3, y - 8, 2, 3, IRON, 2) }
   }
   // The rail along the waist, with gaps.
-  for (let x = -156; x < 4; x += 9) { const y = Math.round(sheer(x)); if (hash3(x + 400, 2, 31) < .2) continue; post(p, x, y - 11, 3, 12, WOOD) }
-  for (let x = -158; x < -2; x++) { const y = Math.round(sheer(x)) - 13; if (hash3((x + 400) >> 4, 5, 32) < .16) continue; for (let j = 0; j < 4; j++) p.set(x, y + j, K('#a37d57')[j === 0 ? 5 : j === 3 ? 1 : 3]) }
+  for (let x = -156; x < 4; x += 9) { const y = Math.round(sheer(x)); if (hash3(x + 400, 2, 31) < .2) continue; post(p, x, y - 7, 3, 8, WOOD) }
+  for (let x = -158; x < -2; x++) { const y = Math.round(sheer(x)) - 9; if (hash3((x + 400) >> 4, 5, 32) < .16) continue; for (let j = 0; j < 4; j++) p.set(x, y + j, K('#a37d57')[j === 0 ? 5 : j === 3 ? 1 : 3]) }
 }
 // The side of the hull that was mended with whatever there was: boards of other ships, a door.
 function patches(p) {
@@ -129,16 +129,16 @@ export const WRECK = [330, 214, 262, 202, p => {
   planks(p); patches(p); wale(p, 9, '#7d6450'); wale(p, 32, '#6b574c', 4); details(p); p.edge()
   hatch(p); p.edge(); drift(p)
   post(p, -238, -160, 3, 24, IRON); p.fill(-243, -170, 13, 11, IRON, 2); p.fill(-241, -168, 9, 8, '#e6c36c', 3); p.fill(-245, -172, 17, 2, IRON, 4)
-  for (const dx of [0, 9]) p.line(-212 + dx, 2, -206 + dx, -78, '#b48d62', 3 + (dx ? 0 : 1), 2)
-  for (let k = 0; k < 11; k++) p.plank(-211 + k * .55, -5 - k * 7, 10, 2, '#b48d62', 4)
-  rope(p, -152, -76, -66, -68, 15); for (let n = 0; n < 6; n++) { const k = (n + .7) / 6.4; p.ball(-152 + 86 * k, -71 + 8 * k + Math.sin(k * Math.PI) * 15, 4, 4, ['#c8604a', '#e0c070', '#5c8c8b'][n % 3]) }
+  for (const dx of [0, 9]) p.line(-212 + dx, 2, -206 + dx, -66, '#b48d62', 3 + (dx ? 0 : 1), 2)
+  for (let k = 0; k < 9; k++) p.plank(-211 + k * .55, -5 - k * 7, 10, 2, '#b48d62', 4)
+  rope(p, -152, -62, -66, -54, 12); for (let n = 0; n < 6; n++) { const k = (n + .7) / 6.4; p.ball(-152 + 86 * k, -57 + 8 * k + Math.sin(k * Math.PI) * 12, 4, 4, ['#c8604a', '#e0c070', '#5c8c8b'][n % 3]) }
   p.edge().shadow(-92, 5, 158, 9)
 }]
 // Her deck, lying below everybody: boards along the ship, the far rail with the ground hidden behind it, and
 // the gangplank from the sand over the broken bow. Same origin as the hull.
 const FAR = -117   // the foot of the far rail; the deck reaches from there to the near one
 export const DECK = [330, 90, 262, 146, p => {
-  for (let x = -160; x < 16; x++) for (let y = FAR; y < -72; y++) {
+  for (let x = -160; x < 16; x++) for (let y = FAR; y < -54; y++) {
     if (x > 6 && hash3(y >> 2, 3, 61) * 12 < x - 4) continue
     const n = Math.floor((y + 200) / 7), f = (y + 200) % 7, at = x + 300 + hash3(n, 1, 62) * 60, m = Math.floor(at / 47)
     p.set(x, y, K('#a5876a')[clamp((f === 6 ? 1 : f === 0 ? 4 : 3) - (Math.floor(at) % 47 === 0 ? 2 : 0) - (hash3(m, n, 63) < .25 ? 1 : 0) - (y < FAR + 5 ? 1 : 0), 0, 5)])

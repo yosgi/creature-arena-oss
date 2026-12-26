@@ -22,7 +22,7 @@ def weather(s, hour, wanted):
 
 def peace(s):
     """The bay long after the fire: every hut mended, supper table out."""
-    if getattr(s, 'wreck_ready', False):
+    if getattr(s, 'wreck_ready', None) is s.f:  # another scene may have begun a new game
         return
     s.new(s.solo)
     s.quiet()
@@ -30,7 +30,7 @@ def peace(s):
         s.f.flags[flag] = 'x'
     s.f.flags['bay_day'] = str(s.f.life.day(s.f.now)-9)
     s.f.bay_houses = None
-    s.wreck_ready = True
+    s.wreck_ready = s.f
 
 
 def view(x, y, hour, wanted=('晴',)):
