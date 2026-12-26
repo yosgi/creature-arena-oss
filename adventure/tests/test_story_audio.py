@@ -106,7 +106,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIn('incident=ch', ch5)
         fog = (HERE / 'stories/fog.py').read_text()
         self.assertIn('fog=self.fog_level(z)', fog)
-        self.assertIn('return 1 if THIN in self.flags else 2', fog)  # 2 = separated
+        self.assertIn('return 1 if THIN in self.flags or self.fog_crossing() else 2', fog)  # 2 = separated
         self.assertIn("mood='eerie' if", (HERE / 'stories/school.py').read_text())
 
     def test_coverage_per_chapter(self):
