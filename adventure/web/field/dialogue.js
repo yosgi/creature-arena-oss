@@ -356,7 +356,7 @@ export function talkInfo() {
   if(storyActive()&&storyPoint) {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
-    return {id:storyPoint.id,early,left:lineLeft(),mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify(storyPoint.buttons),
+    return {id:storyPoint.id,early,left:lineLeft(),hush:!!storyPoint.hush&&storyLine===last,mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify(storyPoint.buttons),
       ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
@@ -490,6 +490,10 @@ function paintStory(quiet=false) {
       choices.append(button)
     }
   }
+  // The quiet at the end of a story: nothing to choose, the box goes by itself. A key still closes it.
+  box.classList.toggle('hushed',!!(last&&point.hush))
+  clearTimeout(quietEnd)
+  if(last&&point.hush)quietEnd=setTimeout(()=>{if(storyPoint?.ticket===point.ticket){chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}},point.hush*1000)
   const back=document.createElement('button')
   back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>{if(!pressedEarly(back.onclick))chooseStory(point,'dismiss')}
   choices.append(back)
@@ -498,6 +502,7 @@ function paintStory(quiet=false) {
     if(point.joint)talkDone(point.id,'dismiss')
   }})
 }
+let quietEnd=0
 let heardOut=null // ticket of the open long talk whose last page was reported
 export function updateStory(point) {
   const box=$('storyDialogue')

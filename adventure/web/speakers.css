@@ -110,3 +110,5 @@ html.sized #sharedTalk.picking p { min-height:0; margin:6px 0 10px }
   :is(#ui,#sharedTalk) .pickLeave { min-height:26px; font-size:13px; padding:1px 10px 1px 3px }
   .pickLeave kbd { line-height:22px }
 }
+/* The last words of an ending: nothing to press, the box goes by itself (field/dialogue.js). */
+:is(#storyDialogue,#sharedTalk).hushed :is(footer,.storyChoices,small) { visibility:hidden }
