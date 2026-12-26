@@ -11,6 +11,7 @@ from i18n import say
 from world import seas
 from world.furniture import FURNITURE, interior  # noqa: F401
 from world.looks import link_bend, zone_grid, zone_look  # noqa: F401
+from world.maps.starfall_lake import GROUND_PLAN as LAKE_PLAN
 from world.rooms import COUNTER, KEEPER
 from world.terrain import (  # noqa: F401
     FENCES, VILLAGE_PIER, VILLAGE_RACKS, VILLAGE_WELL, landscape)
@@ -20,14 +21,14 @@ from world.zones import (  # noqa: F401
     ZONES, cell, center, neighbours, outside, region_id, region_index)
 
 MAPS, SITES = map(list, zip(*(landscape(z) for z in range(OUTDOORS))))
-# Water separates the landing from the island even when the rainbow is visible.
-LAKE_SHORE = (33, 29)
-LAKE_ISLAND = (39, 29)
+# The island in the middle of Starfall Lake, which only its partners reach: Lapras waits at the end of the
+# boardwalk (LAKE_SHORE) and lands on the beach (LAKE_ISLAND).
+LAKE_SHORE = (32, 18)
+LAKE_ISLAND = (30, 15)
+LAKE_ISLAND_CELLS = frozenset((x, y) for y, row in enumerate(LAKE_PLAN) for x, k in enumerate(row) if k == 'i')
 lake_rows = MAPS[Z('starfall_lake')]['rows']
-for y, start, end in ((29, 39, 45), (30, 39, 45), (31, 40, 44)):
-    row = lake_rows[y]
-    assert set(row[start:end]) == {'~'}
-    lake_rows[y] = row[:start] + '.'*(end-start) + row[end:]
+for y in {y for _, y in LAKE_ISLAND_CELLS}:
+    lake_rows[y] = ''.join('.' if (x, y) in LAKE_ISLAND_CELLS else k for x, k in enumerate(lake_rows[y]))
 # The old village in the red rock valley (stories/valley.py): one east-west street with houses on
 # both sides. The houses are not part of rows, because the same ground is sometimes a village and
 # sometimes only foundations. The story decides which cells are blocked (Field.walls).
