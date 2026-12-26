@@ -127,6 +127,10 @@ msgid "搓好一段！栈道上又多了一截扶手。"
 msgstr "One piece done! The boardwalk gets a bit more handrail."
 
 #: server/activities/bay_play.py
+msgid "咚，咚。……没有人答话。"
+msgstr "Knock, knock. … Nobody answers."
+
+#: server/activities/bay_play.py
 msgid "咚。……咚。声音很轻，怕吵醒谁。"
 msgstr "Knock. … Knock. Very softly, so as not to wake anyone."
 

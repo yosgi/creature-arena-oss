@@ -129,6 +129,18 @@ class Things(Base):
         for key in ('bay_salt', 'bay_clam', 'bay_knock', 'bay_helm', 'bay_bottles'):
             self.assertEqual([1, 2, 3], [self.turn_to(key)['n'] for _ in range(3)], key)
 
+    def test_nobody_laughs_in_the_hull_while_the_village_burns(self):
+        said = []
+        self.f.share = lambda i, text: said.append(str(text))
+        for calm in (False, True):
+            self.f.bay_calm = lambda calm=calm: calm
+            for _ in bay_play.ANSWERS:
+                self.turn_to('bay_knock')
+        n = len(bay_play.ANSWERS)
+        self.assertEqual(1, len(set(said[:n])))
+        self.assertFalse(set(said[:n]) & set(bay_play.ANSWERS))
+        self.assertEqual(set(bay_play.ANSWERS), set(said[n:]))
+
 
 del Base
 

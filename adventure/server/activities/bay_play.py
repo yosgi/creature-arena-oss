@@ -60,6 +60,8 @@ def dig(f, i, s):
 
 def hull(f, i, s):
     press(f, i, s)
+    if not f.bay_calm():  # while the village burns nobody in there laughs
+        return f.share(i, '咚，咚。……没有人答话。')
     f.share(i, '咚。……咚。声音很轻，怕吵醒谁。' if f.life.night(f.now) else ANSWERS[(f.toys[s['id']]['n']-1) % len(ANSWERS)])
 
 

@@ -87,7 +87,7 @@ function ash({ art, t }, u, v, n, day) {
   if (!day) for (let k = 0; k < 6; k++) { const q = (t * .11 + hash(k, n + 9)) % 1; art.rect(u - 40 + hash(k, n) * 80 + Math.sin(q * 9 + k) * 6, v - 6 - q * 46, 2, 1, `rgba(120,112,112,${(.7 * (1 - q)).toFixed(2)})`) }
 }
 // Where timber and trestles stand while a hut is mended: beside it, off the road and the doorstep.
-const YARD = [[2, 1], [2, 1], [-3, 1], [3, 0], [-3, 0]]
+const TIMBER = [[2, 1], [2, 1], [2, 1], [3, 0], [-1, 2]], TRESTLE = [[2, 1], [2, 1], [-3, 1], [3, 0], [-1, 2]]
 function rebuild(E) {
   const bay = E.trip?.bay, { day, fire } = village(bay)
   if (day < 0 && !fire) return
@@ -97,7 +97,7 @@ function rebuild(E) {
     if (day >= 0 && day <= 1 && !['whole', 'saved'].includes(bay.houses?.[n])) ash(E, u, v, n, day)
     // From the first morning a ruin is cleared and lies under sailcloth until its turn comes.
     if (day >= 1 && ruined(bay, n)) E.objects.push([v + 1, () => E.sprite('sb_cover', 0, u, v)])
-    const [i, j] = YARD[n], a = U(x + i) + 6, b = V(y + j)
+    const [i, j] = (bay.houses?.[n] === 'mend' ? TRESTLE : TIMBER)[n], a = U(x + i) + 6, b = V(y + j)
     if (day >= 1 && ['out', 'mend'].includes(bay.houses?.[n])) E.objects.push([b, () => E.sprite(bay.houses[n] === 'mend' ? 'sb_horse' : 'sb_timber', 0, a, b)])
   })
 }
