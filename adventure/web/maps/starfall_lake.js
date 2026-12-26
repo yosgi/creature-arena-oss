@@ -7,6 +7,7 @@ import { HOUSES } from './starfall_lake_houses.js'
 import { extras, live, moving } from './starfall_lake_life.js'
 import { water } from './starfall_lake_water.js'
 import * as story from './starfall_lake_story.js'
+import { eggPictures } from './starfall_lake_carp.js'
 
 export default {
   props: { ...PROPS, ...HOUSES }, live, moving, flat: ['sl_mat'], pixels: { lake_ground: lakeGround },
@@ -17,5 +18,6 @@ export default {
     sl_halves: [[-21, -27, 28, '#ffc870'], [21, -25, 28, '#ffc870']],
   },
   scene(E) { water(E); extras(E); story.scene(E) },
+  eggPictures,
   critters: ({ still }) => [still('teddiursa', 5, 7, { scale: .66 })],
 }

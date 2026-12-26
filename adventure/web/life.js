@@ -316,7 +316,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
     if(ownsMeadow(s))continue // Snorlax, the flour cart and the people of the meadow
-    if(ownsLake(s))continue // the people of Starfall Lake and the knots of the net
+    if(ownsLake(s))continue // the people and creatures of Starfall Lake and the knots of the net
     if(s.north)continue // people and things on North Wind mountain are drawn by north.js
     if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
     if(ranch.owns(s.id))continue // the flock's people at the ranch are drawn by ranch_people.js
@@ -342,10 +342,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
           Math.abs(ride[0]+(ride[2]-ride[0])*ride[4]-me[0])<22 &&
           Math.abs(ride[1]+(ride[3]-ride[1])*ride[4]-me[1])<22)
         if(!riding && !trip.mount?.out && (k==='lake_island')===onIsland)sprite(ids.lapras,u,v,2,'Idle',.9)
-        return
-      }
-      if(k==='lake_net'){ // the net over it is drawn by starfall_lake_story.js
-        sprite(ids.lapras,u,v,2,'Idle',.9)
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return

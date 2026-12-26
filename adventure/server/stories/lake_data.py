@@ -9,14 +9,23 @@ LAKE = Z('starfall_lake')
 STAGE = (13, 23, 21, 25)
 FRONT = (15, 23)  # where one speaks to it, on the planks
 WATER = (15, 20)  # where it stands, on open water
-# The way the lake stirs from the island to the boardwalk before it is there: rings and light, open water only.
-TRAIL = ((27, 15), (20, 18), WATER)
+ISLE = (34, 13)  # where it lives, on the island
+# The way it walks from the island to the boardwalk, open water only. Rings and a light run ahead of it.
+TRAIL = (ISLE, (27, 15), (20, 18), WATER)
 # Where the two stand when they see it, so that both are in the picture and nobody before it.
 WATCH = ((14, 23), (16, 23))
-DRAGON_SPOT = (12, 24)  # Ampharos after the battle, behind them
+# Ampharos comes running over the boardwalk from the east: from the first of these cells that is in nobody's
+# picture, to the first of its places where nobody stands. One step from there it can touch their pockets.
+DRAGON_FROM = ((36, 33), (46, 25), (54, 28))
+DRAGON_SPOTS = {(18, 24): (17, 24), (12, 24): (13, 24)}
+DRAGON_SPOT = (18, 24)
+DRAGON_HOME = (53, 29)  # and slowly back to the east shore, from where one sees the lighthouse
+BOLT = (15.6, 21.2)  # where its lightning strikes, on the water between them
 
 # ---- Scene 11 ----
 NET_CELL = (27, 33)  # Lapras in the net, in the middle of the cove
+HER_WAY = (NET_CELL, (27.6, 29.6))  # freed, she swims this far out, and turns
+HER_BANK = (27, 34)  # and comes back to the shore, nearer to them than before
 NET_SPOT = (27, 36)  # where one looks at her from
 ASIDE = ((26, 36), (28, 36))  # where the two stand meanwhile: below the stone sill, never before her
 POSTS = ((24, 33), (30, 33))  # the two posts with the knots
@@ -26,7 +35,7 @@ REEDS = ((33, 34), (34, 34))  # out of the reeds
 EAST = ((43, 35), (44, 36))  # and off to the east, over the little bridge
 
 INTRO = (
-    ('旁白', '栈道上的水珠逆着风滚了回去。水圈停下的地方，站着一只水君。'),
+    ('旁白', '栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。'),
     ('水君', '（意念）网。污水。现在又是你们。这片湖，还剩什么可拿？'),
     ('A', '我们什么都没拿！这湖到底怎么了？'),
     ('水君', '（意念）每个人都这么说。出手吧。'),
@@ -36,7 +45,6 @@ INTRO_AGAIN = (('水君', '（意念）你们还在。那就出手吧。'),)
 # The first encounter cannot be won: hold out until Ampharos comes and drive Suicune back together
 # (scripts/battle/story_stand.gd).
 DRIVEN_OFF = (
-    ('旁白', '水雾合上了。再散开的时候，水君已经回到了湖心的小岛。'),
     ('A', '它的伤口一直在合上……要不是电龙，我们撑不到最后。'),
     ('B', '电龙！你怎么会在这儿？'),
     ('电龙', '（轻鸣）'),
@@ -51,9 +59,9 @@ WHY_LIGHT = (
     ('旁白', '电龙回头望了望潮汐镇的方向，尾巴上的灯一明一暗。'),
     ('B', '从灯塔上能看见这边变天……这么远的路，它是跑过来的？'),
 )
-THANKS = (('A', '谢啦，电龙。你主人的事，我们没忘。'),)
-# Once Ampharos has gone.
+# While Ampharos walks home.
 FAREWELL = (
+    ('A', '谢啦，电龙。你主人的事，我们没忘。'),
     ('B', '等一下，你听。南岸泉眼那边，有东西在撞木桩。'),
     ('A', '走走走，过去看看！'),
 )
@@ -68,7 +76,7 @@ NET_AGAIN = (('黑衣人', '还不走？要管闲事，先赢了我。'),)
 GIVE_UP = (('黑衣人', '不干了不干了。网扔这儿，路口的人都撤。回去就说，过湖的办法得另找。'),)
 LOOSE = (('B', '好啦，前鳍能动了。去吧，回家去。'),)
 BACK = (
-    ('旁白', '网松了，拉普拉斯却没有游走。它靠在岸边，等着你们。'),
+    ('旁白', '拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。'),
     ('拉普拉斯', '（轻鸣）谢谢。要过湖的话，我带你们去。'),
 )
 ABOVE = (

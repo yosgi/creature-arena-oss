@@ -1,11 +1,15 @@
 // The people of Starfall Lake and the things of its story (server/stories/lake_folk.py, lake_stage.py):
 // rods, bucket, lamp, the mooring posts with their knots, the net and the two men in black.
-// The creatures themselves are drawn by life.js, like everywhere else.
+// Suicune, Ampharos and Lapras walk here too (lake_walks.py). The jumps of easter egg 5 are in starfall_lake_carp.js.
 import { oneScreen, playsHere, running } from '../world/ear.js'
+import { placeScale } from '../world/place_size.js'
+import { faceTo } from '../world/watcher.js'
+import * as carp from './starfall_lake_carp.js'
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const PEOPLE = new Set(['lake_bobber', 'lake_sinker', 'lake_sedge', 'lake_dipper'])
-export const owns = spot => PEOPLE.has(spot.id) || /^lake_knot\d$/.test(spot.id)
+const FIGURES = new Set(['lake_first', 'lake_dragon', 'lake_net', 'lake_tied'])
+export const owns = spot => PEOPLE.has(spot.id) || FIGURES.has(spot.id) || /^lake_knot\d$/.test(spot.id) || spot.id === 'lake_shore' && !!spot.cove
 
 // The clock of the server, going on between two messages.
 let mark = { now: null, t: 0 }
@@ -15,6 +19,7 @@ export function clock(lake, t) {
 }
 
 // Where somebody is on a way of corners after so many seconds: [x, y, face, still walking].
+const length = way => way.slice(1).reduce((sum, q, n) => sum + Math.hypot(q[0] - way[n][0], q[1] - way[n][1]), 0)
 export function along(way, seconds, speed) {
   let left = Math.max(0, seconds) * speed
   for (let n = 1; n < way.length; n++) {
@@ -74,14 +79,16 @@ function post(art, x, y, tied) {
   if (tied) for (const v of [-15, -12]) { art.rect(x - 5, y + v, 10, 2, '#e6d3aa'); art.rect(x - 5, y + v + 1, 10, 1, '#a88f64') }
 }
 
-// The lake stirs before Suicune stands there: rings that close and a light come over from the island, one after another.
-export const STIR = 4.4 // seconds the trail takes; the last ring closes where it will stand
+// The lake stirs before Suicune comes: rings that close and a light run ahead of it, along its way.
+const AHEAD = 1.1 // seconds the rings are ahead of Suicune (STARTS in lake_stage.py)
 function stirs(art, c, objects, lake, now) {
-  const { path, at } = lake.scene, age = now - at, whole = path.slice(1).reduce((s, q, n) => s + Math.hypot(q[0] - path[n][0], q[1] - path[n][1]), 0)
+  const walk = lake.who?.suicune
+  if (!walk) return
+  const whole = length(walk.path)
   objects.push([-3, () => {
     c.save()
     for (let n = 0; n < 15; n++) {
-      const [x, y] = along(path, n / 14, whole), q = (age - n / 14 * (STIR - 1)) / 1.5
+      const [x, y] = along(walk.path, n / 14, whole), q = (now - walk.at + AHEAD - n / 14 * whole / walk.speed) / 1.7
       if (q <= 0 || q >= 1) continue
       c.globalAlpha = Math.sin(q * Math.PI)
       art.glow(x, y, 16 + n, '#9fd8f0')
@@ -92,32 +99,78 @@ function stirs(art, c, objects, lake, now) {
     c.restore()
   }])
 }
-// Full Moon, the fish the two brothers have waited for: a pale disc with a crescent of gold and a long veil of a tail.
-export const HIGH = [0, 26, 52, 92] // how high each jump goes; the third is the one over the boardwalk
-const UP = .9, DOWN = 2.7 // seconds of a jump at which it leaves the water and is back
-export function leapAt(n, age, way) {
-  const q = clamp((age - UP) / (DOWN - UP)), [a, b] = way.map(p => p.map(px))
-  const over = n === 3 ? 1 : 0, x = a[0] + (over ? b[0] - a[0] : 34) * q, y = a[1] + (over ? b[1] - a[1] : 0) * q
-  return { x, y, up: Math.sin(q * Math.PI) * HIGH[n], q, wet: age < UP || age > DOWN }
-}
-function fish(art, c, x, y, turn, t) {
-  c.save(); c.translate(x, y); c.rotate(turn)
-  const wave = Math.sin(t * 9) * 3
-  for (const [k, ink] of [[0, '#7f8fb8'], [2, '#dfe6f7']]) { art.line(-9, -4 + k, -26, -9 + wave, ink, 5 - k); art.line(-9, 4 - k, -28, 7 - wave, ink, 5 - k) }
-  art.oval(0, 0, 15, 13, '#6b7aa6'); art.oval(0, 0, 14, 12, '#eef2ff'); art.oval(-2, 3, 11, 8, '#cdd7f0')
-  art.oval(-3, 0, 8, 9, '#f2c85a'); art.oval(-.5, -1, 7.5, 8.5, '#eef2ff')
-  art.oval(8, -3, 2.4, 2.6, '#fffaf0'); art.oval(8.6, -3, 1.4, 1.7, '#2a2f4a'); art.line(11, 4, 14, 3, '#7f8fb8', 1)
-  art.line(-2, -12, -7, -18, '#dfe6f7', 3); art.line(1, 9, -3, 14, '#a9b6da', 2.5)
+
+// ---- The creatures of the story ----
+// Where they are comes from their walks (server/stories/lake_walks.py) and the clock alone, so both halves of
+// a shared picture show the same. Rings spread from the feet of whoever is on the water.
+const KIND = { suicune: ['lake_first', 'boss'], ampharos: ['lake_dragon', 'story'] }
+function ripples(c, x, y, now, moving) {
+  c.save(); c.strokeStyle = '#e2f5ff'; c.lineWidth = 1.2
+  for (let n = 0; n < (moving ? 3 : 2); n++) {
+    const q = (now * (moving ? 1.3 : .45) + n / (moving ? 3 : 2)) % 1
+    c.globalAlpha = .55 * (1 - q); c.beginPath(); c.ellipse(x, y + 1, 7 + q * 17, 2.5 + q * 7, 0, 0, 7); c.stroke()
+  }
   c.restore()
 }
-function splash(art, c, x, y, s, big) {
-  if (s < 0 || s > 1.1) return
-  c.save(); c.globalAlpha = 1 - s / 1.1; c.strokeStyle = '#e9f7ff'; c.lineWidth = 1.5
-  for (const k of [1, .6]) { c.beginPath(); c.ellipse(x, y, (8 + s * 34 * big) * k, (3 + s * 14 * big) * k, 0, 0, 7); c.stroke() }
-  for (let n = 0; n < 9; n++) { const a = (n / 8 - .5) * 2.4; art.oval(x + Math.sin(a) * s * 34 * big, y - Math.cos(a) * 34 * big * s + 46 * s * s, 1.8, 2.2, n % 2 ? '#ffffff' : '#a9dcf2') }
-  c.restore()
+const HOP = .45 // seconds of a start or a nudge
+const hop = (now, from, high) => (from != null && now >= from && now < from + HOP ? Math.sin((now - from) / HOP * Math.PI) * high : 0)
+function figure(E, name, walk, now) {
+  const { art, c, objects, ids, t } = E, lake = E.trip.lake, s = lake.scene
+  const [x, y, face, moving] = along(walk.path, now - walk.at, walk.speed), begun = now >= walk.at
+  // Before its first step on a way it looks at them; afterwards as the server says, or at them again.
+  const looks = moving ? face : begun && walk.face != null ? walk.face : faceTo(x, y)
+  const picture = art.imgs[ids[name] + 'Idle'], scale = name === 'lapras' ? .9 : placeScale(...KIND[name], picture?.bounds)
+  // On its island it stands on grass.
+  const water = name !== 'ampharos' && !(x > 672 && x < 864 && y > 264 && y < 384), leaves = name === 'suicune' && s?.kind === 'part'
+  let up = 0, down = 0, near = 0
+  if (leaves) up = hop(now, s.flash, 7)
+  if (name === 'ampharos') { up = hop(now, s?.flash != null ? s.flash - .25 : null, 6); near = hop(now, s?.touch, 1) }
+  if (name === 'lapras') {
+    // She lowers her back once she lies at the bank.
+    const there = walk.at + length(walk.path) / walk.speed
+    down = lake.low ? 4 : walk.path.length > 1 ? clamp((now - there - .25) / .7) * 4 : 0
+  }
+  // It steps out of the mist round its island, which only a very wide window shows.
+  const clear = name === 'suicune' && !begun && s?.kind === 'come' ? 0 : name === 'suicune' && s?.kind === 'come' ? clamp((now - walk.at) / .7) : 1
+  if (!clear) return
+  objects.push([-2, () => { if (water) { c.save(); c.globalAlpha = clear; ripples(c, x, y, now, moving); c.restore() } else art.oval(x, y, 9, 3, '#16233f40') }])
+  objects.push([y, () => {
+    c.save(); c.globalAlpha *= clear
+    if (name === 'suicune') art.glow(x, y - 12, 34 + 2 * Math.sin(now * 2), '#a8e2ff55')
+    const lean = near * (looks === 2 ? -4 : looks === 6 ? 4 : 0), bob = water && !moving ? Math.sin(t * 2 + x) * 1.2 : 0
+    // What is under the water line of a creature that lies low is not to be seen.
+    if (down) { c.beginPath(); c.rect(x - 60, y - 90, 120, 92); c.clip() }
+    art.sprite(ids[name], x + lean, y + bob - up + down, looks, moving ? 'Walk' : 'Idle', scale)
+    c.restore()
+  }])
 }
-function moonAndFence({ art, c, trip, t, objects, dark = 0 }) {
+// The lightning of Ampharos on the water between them.
+function lightning(E, s, now) {
+  const { art, c, objects } = E, age = now - s.flash
+  if (age < 0 || age > .6) return
+  const [x, y] = s.bolt
+  objects.push([y + 30, () => {
+    c.save(); c.globalAlpha = Math.min(1, (.6 - age) / .4)
+    art.glow(x, y - 8, 130, '#fff3b0aa'); art.glow(x, y, 46, '#ffffff')
+    // Two strokes, the second one a little beside the first.
+    const lean = age < .16 ? 0 : 5
+    let [a, b] = [x + 18 + lean, y - 150]
+    for (let n = 1; n <= 7; n++) {
+      const u = x + (18 + lean) * (1 - n / 7) + (n < 7 ? (n % 2 ? -9 : 9) : 0), v = y - 150 + n * 150 / 7
+      art.line(a, b, u, v, '#ffe46a', 5); art.line(a, b, u, v, '#fffdf0', 2.2); [a, b] = [u, v]
+    }
+    c.strokeStyle = '#fff6c4'; c.lineWidth = 2
+    c.beginPath(); c.ellipse(x, y, 8 + age * 90, 3 + age * 36, 0, 0, 7); c.stroke()
+    c.restore()
+  }])
+}
+// Pictures these scenes need before anybody comes into sight.
+export function forms(trip) {
+  const out = [...carp.forms(trip)]
+  if (trip?.lake) out.push('lapras', ...(trip.lake.water === 'dark' || trip.lake.who?.ampharos ? ['suicune', 'ampharos'] : []))
+  return out
+}
+function fence({ art, trip, objects, dark = 0 }) {
   const f = trip.lakeFolk, [u, v] = f.fence.map(px)
   objects.push([v, () => {
     for (const d of [-22, 0, 22]) { art.rect(u + d - 3, v - 15, 6, 17, '#5c4330'); art.rect(u + d - 2, v - 15, 4, 15, d < 0 ? '#6f93b8' : d ? '#c0675a' : '#a77c52') }
@@ -128,37 +181,32 @@ function moonAndFence({ art, c, trip, t, objects, dark = 0 }) {
   }])
   // One notch for each jump on the tall post between the brothers, the highest for the highest.
   if (f.leaps) objects.push([24 * 24 - 1, () => { for (let n = 0; n < f.leaps; n++) { art.rect(41 * 24 + 8, 24 * 24 - 13 - n * 7, 8, 2, '#3d2a1e'); art.rect(41 * 24 + 8, 24 * 24 - 11 - n * 7, 8, 1, '#ffe2a0') } }])
-  if (!f.leap) return
-  const [n, at] = f.leap, age = clock({ now: f.clock }, t) - at, o = leapAt(n, age, f.way), from = f.way[0].map(px), to = leapAt(n, DOWN, f.way)
-  objects.push([-2, () => {
-    if (age < UP) { c.save(); c.globalAlpha = .25 + age * .4; art.oval(from[0] - 30 * (UP - age), from[1], 17, 8, '#eef2ff'); c.restore() }
-    else if (!o.wet) { c.save(); c.globalAlpha = .28; art.oval(o.x, o.y, 13, 5, '#16233f'); c.restore() }
-  }])
-  objects.push([Math.max(o.y, n === 3 && !o.wet ? 24 * 24 : 0) + 6, () => {
-    if (!o.wet) fish(art, c, o.x, o.y - o.up - 6, n === 3 ? -.9 + o.q * 1.8 : -.8 + o.q * 1.7, t)
-    splash(art, c, from[0], from[1], age - UP, .7 + n * .15)
-    splash(art, c, to.x, to.y, age - DOWN, .8 + n * .2)
-  }])
 }
 
-// While the lake stirs the picture moves up to it, for both halves and the shared one alike: first the lake, then who comes.
+// During a scene on the water the picture moves up to it, for those who watch it: first the lake, then who comes.
+const LIFT = { come: -58, part: -46, swim: -44 }
 const looks = new Map()
 export function camera(trip, me, u, v, t) {
-  const s = trip?.lake?.scene, age = s?.kind === 'come' ? clock(trip.lake, t) - s.at : -1
-  const g = looks.get(me) || { d: 0, t }, goal = age >= 0 ? -58 : 0, dt = clamp(t - g.t, 0, .1)
+  const s = trip?.lake?.scene, on = !!LIFT[s?.kind] && s.seats.includes(me)
+  const g = looks.get(me) || { d: 0, t }, goal = on ? LIFT[s.kind] : 0, dt = clamp(t - g.t, 0, .1)
   g.d += (goal - g.d) * (1 - Math.exp(-dt * 2.4)); g.t = t
   if (Math.abs(g.d) < .3 && !goal) g.d = 0
   looks.set(me, g)
-  return [u, v + g.d, age >= 0]
+  return [u, v + g.d, on]
 }
 
 // What is to be heard, once: [what, since when, sound, pitch, cell].
 function cues(trip) {
   const lake = trip.lake, f = trip.lakeFolk, out = []
-  if (lake?.scene?.kind === 'come') out.push(['stir', lake.scene.at + .3, 'rustle', -5, lake.cells.water], ['stands', lake.scene.at + STIR, 'heal', -7, lake.cells.water])
+  const s = lake?.scene
+  if (s?.kind === 'come') out.push(['stir', s.at + .3, 'rustle', -5, lake.cells.water], ['stands', s.till - .7, 'heal', -7, lake.cells.water])
+  // The lightning: a crack, and the thunder of it rolling over the water.
+  if (s?.flash != null) out.push(['flash', s.flash, 'beamFire', 5, lake.cells.water], ['thunder', s.flash + .12, 'houseFall', -4, lake.cells.water])
+  if (s?.touch != null) out.push(['touch', s.touch, 'talk', 4, lake.cells.water])
+  if (s?.kind === 'swim') out.push(['swims', s.at + .2, 'swim', -3, lake.cells.net], ['back', s.till - 1.4, 'swim', -5, lake.cells.net])
   if (lake?.scene?.kind === 'loose') out.push(['clear', lake.scene.at + .2, 'heal', 3, lake.cells.net])
   lake?.ties?.forEach((tie, n) => tie?.at && out.push(['tie' + n, tie.at, 'rustle', 3, lake.cells.posts[n]]))
-  if (f?.leap) out.push(['out', f.leap[1] + UP, 'jump', -5, f.way[0]], ['in', f.leap[1] + DOWN, 'bump', -3, f.way[f.leap[0] === 3 ? 1 : 0]])
+  if (f?.leap) out.push(...carp.cues(f.leap))
   return out
 }
 const heard = new Map()
@@ -180,12 +228,14 @@ export function sounds(state, me) {
 // Everything of the story that is not a creature.
 export function scene(E) {
   const { art, c, trip, t, objects } = E
-  if (trip?.lakeFolk) moonAndFence(E)
-  if (trip?.lake?.scene?.kind === 'come') stirs(art, c, objects, trip.lake, clock(trip.lake, t))
+  if (trip?.lakeFolk) { fence(E); carp.draw(E, clock({ now: trip.lakeFolk.clock }, t)) }
   for (const s of trip?.spots || []) if (PEOPLE.has(s.id)) person(art, objects, s, t)
   const lake = trip?.lake
   if (!lake) return
   const { cells } = lake, now = clock(lake, t), s = lake.scene
+  if (s?.kind === 'come') stirs(art, c, objects, lake, now)
+  for (const [name, walk] of Object.entries(lake.who || {})) figure(E, name, walk, now)
+  if (s?.flash != null) lightning(E, s, now)
   // The net lies over her until the second knot is undone, and sags a little after the first.
   if (lake.net && !lake.net.every(Boolean)) {
     const [u, v] = cells.net.map(px), sag = lake.net.some(Boolean) ? 3 : 0

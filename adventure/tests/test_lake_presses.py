@@ -6,10 +6,10 @@ from presses import press_all
 from rooms.session import Adventure
 from stories.lake_data import LAKE
 from stories.lake_folk import DAYS
-from stories.lake_stage import ASKED, CAME, FIRST, HEARD, HOME, KNOT, NET, SEEN, SWUM
+from stories.lake_stage import AFTER, ASKED, CAME, FIRST, HEARD, KNOT, NET, SEEN, SWUM
 
 PLANS = (4, 7, 12, 18, 20, 22)  # one hour of every plan of the day
-MET = {SEEN: '1', FIRST: '1', HOME: '1', HEARD: '1'}
+MET = {SEEN: '1', FIRST: '1', **dict.fromkeys(AFTER, '1'), HEARD: '1'}
 STATES = {
     'net': {**MET, CAME: 'out'},
     'knots': {**MET, CAME: 'gone'},

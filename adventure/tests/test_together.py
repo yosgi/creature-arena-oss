@@ -5,7 +5,8 @@ import unittest
 
 from field.trails import TRAILS
 from field.wild import Field
-from stories.lake import FIRST, NET, RESCUE
+from stories.lake import FIRST, NET
+from stories.lake_stage import GIVEN_UP
 from stories.ranch import CHOICE, EVIDENCE, FRAUD
 from world.places import GYM_STAFF, SPOTS
 from world.regions import Z, center
@@ -42,13 +43,13 @@ class Together(unittest.TestCase):
         self.assertIs(f.fights[0], f.fights[1])
         self.assertLess(abs(f.players[1]['pos'][0]-f.players[0]['pos'][0]), 80)
         f.finish(0, 'A')
-        self.assertEqual([RESCUE]*2, [r['lakeStory'] for r in f.results])
-        # The rescue waits for the second of them, and both read it from the first page.
+        self.assertEqual([GIVEN_UP]*2, [r['lakeStory'] for r in f.results])
+        # The men wait for the second of them, and both read it from the first page.
         f.close_result(0)
         self.assertEqual([None, None], f.panel)
         f.close_result(1)
         f.tick(.075)
-        self.assertEqual([RESCUE]*2, [f.point_of(i)['id'] for i in (0, 1)])
+        self.assertEqual([GIVEN_UP]*2, [f.point_of(i)['id'] for i in (0, 1)])
 
     def test_a_busy_or_distant_friend_is_invited(self):
         for setup in (lambda f: f.players[1].update(region=Z('tide_town')),

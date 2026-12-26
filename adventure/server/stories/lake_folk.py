@@ -4,14 +4,15 @@ Old Bobber and Old Sinker are brothers. Eleven years ago one huge fish took both
 crossed, the fish left, and since then they have not spoken. They fish back to back, so that each can hear
 whether the other is still there. In the rain there is only one small roof. Auntie Sedge cuts reeds and
 mends the boardwalk; Dipper, who lives with her, scoops stars out of the lake at night and sleeps by day.
-Once the lake is clear the fish itself comes back: a big pale one, round as the moon, whom they call
-Full Moon. It jumps higher on each of three days, and the third time right over the boardwalk.
-Nothing here is needed for the main story.
+Once the lake is clear a Magikarp who walks in front of the two jumps here, higher each time, and the third
+time right over the boardwalk (lake_carp.py): that makes the brothers speak again. Sinker cuts a notch for
+each jump. Nothing here is needed for the main story.
 """
 from math import atan2, dist, pi
 
 from field.movement import direction
 from stories.episode import Episode
+from stories.lake_carp import EGGS, LakeCarp
 from stories.lake_data import LAKE
 from stories.lake_stage import FIRST, NET
 from world.regions import cell, center
@@ -76,7 +77,7 @@ LINES = {
         'walk': ('我先走。……他跟上来没有？',),
     },
     SINKER: {
-        'fish': ('钓着了，放了。不是那条。', '他那浮漂，红的，隔着三里都看得见。……我没看。', '柱子上的道道？我刻的。长的是鱼，短的也是鱼。'),
+        'fish': ('钓着了，放了。不是那条。', '他那浮漂，红的，隔着三里都看得见。……我没看。', '这根柱子留着刻鱼的。十一年了，还光着。'),
         'evening': ('汤多了一碗。……放篱笆上了。猫吃。', '没有猫。你别问。'),
         'door': ('嗯。睡了。', '他咳了两声。……明天要凉。'),
         'wet': ('挤。', '他站里头。他腿不好。'),
@@ -100,19 +101,19 @@ NEWS = {
     DIPPER: dict(dark='湖里一颗星星都没有了。昨天还有的……', net='夜里有两个黑衣服的人，走路踩碎了好多星星。往泉眼那边去了。',
                  clear='回来了！全回来了！你看，这儿，这儿，还有那儿！'),
 }
-# Said once each after the third jump: the first words between the two in eleven years.
-MOON = {
-    BOBBER: (('浮伯', '……看见了？'), ('沉叔', '看见了。'), ('浮伯', '比我说的还大。'), ('沉叔', '嗯。比你说的大。')),
+# Once there is a notch on the post, instead of the last line of Sinker's day.
+NOTCHED = '柱子上那道是我刻的。它跳到哪儿，我刻到哪儿。旁边是它的名字。'
+# Said once each after the third jump, when the two have spoken for the first time in eleven years.
+LEAPT = {
+    BOBBER: (('浮伯', '他回我了！你听见了吧？你得给我作证。'), ('B', '听见了，「看见了」。'), ('浮伯', '对。三个字。……我数了好几遍。')),
     SINKER: (('沉叔', '他问我看见没有。'), ('A', '您回他了？'), ('沉叔', '回了。……十一年，就这一句，我想了十一年。')),
-    SEDGE: (('苇姨', '满月从栈道上头过去了？难怪，那两个老头今天坐得比平时近。'),),
-    DIPPER: (('阿勺', '我就说嘛！桶里装不下的那个月亮，是条鱼！'),),
+    SEDGE: (('苇姨', '有条鱼从栈道上头过去了？难怪，那两个老头今天坐得比平时近。'),),
+    DIPPER: (('阿勺', '鱼从栈道上面飞过去了？！我睡着了，没看见！你让它再跳一次嘛！'),),
 }
-# Where Full Moon jumps: over the east boardwalk, from the south water to the north. Seconds a jump takes.
-LEAP, LEAP_TIME, EAST_WALK = ((39, 25), (39, 19)), 3.6, (37, 21, 46, 23)
 FENCE = (52, 41)  # between the two gardens, with the lamp
 FOLK_TOLD = {name: lambda f, i, flag=flag: flag in f.flags for name, flag in (
     *(('lake_meet:'+key, 'lake_met:'+key) for key in DAYS),
-    *((f'lake_news:{key}:{now}',)*2 for key, rows in NEWS.items() for now in (*rows, 'moon')))}
+    *((f'lake_news:{key}:{now}',)*2 for key, rows in NEWS.items() for now in (*rows, 'leapt')))}
 
 
 def register(places):
@@ -129,12 +130,12 @@ def plan(key, hour, wet=False):
     return row
 
 
-class LakeFolk:
+class LakeFolk(LakeCarp):
     """Mixed into Field."""
 
     def init_lake_folk(self):
+        self.init_lake_carp()
         self.lake_folk = {}  # key -> dict(pos, goal, path, doing, face, moving)
-        self.lake_leap = None  # [which jump, since when], while Full Moon is in the air
         self.lake_turn = {}  # (seat, key) -> lines heard, so that nobody repeats at once
 
     def lake_plan(self, key):
@@ -166,7 +167,7 @@ class LakeFolk:
             goal, doing, face = self.lake_plan(key)
             who = self.lake_folk_of(key)
             who['moving'] = False
-            if goal != who['goal']:
+            if goal != who['goal'] and not self.lake_carp_plays():
                 who['goal'], who['path'] = goal, None
             if who['path'] is None:
                 x, y = self.lake_folk_cell(goal)
@@ -178,8 +179,8 @@ class LakeFolk:
                 who.update(doing=doing, face=face)
                 continue
             who['doing'] = 'walk'
-            if self.lake_folk_held(key):
-                continue
+            if self.lake_folk_held(key) or self.lake_scene or self.lake_carp_plays():
+                continue  # and nobody walks into what the others watch
             left = SPEED*dt
             while who['path'] and left > 0:
                 (u, v), (x, y) = who['path'][-1], who['pos']
@@ -193,40 +194,12 @@ class LakeFolk:
                     who['pos'] = [x+(u-x)*left/far, y+(v-y)*left/far]
                     left = 0
 
-    # ---- Full Moon ----
-    def lake_leaps(self):
-        """How often it has jumped so far, 0 to 3."""
-        return int(self.flags.get('lake_moon', '0').split(':')[0])
-
-    def tick_lake_moon(self):
-        """One jump a day, before whoever comes to the east boardwalk by day and has time to look. It counts
-        when it is over: whoever leaves in the middle, or loses the connection, sees it anew."""
-        x0, y0, x1, y1 = EAST_WALK
-        sees = [i for i, p in enumerate(self.players) if p['region'] == LAKE and not self.offline[i]
-                and not (self.solo and i) and x0-4 <= p['pos'][0]//24 <= x1+4 and y0-2 <= p['pos'][1]//24 <= y1+3]
-        if self.lake_leap:
-            n, at = self.lake_leap
-            if not sees:
-                self.lake_leap = None
-            elif self.now-at >= LEAP_TIME:
-                self.lake_leap = None
-                self.flags['lake_moon'] = f'{n}:{self.egg_morning()}'
-                self.want_save = True
-            return
-        if NET not in self.flags or self.lake_leaps() >= 3 or self.sky in RAIN or self.life.night(self.now):
-            return
-        last = self.flags.get('lake_moon', '0:-1').split(':')[1]
-        there = [i for i in sees if x0 <= self.players[i]['pos'][0]//24 <= x1 and y0 <= self.players[i]['pos'][1]//24 <= y1]
-        if there and int(last) != self.egg_morning() and all(self.lake_calm(i) for i in there):
-            self.lake_leap = [self.lake_leaps()+1, self.now]
-            self.refresh = 0
-
     def lake_folk_view(self, z):
         if z != LAKE:
             return {}
-        out = dict(leaps=self.lake_leaps(), clock=round(self.now, 2), way=[list(c) for c in LEAP], fence=list(FENCE))
+        out = dict(leaps=self.lake_leaps(), clock=round(self.now, 2), fence=list(FENCE))
         if self.lake_leap:
-            out['leap'] = [self.lake_leap[0], round(self.lake_leap[1], 2)]
+            out['leap'] = self.lake_leap_view()
         return dict(lakeFolk=out)
 
     def lake_folk_stand(self, z):
@@ -246,9 +219,6 @@ class LakeFolk:
                      py=round(who['pos'][1], 1), face=who['face'], moving=who['moving'], doing=who['doing'])
         talks = next((p for i, p in enumerate(self.players) if self.panel[i] and self.panel[i][0] == key
                       and p['region'] == LAKE), None)
-        if self.lake_leap and who['doing'] == 'fish':
-            point['doing'] = 'look'  # the rod is forgotten: both stand and look at it
-            point['heed'] = 2 if who['pos'][0] > center(*LEAP[0])[0] else 6
         if talks:
             point['heed'] = direction(talks['pos'][0]-who['pos'][0], talks['pos'][1]-who['pos'][1])
         return point
@@ -258,7 +228,7 @@ class LakeFolk:
         if not self.tide_story['active']:
             return ''
         if self.lake_leaps() >= 3:
-            return 'moon'
+            return 'leapt'
         return 'clear' if NET in self.flags else 'net' if FIRST in self.flags else 'dark'
 
     def lake_folk_part(self, i, key, ticket):
@@ -281,8 +251,10 @@ class LakeFolk:
             return MEET[key].get(doing, MEET[key][''])
         if part == 'news':
             self.lake_folk_flag(f'lake_news:{key}:{now}')
-            return MOON[key] if now == 'moon' else ((NAMES[key], NEWS[key][now]),)
+            return LEAPT[key] if now == 'leapt' else ((NAMES[key], NEWS[key][now]),)
         lines = LINES[key][doing]
+        if key == SINKER and doing == 'fish' and self.lake_leaps():
+            lines = (*lines[:-1], NOTCHED)
         n = self.lake_turn.get((i, key, doing), 0)
         self.lake_turn[i, key, doing] = n+1
         return ((NAMES[key], lines[n % len(lines)]),)
@@ -302,7 +274,7 @@ CARDS = {
     BOBBER: dict(name='浮伯', look=LOOKS[BOBBER], zone=LAKE, line='回头？十一年没回过了。', moments=[
         ('lake_met:'+BOBBER, '跟身后的沉叔背对背钓鱼，十一年没说过话。'),
         (f'lake_news:{BOBBER}:clear', '看见了水底的大影子，叫我们别告诉沉叔。'),
-        (f'lake_news:{BOBBER}:moon', '满月从栈道上跳过去那天，他回头跟沉叔说了话。'),
+        (f'lake_news:{BOBBER}:leapt', '鲤鱼王从栈道上头跳过去那天，他回头跟沉叔说了话。'),
     ]),
     SINKER: dict(name='沉叔', look=LOOKS[SINKER], zone=LAKE, line='他那边不漏就行。', moments=[
         ('lake_met:'+SINKER, '话很少。浮伯在不在，他一直听着。'),
@@ -328,5 +300,6 @@ EPISODE = Episode(
     panel=lambda f, i, key, ticket: f.lake_folk_panel(i, key, ticket),
     resolve=lambda f, i, key, cmd: None,
     start=lambda f: f.init_lake_folk(),
-    tick=lambda f, dt: (f.tick_lake_folk(dt), f.tick_lake_moon()) and (f.lake_folk_moves() or bool(f.lake_leap)),
+    eggs=EGGS,
+    tick=lambda f, dt: (f.tick_lake_carp(), f.tick_lake_folk(dt)) and (f.lake_folk_moves() or bool(f.lake_leap)),
     cards=CARDS)

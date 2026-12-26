@@ -8,7 +8,7 @@
 // frame; drawView then draws each camera without changing any of that. draw(c,s,me,w,h,t) does
 // both for a single seat.
 import { tr } from './i18n.js'
-import { camera as lakeCamera } from './maps/starfall_lake_story.js'
+import { camera as lakeCamera, forms as lakeForms } from './maps/starfall_lake_story.js'
 import * as life from './life.js'
 import * as north from './north.js'
 import * as meadow from './maps/windmill_meadow_story.js'
@@ -220,7 +220,7 @@ export function storyForms(trip) {
     if(s.young)out.push('koffing')
   }
   for(const e of trip?.escorts||[]) if(e && e[0][0]!=='@')out.push(e[0])
-  out.push(...egg.forms(trip,index))
+  out.push(...egg.forms(trip,index), ...lakeForms(trip))
   return out
 }
 export function addEffect(seat,event,z) {

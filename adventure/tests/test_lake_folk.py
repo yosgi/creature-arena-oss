@@ -2,7 +2,6 @@
 import unittest
 
 import lake_steps
-from reading import read_all
 from activities.life import HOUR
 from rooms.session import Adventure
 from stories.lake_data import MEN, NET_SPOT, TIES
@@ -65,44 +64,6 @@ class People(unittest.TestCase):
                 far = max(abs(w['pos'][0]-was[k][0]), abs(w['pos'][1]-was[k][1]))
                 self.assertLess(far, 6, k)
                 was[k] = list(w['pos'])
-
-    def moon(self, f, days=1):
-        for _ in range(days):
-            f.life.offset += 24*HOUR
-            f.sky = '晴'
-            lake_steps.put(f, [0, 1], (40, 22))
-            f.tick(.075)
-            f.unseen = [0, 0]  # the picture of the map has opened
-            read_all(f)  # the news of the road; the fish waits for it
-            for _ in range(80):
-                f.sky = '晴'
-                f.tick(.075)
-
-    def test_full_moon_jumps_once_a_day_and_three_times_in_all(self):
-        f = field()
-        f.life.offset += (10-f.life.hour(f.now)) % 24*HOUR
-        self.moon(f)
-        self.assertEqual(0, f.lake_leaps())  # not in the dark water
-        f.flags.update({SEEN: '1', FIRST: '1', HOME: '1', HEARD: '1', CAME: 'gone', KNOT[0]: '1', KNOT[1]: '1',
-                        NET: '1', 'lake_freed': '1', SWUM: '1', ASKED: '1'})
-        for n in (1, 2, 3, 3):
-            self.moon(f)
-            self.assertEqual(n, f.lake_leaps())
-        self.assertEqual('moon', f.lake_news())
-
-    def test_a_jump_nobody_saw_to_the_end_comes_again(self):
-        f = field()
-        f.life.offset += (10-f.life.hour(f.now)) % 24*HOUR
-        f.flags.update({SEEN: '1', FIRST: '1', HOME: '1', HEARD: '1', NET: '1', 'lake_freed': '1', SWUM: '1', ASKED: '1'})
-        lake_steps.put(f, [0, 1], (40, 22))
-        f.sky = '晴'
-        f.tick(.075)
-        f.unseen = [0, 0]
-        f.sky = '晴'
-        lake_steps.wait(f, lambda: f.lake_leap, limit=3)
-        lake_steps.put(f, [0, 1], (8, 24))
-        f.tick(.075)
-        self.assertEqual((None, 0), (f.lake_leap, f.lake_leaps()))
 
     def test_auntie_sedge_is_in_her_hut_at_night(self):
         f = field()

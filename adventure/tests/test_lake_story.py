@@ -4,14 +4,15 @@ from battle.encounter import member
 from reading import read_all
 from rooms.session import Adventure
 from stories.lake import (
-    AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE,
+    AFTERMATH, DRAGON, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE,
     RIDE_TIME, SHORE,
 )
 from world.places import SPOTS
 from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
 
 import lake_steps
-from stories.lake_stage import ASKED, CAME, GIVEN_UP, HEARD, HOME, SEEN, SWUM
+from stories.lake_data import DRAGON_SPOT, DRAGON_SPOTS
+from stories.lake_stage import AFTER, ASKED, CAME, GIVEN_UP, HEARD, HOME, POCKET, SEEN, SWUM
 from test_coop_boss import referee
 
 
@@ -88,6 +89,9 @@ class Starfall(unittest.TestCase):
         result=f.results[0]
         self.assertEqual(('repelled','水君 · 击退',0,[]),(result['result'],result['trial'],result['coins'],result['growth']))
         f.close_result(0)
+        # First they see Ampharos come and Suicune go.
+        self.assertIsNone(f.panel[0])
+        lake_steps.wait(f,lambda:f.panel[0])
         self.assertEqual(AFTERMATH,f.actions(0)['id'])
         self.assertNotIn('胜利',f.seen[0].values())
         self.assertEqual(30,f.life.coins[0])
@@ -103,9 +107,10 @@ class Starfall(unittest.TestCase):
         lamp=SPOTS['lamplight']
         def at_home():return any(s['id']=='lamplight' for s in f.locations(lamp['z']))
         def at_lake():return any(s['id']==DRAGON for s in f.locations(LAKE))
-        self.assertTrue(clear(center(*DRAGON_SPOT),LAKE))
+        for at in DRAGON_SPOTS.items():
+            for q in at:self.assertTrue(clear(center(*q),LAKE))
         for photo in (False,True):
-            for flag in (FIRST,HOME,HEARD):f.flags.pop(flag,None)
+            for flag in (FIRST,*AFTER,HEARD):f.flags.pop(flag,None)
             for row in f.seen:
                 for key in [k for k in row if k.startswith('once:')]:row.pop(key)
             if photo:f.flags['tide_photo']='灯塔下的合照'
@@ -114,10 +119,15 @@ class Starfall(unittest.TestCase):
             self.assertEqual((True,False),(at_home(),at_lake()))
             f.finish_trial(f.fights[0],'A')
             f.close_result(0)
+            lake_steps.wait(f,lambda:f.panel[0])
+            self.assertEqual(AFTERMATH,f.actions(0)['id'])
+            self.assertEqual((False,True),(at_home(),at_lake()))
+            f.act(0,'dismiss',None)
+            lake_steps.wait(f,lambda:f.panel[0])  # it has come a step closer
+            self.assertEqual(POCKET,f.actions(0)['id'])
             text=''.join(line['text'] for line in f.actions(0)['dialogue'])
             self.assertEqual(photo,'合照' in text)
-            self.assertNotIn(FAREWELL[0][1],text)  # that comes when Ampharos has gone
-            self.assertEqual((False,True),(at_home(),at_lake()))
+            self.assertNotIn(FAREWELL[1][1],text)  # that comes while Ampharos walks home
             # The other player looks at Ampharos now: there is something to see and no error.
             f.players[1].update(region=LAKE,pos=center(*DRAGON_SPOT))
             f.act(1,'site',DRAGON)
@@ -126,11 +136,13 @@ class Starfall(unittest.TestCase):
             f.players[1].update(region=Z('ranch'))
             f.act(0,'dismiss',None)
             lake_steps.wait(f,lambda:HEARD in f.flags and f.panel[0])
-            self.assertEqual((False,True),(at_home(),at_lake()))  # nobody sees it vanish
+            self.assertFalse(at_home())  # nobody sees it vanish
+            self.assertFalse(at_lake())  # and nobody holds it up
+            self.assertTrue(f.lake_walks)
             self.assertIn(FAREWELL[0][1],''.join(line['text'] for line in f.actions(0)['dialogue']))
             f.act(0,'dismiss',None)
-            f.players[0].update(pos=center(40,22))
-            f.tick(.075)
+            f.players[0].update(pos=center(8,24))
+            lake_steps.wait(f,lambda:HOME in f.flags)
             self.assertEqual((True,False),(at_home(),at_lake()))
 
     def test_both_trainers_at_the_lake_fight_together(self):
@@ -148,7 +160,7 @@ class Starfall(unittest.TestCase):
         f.close_result(0)
         self.assertEqual([None,None],f.panel)
         f.close_result(1)
-        f.tick(.075)
+        lake_steps.wait(f,lambda:all(f.point_of(i) for i in (0,1)))
         for i in (0,1):
             self.assertEqual(AFTERMATH,f.point_of(i)['id'])
         f.act(0,'dismiss',None)
