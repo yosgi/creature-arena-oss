@@ -106,11 +106,11 @@ class Labels(unittest.TestCase):
         """A friend stands right under the feet, so there is no place there."""
         got = node("""
           const run=head=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+run.n++*9,[])
-            L.person(200,110,0,14).forEach(L.keepFree); L.keepFree([140,105,260,170]); L.keepFree([165,55,195,99])
+            L.person(200,110,0,14).forEach(L.keepFree); L.keepFree([140,105,260,170]); L.keepFree([125,59,155,99])
             L.placeHints(c,[{text:'K 对话\\n浮伯',x:200,y:110,up:0,tag:true,id:1,below:true,head},null],9); return L.taken().at(-1) }
           run.n=1
-          const far=run(null), over=run([180,57])
-          out([far[1]>170,over[3]<=57,over[0]<180 && over[2]>180])""")
+          const far=run(null), over=run([140,57])
+          out([far[1]>170,over[3]<=57,over[0]<140 && over[2]>140])""")
         self.assertEqual([True, True, True], got)
 
     def test_a_hint_keeps_off_a_house_and_a_bubble_does_not(self):
