@@ -6,6 +6,14 @@
 <div class="wrap narrow">
   <h1>{{ ui('play.title') }}</h1>
   <p class="lead">{{ ui('play.lead') }}</p>
+  {% if settings.play.mac %}
+  <section>
+    <h2>{{ ui('play.mac') }}</h2>
+    <p>{{ ui('play.mac.text') }}</p>
+    <p><a class="button" href="{{ settings.play.mac }}">{{ ui('play.mac.get') }}</a></p>
+    <p class="hint">{{ ui('play.mac.first') }}</p>
+  </section>
+  {% endif %}
   {% if battle or adventure %}
   <section>
     <h2>{{ ui('play.now') }}</h2>
@@ -21,7 +29,7 @@
     <p class="hint">{{ ui('play.size') }}</p>
     {% endif %}
   </section>
-  {% else %}
+  {% elif not settings.play.mac %}
   <p>{{ ui('play.offline') }}</p>
   {% endif %}
   <section>
@@ -30,7 +38,7 @@
     <h3>{{ ui('play.self.first') }}</h3>
     <pre><code>{% if repo() %}git clone {{ repo()|trim('/') }}.git creature-arena
 cd creature-arena
-{% endif %}python3 tools/install_art.py &lt;art-package&gt;
+{% endif %}python3 tools/install_art.py {% if repo() %}{{ repo()|trim('/') }}-assets.git{% else %}&lt;art-package&gt;{% endif %}
 godot --headless --path . --import</code></pre>
     <p class="hint">{{ ui('play.self.art') }}</p>
     <h3>{{ ui('play.self.battle') }}</h3>

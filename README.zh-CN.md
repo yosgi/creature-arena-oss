@@ -11,14 +11,13 @@ Creature Arena（游戏内标题 *Pokémon Rumblefield*）是一个粉丝自制�
 
 ## 开始玩
 
-现在还没有现成的安装包，也没有公开的服务器，要从这个仓库启动。
+**Mac 用户**可以直接在[发布页](https://github.com/yosgi/creature-arena-oss/releases)下载 App。现在还没有公开的服务器。用其他系统，或者想改游戏，就从这个仓库启动：
 
 1. 下载本仓库，安装 [Godot 4.7.2](https://godotengine.org/)。
-2. **安装可选美术包。** 仓库不含宝可梦角色图。美术包还没有公开地址，下面的网址只是占位：
+2. **安装可选美术包。** 仓库不含宝可梦角色图：
 
    ```sh
-   python3 tools/install_art.py /path/to/creature-arena-assets
-   python3 tools/install_art.py https://example.com/OWNER/creature-arena-assets.git
+   python3 tools/install_art.py https://github.com/yosgi/creature-arena-oss-assets.git
    ```
 
    不安装也能玩，只是大部分宝可梦会显示成简单的占位小家伙。
@@ -107,6 +106,6 @@ python3 tools/ci/check_docs.py    # 文档里的链接和路径
 
 ## 许可
 
-- 代码采用 [MIT](LICENSE)。
-- 美术、音频和字体**不**适用 MIT，见 [ASSET_LICENSES.md](ASSET_LICENSES.md) 和[素材清单](assets/ASSETS.md)。
+- 代码、数据和文字采用 [MIT](LICENSE)。
+- 原创美术和音频采用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans)。字体和第三方素材各有自己的条款，见 [ASSET_LICENSES.md](ASSET_LICENSES.md) 和[素材清单](assets/ASSETS.md)。
 - 部分音效来自 leohpaz，按 CC BY 4.0 使用。

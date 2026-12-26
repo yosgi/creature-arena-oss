@@ -39,12 +39,13 @@ in the game show up here too.
 
 ## Settings
 
-`site.json` is empty in the repository. What is empty is left out of the pages.
+What is empty in `site.json` is left out of the pages.
 
 | Setting | Meaning |
 | --- | --- |
 | `url` | Public address of the site, for the feed and the site map |
 | `repository` | Address on GitHub, for the links to the source and the forms |
+| `play.mac` | Where to download the macOS app |
 | `play.battle`, `play.adventure` | Addresses of the running games |
 | `comments` | IDs from [giscus.app](https://giscus.app/). Comments are kept in the discussions of the repository |
 

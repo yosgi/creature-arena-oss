@@ -20,7 +20,7 @@ CHINESE = re.compile(r'[\u4e00-\u9fff]+')
 INTENDED = {'中文', '大'}
 PUBLISHED = {
     'url': 'https://example.com/arena', 'repository': 'https://example.com/owner/arena',
-    'play': {'battle': '', 'adventure': 'https://example.com/play'},
+    'play': {'mac': 'https://example.com/mac', 'battle': '', 'adventure': 'https://example.com/play'},
     'comments': {'repo': 'owner/arena', 'repo_id': 'R1', 'category': 'Comments',
                  'category_id': 'C1'}}
 
@@ -120,6 +120,7 @@ class BuiltSite(unittest.TestCase):
         post = next(self.out.glob('en/updates/*/index.html')).read_text(encoding='utf-8')
         self.assertIn('data-comments', post)
         self.assertIn('https://example.com/play', (self.out/'en/play/index.html').read_text())
+        self.assertIn('https://example.com/mac', (self.out/'zh/play/index.html').read_text())
         self.assertIn('https://example.com/arena/zh/dex/', (self.out/'sitemap.xml').read_text())
 
 
