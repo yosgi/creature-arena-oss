@@ -122,7 +122,7 @@ PLAY = [
          lines=dict(day='山上下来的水，凉得脚趾头都缩起来了。', night='水里有一整池星星，一动就碎，一停又拼好。', rain='上面下雨，下面泡脚，哪儿都是湿的。')),
     dict(id='bay_clam', at=(18, 33), do='dig', verb='挖一挖', name='退潮的泥滩', stand=((-9, 0, 4), (11, 0, 4))),
     dict(id='bay_knock', at=(35, 36), do='hull', verb='敲敲船板', name='大船', aim=(0, -1), stand=((-9, 0, 0), (11, 0, 0))),
-    dict(id='bay_helm', at=(32, 31), do='helm', verb='转舵轮', name='大船的舵轮', aim=(-1, 0), stand=((-6, 0, 2), (6, 18, 2))),
+    dict(id='bay_helm', at=(31, 32), do='helm', verb='转舵轮', name='大船的舵轮', aim=(0, -1), stand=((-4, 0, 4), (18, 0, 4))),
     dict(id='bay_bottles', at=(58, 8), do='bottles', verb='听一听', name='漂流瓶架', aim=(0, -1), stand=((-9, 0, 4), (13, 0, 4))),
     dict(id='bay_shelter', at=(23, 29), do='seat', verb='坐进去', name='倒扣的小船', aim=(0, -1),
          seats=[(-18, -19, 'sit', 0, -10), (6, -19, 'sit', 0, -10)],
