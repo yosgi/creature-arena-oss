@@ -1638,6 +1638,38 @@ msgstr "Half a bucket of fresh water, with a small ladle over the rim."
 msgid "补过七八次的旧帆布，还是有人睡。"
 msgstr "Old sailcloth, mended seven or eight times. Somebody still sleeps in it."
 
+#: server/world/rooms/shipwreck_bay.py
+msgid "吊货的滑轮"
+msgstr "Cargo hoist"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "绳子还是新的。钩子上挂着一只黑手套，没人回来拿。"
+msgstr "The rope is still new. A black glove hangs on the hook. Nobody came back for it."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "箱板桌"
+msgstr "Crate-lid table"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "茶还剩半杯，牌才发到一半，人就走了。"
+msgstr "Half a mug of tea, half a hand of cards, and then they were gone."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "木桶"
+msgstr "Barrels"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "空的淡水桶。敲一敲，嗡嗡响。"
+msgstr "Empty water barrels. Knock on one and it hums."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "撬开的箱子"
+msgstr "Pried-open crate"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "板子里面垫了一层软布，是后来才塞进去的。"
+msgstr "Soft cloth lines the boards. Somebody tucked it in later."
+
 #: server/world/rooms/tide_town.py
 msgid "玻璃罩下面，每只面包都朝着门口。"
 msgstr "Under the glass, every loaf faces the door."
