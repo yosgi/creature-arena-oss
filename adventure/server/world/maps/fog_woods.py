@@ -137,7 +137,7 @@ PROPS = [
     # ---- Fog nets ----
     ('fw_net', 23, 9), ('fw_net', 22, 13, 1), ('fw_jars', 28, 10),
     # ---- The hollow ----
-    ('fw_elder', 29, 13), ('fw_elder', 34, 13, 1), ('fw_stump', 25, 15), ('fw_stump', 26, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 36, 18),
+    ('fw_elder', 29, 13), ('fw_elder', 34, 13, 1), ('fw_stump', 25, 15), ('fw_stump', 26, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 37, 17),
     ('fw_fern', 26, 21), ('fw_fern', 34, 20, 1),
     # ---- Clearing ----
     ('fw_logs', 55, 10), ('fw_nursery', 51, 12), ('fw_stump', 50, 10), ('fw_stump', 54, 16), ('fw_stump', 59, 13), ('fw_stump', 50, 15),
@@ -198,7 +198,7 @@ PLAY = [
     dict(id='fw_logs', at=(56, 11), wide=(-1, 1), do='look', verb='看看', name='木头堆',
          lines=dict(day='切口还是新的，摸着有点黏。年轮多得数不过来。', night='木头堆黑黑的，闻起来还是一棵树。', rain='雨水顺着年轮，一圈一圈地流。')),
     dict(id='fw_mushroom', at=(21, 35), wide=(-1, 1), do='try', verb='碰一碰', name='夜光菇',
-         turns=('它亮了一下，像被挠了痒痒。', '亮了。旁边那朵也跟着亮了。', '噗，冒出一小团亮粉。'), pair='你碰一下，他碰一下，两朵蘑菇聊起天来了。'),
+         turns=('它亮了一下，像被挠了痒痒。', '亮了。旁边那朵也跟着亮了。', '噗，冒出一小团亮粉。'), pair='你碰一下，我碰一下，两朵蘑菇聊起天来了。'),
     dict(id='fw_stone', at=(58, 22), wide=(-1, 0), do='look', verb='看看', name='石门',
          lines=dict(day='石头上刻着一只手，掌心磨得发亮。过路的人都摸过它。', night='石门比天还黑一点，青苔凉凉的。', rain='雨水沿着石缝往下走，走得比人慢。')),
 ]

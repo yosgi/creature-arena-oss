@@ -1,0 +1,256 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/fog_woods.py
+msgid "雾铃"
+msgstr "Fog bell"
+
+#: server/world/maps/fog_woods.py
+msgid "两声叠在一起，雾一下子退出去好远。"
+msgstr "Two notes ring together, and all at once the fog draws far back."
+
+#: server/world/maps/fog_woods.py
+msgid "当——。雾往后退了一圈。"
+msgstr "Dong… The fog takes one step back all around."
+
+#: server/world/maps/fog_woods.py
+msgid "当——。湖那边慢了半拍，也响了一声。"
+msgstr "Dong… Half a beat later, the lake answers."
+
+#: server/world/maps/fog_woods.py
+msgid "叮——。这一只声音高一点。"
+msgstr "Ding… This one sings a little higher."
+
+#: server/world/maps/fog_woods.py
+msgid "叮——。树上有谁抖了抖翅膀。"
+msgstr "Ding… Up in a tree, somebody shakes their wings."
+
+#: server/world/maps/fog_woods.py
+msgid "咚——。低低的，脚底都麻了一下。"
+msgstr "Bong… So low that it tickles the soles of your feet."
+
+#: server/world/maps/fog_woods.py
+msgid "咚——。雾里露出了桥。"
+msgstr "Bong… The bridge comes out of the fog."
+
+#: server/world/maps/fog_woods.py
+msgid "铛——。往东走的人，听的就是这一声。"
+msgstr "Clang… This is the bell people listen for on the way east."
+
+#: server/world/maps/fog_woods.py
+msgid "铛——。石门那边嗡嗡地应着。"
+msgstr "Clang… The stone gate hums back."
+
+#: server/world/maps/fog_woods.py
+msgid "弹一下"
+msgstr "Flick"
+
+#: server/world/maps/fog_woods.py
+msgid "雾网"
+msgstr "Fog net"
+
+#: server/world/maps/fog_woods.py
+msgid "哗。一网的水珠全掉进了水槽。"
+msgstr "Swish. A whole net of drops falls into the gutter."
+
+#: server/world/maps/fog_woods.py
+msgid "网上又挂满了。雾在这儿走一趟，就留下一杯水。"
+msgstr "The net is full again. Each time the fog passes through, it leaves a cup of water."
+
+#: server/world/maps/fog_woods.py
+msgid "滴答，滴答，滴答。"
+msgstr "Drip, drip, drip."
+
+#: server/world/maps/fog_woods.py
+msgid "雨和雾挂在同一张网上，分不出谁是谁。"
+msgstr "Rain and fog hang in the same net. Nobody can tell them apart."
+
+#: server/world/maps/fog_woods.py
+msgid "水槽满了，咕咚咕咚往罐子里跑。"
+msgstr "The gutter is full and gurgles into the jar."
+
+#: server/world/maps/fog_woods.py
+msgid "你们一人弹一头，中间下了一场小雨。"
+msgstr "You flick one end each, and a little rain falls in between."
+
+#: server/world/maps/fog_woods.py
+msgid "露水罐"
+msgstr "Dew jar"
+
+#: server/world/maps/fog_woods.py
+msgid "满满一罐。水里有树，还有一张凑过来的脸。"
+msgstr "Full to the brim. There are trees in the water, and a curious face."
+
+#: server/world/maps/fog_woods.py
+msgid "罐子里睡着一小片月亮。"
+msgstr "A little piece of the moon is asleep in the jar."
+
+#: server/world/maps/fog_woods.py
+msgid "罐口的水一圈一圈的，快要溢出来了。"
+msgstr "Rings run over the water. It is about to spill."
+
+#: server/world/maps/fog_woods.py
+msgid "小站的长椅"
+msgstr "Bench at the halt"
+
+#: server/world/maps/fog_woods.py
+msgid "站牌上的字被雾泡淡了。坐一会儿，听听铁轨有没有响。"
+msgstr "The fog has washed the sign pale. Sit a while and listen for the rails."
+
+#: server/world/maps/fog_woods.py
+msgid "只有这盏灯醒着。雾绕着它慢慢地转。"
+msgstr "Only this lamp is awake. The fog turns slowly around it."
+
+#: server/world/maps/fog_woods.py
+msgid "雨在屋顶上走来走去，一滴也没进来。"
+msgstr "The rain walks up and down on the roof. Not a drop comes in."
+
+#: server/world/maps/fog_woods.py
+msgid "岸边的长椅"
+msgstr "Bench on the shore"
+
+#: server/world/maps/fog_woods.py
+msgid "看不见湖，听得见。水一下一下地拍着桥脚。"
+msgstr "You cannot see the lake, but you can hear it, patting the feet of the bridge."
+
+#: server/world/maps/fog_woods.py
+msgid "桥头的灯在雾里化开了，像四颗糖。"
+msgstr "The lamps at the bridge melt into the fog like four sweets."
+
+#: server/world/maps/fog_woods.py
+msgid "雨落在湖上，沙沙的，很远。"
+msgstr "Rain whispers on the lake, far away."
+
+#: server/world/maps/fog_woods.py
+msgid "坐下听听"
+msgstr "Sit and listen"
+
+#: server/world/maps/fog_woods.py
+msgid "老树桩"
+msgstr "Old stumps"
+
+#: server/world/maps/fog_woods.py
+msgid "闭上眼睛。有水，有叶子，还有谁在轻轻地呼气。"
+msgstr "Close your eyes. There is water, there are leaves, and somebody breathing softly."
+
+#: server/world/maps/fog_woods.py
+msgid "整片林子都放低了声音。"
+msgstr "The whole wood has lowered its voice."
+
+#: server/world/maps/fog_woods.py
+msgid "雨先打在叶子上，过一会儿，才打在你身上。"
+msgstr "The rain lands on the leaves first. A moment later, it lands on you."
+
+#: server/world/maps/fog_woods.py
+msgid "喊一声"
+msgstr "Call out"
+
+#: server/world/maps/fog_woods.py
+msgid "回声石"
+msgstr "Echo stone"
+
+#: server/world/maps/fog_woods.py
+msgid "「喂——」……「喂——」"
+msgstr "“Hello…” … “Hello…”"
+
+#: server/world/maps/fog_woods.py
+msgid "「有人吗——」……「有人——」"
+msgstr "“Anybody there…” … “Anybody…”"
+
+#: server/world/maps/fog_woods.py
+msgid "「晚饭吃什么——」……石头想了好久。"
+msgstr "“What is for dinner…” The stone thinks about it for a long time."
+
+#: server/world/maps/fog_woods.py
+msgid "你们一起喊。回来的声音，听着像有四个人。"
+msgstr "You call together. What comes back sounds like four people."
+
+#: server/world/maps/fog_woods.py
+msgid "种一棵"
+msgstr "Plant one"
+
+#: server/world/maps/fog_woods.py
+msgid "小树苗"
+msgstr "Saplings"
+
+#: server/world/maps/fog_woods.py
+msgid "第一棵站住了。土拍实一点。"
+msgstr "The first one stands. Pat the earth down a little."
+
+#: server/world/maps/fog_woods.py
+msgid "第二棵，根上还带着青苔。"
+msgstr "The second one, with moss still on its roots."
+
+#: server/world/maps/fog_woods.py
+msgid "第三棵有点歪，扶一扶。"
+msgstr "The third one leans. Set it straight."
+
+#: server/world/maps/fog_woods.py
+msgid "第四棵。叶子上已经挂了一颗水珠。"
+msgstr "The fourth. A drop already hangs on its leaf."
+
+#: server/world/maps/fog_woods.py
+msgid "五棵都种好了。等它们长高，雾就有地方歇了。"
+msgstr "All five are planted. Once they are tall, the fog will have a place to rest."
+
+#: server/world/maps/fog_woods.py
+msgid "五棵小树都站得好好的。明天再来看。"
+msgstr "Five little trees, all standing well. Come and see them tomorrow."
+
+#: server/world/maps/fog_woods.py
+msgid "小树喝着雨，叶子一点一点的。"
+msgstr "The little trees drink the rain and nod their leaves."
+
+#: server/world/maps/fog_woods.py
+msgid "木头堆"
+msgstr "Pile of logs"
+
+#: server/world/maps/fog_woods.py
+msgid "切口还是新的，摸着有点黏。年轮多得数不过来。"
+msgstr "Freshly cut and still sticky. There are more rings than you can count."
+
+#: server/world/maps/fog_woods.py
+msgid "木头堆黑黑的，闻起来还是一棵树。"
+msgstr "A dark pile. It still smells like a tree."
+
+#: server/world/maps/fog_woods.py
+msgid "雨水顺着年轮，一圈一圈地流。"
+msgstr "Rain runs along the rings, round and round."
+
+#: server/world/maps/fog_woods.py
+msgid "夜光菇"
+msgstr "Glowcap"
+
+#: server/world/maps/fog_woods.py
+msgid "它亮了一下，像被挠了痒痒。"
+msgstr "It lights up for a moment, as if you had tickled it."
+
+#: server/world/maps/fog_woods.py
+msgid "亮了。旁边那朵也跟着亮了。"
+msgstr "It glows. The one beside it glows too."
+
+#: server/world/maps/fog_woods.py
+msgid "噗，冒出一小团亮粉。"
+msgstr "Puff! Out comes a small shining cloud."
+
+#: server/world/maps/fog_woods.py
+msgid "你碰一下，我碰一下，两朵蘑菇聊起天来了。"
+msgstr "One tap here, one tap there, and the two mushrooms start to chat."
+
+#: server/world/maps/fog_woods.py
+msgid "石门"
+msgstr "Stone gate"
+
+#: server/world/maps/fog_woods.py
+msgid "石头上刻着一只手，掌心磨得发亮。过路的人都摸过它。"
+msgstr "A hand is carved into the stone, its palm worn shiny. Everybody who passes has touched it."
+
+#: server/world/maps/fog_woods.py
+msgid "石门比天还黑一点，青苔凉凉的。"
+msgstr "The gate is a little darker than the sky. The moss is cool."
+
+#: server/world/maps/fog_woods.py
+msgid "雨水沿着石缝往下走，走得比人慢。"
+msgstr "Rain walks down the cracks, slower than people do."
