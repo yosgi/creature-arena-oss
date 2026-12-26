@@ -20,7 +20,7 @@ export const PROPS = {
     range(46, y => { const x = Math.sin(y * .11 + v) * 1.4, R = K(SILVER); range(5, i => p.set(x - 2 + i, -y, R[i < 1 ? 5 : i < 3 ? 3 : 1])) })
     p.fill(-5, -4, 10, 4, SLATE, 3); p.fill(-5, -4, 10, 1, SLATE, 5)
     p.line(0, -45, 9, -52, SILVER, 4, 3); p.line(9, -52, 14, -49, SILVER, 3, 2); p.line(14, -48, 14, -45, BRASS, 2)
-    p.ball(14, -38, 6, 6.5, '#ffe6a0', { lo: 3 }); star(p, 14, -38, 5, '#fff6d8', 5)
+    p.ball(14, -38, 6, 6.5, '#a9c4c6'); star(p, 14, -38, 5, '#e6eee6', 4)
     p.fill(10, -46, 9, 2, BRASS, 4); p.fill(11, -32, 7, 2, BRASS, 2)
     p.edge().shadow(3, 0, 9, 3)
   }],

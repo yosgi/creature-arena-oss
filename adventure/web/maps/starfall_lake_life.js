@@ -21,6 +21,12 @@ function smoke({ art, t }, u, v) {
   for (let n = 0; n < 5; n++) { const k = (t * .16 + n / 5) % 1; art.oval(u + Math.sin(k * 5 + n) * 4 + k * 9, v - k * 34, 2 + k * 4, 2 + k * 3, `rgba(242,239,230,${(.42 * (1 - k)).toFixed(2)})`) }
 }
 export const live = {
+  // The glass is clear by day; the flame in it is lit with the light of the lamp.
+  sl_lamp({ art, t, dark }, u, v) {
+    if (dark < .05) return
+    const k = Math.min(1, dark)
+    art.oval(u + 14, v - 38, 5, 5.5, `rgba(255,232,170,${(.92 * k).toFixed(2)})`); art.rect(u + 13, v - 42 - Math.sin(t * 7 + u), 2, 7, '#fffbe6'); art.glow(u + 14, v - 38, 17 + Math.sin(t * 5 + u), '#ffd98a55')
+  },
   sl_hut(E, u, v) { panes(E, u, v, [[27, -31, 11, 10]]); smoke(E, u, v - 116) },
   sl_halves(E, u, v) { panes(E, u, v, Object.values(HALVES)); answer(E, u, v) },
   sl_star(E, u, v) { panes(E, u, v, [[-24, -25, 9, 9]]) },
