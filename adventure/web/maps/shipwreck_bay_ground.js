@@ -184,14 +184,14 @@ function crag(X, Y) {
     return (tone > .8 && noise(293, X / 9, Y / 3) > .55 ? RUST : ROCK)[clamp(Math.round(lit), 1, 5)]
   }
   const rim = Math.min(l, r, up) - 2 + (noise(288, X / 7, Y / 7) - .5) * 5, lip = low - high
-  if (rim < 5 || lip < 3) {
+  if (rim < 9 || lip < 3) {
     const { gap, u, v } = slate(X, Y, 12, 9, 289)
     return gap < 1.6 ? ROCK[1] : ROCK[clamp(Math.round(4.2 - u * 1.4 - v * 1.6), 3, 5)]
   }
-  if (rim < 6.4) return MARRAM[1]
+  if (rim < 10.4) return MARRAM[1]
   const { gap, u, v, tone } = slate(X, Y, 19, 13, 290)
   if (tone > .8 && gap > 2.2) return gap < 3.6 ? (v > .1 ? INK : ROCK[2]) : ROCK[clamp(Math.round(4 - u * 1.2 - v * 1.8), 2, 5)]
-  return dim(marram(X, Y), .92)
+  return dim(marram(X, Y), .82)  // higher up, darker: it must not read as part of the lawn
 }
 // Old paving beside the spillway: large worn slabs with moss in the joints.
 function paving(X, Y) {
