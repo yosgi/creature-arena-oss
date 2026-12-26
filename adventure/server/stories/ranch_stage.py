@@ -116,9 +116,13 @@ def cast(field, i, rows, ticket=None):
     """The rows for who is there. Both read a talk wherever they are on the ranch, but a friend who is
     far off cannot point at anything: this trainer then says those lines. The same for all pages of a
     talk (ticket), also when the friend walks up meanwhile."""
+    from stories.ranch import CALL  # ranch.py imports this module
     if ticket not in field.ranch_pairs:
         j = field.company(i)
-        pair = field.solo or j is not None and dist(field.players[i]['pos'], field.players[j]['pos']) <= WITNESS
+        pair = field.solo or j is not None and (
+            dist(field.players[i]['pos'], field.players[j]['pos']) <= WITNESS
+            # Who calls for help is seen from both sides of him, further apart than two who walk side by side.
+            or (field.panel[i] or ('',))[0] == CALL and field.sees_ranch_call(i) and field.sees_ranch_call(j))
         if ticket is None:
             return tuple(rows) if pair else alone(i, rows)
         field.ranch_pairs = dict(list(field.ranch_pairs.items())[-7:])

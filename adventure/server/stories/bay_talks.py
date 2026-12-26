@@ -15,6 +15,10 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
 from world.places import SPOTS
 from world.regions import center
 
+SEEN_BY_ALL = {INTRO, ASK, GYARADOS, DOWN, RAINED, PARTING, FAREWELL, HOMECOMING}
+NEAR = 300  # pixels, as far as talks open for both
+
+
 class BayTalks:
     """Mixed into BayStory."""
 
@@ -162,10 +166,23 @@ class BayTalks:
             rows = more
         elif more:
             buttons = [*buttons, ['more', '再聊聊' if key in (AUNT, EAST) else '再看看']]
-        point = dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows), buttons=buttons, form=form, level=level)
+        point = dict(ticket=ticket, id=key, title=title, text=self.bay_say(i, key, ticket, rows), buttons=buttons, form=form, level=level)
         if key == BOX and PHOTO in self.flags:
             point['photo'] = 'old'  # shown above the words (showPhoto in web/field/dialogue.js)
         return self.story_panel(point)
+
+    def bay_say(self, i, key, ticket, rows):
+        """The words as they fit who is there: without the friend whoever reads says the lines of both."""
+        if not self.page(ticket, lambda: self.bay_with(i, key), 'both'):
+            rows = [('AB'[i] if row[0] in ('A', 'B') else row[0], *row[1:]) for row in rows]
+        return self.tide_lines(rows)
+
+    def bay_with(self, i, key):
+        """Whether the friend takes part: anywhere in the bay in what the whole bay sees, else beside this trainer."""
+        if self.solo:
+            return True
+        j = self.company(i)
+        return j is not None and (key in SEEN_BY_ALL or dist(self.players[i]['pos'], self.players[j]['pos']) <= NEAR)
 
     def bay_guard(self, key):
         from stories.lake import NET

@@ -350,6 +350,16 @@ class RanchStoryTest(unittest.TestCase):
         field.tick(.05)
         self.assertEqual([CALL, CALL], [field.actions(i)['id'] for i in (0, 1)])
 
+    def test_who_sees_him_from_the_other_side_answers_too(self):
+        for at, said in (((42, 29), {'乙'}), ((58, 8), {'甲'})):
+            with self.subTest(at):
+                field = self.start()
+                field.players[0].update(region=RANCH, pos=center(24, 26))
+                field.players[1].update(region=RANCH, pos=center(*at))
+                field.ticket += 1
+                field.panel[0] = (CALL, field.ticket)
+                self.assertEqual(said, {row['speaker'] for row in field.actions(0)['dialogue']} & {'甲', '乙'})
+
     def notes(self, seat, words):
         return sum(words in str(row) for row in self.field.log[seat])
 

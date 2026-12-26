@@ -428,6 +428,25 @@ class StoryTest(BayStoryTest):
 
 
 class CoopTest(BayStoryTest):
+    def test_a_friend_who_is_away_says_nothing(self):
+        names = [p.update(name=n) or n for p, n in zip(self.f.players, ('小岚', '小青'))]
+        speakers = lambda point: {row['speaker'] for row in point['dialogue']} & set(names)
+        far, near = (25, 12), (42, 32)
+        for place, offline, key, said in (
+                (near, False, AUNT, {'小青'}), (far, False, AUNT, {'小岚'}), (near, True, AUNT, {'小岚'}),
+                (far, False, INTRO, {'小岚', '小青'}), (far, True, INTRO, {'小岚'})):
+            with self.subTest(key, place=place, offline=offline):
+                f = self.f
+                f.bay_mode[0], f.offline[1] = 'first', offline
+                self.put(0, 42, 31)
+                self.put(1, *place)
+                f.ticket += 1
+                f.panel[0] = (key, f.ticket)
+                self.assertEqual(said, speakers(f.bay_panel(0, key, f.ticket)))
+                self.put(1, *(near if place == far else far))
+                f.offline[1] = not offline
+                self.assertEqual(said, speakers(f.bay_panel(0, key, f.ticket)))  # not while they read
+
     def test_grunts_are_fought_one_battle_at_a_time(self):
         f = self.f
         self.enter(0, 1)
