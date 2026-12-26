@@ -1614,6 +1614,30 @@ msgstr "Cheese press"
 msgid "上面压着一块大石头。石头上画了一张使劲的脸。"
 msgstr "A big stone does the pressing. Somebody drew a very hard-working face on it."
 
+#: server/world/rooms/shipwreck_bay.py
+msgid "箱子上的绳结打得很认真，一个都没松。"
+msgstr "The knots on the crates were tied with care. Not one is loose."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "空木箱"
+msgstr "Empty crate"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "只剩一把稻草。箱板里面有几道抓痕。"
+msgstr "Only a handful of straw. There are scratches on the inside of the boards."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "水桶"
+msgstr "Bucket"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "半桶淡水，桶边搭着一只小勺子。"
+msgstr "Half a bucket of fresh water, with a small ladle over the rim."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "补过七八次的旧帆布，还是有人睡。"
+msgstr "Old sailcloth, mended seven or eight times. Somebody still sleeps in it."
+
 #: server/world/rooms/tide_town.py
 msgid "玻璃罩下面，每只面包都朝着门口。"
 msgstr "Under the glass, every loaf faces the door."

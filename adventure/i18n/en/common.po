@@ -102,7 +102,7 @@ msgstr "Self-service counter"
 msgid "金币 +{qty}"
 msgstr "+{qty} {qty|coin|coins}"
 
-#: server/activities/map_play.py server/stories/egg_scene.py server/stories/meadow.py server/world/maps/ranch.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
+#: server/activities/map_play.py server/stories/egg_scene.py server/stories/meadow.py server/world/maps/ranch.py server/world/maps/shipwreck_bay.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
 msgid "看看"
 msgstr "Look"
 
@@ -378,7 +378,7 @@ msgstr "Clear"
 msgid "小雨"
 msgstr "Light rain"
 
-#: server/stories/bay.py server/world/furniture.py
+#: server/stories/bay.py server/world/furniture.py server/world/rooms/shipwreck_bay.py
 msgid "木箱"
 msgstr "Wooden crate"
 
@@ -727,11 +727,11 @@ msgstr "Dog bed"
 msgid "楼层指引"
 msgstr "Floor Guide"
 
-#: server/world/furniture.py server/world/maps/white_sand.py server/world/rooms/tide_town.py
+#: server/world/furniture.py server/world/maps/white_sand.py server/world/rooms/shipwreck_bay.py server/world/rooms/tide_town.py
 msgid "吊床"
 msgstr "Hammock"
 
-#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/ranch.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/ranch.py server/world/maps/rocky_shore.py server/world/maps/shipwreck_bay.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "坐下"
 msgstr "Sit down"
 

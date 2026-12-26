@@ -1,0 +1,76 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/bay_play.py
+msgid "水一退，盐就留下来了。"
+msgstr "The water goes, the salt stays."
+
+#: server/activities/bay_play.py
+msgid "再耙一下，白的都到这边来。"
+msgstr "One more pull, and all the white comes this way."
+
+#: server/activities/bay_play.py
+msgid "堆起来了，像一座小雪山。"
+msgstr "It piles up like a little snowy hill."
+
+#: server/activities/bay_play.py
+msgid "尖尖上又滑下来一点。"
+msgstr "A bit slides off the top again."
+
+#: server/activities/bay_play.py
+msgid "满一堆！晒两天，就能下锅。"
+msgstr "A full heap! Two days of sun and it can go in the pot."
+
+#: server/activities/bay_play.py
+msgid "一只蛤蜊，喷了你一脸水。"
+msgstr "A clam. It squirts water in your face."
+
+#: server/activities/bay_play.py
+msgid "半块蓝瓷片，边都磨圆了。"
+msgstr "Half a piece of blue china, its edges worn round."
+
+#: server/activities/bay_play.py
+msgid "一只小螃蟹。它把洞又填上了。"
+msgstr "A tiny crab. It fills the hole in again."
+
+#: server/activities/bay_play.py
+msgid "一枚旧铜扣，上面有个船锚。"
+msgstr "An old brass button with an anchor on it."
+
+#: server/activities/bay_play.py
+msgid "咚，咚。……里面也敲了两下。"
+msgstr "Knock, knock. … Two knocks come back from inside."
+
+#: server/activities/bay_play.py
+msgid "咚咚咚。里面也是三下，还多了一声笑。"
+msgstr "Knock knock knock. Three come back, and a giggle."
+
+#: server/activities/bay_play.py
+msgid "咚。……「没人！」里面有人说。"
+msgstr "Knock. … “Nobody here!” says somebody inside."
+
+#: server/activities/bay_play.py
+msgid "一个推，一个拢，盐堆一下子就高了。"
+msgstr "One pushes, one gathers, and the heap shoots up."
+
+#: server/activities/bay_play.py
+msgid "栈道的扶手都装好了。这一根，留着修船。"
+msgstr "The boardwalk has all its rope now. This one is for mending boats."
+
+#: server/activities/bay_play.py
+msgid "三股麻绳拧到一起，吱呀，吱呀。"
+msgstr "Three strands twist into one. Creak, creak."
+
+#: server/activities/bay_play.py
+msgid "最后一段也搓好了。断桅栈道从头到尾都有扶手了！"
+msgstr "The last piece is done. The boardwalk has a handrail from end to end!"
+
+#: server/activities/bay_play.py
+msgid "搓好一段！栈道上又多了一截扶手。"
+msgstr "One piece done! The boardwalk gets a bit more handrail."
+
+#: server/activities/bay_play.py
+msgid "咚。……咚。声音很轻，怕吵醒谁。"
+msgstr "Knock. … Knock. Very softly, so as not to wake anyone."
