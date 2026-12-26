@@ -452,7 +452,8 @@ ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3
 FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
 
 # Where the signpost of a road stands, in world pixels, when its usual place is behind something.
-POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21)}  # north of the road runs a wall
+POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21),  # north of the road runs a wall
+         (Z('shipwreck_bay'), Z('white_sand')): (7*TILE+12, 25*TILE+21)}  # further up the buttons of the page cover it
 
 
 def gates():

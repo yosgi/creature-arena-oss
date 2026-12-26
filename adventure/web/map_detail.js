@@ -221,6 +221,9 @@ export function heightOf(kind, v = 0) {
 }
 // A map's own gusts, if it has some, for wind.js.
 export const gustOf = id => MAPS[id]?.gust
+// Piles and boards painted over the water below a deck, `under` pixels high (map files): the light on the water leaves
+// them out, or they shine in the colour of the evening. As [x, y, width, height].
+export const undersides = (id, rows) => !MAPS[id]?.under ? [] : rows.flatMap((r, j) => [...r].flatMap((c, i) => c === '~' && rows[j - 1]?.[i] === '+' ? [[i * 24, j * 24, 24, MAPS[id].under]] : []))
 // What labels must not cover on a thing in use: [left, top, right, bottom] around its ground point.
 const FREE = all('free')
 

@@ -2,13 +2,13 @@
 // mirrored in it, the long shadows of the low sun, and where the moon reaches (moon_field.js). Built once per region in idle moments and
 // kept with it; until then the light is only plainer.
 import { drawsBoulder } from '../terrain.js'
-import { house, heightOf, houseSprite } from '../map_detail.js'
+import { house, heightOf, houseSprite, undersides } from '../map_detail.js'
 import { decks } from '../town.js'
 import { makeCanvas } from '../lighting.js'
 import { idleWork } from './terrain_chunks.js'
 import { live } from './regions.js'
 import { moonField } from './moon_field.js'
-import { look } from './catalog.js'
+import { index, look } from './catalog.js'
 
 const T = 24, FINE = 4, SOFT = 6
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) }
@@ -20,7 +20,7 @@ export const layersOf = R => {
   const rows = R.map.rows, W = rows[0].length, H = rows.length, wet = rows.some(r => r.includes('~'))
   if (!wet) { R.light.water = null; idleWork(() => live(R) ? shade(R) : R.light = null); return R.light }
   // One value for 4 x 4 pixels follows the drawn curve of the shore closely enough for light.
-  const over = decks(R.z), dry = (x, y) => over.some(([a, b, c, d]) => x > a && x < a + c && y > b - 1 && y < b + d)
+  const over = [...decks(R.z), ...undersides(index.regionIds?.[R.z], rows)], dry = (x, y) => over.some(([a, b, c, d]) => x > a && x < a + c && y > b - 1 && y < b + d)
   const n = T / FINE, w = W * n, h = H * n, out = new Uint8ClampedArray(w * h * 4), glints = []
   let j = 0
   const step = () => {
