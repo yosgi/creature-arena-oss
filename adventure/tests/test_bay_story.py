@@ -9,6 +9,7 @@ import unittest
 from math import dist
 from pathlib import Path
 
+from field.together import AWAY
 from rooms import saves
 from rooms.room import Room
 from stories import bay, bay_data
@@ -491,6 +492,60 @@ class CoopTest(BayStoryTest):
         self.assertIsNone(f.bay_scene)
         self.run_for(bay_data.WAIT)
         self.assertEqual('rain', f.bay_scene['kind'])
+
+
+class AsleepTest(BayStoryTest):
+    """Seat 1 has put the controller down; seat 0 goes on and closes every page a second after it opens."""
+
+    def awake_alone(self, seconds, done=lambda: False):
+        f, seen, end = self.f, [], self.f.now+seconds
+        while f.now < end and not done():
+            f.pressed_at[0] = f.now
+            self.run_for(1)
+            if f.bay_scene:
+                seen.append(f.bay_scene['kind'])
+            if f.panel[0]:
+                seen.append(f.panel[0][0])
+                f.act(0, 'dismiss', None)
+        return list(dict.fromkeys(seen))
+
+    def test_the_fire_goes_on_over_the_first_page_of_a_sleeper(self):
+        for i in (0, 1):
+            self.put(i, 41+i, 31)
+        self.run_for(bay_data.SCENES['intro']+.2)
+        self.assertEqual([INTRO]*2, [p[0] for p in self.f.panel])
+        self.f.act(0, 'dismiss', None)
+        self.assertEqual([], self.awake_alone(AWAY-15))
+        self.assertEqual(['guard', ASK], self.awake_alone(40))
+        self.assertTrue(self.f.bay_beam)
+        self.assertEqual(INTRO, self.f.panel[1][0])  # theirs stays open
+
+    def test_the_beaten_man_walks_off_beside_a_sleeper(self):
+        for held in ('panel', 'results'):
+            with self.subTest(held):
+                f = self.f
+                f.bay_leave, f.panel[1], f.results[1] = {WEST: None}, None, None
+                if held == 'panel':
+                    f.panel[1] = (WEST, 1)
+                else:
+                    f.results[1] = dict(bayStory=WEST)
+                f.pressed_at = [f.now, f.now]
+                f.tick_bay()
+                self.assertIsNone(f.bay_leave[WEST])
+                f.pressed_at[1] = f.now-AWAY-1
+                f.tick_bay()
+                self.assertIsNotNone(f.bay_leave[WEST])
+
+    def test_the_farewell_waits_no_longer_than_the_rule(self):
+        f = self.f
+        self.enter(0, 1)
+        self.calm()
+        self.run_for(.2)
+        self.assertEqual([DOWN]*2, [p[0] for p in f.panel])
+        begun = f.pressed_at[1] = f.now
+        seen = self.awake_alone(200, lambda: bay_data.BYE in f.flags)
+        self.assertEqual(FAREWELL, seen[-1])
+        self.assertLess(f.now-begun, AWAY+sum(bay_data.SCENES[k] for k in ('rain', 'plank', 'part'))+5)
 
 
 class BeamTest(BayStoryTest):

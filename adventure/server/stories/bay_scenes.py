@@ -7,7 +7,7 @@ anyone who reconnects see the same moment.
 from collections import deque
 from math import dist
 
-from field.awake import awake
+from field.awake import awake, waits_for
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
                               GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
@@ -65,9 +65,8 @@ class BayScenes:
         for key, at in self.bay_leave.items():
             # He only walks off once he has finished and the player closed the dialogue.
             if (at is None
-                and not any(self.attends(i, key) or self.fights[i]
-                            or (self.results[i] or {}).get('bayStory') == key
-                            for i in self.bay_seats())):
+                and not any(self.fights[i] or waits_for(self, i) and (
+                    self.attends(i, key) or (self.results[i] or {}).get('bayStory') == key) for i in self.bay_seats())):
                 self.bay_leave[key] = self.now
         for i in self.bay_seats():
             if BYE in self.flags or self.bay_legacy():
@@ -209,7 +208,7 @@ class BayScenes:
         if not idle:
             return
         if self.bay_step == 3:
-            if not any(self.panel[i] and self.panel[i][0] == FAREWELL for i in here):
+            if not any(self.panel[i] and self.panel[i][0] == FAREWELL and waits_for(self, i) for i in here):
                 if all(self.has_read(i, FAREWELL) for i in here):
                     return self.bay_farewell(idle[0], 'later')  # nobody is asked twice, and the story goes on
                 for i in idle:
@@ -218,7 +217,7 @@ class BayScenes:
         page, scene = ((DOWN, 'rain'), (RAINED, 'plank'), (PARTING, 'part'))[self.bay_step]
         if any(page not in self.seen[i] for i in idle):
             return self.bay_tell(page)
-        if len(idle) == len(here) or self.now-self.bay_since > WAIT:
+        if self.now-self.bay_since > WAIT or not any(waits_for(self, i) for i in here if i not in idle):
             self.bay_start(scene, idle)
 
     def tick_bay_sendoff(self, here):
@@ -258,7 +257,7 @@ class BayScenes:
             self.bay_ask = -1 if missed and not self.bay_rescued() else 0
         if self.bay_ask == -1:
             # The first talk is still open: wait for it.
-            if any(self.panel[i] and self.panel[i][0] == INTRO for i in here):
+            if any(self.panel[i] and self.panel[i][0] == INTRO and waits_for(self, i) for i in here):
                 return
             idle = [i for i in here if not self.bay_occupied(i)]
             if idle:
