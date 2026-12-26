@@ -87,6 +87,7 @@ class FogStory(FogApart, FogDream):
         self.fog_brought = 0  # who led the fox to the bridge
         self.fog_quiet = [-1, -1]  # until when the map keeps still for each trainer after an ending
         self.fog_settled = True  # the ending is read: she sleeps, or the fox has lain down
+        self.fog_firsts = {}  # ticket -> whether this page of Weezing is the first meeting
         self.fog_pairs = {}  # ticket -> whether the friend stood beside when this talk opened
         self.init_fog_apart()
         self.init_fog_dream()
@@ -280,11 +281,15 @@ class FogStory(FogApart, FogDream):
         return point
 
     def fog_walls(self, z):
-        """Nobody stands where the fox comes to her, or in front of the two, or walks into Weezing."""
+        """Nobody stands where the fox comes to her, or in front of the two, or walks into Weezing. Whoever is there
+        already has the whole place open until they have left it: single cells would lock them in."""
         if z != WOODS or self.fog_dream or not self.fog_on():
             return ()
-        kept = (BEFORE_HER if self.fog_visible(BRIDGE) else frozenset()) | (UNDER_IT if WON not in self.flags else frozenset())
-        return kept - {cell(p['pos']) for p in self.players if p['region'] == WOODS}
+        taken = {cell(p['pos']) for p in self.players if p['region'] == WOODS}
+        places = [BEFORE_HER] if self.fog_visible(BRIDGE) else []
+        if WON not in self.flags:
+            places.append(UNDER_IT)
+        return frozenset().union(*(cells for cells in places if not cells & taken))
 
     def fog_decorate(self, i, spots):
         for s in spots:
@@ -424,6 +429,14 @@ class FogStory(FogApart, FogDream):
                    and self.players[i]['region'] == WOODS and not self.offline[i]
                    for i in self.fog_seats())
 
+    def fog_first(self, ticket):
+        """Whether this page is the first meeting. Settled when it is first read: the mist may thin while somebody
+        still reads it, and the words stay."""
+        if ticket not in self.fog_firsts:
+            self.fog_firsts = dict(list(self.fog_firsts.items())[-7:])
+            self.fog_firsts[ticket] = THIN not in self.flags
+        return self.fog_firsts[ticket]
+
     def fog_switch(self, i):
         """Button to take the other way; none once it is final or while a battle runs. With a
         friend it opens the question for both.
@@ -459,7 +472,7 @@ class FogStory(FogApart, FogDream):
                 title, form = '年幼的瓦斯弹', 'koffing'
                 rows = ((('旁白', '最小的那只瓦斯弹飘到了最前面，学着它的样子鼓起身子，把别的几只挡在后面。'),)
                         if end and not self.fog_stay else (('旁白', '几只年幼的瓦斯弹挤在一起。最前面的那个位置空着。'),))
-            elif THIN not in self.flags:
+            elif self.fog_more[i] == LEAD or self.fog_first(ticket):
                 rows, more = LEAD_LINES, LEAD
             elif end:
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)

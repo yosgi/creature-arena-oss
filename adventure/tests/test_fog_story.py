@@ -1325,5 +1325,83 @@ class Client(unittest.TestCase):
         self.assertEqual([0, 1], got)
 
 
+class ReviewedAgain(Helpers):
+    """What the second look at the code found."""
+    def walk(self, i, q, seconds=60):
+        f = self.f
+        f.act(i, 'move', list(center(*q)))
+        for _ in range(int(seconds/.075)):
+            f.tick(.075)
+            if dist(f.players[i]['pos'], center(*q)) < 4:
+                break
+        return cell(f.players[i]['pos'])
+
+    def free(self, i):
+        """The farthest this trainer gets with the stick, any direction, and by a tap on the road."""
+        f, best = self.f, 0
+        start = list(f.players[i]['pos'])
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)):
+            for _ in range(30):
+                f.act(i, 'axis', list(d))
+                f.tick(.075)
+            best = max(best, dist(f.players[i]['pos'], start))
+            f.act(i, 'axis', [0, 0])
+        f.act(i, 'move', list(center(14, 24)))
+        for _ in range(80):
+            f.tick(.075)
+        return max(best, dist(f.players[i]['pos'], start))
+
+    def test_waiting_at_the_bridge(self):
+        """The second trainer hears the old woman, walks to the bridge and waits; the first one finishes: the mist thins."""
+        for q in ((7, 22), (8, 22), (9, 22), (7, 23), (8, 23), (9, 24)):
+            with self.subTest(cell=q):
+                self.setUp()
+                f = self.f
+                self.enter()
+                self.look(1, GRANNY)
+                self.shut(1)
+                came = self.walk(1, q)
+                self.look(0, LEAD)
+                self.shut(0)
+                self.tick(1)
+                self.assertIn(THIN, f.flags)
+                f.panel[1] = None
+                far = self.free(1)
+                self.assertEqual(came, q)
+                self.assertGreater(far, 48)
+
+    def test_story_starts_under_weezing(self):
+        """The trainer stands where Weezing will be when the story starts (an older save)."""
+        for solo, q in ((False, (30, 17)), (False, (30, 18)), (True, (30, 17)), (True, (30, 18))):
+            with self.subTest(solo=solo, cell=q):
+                self.g = self.game(solo=solo)
+                f = self.f = self.g.field
+                for i in (0, 1):
+                    f.seen[i].update({ENTER: 1, 'fog_parted': 1})
+                self.put(0, q)
+                self.put(1, (20, 24))
+                self.tick(1)
+                self.assertIn(START, f.flags)
+                f.panel[:] = [None, None]
+                far = self.free(0)
+                self.assertGreater(far, 48)
+
+    def test_the_page_changes_while_reading(self):
+        """Both read slowly: after 60 s the words of the open talk must stay."""
+        f = self.f
+        self.enter()
+        self.look(0, LEAD)
+        self.look(1, GRANNY)
+        words = lambda i: [r['text'] for r in f.actions(i)['dialogue']]
+        a = words(0), words(1)
+        for _ in range(65):
+            f.pressed_at[:] = [f.now, f.now]
+            self.tick(1)
+        self.assertEqual((words(0), words(1)), a)
+        self.assertIn(THIN, f.flags)
+        self.pick(0, 'more')  # and what they add is still that of the first meeting
+        self.assertIn('林子砍开', f.actions(0)['text'])
+
+
 if __name__ == '__main__':
     unittest.main()
