@@ -13,10 +13,11 @@ from pathlib import Path
 
 from activities.life import HOUR, ITEMS
 from activities.shop import equipped, OUTFITS
-from creatures.field_data import CATALOG, FORMS, POOLS
+from creatures.field_data import CATALOG, FORMS, POOLS, on_land
 from field.movement import direction
 from i18n import say
 from world.regions import OUTDOORS, REGION_INDEX, SITES, center, cell
+from world.seas import SWIMMERS
 
 DATA = json.loads(
     (Path(__file__).resolve().parents[2]/'data/field_skills.json').read_text(encoding='utf-8'))
@@ -285,7 +286,8 @@ class FieldSkills:
         if any(m.get('habitat') == oid for m in self.wild.values()):
             return
         self.habitats[oid] = self.now
-        key = self.rng.choice(POOLS[o['z']][4:6])
+        rare = POOLS[o['z']][4:6]
+        key = self.rng.choice([k for k in rare if k not in SWIMMERS] or on_land(o['z'])[0][-2:])
         m = self.spawn(o['z'], home, key)
         if isinstance(m, dict):
             m['habitat'] = oid

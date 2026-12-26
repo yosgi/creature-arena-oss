@@ -10,12 +10,56 @@ from field.movement import OUTDOOR_COMPANION_GAP, direction
 from field.population import POPULATION
 from field.wild import Field
 from rooms.session import Adventure
+from world import seas
 from world.gym_plans import PLANS
 from world.regions import (
     GATES, HOME, MAPS, OUTDOORS, REGION_IDS, REGION_INDEX, ROOMS, ROOM_POS, SITES, START, TILE,
     TOWN, UPSTAIRS, ZONES, cell, center, clear, counter_cell, neighbours, outside, route, visible,
 )
 from world.terrain import MEADOW_COLUMNS, MEADOW_ROWS
+
+
+class OnlySwimmers(unittest.TestCase):
+    """Whoever only swims (seas.LIFE) is never met on land, on any map."""
+    def field(self, seed):
+        return Field([dict(partner=0), dict(partner=1)], False, seed=seed)
+
+    def test_none_appears_on_land_on_any_map(self):
+        for seed, (night, sky) in enumerate(((False, '晴'), (True, '晴'), (False, '雷雨'), (True, '雷雨'))):
+            f = self.field(seed)
+            with patch.object(f.life, 'night', lambda now, night=night: night):
+                f.sky = sky
+                for z in range(OUTDOORS):
+                    for _ in range(6):
+                        f.populate_wild_day(z)
+            self.assertGreater(len(f.wild), 3000)
+            self.assertEqual(set(), {(m['region'], m['key']) for m in f.wild.values()} & {
+                (z, k) for z in range(OUTDOORS) for k in seas.SWIMMERS})
+
+    def test_nor_does_a_habitat_call_one(self):
+        from activities.skills import OBSTACLES
+        for seed in range(12):
+            f = self.field(seed)
+            for o in OBSTACLES:
+                if o.get('inside'):
+                    f.habitats.clear()
+                    f.call_habitat(o)
+            called = {m['key'] for m in f.wild.values() if m.get('habitat') is not None}
+            self.assertTrue(called)
+            self.assertFalse(called & seas.SWIMMERS)
+
+    def test_each_of_them_is_met_in_the_water_of_the_same_map(self):
+        """Taken from the land, they are still to be found: every map that lists one has it in its sea."""
+        lost = [(REGION_IDS[z], k) for z in range(OUTDOORS) for k in POOLS[z] if k in seas.SWIMMERS
+                and k not in {row[0] for row in seas.LIFE.get(REGION_IDS[z], ())}]
+        self.assertEqual([], lost)
+        self.assertTrue({'lapras', 'magikarp', 'shellder'} <= seas.SWIMMERS)
+        self.assertFalse(seas.SWIMMERS & {'psyduck', 'wooper', 'marill', 'seel', 'kabuto', 'krabby', 'squirtle'})
+
+    def test_one_that_was_asked_for_still_comes(self):
+        """The hook pulls it ashore, and stories may place one."""
+        f = self.field(3)
+        self.assertEqual('magikarp', f.spawn(TOWN, list(HOME), 'magikarp')['key'])
 
 
 class FieldTest(unittest.TestCase):
