@@ -11,7 +11,7 @@ from stories.lake_folk import BOBBER, SINKER
 from world import seas
 from world.map_detail import footprint
 from world.maps import starfall_lake as lake
-from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center
+from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center, clear
 
 LAKE = Z('starfall_lake')
 ROWS = MAPS[LAKE]['rows']
@@ -157,6 +157,15 @@ class ClosedRoads(unittest.TestCase):
                     self.f.players[0]['pos'] = center(*c)
                     map_play.let_out(self.f)
                     self.assertEqual(s['at'], cell(self.f.players[0]['pos']))
+
+
+class Cove(unittest.TestCase):
+    def test_no_tall_reeds_before_the_posts_with_the_knots(self):
+        """Whoever unties the right knot stands at (31, 33) and is seen."""
+        rows = {(x, y) for kind, x, y, *_ in lake.PROPS if kind == 'sl_reeds'}
+        self.assertFalse(rows & {(x, y) for x in (31, 32) for y in range(32, 36)})
+        for at in ((31, 33), (32, 32), (32, 33), (33, 34), (34, 34), (39, 21), (41, 21)):
+            self.assertTrue(clear(center(*at), LAKE), at)
 
 
 class Knock(unittest.TestCase):

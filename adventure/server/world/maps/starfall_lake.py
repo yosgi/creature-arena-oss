@@ -42,8 +42,8 @@ TTmmmmmddmm~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~~~~~~~~~~sddmmrr~~~
 TTmmmmmddmmm~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~ssdd.mmrr~~
 TTmmmmmddmmm~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~ssddd..m.rr~
 TTmmmmmddmmms~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~sssddd...T..rr
-TTTTT..ddd..ss~~~~~~sssss~~~~~ssrrrsbb~~~wwssssssss.ddd...TTTTTT
-TTTT....ddd.s~~bbb~~s..ss~~~~~ssrrr.bbsssvv.......dddd....TTTTTT
+TTTTT..ddd..ss~~~~~~sssss~~~~~sssrrsbb~~~wwssssssss.ddd...TTTTTT
+TTTT....ddd.s~~bbb~~s..ss~~~~~sssrr.bbsssvv.......dddd....TTTTTT
 TTT......ddds~~bbb~~s...s~~~~~sddddd.....vv..dddddddd...TTTTTTTT
 TTT.......ddd~~bbb~~sdddsKKKKKdddddddddddBBddddddddd.....TTTTTTT
 TTT........ddd~bbb~~.ddddddddddddddddddddBBddddd..TTTTTT...TTTTT
@@ -102,6 +102,11 @@ SOLID = {
     'sl_shelf': row_of(3), 'sl_planted': row_of(3), 'sl_rock': row_of(1), 'sl_pile': row_of(1),
 }
 
+COVERS = {
+    'sl_reeds': (-29, -53, 29, 1), 'sl_stakes': (-35, -30, 34, 1), 'sl_lamp': (-6, -54, 21, 1), 'sl_roof': (-24, -79, 48, 0),
+    'sl_bottles': (-40, -94, 38, 1),
+}
+
 
 def rail(y, first, last, floats=()):
     """The rail on the lee side of the boardwalk; the open side looks out over the lake."""
@@ -123,6 +128,8 @@ PROPS = [
     # The water in the east is shallow and grown over: stakes of an old fish weir, and nothing swims there.
     ('sl_stakes', 60, 27, 0), ('sl_stakes', 61, 21, 1),
     ('sl_sedge', 3, 26, 0), ('sl_sedge', 5, 27, 1), ('sl_sedge', 9, 30, 2), ('sl_sedge', 10, 31, 0), ('sl_sedge', 11, 30, 1),
+    # Low beside the cove, so that nobody at the post there is hidden.
+    ('sl_sedge', 32, 32, 2), ('sl_sedge', 32, 33, 0),
     # The star hill, the north shore and the brook
     ('sl_bath', 37, 5), ('sl_scope', 10, 7), ('sl_bench', 26, 5), ('sl_bottles', 52, 3), ('sl_rock', 15, 4, 1), ('sl_rock', 47, 6, 0),
     # Auntie Sedge's yard in the west, the ferry stage and what the lake gave back
