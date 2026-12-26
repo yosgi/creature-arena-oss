@@ -80,6 +80,8 @@ FIND = {f['id']: f for f in FINDS}
 # Wild partners in the water: (form, weight, level, depth, time, rarity, behaviour)
 # depth any / deep / shallow; time any / day / night;
 # behaviour: shy hides, follow swims along, bump rams you, drift floats by.
+# Whoever is in this table lives in the water only: on no map does one appear, wander or come home on land, not
+# even where the list of the zone (creatures/field_data.py) names it (SWIMMERS, field/population.py).
 LIFE = {
     'starfall_lake': [
         ('poliwag', 5, (4, 7), 'shallow', 'any', 0, 'shy'),
@@ -87,7 +89,8 @@ LIFE = {
         ('horsea', 3, (5, 8), 'deep', 'any', 2, 'follow'),
         ('staryu', 4, (5, 8), 'any', 'night', 2, 'drift'),
         ('magikarp', 4, (4, 6), 'any', 'any', 0, 'bump'),
-        ('dratini', .5, (8, 10), 'deep', 'any', 5, 'shy')],
+        ('dratini', .5, (8, 10), 'deep', 'any', 5, 'shy'),
+        ('lapras', .5, (8, 10), 'deep', 'any', 6, 'follow')],
     'tide_town': [
         ('magikarp', 6, (4, 7), 'any', 'any', 0, 'bump'),
         ('goldeen', 4, (5, 8), 'any', 'day', 1, 'follow'),
@@ -95,6 +98,8 @@ LIFE = {
         ('tentacool', 3, (6, 9), 'deep', 'any', 1, 'drift'),
         ('chinchou', 5, (6, 9), 'deep', 'night', 2, 'follow')],
     'white_sand': [
+        ('shellder', 5, (5, 8), 'shallow', 'any', 0, 'drift'),
+        ('dratini', .5, (8, 10), 'deep', 'any', 5, 'shy'),
         ('tentacool', 5, (6, 9), 'any', 'any', 1, 'drift'),
         ('corsola', 4, (6, 9), 'shallow', 'day', 2, 'drift'),
         ('horsea', 3, (6, 10), 'deep', 'any', 2, 'shy'),
@@ -113,8 +118,14 @@ LIFE = {
         ('qwilfish', 3, (9, 12), 'any', 'any', 3, 'bump'),
         ('mantine', 1.4, (10, 13), 'deep', 'day', 4, 'follow'),
         ('horsea', 3, (8, 11), 'any', 'any', 2, 'shy'),
-        ('dratini', .5, (10, 12), 'deep', 'any', 5, 'shy')],
+        ('dratini', .5, (10, 12), 'deep', 'any', 5, 'shy'),
+        ('shellder', 4, (8, 11), 'any', 'any', 1, 'drift'),
+        ('lapras', .5, (10, 12), 'deep', 'any', 6, 'follow')],
 }
+SWIMMERS = frozenset(row[0] for rows in LIFE.values() for row in rows)
+# Kept out of a sea until the story there is over: (zone, form) -> the method of the field that says so. The
+# Lapras in the net is the only one at the lake until she travels with the team.
+AWAITED = {('starfall_lake', 'lapras'): 'lake_sails'}
 
 _rows = {}  # zone index -> map rows (the same list, kept by carve)
 _ids = {}  # zone index -> zone id
@@ -192,6 +203,15 @@ def floats(z, pos):
     # not drawn on the sand.
     return all(water(z, max(0, min(WIDTH-1, int((x+dx)//TILE))), j)
                for j in {int(y//TILE), int((y-BACK)//TILE)} for dx in (-HALF, 0, HALF))
+
+
+def clear_water(z, pos):
+    """Whether something that swims by itself can be here: open water, and none of it under a pier or a bridge,
+    where it would look as if it lay on the planks."""
+    rows = _rows.get(z)
+    return open_water(z, pos) and all(
+        rows[int((pos[1]+dy)//TILE)][max(0, min(WIDTH-1, int((pos[0]+dx)//TILE)))] == '~'
+        for dy in (0, -BACK) for dx in (-HALF, 0, HALF))
 
 
 def current(z, pos):

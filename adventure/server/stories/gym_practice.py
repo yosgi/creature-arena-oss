@@ -15,7 +15,7 @@ from math import dist
 
 from battle.readiness import BATTLE_SIZE, GOALS, gap, lack, level_for, up_to_it
 from battle.trials import active_slots
-from creatures.field_data import FORMS, POOLS, WEIGHTS
+from creatures.field_data import FORMS, on_land
 from i18n import listing, say
 from stories.episode import Episode
 from world.places import SPOTS
@@ -179,7 +179,7 @@ def restock(field, i, gym):
         at = (field.rng.choice(hidden) if hidden else
               max(free, key=lambda q: min((dist(q, p) for p in people), default=0)))
         odd = {ZONES[z].get('night_key'), ZONES[z].get('dusk_key')}
-        kinds = [(k, w) for k, w in zip(POOLS[z], WEIGHTS) if k not in odd]
+        kinds = [(k, w) for k, w in zip(*on_land(z)) if k not in odd]
         m = field.spawn(z, list(at), key or field.rng.choices(*zip(*kinds))[0])
         if not key:
             m['level'] = field.rng.randint(*levels)
