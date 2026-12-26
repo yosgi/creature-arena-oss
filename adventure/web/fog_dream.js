@@ -7,6 +7,8 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = k => { k 
 export const dreamOf = trip => trip?.misty?.dream || null
 // The part trainer i plays once everybody has changed places under the white.
 export const dreamRole = (trip, i) => { const d = dreamOf(trip); return d?.placed && d.seats[i] || null }
+// Whether the ring round their feet is left out: nobody walks there.
+export const dreamHides = (trip, i) => { const role = dreamRole(trip, i); return !!role && (role === 'granny' || !['walk', 'left'].includes(dreamOf(trip).phase)) }
 
 // When a phase, and a knock, was first seen here: the state comes only a few times a second.
 const begun = new Map()
@@ -18,10 +20,17 @@ const since = (key, value, t) => {
 
 // Instead of the trainer. The old woman is drawn by the bridge itself (landmark in fog_art.js), and so
 // is the fox once its head is on her knees.
-export function dreamBody(art, ids, trip, i, x, y, face, moving, t) {
+export function dreamBody(art, c, ids, trip, i, x, y, face, moving, t) {
   const d = dreamOf(trip), role = d.seats[i]
   if (role === 'fox' && ['back', 'walk'].includes(d.phase)) art.sprite(ids.hazefox, x, y, face, moving ? 'Walk' : 'Idle', 1.15, t, false, true)
   if (role === 'little' || role === 'second') {
+    // The place in front that waits for it: first one step off, then the right one.
+    const [i0, j0] = d.phase === 'walk' ? [31, 20] : [30, 20], u = i0 * 24 + 12, v = j0 * 24 + 12, k = (t * .7) % 1
+    if (role === 'little' && ['walk', 'left'].includes(d.phase)) {
+      c.save(); c.strokeStyle = '#fff3c4'; c.lineWidth = 1.6
+      for (const n of [k, (k + .5) % 1]) { c.globalAlpha = Math.sin(n * Math.PI) * .9; c.beginPath(); c.ellipse(u, v + 2, 7 + n * 11, 3 + n * 4.5, 0, 0, 7); c.stroke() }
+      c.restore()
+    }
     // In front it holds its breath and grows a little, like the big one.
     const proud = role === 'little' && d.phase === 'home' ? .08 + Math.max(0, Math.sin(t * 2.2)) * .08 : 0
     art.sprite(ids.koffing, x, y + (moving ? Math.sin(t * 9) * 1.5 : Math.sin(t * 2 + i) * 1.5), role === 'little' && d.phase === 'home' ? 0 : face, 'Idle', .52 + proud)
@@ -41,6 +50,7 @@ export function combing(art, c, u, v, t) {
 }
 
 // ---- Over the picture ----
+let carried = null  // where the fox with the comb is drawn
 const covers = new Map(), sheets = new Map()
 const SCALE = 6
 function sheet(me, w, h) {
@@ -55,7 +65,13 @@ const flecks = Array.from({ length: 16 }, (_, n) => [(n * 137) % 997 / 997, (n *
 export function dreamVeil(art, c, trip, me, view, pos, t) {
   const d = dreamOf(trip), old = covers.get(me), home = trip?.eggs?.scene?.cast?.fox
   // On its way to the society the fox carries the comb itself.
-  if (home?.walk && !d) comb(art, home.at[0] + [0, -13, -16, -13, 0, 13, 16, 13][home.face], home.at[1] - 9)
+  if (home?.walk && !d) {
+    // As smoothly as eggs.js moves the fox itself.
+    const from = carried && t - carried.t < 1 ? carried : { at: home.at, t }, far = Math.hypot(home.at[0] - from.at[0], home.at[1] - from.at[1])
+    const k = far < .1 ? 1 : Math.min(1, Math.max(50, far * 9) * (t - from.t) / far)
+    carried = { at: from.at.map((v, n) => v + (home.at[n] - v) * k), t }
+    comb(art, carried.at[0] + [0, -11, -14, -11, 0, 11, 14, 11][home.face], carried.at[1] - 8)
+  }
   if (!d && !old) return
   const a = old || { white: 0, blind: 0, dusk: 0, gold: 0, t }, dt = clamp(t - a.t, 0, .1)
   a.t = t
@@ -95,7 +111,9 @@ export function dreamVeil(art, c, trip, me, view, pos, t) {
     const heard = d && d.knock > 0 ? since('knock', d.knock, t) : 9, ring = clamp(1 - heard / 2.4), wide = ease(clamp(heard / .35)) * ring
     const fox = Object.keys(d?.seats || {}).find(i => d.seats[i] === 'fox'), her = [7 * 24 + 12, 22 * 24 + 4]
     if (fox !== undefined && pos[fox]) open(pos[fox][0], pos[fox][1] - 8, 44 + wide * 62, 1)
-    open(...her, d?.seats[me] === 'granny' ? 84 : 26 + wide * 74, d?.seats[me] === 'granny' ? 1 : wide)
+    // Close to her the fox sees her as well, so that both halves of a shared screen show the same.
+    const at = fox !== undefined && pos[fox], close = d?.seats[me] === 'granny' ? 1 : at ? ease((230 - Math.hypot(at[0] - her[0], at[1] - her[1])) / 80) : 0
+    open(...her, Math.max(84 * close, 26 + wide * 74), Math.max(close, wide))
     c.save()
     c.imageSmoothingEnabled = true
     c.drawImage(s, x, y, W * SCALE, H * SCALE)

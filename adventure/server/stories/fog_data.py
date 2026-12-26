@@ -6,6 +6,7 @@ from world.regions import Z
 WOODS = Z('fog_woods')
 LAKE = Z('starfall_lake')
 HARBOR = Z('fog_harbor')
+BAY = Z('shipwreck_bay')
 HALL = Z('room.homing_hall')
 
 # Places.
@@ -218,8 +219,14 @@ CARDS = {
 }
 # At the bridge, when Celebi walks in front.
 ASK_LINES = (
-    ('旁白', '雾面狐抬了一下头，不是她，又趴下了。时拉比绕着它飞了一圈，落在梳子旁边，回头看着你们。'),
+    ('旁白', '雾面狐抬了一下头，不是她，又趴下了。时拉比落在梳子旁边，回头看着你们。'),
     ('me', '你还在等她呀。'),
-    ('旁白', '雾面狐站起来，用鼻子把梳子推到时拉比面前。'),
+    ('旁白', '雾面狐用鼻子把梳子往时拉比那边推了推。'),
 )
 LEAF_LEFT = '你们挨着它坐了一会儿。时拉比把一片叶子放在梳子旁边。'
+NOW_YOU = {
+    'fox': '你的眼睛看不清，前面一片白。嗒——，声音从桥那边来。',
+    'granny': '它就在雾里。敲两下梳背，它就知道是你。',
+    'little': '你是最小的那只。前面空着一个位置，挡上去。',
+    'second': '你也是小瓦斯弹。跟着最小的那只，往前去。',
+}

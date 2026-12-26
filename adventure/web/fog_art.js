@@ -119,9 +119,10 @@ const ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) }
 
 // A leaf in the air or beside the comb.
 export function leaf(art, x, y, color = '#7fb85a', turn = 0, size = 1) {
-  const a = Math.cos(turn) * 4 * size, b = Math.sin(turn) * 2.4 * size
-  art.line(x - a, y - b, x + a, y + b, '#3a2b2066', 4 * size); art.line(x - a, y - b, x + a, y + b, color, 2.8 * size)
-  art.line(x - a * .6, y - b * .6, x + a * 1.3, y + b * 1.3, '#fff3c066', .8 * size)
+  // Seen from the side it is narrow, from above it is wide.
+  const flat = Math.abs(Math.sin(turn)), w = (2.2 + 2 * (1 - flat)) * size, h = (1.2 + 1.6 * flat) * size
+  art.oval(x, y, w + 1, h + 1, '#3a2b2088'); art.oval(x, y, w, h, color)
+  art.line(x - w * .7, y + h * .3, x + w * 1.2, y - h * .5, '#fff3c077', .7 * size)
 }
 export function comb(art, x, y) {
   const { rect } = art
@@ -379,9 +380,10 @@ export function landmark(art, c, s, u, v, me, t, ids) {
     // After the long journey: the Hazefox waits at the bridge beside the comb. Hearing familiar
     // steps, it moves over and lays its chin on your shoe.
     const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? ease((62 - d) / 26) : 0, right = me[0] > u
-    comb(art, u + (right ? -24 : 24), v + 3)
+    if (!s.asks) comb(art, u + (right ? -24 : 24), v + 3)
     if (s.leaf) leaf(art, u + (right ? -34 : 34), v + 5, '#8fd06a', .4, 1.3)
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)
+    if (s.asks) comb(art, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k) + (right ? 12 : -12), mix(v, me[1] + 1, k) + 3) // pushed forward with its nose
   } else return false
   if (s.call && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))
   return true

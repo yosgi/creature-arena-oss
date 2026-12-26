@@ -26,7 +26,7 @@ from stories.episode import Episode, Once
 from stories.fog_apart import FogApart
 from stories.fog_dream import EGGS, FogDream
 from stories.fog_data import (  # some of these names are used by other modules
-    AGAIN, ARGUE_LINES, ASIDE, ASIDE_LINES, ASK_LINES, BELL, BELLS, BRIDGE, CARDS, CHANGE, COMBED, DETOUR,
+    AGAIN, ARGUE_LINES, ASIDE, ASIDE_LINES, ASK_LINES, BAY, BELL, BELLS, BRIDGE, CARDS, CHANGE, COMBED, DETOUR,
     DETOUR_END, DITCH, DITCH_LINES, END, ENDING, END_LOGS, ENTER, ENTER_ALONE, EVENING, FRONT, ENTER_LINES, FADE,
     FADE_LINES, FAR, FOUND, FOX, GRANNY, GRANNY_LINES, GROOM, GROOM_LINES, HAIR, HAIR_END, HALL, HARBOR,
     HEARD, HOLLOW, HOLLOW_LINES, HOST, HOST_LOOK, KEEPER_LOOK, KNOCK, LAKE, LEAD, LEAD_LINES, LEAF, LEVEL,
@@ -236,6 +236,7 @@ class FogStory(FogApart, FogDream):
                 if self.fog_stay and not self.fog_settled:
                     point['waits'] = True  # it stands before her and listens for the comb
                 point['leaf'] = LEAF in self.flags
+                point['asks'] = any(q and q[0] == BRIDGE and self.fog_asks.get(q[1]) for q in self.panel)
             point['name'] = '桥头的雾面狐' if end == DETOUR else '栖婆婆'
         elif k in (HOLLOW, DITCH):
             point['form'] = 'hazefox'
@@ -337,8 +338,10 @@ class FogStory(FogApart, FogDream):
             return ENTER
         if self.fog_on() and not self.fog_done():
             return self.fog_target(i)
-        # What the men in black have dug is shown only while one is still in the woods: the way on is open.
-        return self.fog_target(i) if self.fog_done() and self.players[i]['region'] == WOODS else None
+        # What the men in black have dug is shown only while one is still in the woods, and not to somebody who has
+        # gone on long ago: the way is open.
+        here = self.players[i]['region'] == WOODS and BAY not in self.visited[i]
+        return self.fog_target(i) if self.fog_done() and here else None
 
     def fog_goal_location(self, key):
         if key == ENTER:

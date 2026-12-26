@@ -190,6 +190,29 @@ class Dream(Helpers):
                     self.assertIsNone(f.fog_dream)
                     self.assertEqual('brave', f.nearest(0, LEAD)['mood'])
 
+    def test_stopping_beside_the_place_is_enough(self):
+        self.before(STRAIGHT)
+        f = self.f
+        f.act(0, 'site', LEAD)
+        self.until('left')
+        self.step(5)
+        self.assertEqual('left', f.fog_dream['phase'])  # it waits for a step of theirs
+        f.act(0, 'axis', [0, 1])
+        self.step(.3)
+        f.act(0, 'axis', [0, 0])
+        self.until('home', limit=3)
+
+    def test_near_her_the_fox_walks_on_by_itself(self):
+        self.before()
+        f = self.f
+        self.ask()
+        self.until('walk')
+        self.step(.5)
+        f.players[0]['pos'] = center(9, 23)
+        steps = []
+        self.until('home', limit=4, each=lambda: steps.append(list(f.players[0]['pos'])))
+        self.assertGreater(len(steps), 2)  # it walks, it does not jump
+
     def test_each_ending_has_its_own_evening(self):
         self.before(STRAIGHT)
         self.assertIsNone(self.f.nearest(0, BRIDGE))

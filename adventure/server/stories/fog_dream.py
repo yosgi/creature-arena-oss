@@ -14,17 +14,19 @@ from math import dist
 from stories import eggs, scenes
 from stories.eggs import Cast, Egg, Picture, Take
 from stories.fog_data import (
-    AGAIN, BRIDGE, DETOUR, END, EVENING, FRONT, KEEPER_LOOK, KNOCK, LEAD, LEAF, LEAF_LEFT, STAY, STRAIGHT, WOODS)
+    AGAIN, BRIDGE, DETOUR, END, EVENING, FRONT, KEEPER_LOOK, KNOCK, LEAD, LEAF, LEAF_LEFT, NOW_YOU, STAY, STRAIGHT, WOODS)
 from world.places import SPOTS
 from world.regions import TILE, center, route
 
 LOST = (15, 24)  # where the fox comes out of the wood, that evening
 KNEES = (8, 22)
-REAR, REAR_MATE = (30, 14), (28, 14)  # the smallest starts behind all the others
+REAR, REAR_MATE = (30, 15), (32, 15)  # the smallest starts behind all the others
 AHEAD, PLACE = (31, 20), (30, 20)  # where it stops at first, and where it should be
 IDLE = 25  # seconds without a step after which the fox or the little one walks on by itself
 LONGEST = 80  # seconds after which it does in any case
-STRAY_FAR = 8.5*TILE  # and as soon as it is about to walk out of the scene
+STRAY_FAR = {EVENING: 8.5*TILE, FRONT: 5.5*TILE}  # and as soon as it is about to walk out of the scene
+HERS = 3*TILE  # so near the fox knows where she is
+BESIDE = 1.7*TILE
 SELF_KNOCK = 2.6  # seconds between two knocks of hers when nobody knocks for her
 ASKING = 4  # seconds in which the scene has to begin after the choice
 ALLOWED = {'axis', 'move', 'run', 'here', 'title', 'timingMode', 'mark', 'share', 'heard', 'ok', 'dismiss', 'resolve', 'pledge'}
@@ -63,6 +65,12 @@ def placed(f, scene):
     f.fog_dream_place()
 
 
+def told(f, scene):
+    """What each of them is now, and what to do."""
+    for n, role in f.fog_dream['seats'].items():
+        f.notice(n, NOW_YOU[role], 'step')
+
+
 def until(there):
     """Repeat the wait before this step until they have arrived."""
     def step(f, scene):
@@ -79,23 +87,23 @@ P, M = eggs.PARTNER, eggs.MATE
 EVENING_STEPS = (
     eggs.run(unseen('fox')), eggs.go(P, 9, 21), eggs.face(P, 'west'), eggs.pose(P, 'spin', 1), eggs.sound('legendIntro'),
     eggs.run(back(EVENING)), eggs.wait(1.9), eggs.together(eggs.hide(P), eggs.hide(M)), eggs.run(placed), eggs.wait(.9),
-    eggs.run(phase('walk')), eggs.wait(.2), eggs.run(until(KNEES)),
+    eggs.run(phase('walk')), eggs.run(told), eggs.wait(.2), eggs.run(until(KNEES)),
     eggs.run(phase('home')), eggs.wait(.8), eggs.line('granny', '……是你的脚步声。'), eggs.wait(.4),
     eggs.line('granny', '走了好远吧。来，不用赶路了。'), eggs.run(phase('comb')), eggs.wait(6.5),
     eggs.run(phase('dawn')), eggs.wait(1.8), eggs.line('', '天亮的时候，她走了。它一直在。'), eggs.wait(1),
     eggs.mark(), eggs.run(phase('forth')), eggs.wait(1.5), eggs.run(home_again),
-    eggs.together(eggs.show('fox', 8, 23), eggs.show(P, 9, 21)), eggs.wait(1.2),
+    eggs.together(eggs.show('fox', 8, 23), eggs.show(P, 9, 21), eggs.show(M, 11, 24)), eggs.wait(1.2),
     eggs.face('fox', 'east'), eggs.pose('fox', 'puff', 1.2), eggs.prop('comb', 'only'), eggs.sound('step'), eggs.wait(.5),
     eggs.face('fox', 'south'), eggs.wait(.8), eggs.go('fox', 27, 24), eggs.wait(.2))
 FRONT_STEPS = (
     eggs.run(unseen('weezing')), eggs.go(P, 31, 21), eggs.face(P, 'north'), eggs.pose(P, 'spin', 1), eggs.sound('legendIntro'),
     eggs.run(back(FRONT)), eggs.wait(1.9), eggs.together(eggs.hide(P), eggs.hide(M)), eggs.run(placed),
     eggs.run(appear('weezing')), eggs.wait(.9),
-    eggs.run(phase('walk')), eggs.wait(.2), eggs.run(until(AHEAD)),
+    eggs.run(phase('walk')), eggs.run(told), eggs.wait(.2), eggs.run(until(AHEAD)),
     eggs.line('weezing', '挡歪了。——往左一点。'), eggs.run(phase('left')), eggs.wait(.2), eggs.run(until(PLACE)),
     eggs.run(phase('home')), eggs.line('weezing', '对，就这儿。'), eggs.wait(1.8), eggs.mark(),
     eggs.run(phase('forth')), eggs.wait(1.5), eggs.run(unseen('weezing')), eggs.run(home_again),
-    eggs.show(P, 31, 21), eggs.emote(P, 'heart'), eggs.wait(1.2))
+    eggs.together(eggs.show(P, 31, 21), eggs.show(M, 33, 20)), eggs.emote(P, 'heart'), eggs.wait(1.2))
 
 
 def asks(f):
@@ -110,7 +118,7 @@ def brave(f):
 # to be seen.
 EGGS = (
     Egg(EVENING, '时光倒流', 'fog_woods', at=(10, 23), place=BRIDGE, who=eggs.forms('celebi'), start='told', when=asks,
-        grows=False, hush='嘘。听，有敲梳背的声音。', props={'comb': (9, 23, 'flat')},
+        grows=False, hush='嘘。听，有敲梳背的声音。', props={'comb': (7, 22, 'flat')},
         cast={'fox': Cast(form='hazefox', at=(8, 23)), 'granny': Cast(look=KEEPER_LOOK, at=(7, 22), scale=.001)},
         takes={'any': Take(EVENING_STEPS, '那天傍晚，它没有走岔。', stays={'comb': 'only'}, picture=Picture(
             ground='wood', sky='dusk', cast=(('fox', 66, 74, 'east'),), partner=(104, 56, 'west')))}),
@@ -218,8 +226,11 @@ class FogDream:
                 p['face'] = 2
             d.update(step=self.now, led=0)
             return True
-        lost = far > STRAY_FAR
-        if lost or self.now-d['step'] > IDLE or self.now-d['since'] > LONGEST:
+        lost = far > STRAY_FAR[d['kind']]
+        # Close to her the fox walks the last steps by itself; and so does the little one that has moved and stopped
+        # beside the place.
+        found = far <= HERS if there == KNEES else far <= BESIDE and not p['moving'] and d['step'] > d['at']+.2
+        if lost or found or self.now-d['step'] > IDLE or self.now-d['since'] > LONGEST:
             d['led'] = self.now+(1.2 if lost else 60)
         elif self.now > d['led']:
             d['led'] = 0
@@ -268,7 +279,7 @@ class FogDream:
         if z != WOODS or self.fog_dream_role(i) != 'granny' or self.solo or self.fog_dream['phase'] != 'walk':
             return []
         x, y = self.players[i]['pos']
-        return [dict(SPOTS[KNOCK], x=(x-12)/24, y=(y-12)/24, name='梳子', label='敲一下梳背', hidden=True)]
+        return [dict(SPOTS[KNOCK], x=(x-12)/24, y=(y-12)/24, name='梳子', label='敲一下梳背', hidden=True, own=True)]
 
     def fog_dream_act(self, i, action, value):
         """True when the scene has used up this input."""

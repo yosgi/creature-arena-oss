@@ -35,7 +35,7 @@ import { MAPS } from './maps/index.js'
 import {
   scenery as fixtures, followFox, heel, asideCamera, asidePartner, asideMist
 } from './fog_art.js'
-import { dreamBody, dreamRole, dreamVeil } from './fog_dream.js'
+import { dreamBody, dreamHides, dreamRole, dreamVeil } from './fog_dream.js'
 import * as detail from './map_detail.js'
 import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
@@ -994,8 +994,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b+tide.nearer(i),()=>{
       const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:aside?aside[1]:pos[i][1]
       const tag=co?.tags?.[i]
-      if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      if(dreamRole(s.scene.trip,i) && !indoor)dreamBody(art,ids,s.scene.trip,i,a,b,face,p.moving,t)
+      if (!aboard && !chair && !p.ride && (i===me || tag) && !dreamHides(s.scene.trip,i)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
+      if(dreamRole(s.scene.trip,i) && !indoor)dreamBody(art,c,ids,s.scene.trip,i,a,b,face,p.moving,t)
       else if(aboard || p.ride){
         // as above; riders are drawn by mounts.js
       }else if(rides[i]){
