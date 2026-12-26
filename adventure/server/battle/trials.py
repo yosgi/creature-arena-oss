@@ -142,7 +142,7 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
             power *= .75
         if coop:
             others = [field.books[1-i][n] for n in active_slots(field, 1-i)]
-            if not field.solo:  # the companion keeps pace by itself (battle/readiness.py)
+            if not field.solo and not field.offline[1-i]:  # see battle/readiness.py
                 each.append(others)
             teams = teams+others
             health = coop_budget(site, power) * site.get('coop_health',

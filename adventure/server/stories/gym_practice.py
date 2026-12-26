@@ -103,7 +103,7 @@ def told(field, i, gym):
 def leader_line(field, gym, seats):
     """What the leader says after a battle lost by these trainers: to the one without the badge whose team
     lacks most, or '' when there is nothing to tell them."""
-    judged = seats[:1] if field.solo else seats  # not the companion
+    judged = [i for i in seats if not field.offline[i] and not (field.solo and i)]  # not the companion
     new = [i for i in judged if gym in PLACES and field.seen[i].get(gym) != '胜利']
     if not new:
         return ''
@@ -201,7 +201,8 @@ def goal_location(field, i, key):
     hint, name = advice(field, i, key), field.partner_name(i)
     if untrained(field, i, key):
         if field.solo:
-            hint = say('{hint}{mate}', hint=hint, mate=say(AFTER_THAT, name=name))
+            only_change = missing(field, i, key).what == 'swap'
+            hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE if only_change else AFTER_THAT, name=name))
     elif field.solo:
         hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=name))
     elif not field.offline[1-i] and (mate := missing(field, 1-i, key)):

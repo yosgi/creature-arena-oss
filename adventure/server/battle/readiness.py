@@ -44,6 +44,7 @@ def level_for(team, gym):
 # In solo play only the team of the player is judged, also for a battle together with the companion: hers
 # follows a level behind (field/rewards.py) and nobody can train it. With the player at the goal and her at
 # one level less, without a helper, they won 32 of 32 at the Wind gym and 32 of 32 at the Tide gym.
+# A friend who is offline is not waited for either.
 def gap(team, gym):
     """How many levels these partners still lack, together. An empty place counts as level 0."""
     level = level_for(team, gym)

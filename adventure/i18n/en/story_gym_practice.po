@@ -61,7 +61,7 @@ msgstr "You can bring three, you know. Bring them all, train them to Lv. {level}
 
 #: server/stories/gym_practice.py
 msgid "我的伙伴全靠电，毽子草不怎么怕。抓一只，三只都练到 {level} 级再来！"
-msgstr "My whole team runs on electricity, and Hoppip hardly minds it. Catch one, train all three to Lv. {level} and come back!"
+msgstr "My team is all Electric, and Hoppip hardly minds it. Catch one and train all three to Lv. {level}!"
 
 #: server/stories/gym_practice.py
 msgid "{mon}不怎么怕电，让它也上场。三只都练到 {level} 级再来！"
@@ -101,4 +101,4 @@ msgstr "{mon} Lv. {level}"
 
 #: server/stories/gym_practice.py
 msgid "{name}，{advice}"
-msgstr "{name}, {advice}"
+msgstr "{name}! {advice}"

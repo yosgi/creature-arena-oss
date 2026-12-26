@@ -474,6 +474,33 @@ class Defeat(Journal):
         self.assertEqual(['strong', 'strong'], self.label())
         self.assertNotIn(f.partner_name(0), str(gym_practice.leader_line(f, 'wind', [0, 1])))
 
+    def test_nobody_waits_for_a_friend_who_is_offline(self):
+        self.both((8, 8, 8), (3, 3, 3))
+        f = self.f
+        self.assertEqual('strong', self.label()[1])
+        f.offline[1] = True
+        self.assertEqual(['medium', 'medium'], self.label())
+        self.assertEqual('', gym_practice.leader_line(f, 'wind', [0, 1]))
+        self.assertIn('可以去道馆了', self.goal()['hint'])
+        self.assertNotIn(f.partner_name(0), self.goal()['hint'])
+        self.train(8, 8, 7)
+        self.assertEqual(['strong', 'strong'], self.label())
+        self.assertNotIn(f.partner_name(0), str(gym_practice.leader_line(f, 'wind', [0, 1])))
+
+    def test_whoever_only_changes_the_team_is_not_told_to_train(self):
+        self.both((8, 8, 8), (7, 7, 7))
+        f = self.f
+        f.solo = True
+        self.assertNotIn('练好了', self.goal()['hint'])
+        self.catch('pidgey', 8)
+        self.train(5)
+        hint = self.goal()['hint']
+        self.assertIn('换'+FORMS['pidgey']+'上场', hint)
+        self.assertIn('邀请同伴', hint)
+        self.assertNotIn('练好了', hint)
+        self.train(5, 8, 5)
+        self.assertIn('练好了', self.goal()['hint'])
+
     def test_the_leader_judges_nobody_who_has_the_badge(self):
         weak, eights = (3, 3, 3), (8, 8, 8)
         self.both(weak, eights)
