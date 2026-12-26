@@ -584,8 +584,8 @@ class Saves(unittest.TestCase):
             self.assertEqual({}, ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in sorted(set(range(OUTDOORS))-ff.roadworks):
-                works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate'
-                         and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
+                # The fence across a road that is not built yet (regions.fence).
+                works = {at for g in GATES[z] if g['kind'] == 'gate' and ff.under_works(z, g['to']) for at in g['fence']}
                 village = ff.valley_walls() if z == VALLEY else set()
                 # The broken bridge and the low gate of the sheep pen on the north mountain also
                 # block the way (stories/north.py), separately from obstacles; so do people who stand there.

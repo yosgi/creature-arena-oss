@@ -11,6 +11,7 @@ from world.regions import (
     FURNITURE, HOME, MAPS, OUTDOORS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center,
     clear, route,
 )
+from world.rooms import words
 
 
 class TownTest(unittest.TestCase):
@@ -57,7 +58,9 @@ class TownTest(unittest.TestCase):
             for j, (name, x, y, w, h, note) in enumerate(props):
                 self.assertFalse(clear(center(x, y), z))
                 self.use(dict(prop=j))
-                self.assertIn(note, self.f.view(0)['notice'][1])
+                # The clock runs on meanwhile: some pieces say something else in rain, in mist or at night.
+                now = words(REGION_IDS[z], j, note, self.f.sky, self.life.night(self.f.now))
+                self.assertIn(now, self.f.view(0)['notice'][1])
             self.use('inspect')
             x, y = MAPS[z]['inspect']
             self.assertEqual(self.a['pos'], center(x, y+1))
