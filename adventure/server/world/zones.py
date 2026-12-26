@@ -123,7 +123,8 @@ ZONES = [
          landmarks=[(16, 14, 'clocktower'), (14, 28, 'city_row'), (24, 15, 'city_arcade'),
                     (38, 15, 'city_row'), (52, 21, 'city_exchange'), (51, 37, 'city_row')],
          nooks=[(55, 38, 2, 2, 55, 37, 'R')]),
-    dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
+    # Of the rebuilt woods 276 cells are open to wild partners, a quarter of what it was: ten for each (test_spread).
+    dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40, population=27,
          wild=(7, 10), sign=(27, 30), chapter=4, grid=(4, 1),
          nooks=[(55, 40, 2, 2, 55, 39, 'T')]),
     # Chapter five, north-east of home, entered from the railside waste or from the clock

@@ -41,8 +41,8 @@ class Layout(unittest.TestCase):
     def test_clear_sites_leave_room(self):
         for z in range(OUTDOORS):
             self.assertTrue(anchors(z), z)
-            # Even with the free space every zone keeps enough spawn cells.
-            self.assertGreater(len(open_sites(z)), 10*POPULATION, z)
+            # Even with the free space every zone keeps enough spawn cells for those who live there.
+            self.assertGreater(len(open_sites(z)), 10*ZONES[z].get('population', POPULATION), z)
             for q in open_sites(z):
                 self.assertGreater(min(chebyshev(q, a) for a in anchors(z)), CLEAR)
 
