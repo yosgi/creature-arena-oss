@@ -618,7 +618,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   // The ground trembles a little when something heavy falls or snores.
   if(!indoor) {
-    const tremble=(u,v)=>corner(u,v+meadow.shake(s.scene.trip,u+w/2,v+h/2,t),low)
+    // An upright half may look past the edge of the map (split_view.js): only the trembling is kept on it.
+    const tremble=(u,v)=>{ const by=meadow.shake(s.scene.trip,u+w/2,v+h/2,t); return by?[u,corner(u,v+by,low)[1]]:[u,v] }
     ;[x,y]=tremble(x,y)
     if(other)[other.view.x,other.view.y]=tremble(other.view.x,other.view.y)
   }
@@ -650,8 +651,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   c.translate(-x,-y)
   const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : (gap(),false)
   if(indoor) { c.drawImage(R.roomImage,0,0); gyms.ground(art,c,R,s.scene,view,t) }
-  else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
-    for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
+  else for (let j=Math.max(0,Math.floor(y/pixels));j<Math.min(height,y+h)/pixels;j++)
+    for (let i=Math.max(0,Math.floor(x/pixels));i<Math.min(width,x+w)/pixels;i++) {
       // Draw only a few chunks per frame within the budget, spread over a dozen frames; an arrival is
       // dark until then (world/arrival.js). Whoever runs faster than they come sees the rough ground.
       const img=R.chunks.get(i+','+j) || (bakery() ? askChunk(R,i,j) : budget() ? chunkStep(R,i,j) : null)
