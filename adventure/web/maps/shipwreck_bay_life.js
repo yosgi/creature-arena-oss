@@ -68,7 +68,7 @@ function ash({ art, t }, u, v, n, day) {
   if (!day) for (let k = 0; k < 6; k++) { const q = (t * .11 + hash(k, n + 9)) % 1; art.rect(u - 40 + hash(k, n) * 80 + Math.sin(q * 9 + k) * 6, v - 6 - q * 46, 2, 1, `rgba(120,112,112,${(.7 * (1 - q)).toFixed(2)})`) }
 }
 // Where timber and trestles stand while a hut is mended: beside it, off the road and the doorstep.
-const YARD = [[1, 1], [1, 1], [-3, 1], [3, 0], [-3, 0]]
+const YARD = [[2, 1], [2, 1], [-3, 1], [3, 0], [-3, 0]]
 function rebuild(E) {
   const bay = E.trip?.bay, { day, fire } = village(bay)
   if (day < 0 && !fire) return
@@ -102,5 +102,50 @@ function birds(E) {
     if (seen(E, x, y)) E.objects.push([y + 400, () => { E.art.oval(x, y + 74, 6, 2, '#1b2a2c33'); gull(E, x, y, Math.sin(E.t * 6 + k) * (Math.sin(E.t * .7 + k) > 0 ? 1 : .15)) }])
   }
 }
-export function scene(E) { rebuild(E); table(E); birds(E) }
+// The garden behind the second hut: cabbages, onions and beans on canes, bare earth for two days after the fire.
+function garden(E) {
+  const { day, fire } = village(E.trip?.bay), { art, t } = E
+  if (!seen(E, U(50), V(22)) || fire) return
+  const young = day >= 0 && day < 4
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) {
+    if (young && (day < 2 || hash(k, r) < .4)) continue
+    const x = 49 * T + 9 + k * 10, y = 22 * T + 14 + r * 13, s = young ? .55 : 1, sway = Math.sin(t * 1.6 + k + r) * .8
+    if (r === 0) { art.rect(x, y - 15 * s, 1, 15 * s, '#b48d62'); for (let i = 0; i < 4; i++) art.rect(x - 2 + (i % 2) * 3 + sway * .5, y - 3 - i * 3 * s, 3, 2, i % 3 ? '#6f9a4f' : '#87b15c'); if (!young && k % 2) art.rect(x + 2, y - 9, 1, 4, '#c8604a') }
+    else if (r === 1) { art.oval(x, y - 3, 4.5 * s, 3.6 * s, '#4f7a45'); art.oval(x - .6, y - 4, 3 * s, 2.4 * s, '#8fbb6a'); art.rect(x - 1, y - 5, 2, 1, '#c3dc96') }
+    else for (let i = -1; i < 2; i++) art.line(x + i, y, x + i * 3 + sway, y - 9 * s, i ? '#6f9a4f' : '#9cc06a', 1)
+  }
+}
+// ---- What the things to do leave behind (server/activities/bay_play.py) ----
+const RAIL = [[3, 23, 3], [7, 22, 3], [10, 21, 4], [14, 22, 4], [18, 23, 2], [20, 24, 3]]   // along the sea side of the boardwalk
+function handrail(E) {
+  const done = E.row?.('bay_rope')?.n || 0
+  RAIL.slice(0, done).forEach(([x, y, n]) => {
+    const v = y * T + 2
+    if (!seen(E, U(x), v, 140)) return
+    E.objects.push([v, () => {
+      for (let k = 0; k <= n; k++) { E.art.rect(x * T + k * T - 1, v - 17, 4, 18, '#3a2a26'); E.art.rect(x * T + k * T, v - 16, 2, 16, '#a37d57') }
+      for (let i = 0; i < n * T; i++) { const h = v - 13 + Math.sin((i % T) / T * Math.PI) * 4; E.art.rect(x * T + i, h, 1, 2, i % 4 < 2 ? '#d8bf8c' : '#a58a55') }
+    }])
+  })
+}
+function played(E) {
+  const { art, t } = E, salt = E.row?.('bay_salt'), clam = E.row?.('bay_clam'), hull = E.row?.('bay_knock'), rope = E.row?.('bay_rope')
+  if (salt?.n && seen(E, U(22), V(8))) {
+    const h = 5 + ((salt.n - 1) % 5) * 3, x = 22 * T + 14, y = 8 * T + 14
+    for (let j = 0; j < h; j++) { const w = 15 * (1 - (j / h) ** 1.4); art.rect(x - w, y - j, w * 2, 1, j > h - 3 ? '#ffffff' : '#e3e8e2'); art.rect(x + w * .3, y - j, w * .7, 1, '#c5cec9') }
+    if (salt.ago < .6) for (let k = 0; k < 6; k++) art.rect(x - 14 + k * 5, y - h - Math.sin(salt.ago / .6 * Math.PI) * (4 + k % 3 * 3), 2, 2, '#ffffff')
+  }
+  if (clam?.ago < 4 && seen(E, U(18), V(34))) {
+    const x = U(18) + 2, y = V(33) + 10, n = (clam.n - 1) % 4, up = Math.min(1, clam.ago * 4) * 5
+    art.oval(x, y, 9, 3.4, '#7d6c55'); art.oval(x, y - .6, 6, 2, '#5a6f74')
+    if (n === 0) { art.oval(x, y - up, 5, 3.4, '#efe2c8'); art.rect(x - 4, y - up, 8, 1, '#a58a72'); if (clam.ago < 1) art.line(x, y - up - 2, x + 3, y - up - 16 * Math.sin(clam.ago * Math.PI), '#cfeef2', 1) }
+    else if (n === 1) { art.rect(x - 4, y - up - 3, 8, 5, '#f4f6f4'); art.rect(x - 2, y - up - 2, 4, 1, '#3f6fa8') }
+    else if (n === 2) { const s = Math.sin(t * 12) * 2; art.oval(x + s, y - up, 5, 3, '#c8604a'); art.rect(x + s - 7, y - up - 3, 3, 3, '#dc7a60'); art.rect(x + s + 5, y - up - 3, 3, 3, '#dc7a60') }
+    else { art.oval(x, y - up, 3.4, 3.4, '#b58a3f'); art.oval(x - .6, y - up - .6, 2, 2, '#e3c06c') }
+  }
+  // Somebody inside knocks back: the planks jump a little and dust falls.
+  if (hull?.ago > .5 && hull.ago < 1.6) E.objects.push([1e5, () => { const x = U(33) + 2, y = V(30) + 4, q = hull.ago - .5; for (let k = 0; k < 7; k++) art.rect(x - 16 + k * 5, y + q * (10 + k % 3 * 6), 2, 1, '#e6d9b8'); for (const s of [-1, 1]) if (q % .4 < .2) art.line(x + s * 9, y - 6, x + s * 15, y - 10, '#fff3c8', 2) }])
+  if (rope?.ago < 1.4 && seen(E, U(50), V(17))) for (let k = 0; k < 14; k++) art.rect(46 * T + 24 + (k * 21 + t * 60) % 270, V(17) - 29 + k % 3 * 3, 5, 1, '#fff0c8')
+}
+export function scene(E) { garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
 export const moving = [['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 58, 37, 0]]

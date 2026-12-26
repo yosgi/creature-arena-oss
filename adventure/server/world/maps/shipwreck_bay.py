@@ -90,15 +90,33 @@ PROPS = [
     ('sb_rock', 28, 5, 1), ('sb_tuft', 34, 9, 0), ('sb_post', 34, 22), ('sb_post', 28, 23),
     ('sb_tuft', 33, 16, 1), ('sb_anchor', 34, 26), ('sb_drift', 23, 21, 0),
     # West beach: boats keel up, nets, the shelter
-    ('sb_shelter', 22, 28), ('sb_nets', 18, 30, 0), ('sb_boat', 23, 33, 0), ('sb_boat', 17, 35, 1),
+    ('sb_shelter', 22, 28), ('sb_nets', 18, 30, 0), ('sb_boat', 23, 33, 0), ('sb_boat', 16, 35, 1),
     ('sb_drift', 22, 35, 1), ('sb_coil', 26, 34, 0), ('sb_post', 26, 36), ('sb_rock', 16, 32, 1),
     # The village
-    ('sb_post', 42, 32), ('sb_post', 54, 32), ('sb_tub', 48, 28, 1), ('sb_tub', 54, 28, 2), ('sb_crates', 60, 28, 0),
-    ('sb_nets', 44, 23, 1), ('sb_fish', 57, 23), ('sb_wash', 50, 34, 0), ('sb_coil', 46, 35, 1), ('sb_crates', 49, 33, 0),
-    ('sb_boat', 28, 37, 1), ('sb_drift', 35, 40, 0), ('sb_rock', 60, 37, 1),
+    ('sb_post', 43, 32), ('sb_post', 59, 31), ('sb_tub', 48, 28, 1), ('sb_tub', 54, 28, 2), ('sb_crates', 60, 28, 0),
+    ('sb_nets', 44, 23, 1), ('sb_fish', 57, 23), ('sb_wash', 52, 34, 0),
+    ('sb_boat', 28, 37, 1),
 ]
 DECALS = [('bay_ground', 0, 0, 63, 47, GROUND_PLAN)]
-PLAY = []
+PLAY = [
+    dict(id='bay_salt', at=(21, 9), do='rake', verb='耙盐', name='盐田', aim=(1, 0), stand=((-10, 0, 6), (12, 0, 2))),
+    dict(id='bay_rope', at=(46, 18), do='twist', verb='摇绳轮', name='绳道', aim=(0, -1), stand=((-9, 0, 4), (13, 0, 4))),
+    dict(id='bay_swing', at=(49, 9), do='seat', verb='坐下', name='船骨秋千', aim=(0, -1),
+         seats=[(9, -30, 'sit', 0, -14), (31, -30, 'sit', 0, -14)],
+         lines=dict(day='这些船骨比大船还老。村里的孩子都在这儿学会数数。', night='船骨中间全是星星。',
+                    rain='雨顺着船骨往下流，木头闻起来像海。')),
+    dict(id='bay_names', at=(7, 6), do='look', verb='看看', name='船名墙', aim=(0, -1),
+         lines=dict(day='每条船一块板子，记号都不一样。大船沉了，船上的人一个都没少。', night='最上面那块擦得最亮，夜里也看得见。',
+                    rain='雨把板子洗得干干净净。有一块还空着，留给下一条船。')),
+    dict(id='bay_view', at=(11, 7), do='seat', verb='坐下', name='望海坡的长椅', aim=(0, -1),
+         seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)],
+         lines=dict(day='从这儿数得清湾里每一条船。', night='火篮亮着，晚归的船就认得路。', rain='海和天连成一片，只有栈道还看得见。')),
+    dict(id='bay_clam', at=(18, 33), do='dig', verb='挖一挖', name='退潮的泥滩', stand=((-9, 0, 4), (11, 0, 4))),
+    dict(id='bay_knock', at=(33, 30), do='hull', verb='敲敲船板', name='大船', aim=(0, 1), stand=((-9, 0, 0), (11, 0, 0))),
+    dict(id='bay_shelter', at=(23, 29), do='seat', verb='坐进去', name='倒扣的小船', aim=(0, -1),
+         seats=[(-18, -19, 'sit', 0, -10), (6, -19, 'sit', 0, -10)],
+         lines=dict(day='船底有个小洞，漏下来一粒阳光。', night='里面留着一块旧毯子，还是暖的。', rain='雨在头顶敲，一滴也进不来。')),
+]
 
 
 def footprint(kind, x, y):
