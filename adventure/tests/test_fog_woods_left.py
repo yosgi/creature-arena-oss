@@ -278,10 +278,20 @@ class Reviewed(Helpers):
         f.act(0, 'site', BRIDGE)
         self.tick()
         self.shut(0)
-        self.tick(60)
+        self.tick(50)
         self.assertEqual([None, ENDING], [self.panel(0), self.panel(1)])
         # walking.js: inTheDark() = hushed and no story box open: no step, no key
         self.assertFalse(f.fog_view(0)['misty'].get('hush'), 'the page of 1P is dead for as long as 2P reads')
+        # From a minute on 2P counts as asleep: 1P hears of the open road, and 2P when they are back.
+        self.tick(12)
+        self.assertEqual(['word', ENDING], [self.panel(0), self.panel(1)])
+        self.shut(0)
+        self.tick(1)
+        self.assertEqual([None, ENDING], [self.panel(0), self.panel(1)])
+        self.assertFalse(f.fog_view(0)['misty'].get('hush'))
+        self.shut(1)
+        self.tick(10)
+        self.assertEqual('word', self.panel(1))
 
     def test_3_friend_asleep_in_the_talk(self):
         f = self.f
