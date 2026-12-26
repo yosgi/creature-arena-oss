@@ -143,7 +143,7 @@ PLAY = [
     # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why. In the east the
     # bridge is being mended: trestles stand across it, and behind them the planks are missing.
     dict(id='lake_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的草绳', shut='red_rock_valley', aim=(0, -1),
-         walls=block(30, 3, 34, 5),
+         walls=block(30, 2, 34, 5),
          lines=dict(day='木牌上写着「坡上滚石头，搬完再走」。旁边已经码了整整齐齐一小堆。',
                     night='草绳上挂着一盏灯。坡上静悄悄的，今天的石头搬完了，明天的还没滚下来。')),
     dict(id='lake_east_shut', at=(56, 24), do='look', verb='看看', name='修桥的架子', shut='fog_woods', aim=(1, 0),
