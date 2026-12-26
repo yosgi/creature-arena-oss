@@ -78,7 +78,8 @@ SOLID = {
 }
 PROPS = [
     # Cargo along her north side: nobody climbs over the rail there, one goes on board by the gangplank (38,32).
-    ('sb_tub', 28, 30, 1), ('sb_coil', 29, 30, 0), ('sb_crates', 30, 30, 0), ('sb_drift', 32, 30, 1), ('sb_nets', 35, 30, 1),
+    # (30,30) stays free: somebody in an old save stands there.
+    ('sb_tub', 28, 30, 1), ('sb_coil', 29, 30, 0), ('sb_crates', 31, 30, 0), ('sb_tub', 33, 30, 0), ('sb_nets', 34, 30, 1), ('sb_coil', 37, 30, 1),
     ('sb_deck', 37, 35), ('sb_masts', 33, 31), ('sb_foremast', 37, 31), ('sb_helm', 31, 31),
     # Salt works: the wheel lifts sea water into the first pan; the last ones are white and are raked.
     ('sb_pump', 15, 15), ('sb_salt', 27, 7, 0), ('sb_salt', 27, 10, 1), ('sb_salt', 14, 7, 1), ('sb_shed', 24, 4),
