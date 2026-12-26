@@ -44,7 +44,7 @@ class BayGround:
 
     def bay_walls(self, z):
         if z != BAY:
-            return ()
+            return frozenset()
         return cells_of(self.bay_due() if self.bay_things is None else self.bay_things)
 
     def tick_bay_ground(self):

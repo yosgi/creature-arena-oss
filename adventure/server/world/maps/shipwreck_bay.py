@@ -22,8 +22,8 @@ KKK,,,,,,.....ddmtttmtttttm..dddd..cvv.......dddddddd,,,,,,,,KKK
 KKK,,,,,.......dmtttmtttttm,dddd...cvv..ddddd,d,,,,,,,,,,,,,,KKK
 KKKK~~~~~~~....dmmmmmtttttm,dddddddcBBddd..,,d,,,,,,,,,,,,,,,,KK
 KK~~~~~~~~~~~~.dmttttmmmmmm,dddddddcvv......d,,,,,,,,,,...,,,,KK
-KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv.....dKK,,,,,,,........,KK
-KK~~~~iii~~~~~~.mttttmtttmm,dddd,,,cvv....dd.K....,...........KK
+KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv....ddKK,,,,,,,........,KK
+KK~~~~iii~~~~~~.mttttmtttmm,dddd,,,cvv....d..K....,...........KK
 KK~~~~iii~~~~~~.mttttmmmmmm.dddd,,,cvv.,,,d.KK............,...KK
 KK~~~~~~~~~~~~~.mmmmmmmmmmmddddd,,,cvvc,,,d,,.................KK
 KK~~~~~~~~~~~~~~dddddddd..dddddd.,.cvvccc,,d,,...............KKK
