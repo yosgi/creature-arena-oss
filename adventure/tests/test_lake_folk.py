@@ -108,6 +108,13 @@ class Rescue(unittest.TestCase):
             self.assertTrue(clear(center(*at), LAKE), at)
             self.assertTrue(route(center(8, 24), center(*at), LAKE, travel=True), at)
 
+    def test_two_who_read_one_page_do_not_ask_each_other_forever(self):
+        f = field()
+        f.panel = [('lake_welcome', 4), ('lake_welcome', 4)]
+        f.listen = [1, 0]
+        for i in (0, 1):
+            f.attention(i)
+
     def test_a_save_from_before_keeps_its_progress(self):
         f = field()
         f.flags.update({FIRST: '1', NET: '1'})
