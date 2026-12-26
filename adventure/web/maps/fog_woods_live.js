@@ -63,7 +63,7 @@ export const live = {
     }
   },
 }
-export const lamps = { fw_nestlog: [[11, -26, 44, '#8ff0d6', .7], [49, -28, 44, '#8ff0d6', .7]], fw_bellpost: [-10, -36, 62, '#ffd99a', .5], fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
+export const lamps = { fw_nestlog: [[11, -26, 44, '#8ff0d6', .7], [49, -28, 44, '#8ff0d6', .7], [48, 78, 92, '#cfeee2', .55]], fw_bellpost: [-10, -36, 62, '#ffd99a', .5], fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 34, '#8ff0d6'], fw_echo: [-132, 8, 88, '#a9dcf0', .6] }
 
 // ---- What the fog has to know. `scene` runs before the fog of the same picture is drawn. ----
 const opens = [], lit = []
@@ -114,6 +114,11 @@ function low({ art, t, view, objects, trip }) {
     }]))
   }
   // Over the floor of the ditch and under everybody who stands there.
+  // Its near wall stands before whoever is down there: the fox is in it, not on it.
+  if (near(U(43), V(43), 260)) objects.push([V(43) + 3, () => {
+    const y = DITCH[2] * T + 18
+    for (let x = Math.round(39.7 * T); x < 48.45 * T; x += 6) { art.rect(x, y, 3, 6, '#8f7050'); art.rect(x + 3, y, 3, 6, '#9c7c59'); art.rect(x, y, 6, 1, '#c2a077') }
+  }])
   if (near(U(43), V(43), 260)) objects.push([-1, () => {
     const y = DITCH[2] * T + 12
     for (let n = 0; n < 16; n++) {
