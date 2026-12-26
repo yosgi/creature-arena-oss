@@ -242,6 +242,15 @@ class Labels(unittest.TestCase):
           out(bad)""")
         self.assertEqual([[False, False]]*8, got)
 
+    def test_the_text_box_steps_aside_when_its_whole_column_is_taken(self):
+        # Large text: 1P's result lay on the key hint of 2P (t2 and t5 of the join of batch 2).
+        got = node('''
+          const free=(p,box,rects)=>rects.every(r=>!hit([box[0]+p[0],p[1],box[0]+p[0]+box[2],p[1]+box[3]],r)), box=[160,0,320,60]
+          const column=[[200,0,460,330],[300,340,700,376],[20,400,300,460]], spare=[[200,0,460,330]], shut=[[0,0,1280,480]]
+          const at=T.bestPlace(box,[1280,480],column), usual=T.bestPlace(box,[1280,480],spare)
+          out([free(at,box,column)&&at[0]!==0,usual[0],T.bestPlace(box,[1280,480],shut)[0],T.bestPlace([20,0,320,60],[400,480],column)[0]])''')
+        self.assertEqual([True, 0, 0, 0], got)
+
     def test_whoever_walks_by_does_not_push_a_text_away(self):
         got = node('''
           const view={x:0,y:0,w:400,h:260}, at=passer=>{
