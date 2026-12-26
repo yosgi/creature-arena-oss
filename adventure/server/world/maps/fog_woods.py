@@ -123,7 +123,7 @@ SOLID = {
     'fw_halt': [(x, 0) for x in range(5)], 'fw_lamp': [(0, 0)], 'fw_elder': [(-1, 0), (0, 0), (1, 0)],
     'fw_echo': [(0, 0), (1, 0)], 'fw_stump': [(0, 0)], 'fw_logs': [(0, 0), (1, 0), (2, 0)],
     'fw_nursery': [(x, 0) for x in range(5)], 'fw_gate': [(0, 0)], 'fw_glow': [(0, 0)], 'fw_reeds': [(0, 0)],
-    'fw_boulder': [(0, 0)], 'fw_stake': [(0, 0)], 'fw_bench': [(0, 0), (1, 0)],
+    'fw_boulder': [(0, 0)], 'fw_bench': [(0, 0), (1, 0)],
 }
 
 PROPS = [
