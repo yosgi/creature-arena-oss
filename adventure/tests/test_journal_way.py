@@ -388,8 +388,8 @@ class Defeat(Journal):
         for levels, ready, words in (((6, 8, 7, 7), False, name+' 6 级、'+FORMS['sentret']+' 7 级。'),
                                      ((8, 8, 7, 7), False, '还没到的：'+FORMS['sentret']+' 7 级。'),
                                      ((8, 8, 7, 8), False, '换'+FORMS['pidgey']+'上场'),
-                                     ((9, 9, 6, 6), False, '6 级'), ((8, 8, 8, 5), True, '你的伙伴准备好了'),
-                                     ((10, 10, 10, 5), True, '你的伙伴准备好了')):
+                                     ((9, 9, 6, 6), False, '6 级'), ((8, 8, 8, 5), True, '都到 8 级了'),
+                                     ((10, 10, 10, 5), True, '都到 8 级了')):
             with self.subTest(levels):
                 self.train(*levels)
                 self.assertEqual('medium' if ready else 'strong', self.label()[0])
@@ -431,6 +431,7 @@ class Defeat(Journal):
         """Two trainers with teams of these levels; the wind gym has been lost together."""
         self.setUp()
         f = self.f
+        f.solo = False
         for i, levels in enumerate((mine, theirs)):
             for key in ('hoppip' if helper else 'sentret', 'sentret')[:len(levels)-1]:
                 f.add_mon(i, member(key, 3, 9))
@@ -458,6 +459,20 @@ class Defeat(Journal):
         self.assertIn('也准备好', self.both(eights, (9,)) and self.f.goal(0)['hint'])
         self.f.offline[1] = True
         self.assertIn('可以去道馆了', self.f.goal(0)['hint'])
+
+    def test_the_solo_companion_is_not_judged(self):
+        """She keeps a level behind by herself and never finds a Hoppip; nobody can train her."""
+        self.both((8, 8, 8), (7, 7, 7), helper=False)
+        f = self.f
+        f.solo = True
+        f.books[0][1].update(member('hoppip', 8, 9))
+        self.assertEqual(['medium', 'medium'], self.label())
+        self.assertEqual('', gym_practice.leader_line(f, 'wind', [0, 1]))
+        self.assertIn('可以去道馆了', self.goal()['hint'])
+        self.assertIn('邀请同伴', self.goal()['hint'])
+        self.train(8, 8, 7)
+        self.assertEqual(['strong', 'strong'], self.label())
+        self.assertNotIn(f.partner_name(0), str(gym_practice.leader_line(f, 'wind', [0, 1])))
 
     def test_the_leader_judges_nobody_who_has_the_badge(self):
         weak, eights = (3, 3, 3), (8, 8, 8)

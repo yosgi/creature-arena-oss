@@ -103,7 +103,8 @@ def told(field, i, gym):
 def leader_line(field, gym, seats):
     """What the leader says after a battle lost by these trainers: to the one without the badge whose team
     lacks most, or '' when there is nothing to tell them."""
-    new = [i for i in seats if gym in PLACES and field.seen[i].get(gym) != '胜利']
+    judged = seats[:1] if field.solo else seats  # not the companion
+    new = [i for i in judged if gym in PLACES and field.seen[i].get(gym) != '胜利']
     if not new:
         return ''
     i = max(new, key=lambda n: gap(fighters(field, n), gym))
@@ -111,7 +112,7 @@ def leader_line(field, gym, seats):
     if not short:
         return ''
     line, first = told(field, i, gym), PLACES[gym].beaten
-    if len(seats) > 1:
+    if len(judged) > 1:
         name = field.partner_name(1-i)
         line = (say(NAMED, name=name, level=short.level) if short.what == 'levels' else
                 say('{name}，{advice}', name=name, advice=line))
@@ -201,12 +202,10 @@ def goal_location(field, i, key):
     if untrained(field, i, key):
         if field.solo:
             hint = say('{hint}{mate}', hint=hint, mate=say(AFTER_THAT, name=name))
-    elif not field.offline[1-i]:
-        mate = missing(field, 1-i, key)
-        if mate:
-            hint = say(WAIT if mate.what == 'levels' else WAIT_MORE, name=name, level=mate.level)
-        elif field.solo:
-            hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=name))
+    elif field.solo:
+        hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=name))
+    elif not field.offline[1-i] and (mate := missing(field, 1-i, key)):
+        hint = say(WAIT if mate.what == 'levels' else WAIT_MORE, name=name, level=mate.level)
     return dict(SPOTS[key], **dict(zip('zxy', goal_place(field, i, key))), next=hint)
 
 
