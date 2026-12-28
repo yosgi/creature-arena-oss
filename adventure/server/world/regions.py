@@ -35,19 +35,11 @@ for y in {y for _, y in LAKE_ISLAND_CELLS}:
 RED_ROCK = Z('red_rock_valley')
 VILLAGE = dict(
     # cells of the village, both ends included; the dusk only covers this area
-    rect=(5, 27, 31, 39),
+    rect=(5, 24, 31, 39),
     # the cell above the middle of each doorstep, from the far end to the entrance
     houses=((9, 37), (14, 31), (20, 31), (20, 37), (26, 37), (26, 31)),
-    well=(16, 35), grave=(20, 29), bench=(30, 31), lamp=(31, 30), oven=(23, 35), rack=(23, 37),
+    well=(16, 35), grave=(17, 25), bench=(30, 31), lamp=(31, 30), oven=(23, 35), rack=(23, 37),
     stone=(11, 33), field=(29, 28, 32, 30), track=(5, 32))
-village_rows = [list(row) for row in MAPS[RED_ROCK]['rows']]
-for x, y in ((18, 29), (19, 29), (20, 29), (19, 30), (20, 30), (9, 37), (11, 37)):
-    village_rows[y][x] = '.'  # move some rocks so that the houses and the grave can be reached
-for y, start, end in ((32, 5, 31), (33, 5, 31), (38, 18, 29)):
-    village_rows[y][start:end] = '='*(end-start)
-for y in range(34, 39):
-    village_rows[y][17] = '='
-MAPS[RED_ROCK]['rows'] = [''.join(row) for row in village_rows]
 MAPS[RED_ROCK]['village'] = VILLAGE
 # No wild spawns in the village: people talk at the grave, the well and in the street.
 SITES[RED_ROCK][:] = [q for q in SITES[RED_ROCK]
