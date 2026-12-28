@@ -8,7 +8,7 @@ say changes with the way the two chose. Nothing here is needed for the main stor
 from math import dist
 
 from stories.episode import Episode
-from stories.fog_data import DETOUR, END, FOX, STRAIGHT, THIN, WOODS
+from stories.fog_data import DETOUR, END, EVENING, FOX, FRONT, STRAIGHT, THIN, WOODS
 from world.places import SPOTS
 from world.regions import TILE, center
 from world.sky import RAIN
@@ -62,6 +62,14 @@ NEWS = {
              DEWY: '双弹瓦斯刚来过，后面跟着一串。一只喝一口，它数着呢。',
              EAR: '桥那边有敲梳子的声音，嗒，嗒。敲一下，狐狸的耳朵就转一下。'},
 }
+# On the day the old woman died nobody has anything else to say.
+QUIET = {WICK: '灯我都点上了。……今天早点亮。', DEWY: '……坐会儿吧。不用说话。', EAR: '我今天不听了。……就在这儿待一会儿。'}
+# From the next day on, first of all.
+FAREWELL = {**NEWS[DETOUR], DEWY: '她的茶杯还在我这儿。……我洗好了，收着呢。'}
+# Easter egg 6, from the one who hears everything: who brings the evening back, and where (fog_dream.py).
+EVENING_HINT = {
+    DETOUR: '桥上的雾有一回是倒着流的！有只绿色的小家伙停在桥栏上，我就听见了昨天的脚步声。',
+    STRAIGHT: '林子中间的雾有一回是倒着流的！有只绿色的小家伙一转圈，我就听见了昨天的嗡嗡声。'}
 
 
 def register(places):
@@ -108,14 +116,22 @@ class FogFolk:
         return dict(point, x=x, y=y, trainer=LOOKS[point['id']], label=LABELS[point['id']])
 
     def fog_folk_panel(self, i, key, ticket):
-        if self.told_long(i, key, ticket):
+        end = None if self.fog_stay else self.flags.get(END)
+        if self.fog_mourns():
+            rows = ((NAMES[key], QUIET[key]),)
+        elif end == DETOUR and self.told_long(i, 'farewell:'+key, ticket):
+            rows = ((NAMES[key], FAREWELL[key]),)
+        elif self.told_long(i, key, ticket):
             doing = self.fog_posts.get(key, self.fog_post(key))[1]
             rows = FIRST_ELSE.get(doing, FIRST[key]) if key == DEWY else FIRST[key]
         else:
             if ticket not in self.fog_said_now:
                 doing = self.fog_posts.get(key, self.fog_post(key))[1]
-                news = NEWS.get(self.flags.get(END), {}).get(key)
-                lines = (*((news,) if news else ()), *LINES[key][doing])
+                news = NEWS.get(end, {}).get(key)
+                if end == DETOUR and news == FAREWELL[key]:
+                    news = None  # already said, first of all
+                hint = key == EAR and end and not self.egg_seen(EVENING if end == DETOUR else FRONT) and EVENING_HINT[end]
+                lines = (*((news,) if news else ()), *((hint,) if hint else ()), *LINES[key][doing])
                 n = self.fog_said[i, key] = self.fog_said.get((i, key), -1)+1
                 self.fog_said_now = dict(list(self.fog_said_now.items())[-7:])
                 self.fog_said_now[ticket] = lines[n % len(lines)]

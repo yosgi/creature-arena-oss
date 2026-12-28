@@ -101,7 +101,8 @@ class Folk(Helpers):
                             self.shut(i)
                         self.tick(1)
                     self.assertEqual(3, len(set(texts)), texts)
-                    self.assertIn(str(fog_folk.NEWS[DETOUR][key])[:6], texts[1])
+                    self.assertIn(fog_folk.FAREWELL[key], texts[0])  # of the old woman, before anything else
+                    self.assertIn(str(fog_folk.NEWS[DETOUR][key])[:6], texts[2 if key == 'fog_dewy' else 0])
 
     def test_the_bridge_belongs_to_the_evening(self):
         f = self.before(DETOUR, hour=18)

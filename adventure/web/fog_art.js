@@ -198,7 +198,8 @@ export function lyingFox(art, c, x, y, right = false, t = 0) {
   stamp(art, c, 'lying', LYING, LYING_INK, u, y + 1 + Math.sin(t * 1.7) * .4, { k: 1.25, flip: right })
 }
 // The Hazefox following a player. When the player stops it walks to their feet and lies down; mud
-// and leaves in its fur come off tuft by tuft with each combing. Positions are per seat (heel) and
+// and leaves in its fur come off tuft by tuft with each combing. It lies half a step off at first and comes
+// nearer with each stroke, until its chin is on the shoes; combed, it stands up. Positions are per seat (heel) and
 // advance once per instant even with two cameras. trail is the follower position, at the player's
 // feet, moving whether the player walks.
 const heels = new Map()
@@ -217,11 +218,16 @@ export function heel(seat, trail, at, moving, t) {
   return s
 }
 export function followFox(art, c, id, s, care, t) {
-  const { x, y, lying } = s
-  if (lying) lyingFox(art, c, x + (s.right ? 13 : -13), y, s.right, t)
+  const { y, lying } = s, up = lying && care?.up, dt = clamp(t - (s.seen ?? t), 0, .1)
+  s.off ??= 0
+  s.off += clamp((up ? 9 : lying && care ? Math.max(0, care.left - 1) * 9 : 0) - s.off, -26 * dt, 26 * dt)
+  s.seen = t
+  const x = s.x + (s.right ? -s.off : s.off)
+  if (up) art.sprite(id, x, y, s.right ? 6 : 2, 'Idle', 1.15, t, false, true)
+  else if (lying) lyingFox(art, c, x + (s.right ? 13 : -13), y, s.right, t)
   else art.sprite(id, x, y, s.face, 'Walk', 1.15, t, false, true)
   if (!care) return
-  const back = lying ? y - 8 : y - 14
+  const back = lying && !up ? y - 8 : y - 14
   for (let n = 0; n < care.left; n++) {
     const a = x - 7 + n * 7, b = back + (n % 2) * 3
     art.oval(a, b, 2.8, 2.2, '#5a4128'); art.line(a - 2, b - 1, a + 3, b - 4, n % 2 ? '#a8713a' : '#6f7f3c', 1.6)
