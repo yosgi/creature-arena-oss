@@ -998,6 +998,38 @@ class PlayedOnce(Helpers):
         self.tick(1)
         self.together_with_her()
 
+    def test_weezing_goes_only_when_both_see_it(self):
+        """It was gone from the map with the last blow, and came back to leave once more after the results."""
+        f = self.f
+        self.part()
+        self.choose(STRAIGHT)
+        self.put(1, (28, 20))
+        self.look(0, LEAD)
+        self.pick(0, 'coop')
+        self.assertTrue(all(f.fights))
+        f.finish_trial(f.fights[0], 'A')
+
+        def there(i):
+            s = next(s for s in f.trip_view(i)['spots'] if s['id'] == LEAD)
+            return s['form'], s['mood'], s['label']
+        guard = ('weezing', 'guard', '和双弹瓦斯说话')
+        self.assertEqual([guard]*2, [there(i) for i in (0, 1)])
+        f.act(0, 'ok', None)
+        self.tick(8)
+        self.assertEqual([None, None], [self.panel(i) for i in (0, 1)])
+        self.assertEqual([guard]*2, [there(i) for i in (0, 1)])
+        self.assertTrue(fog.UNDER_IT <= f.fog_walls(WOODS))
+        self.at(0, LEAD)
+        f.act(0, 'site', LEAD)
+        self.assertEqual('help_friend', self.panel(0))  # and whoever asks is answered
+        f.act(1, 'ok', None)
+        self.tick()
+        self.assertEqual([FADE]*2, [self.panel(i) for i in (0, 1)])
+        self.assertEqual(['fade']*2, [there(i)[1] for i in (0, 1)])
+        self.assertEqual([fog.FADE_CAST]*2, [tuple(f.cast_of(i)[1]) for i in (0, 1)])  # all in one picture
+        self.tick(8)
+        self.assertEqual([('', 'left', '看看幼崽')]*2, [there(i) for i in (0, 1)])
+
     def test_nobody_waits_for_ever(self):
         f = self.bring((26, 14))
         f.act(0, 'here', ['menu', True])

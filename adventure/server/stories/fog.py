@@ -117,6 +117,10 @@ class FogStory(FogApart, FogDream):
         """The choice can no longer change: Weezing is down, or the first footprint was found."""
         return WON in self.flags or FOUND[0] in self.flags
 
+    def fog_weezing_gone(self):
+        """Weezing is beaten and has gone, or goes just now. It stays until the results are closed: both see it leave."""
+        return WON in self.flags and not any(done and done.get('fogStory') == FADE for done in (*self.results, *self.closed))
+
     def fog_keeper_gone(self):
         return self.flags.get(END) == DETOUR
 
@@ -274,16 +278,17 @@ class FogStory(FogApart, FogDream):
             if dream['phase'] not in ('back', 'walk'):
                 point['pet'] = 'hazefox'
         elif k == LEAD:
-            point['reach'] = LEFT_REACH if WON in self.flags else LEAD_REACH
+            left = self.fog_weezing_gone()
+            point['reach'] = LEFT_REACH if left else LEAD_REACH
             fight = self.fog_route() == STRAIGHT and WON not in self.flags
             if not fight:
                 point.update(kind='story')
-            if WON in self.flags:
+            if left:
                 point.update(form='', name='年幼的瓦斯弹')
             point['young'] = True
             # On guard, then it knows you; or it is gone, and later the smallest one stands guard
             # like it did.
-            if WON in self.flags:
+            if left:
                 point['mood'] = 'fade' if self.fog_showing('fade') else 'brave' if end and not self.fog_stay else 'left'
             else:
                 point['mood'] = 'calm' if end and not self.fog_stay else 'guard'
@@ -316,7 +321,7 @@ class FogStory(FogApart, FogDream):
             return ()
         taken = {cell(p['pos']) for p in self.players if p['region'] == WOODS}
         places = [BEFORE_HER] if self.fog_visible(BRIDGE) else []
-        if WON not in self.flags:
+        if not self.fog_weezing_gone():
             places.append(UNDER_IT)
         if self.fog_visible(HOLLOW):
             places.append({(SPOTS[HOLLOW]['x'], SPOTS[HOLLOW]['y'])})
@@ -334,7 +339,7 @@ class FogStory(FogApart, FogDream):
                 continue
             s['call'] = k == target and self.fog_ready(i, k)
             s['quiet'] = True  # no "task done" sound after this step
-            s['label'] = {LEAD: '看看幼崽' if WON in self.flags else '和双弹瓦斯说话', GRANNY: '和老婆婆说话',
+            s['label'] = {LEAD: '看看幼崽' if self.fog_weezing_gone() else '和双弹瓦斯说话', GRANNY: '和老婆婆说话',
                           HOLLOW: '看看雾面狐', DITCH: '看看雾面狐', TAG: '看看这条沟',
                           BRIDGE: '看看雾面狐' if self.fog_keeper_gone() else '和栖婆婆说话'}.get(k, '看看脚印')
 
