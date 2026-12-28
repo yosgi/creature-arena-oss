@@ -23,6 +23,7 @@ RULE = {'awake', 'waits_for'}
 # file.function: why it need not ask the rule. A new wait belongs under the rule, not in here.
 NO_WAIT = {
     'bay.bay_view': 'only drawn', 'fog.fog_spot': 'only drawn',
+    'bay_folk.bay_folk_goal': 'where the villagers stand while the page about their homes is open',
     'bay_folk.tick_bay_folk': 'a villager stands still while spoken to', 'meadow_folk.folk_held': 'the same',
     'lake_folk.lake_folk_held': 'the same', 'lake_hut.tick_lake_hut': 'the same', 'meadow_flour.road_pace': 'the same',
     'tide_scenes.qiao_wanted': 'he stands there while the page about him is open',
