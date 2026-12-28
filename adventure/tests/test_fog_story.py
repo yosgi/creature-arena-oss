@@ -1082,7 +1082,7 @@ class SecondRound(Helpers):
         self.put(1, (10, 22))
         self.tick(3)
         self.assertEqual([None, None], f.speech)
-        self.put(1, (31, 22))
+        self.put(1, (26, 22))  # each sees the other clearly from here
         heard = [set(), set()]
         for _ in range(120):
             self.tick(.1)

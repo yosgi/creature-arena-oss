@@ -29,6 +29,7 @@ THERE = 1.9  # playing alone: seconds until the mist has shown the other side, b
 LIFTED, MET = 1.7, 9  # until it has lifted again and the companion comes walking; and when they are together at the latest
 CALLS, ANSWERED, CALLED = 9, 4*TILE, 45  # playing alone: seconds between two calls of the companion's bell, how near it one has
 # come to answer it, and after how many seconds the story goes on in any case
+IN_SIGHT = 5*TILE  # two players greet each other from here
 BESIDE = 3.4*TILE  # she stops three cells away (field/walking.py)
 AWAY_FROM = 8*TILE  # how far out of the mist she comes
 ENTRY, BY_THE_BRIDGE = (5, 24), 9*TILE  # nobody is taken from further inside, as in a save from before
@@ -217,7 +218,7 @@ class FogApart:
             if self.players[seat]['region'] == WOODS:
                 self.speak_up(seat, AGAIN_HERE[1])
         if (self.solo or len(here) < 2 or AGAIN_SEEN in self.flags or not all(map(self.fog_free, here))
-                or dist(self.players[0]['pos'], self.players[1]['pos']) > BESIDE):
+                or dist(self.players[0]['pos'], self.players[1]['pos']) > IN_SIGHT):
             return
         self.flags[AGAIN_SEEN] = '1'
         self.want_save = True
