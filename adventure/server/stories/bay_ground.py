@@ -13,7 +13,7 @@ from stories.bay_data import BAY, DAY, FIRE, PIER_HEAD, TABLE, TABLE_DAY
 from world.regions import VILLAGE_PIER, cell, center, clear, neighbours, route, sign_landing
 
 FIRE_AT = (46, 32)
-# By hut: timber lies ready from the first morning until its turn comes, trestles stand while it is mended.
+# By hut: timber lies ready beside the tent and the frame, trestles stand while the walls are made.
 TIMBER = tuple({(x+k, y) for k in range(3)} for x, y in ((47, 29), (53, 29), (59, 29), (46, 35), (58, 36)))
 TRESTLE = tuple({(x+k, y) for k in range(2)} for x, y in ((47, 29), (53, 29), (54, 29), (46, 35), (58, 36)))
 # Name: (cells, when it should be there). web/maps/shipwreck_bay_life.js draws them by these names.
@@ -21,7 +21,7 @@ THINGS = {
     'fire': ({FIRE_AT}, lambda f: f.bay_visible(FIRE)),
     'pier': ({(x, y) for x, y in VILLAGE_PIER if y > PIER_HEAD[1]}, lambda f: not f.bay_calm() and not f.bay_cleared()),
     'table': (set(TABLE), lambda f: f.bay_calm() and f.bay_days() >= TABLE_DAY),
-    **{'timber%d' % n: (at, lambda f, n=n: f.bay_worked_on(n, 'out')) for n, at in enumerate(TIMBER)},
+    **{'timber%d' % n: (at, lambda f, n=n: f.bay_worked_on(n, 'tent', 'frame')) for n, at in enumerate(TIMBER)},
     **{'trestle%d' % n: (at, lambda f, n=n: f.bay_worked_on(n, 'mend')) for n, at in enumerate(TRESTLE)},
 }
 
@@ -36,8 +36,8 @@ class BayGround:
     def init_bay_ground(self):
         self.bay_things = None  # names of what stands there now; None = not looked yet
 
-    def bay_worked_on(self, n, state):
-        return self.bay_calm() and DAY in self.flags and self.bay_days() >= 1 and self.bay_state(n) == state
+    def bay_worked_on(self, n, *states):
+        return self.bay_calm() and DAY in self.flags and self.bay_state(n) in states
 
     def bay_due(self):
         return {k for k, (_, when) in THINGS.items() if when(self)}

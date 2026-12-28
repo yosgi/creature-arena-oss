@@ -19,15 +19,15 @@ KK.,,,,ddd,,,,..mttttmttttm,,,dddd.cvv...,,,,,,,....,,,,,,,,,.KK
 KK,,,,,,,dddd,..mttttmttttm.,ddddd.cvv......,.........,,,,,...KK
 KK,,,,,,,,,,ddd.mmmmmmmmmmm..dddd..cvv............,.....,,,,,.KK
 KKK,,,,,,.....ddmtttmtttttm..dddd..cvv.......dddddddd,,,,,,,,KKK
-KKK,,,,,.......dmtttmtttttm,dddd...cvv..ddddd,d,,,,,,,,,,,,,,KKK
-KKKK~~~~~~~....dmmmmmtttttm,dddddddcBBddd..,,d,,,,,,,,,,,,,,,,KK
-KK~~~~~~~~~~~~.dmttttmmmmmm,dddddddcvv......d,,,,,,,,,,...,,,,KK
-KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv....ddKK,,,,,,,........,KK
-KK~~~~iii~~~~~~.mttttmtttmm,dddd,,,cvv....d..K....,...........KK
-KK~~~~iii~~~~~~.mttttmmmmmm.dddd,,,cvv.,,,d.KK............,...KK
-KK~~~~~~~~~~~~~.mmmmmmmmmmmddddd,,,cvvc,,,d,,.................KK
-KK~~~~~~~~~~~~~~dddddddd..dddddd.,.cvvccc,,d,,...............KKK
-KK~~~~~~~~~~~~~~~.......ddddddddd..cooooc,,dddddddddddddddd.KKKK
+KKK,,,,,.......dmtttmtttttm,dddd...cvv..ddddd,d,,,,,dd,,,,,,,KKK
+KKKK~~~~~~~....dmmmmmtttttm,dddddddcBBddd..,,d,,,,,,,d,,,,,,,,KK
+KK~~~~~~~~~~~~.dmttttmmmmmm,dddddddcvv......d,,,,,,,,d,...,,,,KK
+KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv....ddKK,,,,,,,dddddddd,KK
+KK~~~~iii~~~~~~.mttttmtttmm,dddd,,,cvv....d..K....,.........d.KK
+KK~~~~iii~~~~~~.mttttmmmmmm.dddd,,,cvv.,,,d.KK............,.d.KK
+KK~~~~~~~~~~~~~.mmmmmmmmmmmddddd,,,cvvc,,,d,,...............d.KK
+KK~~~~~~~~~~~~~~dddddddd..dddddd.,.cvvccc,,d,,.............ddKKK
+KK~~~~~~~~~~~~~~~.......ddddddddd..cooooc,,dddddddddddddddddKKKK
 KK~~~~~~~~~~~~~~~~~..........dddd..cooooc,,,dd,,,,,...d..,..KKKK
 KK~~~~~~~~++++~~~~~~~........dddd..cooooc..dd,,,,,,,..d,,,,,,KKK
 KK~~~~~+++++++++++~~~~........ddd..ccccccdd.,,,,,nnnn,d,,,,,,,KK
@@ -74,7 +74,7 @@ SOLID = {
     'sb_ribs': [(0, 0), (1, 0), (5, 0), (6, 0)], 'sb_wheel': row_of(1), 'sb_strand': row_of(1), 'sb_coil': row_of(1),
     'sb_bottles': row_of(3), 'sb_sail': row_of(6), 'sb_shelter': [(-1, 0), (2, 0)], 'sb_boat': row_of(2), 'sb_nets': row_of(3), 'sb_fish': row_of(3),
     'sb_wash': row_of(3), 'sb_post': row_of(1), 'sb_way': row_of(1), 'sb_tub': row_of(1), 'sb_crates': row_of(2), 'sb_anchor': row_of(1),
-    'sb_rock': row_of(1), 'sb_drift': row_of(3),
+    'sb_rock': row_of(1), 'sb_drift': row_of(3), 'sb_scraps': row_of(1), 'sb_sew': row_of(1),
 }
 PROPS = [
     # Cargo along her north side: nobody climbs over the rail there, one goes on board by the gangplank (38,32).
@@ -88,7 +88,7 @@ PROPS = [
     ('sb_tuft', 13, 11, 0),
     # Dunes: the older ship, the rope walk, the garden
     ('sb_ribs', 47, 8), ('sb_rock', 55, 5, 0), ('sb_rock', 41, 5, 1), ('sb_sail', 54, 13),
-    ('sb_tuft', 44, 7, 0), ('sb_tuft', 56, 10, 1), ('sb_tuft', 60, 13, 0), ('sb_tuft', 48, 14, 1), ('sb_rock', 59, 16, 2),
+    ('sb_tuft', 44, 7, 0), ('sb_tuft', 56, 10, 1), ('sb_scraps', 60, 13), ('sb_sew', 43, 13, 0), ('sb_sew', 56, 20, 1), ('sb_tuft', 48, 14, 1), ('sb_rock', 59, 16, 2),
     ('sb_wheel', 46, 17), *[('sb_strand', x, 17, int(x % 3 == 0)) for x in range(47, 58)], ('sb_coil', 58, 17, 0),
     ('sb_coil', 59, 17, 1), ('sb_crates', 57, 21, 1), ('sb_tub', 48, 23, 0),
     ('sb_boat', 41, 8, 0), ('sb_drift', 40, 13, 0), ('sb_tuft', 39, 6, 1), ('sb_tuft', 46, 12, 0), ('sb_wash', 55, 9, 0),

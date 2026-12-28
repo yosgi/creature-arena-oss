@@ -64,6 +64,18 @@ class Ground(unittest.TestCase):
             x, y = row['at']
             self.assertIn(ROWS[y][x], PASSABLE, row['id'])
 
+    def test_a_trodden_way_leads_past_the_sail_from_both_sides(self):
+        trodden = {(x, y) for y, line in enumerate(bay.GROUND_PLAN) for x, c in enumerate(line) if c == 'd' and ROWS[y][x] in PASSABLE}
+        x, y = next(p['at'] for p in bay.PLAY if p['id'] == 'bay_sail')
+        seen, todo = {(x, y)}, [(x, y)]
+        while todo:
+            u, v = todo.pop()
+            for near in ((u+1, v), (u-1, v), (u, v+1), (u, v-1)):
+                if near in trodden and near not in seen:
+                    seen.add(near)
+                    todo.append(near)
+        self.assertLessEqual({(x, y), (46, 10), (45, 19)}, seen, 'from the old ship, and from the rope walk')
+
     def test_plan_of_the_hold(self):
         self.assertEqual([], problems(ROOMS['room.wreck_hold']))
 
@@ -76,7 +88,7 @@ class Pictures(unittest.TestCase):
         return json.loads(done.stdout)
 
     def test_every_hut_in_every_state_and_each_differs(self):
-        states = ['whole', 'burning', 'collapsed', 'charred', 'out', 'saved', 'mend', 'fixed']
+        states = ['whole', 'burning', 'collapsed', 'charred', 'out', 'saved', 'tent', 'frame', 'mend', 'fixed']
         out = self.node(f"""
             import {{ createHash }} from 'crypto'
             const {{ paintHut }} = await import('file://{WEB}/maps/shipwreck_bay_huts.js'), out = {{}}

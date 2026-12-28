@@ -79,6 +79,20 @@ export const PROPS = {
     p.plank(-12, -78, 144, 5, WOOD, 4); for (let k = 0; k < 9; k++) p.fill(2 + k * 14, -79, 3, 8, ROPE, k % 2 ? 4 : 3)
     p.edge().shadow(61, 2, 66, 5)
   }],
+  // Way to the sail yard: a patch with a needle in it, and an arrow; 0 points east, 1 north.
+  sb_sew: [52, 58, 26, 50, (p, v) => {
+    p.post(-3, -30, 5, 31, OLD); p.plank(-20, -45, 40, 21, NEW, 3); p.fill(-20, -45, 40, 1, NEW, 5); p.fill(-20, -25, 40, 1, NEW, 1)
+    p.fill(-15, -41, 14, 13, INK, 1); p.fill(-14, -40, 12, 11, TEAL, 3); for (let k = 0; k < 4; k++) { p.fill(-13 + k * 3, -42, 1, 3, CREAM, 5); p.fill(-13 + k * 3, -30, 1, 3, CREAM, 5) }
+    p.line(-11, -31, -1, -41, CREAM, 5, 2); p.line(-1, -41, 2, -38, RUST, 3)
+    if (v) { p.poly([[11, -42], [17, -35], [5, -35]], INK, 1); p.fill(9, -35, 4, 7, INK, 1) } else { p.poly([[18, -34], [11, -40], [11, -28]], INK, 1); p.fill(4, -36, 7, 4, INK, 1) }
+    p.edge().shadow(0, 1, 8, 3)
+  }],
+  // Rags for the sail, rolled up in a basket, and the big needle in its ball of thread.
+  sb_scraps: [58, 46, 22, 38, p => {
+    [[-9, TEAL], [-2, RUST], [5, '#7d8f55'], [11, '#d3a548']].forEach(([x, hex], k) => { p.post(x, -24 + k % 2 * 3, 6, 14, hex, 0); p.ball(x + 3, -24 + k % 2 * 3, 3, 1.8, hex, { flat: 1, lo: 4 }) })
+    for (let y = -14; y <= 0; y++) for (let x = -13 - (y >> 2) * -1; x <= 19 + (y >> 2) * -1 - 1; x++) p.set(x, y, K('#b08a55')[y === -14 ? 5 : ((x >> 1) + (y >> 1)) % 2 ? 3 : 2])
+    p.ball(24, -4, 5.5, 5, RED); p.line(20, -6, 28, -2, CREAM, 4); p.line(22, -8, 29, -20, CREAM, 5, 2); p.edge().shadow(5, 1, 21, 4)
+  }],
   // Three breaths of wind in it: old canvas in long seams, slack at the foot. SAIL_HOLES are the torn places.
   sb_sailcloth: [124, 70, 0, 74, (p, v) => {
     for (let x = 4; x < 119; x++) {
@@ -130,10 +144,18 @@ export const PROPS = {
   sb_rock: [52, 40, 26, 32, (p, v) => { rock(p, 0, -5, 18 - v * 4, 14 - v * 2, '#8b8784', v + 3); if (v !== 1) rock(p, 13, -2, 8, 6, '#8b8784', v + 6); p.edge().shadow(2, 2, 21, 4) }],
   sb_drift: [68, 26, 20, 19, (p, v) => { p.line(-16, -2, 42, -7 + v * 4, '#b8a88e', 3, 5); p.line(-16, -4, 42, -9 + v * 4, '#b8a88e', 5, 1); p.line(14, -6, 22, -14, '#b8a88e', 3, 2); p.edge().shadow(13, 1, 31, 3) }],
   sb_tuft: [34, 34, 17, 27, (p, v) => { for (let k = 0; k < 13; k++) { const x = -9 + k * 1.5, lean = 3 + (k % 5) - v, h = 11 + hash3(k, v, 5) * 11; for (let j = 0; j < h; j++) p.set(x + lean * (j / h) ** 2 * 1.6, 1 - j, K(GRASS)[clamp(1 + Math.round(j / h * 3) + (k % 3 === 0 ? 1 : 0), 1, 5)]) } p.edge(.5).shadow(1, 1, 11, 3) }],
-  // ---- After the fire: which of these stand is decided by the day, in shipwreck_bay.js ----
+  // ---- After the fire: which of these stand is decided by the server (trip.bay.things) ----
   sb_timber: [76, 36, 16, 28, p => { for (let r = 0; r < 4; r++) p.plank(-11 + (r % 2) * 3, -5 - r * 5, 62 - r * 4, 5, r % 3 ? NEW : PALE, 3); p.edge().shadow(20, 1, 34, 4) }],
   sb_horse: [66, 44, 20, 36, p => { for (const x of [-8, 24]) { p.line(x - 5, 1, x + 2, -18, WOOD, 3, 2); p.line(x + 8, 1, x + 1, -18, WOOD, 2, 2) } p.plank(-16, -22, 54, 5, NEW, 4); p.line(8, -23, 22, -34, IRON, 4, 2); p.fill(21, -37, 6, 6, RUST, 3); for (let k = 0; k < 14; k++) p.set(-4 + hash3(k, 1, 6) * 28, 1 + hash3(k, 2, 6) * 3, K(NEW)[4]); p.edge().shadow(9, 1, 24, 4) }],
-  sb_cover: [140, 78, 70, 70, p => { p.poly([[-58, 1], [-44, -39], [-6, -50], [40, -42], [58, 1], [40, -4], [16, 1], [-8, -4], [-34, 1]], SAIL, (x, y) => { const f = (x + 200 + ((y * x) >> 7)) % 19; return f === 0 ? 2 : f < 4 ? 5 : 4 }); p.fill(-26, -29, 14, 11, TEAL, 3); p.fill(12, -23, 15, 12, RUST, 3); for (const x of [-60, 58]) p.fill(x - 3, -3, 7, 6, '#8b8784', 3); p.edge().shadow(1, 2, 60, 6) }],
+  // A bank of smoke from the burning village, blown up as it drifts (pall in shipwreck_bay_life.js).
+  sb_puff: [80, 64, 40, 32, (p, n) => {
+    const blobs = [[[0, 0, 24], [-16, 6, 17], [16, 5, 18], [4, -12, 16]], [[-5, -2, 22], [15, 6, 19], [-19, 9, 14], [11, -11, 14]], [[5, 0, 22], [-15, -4, 19], [-4, 11, 17], [20, 9, 14]]][n]
+    for (let y = -32; y < 32; y++) for (let x = -40; x < 40; x++) {
+      let thick = 0, lit = 0
+      for (const [a, b, r] of blobs) { const d = Math.max(0, 1 - ((x - a) / r) ** 2 - ((y - b) / r / .84) ** 2); thick += d; lit += d * ((b - y) / r) }
+      if (thick > .03) p.set(x, y, K('#6a6062')[clamp(Math.round(2.6 + lit * 1.5 + (hash3(x >> 1, y >> 1, n) - .5) * .5), 1, 4)], Math.min(235, thick * 260))
+    }
+  }],
   // The long table for the evening soup: a hatch cover on barrels.
   sb_table: [98, 52, 16, 44, p => { for (const x of [-2, 46]) { p.post(x, -15, 12, 16, WOOD); p.fill(x, -11, 12, 2, IRON, 2) } p.plank(-12, -24, 80, 5, NEW, 4); p.plank(-12, -19, 80, 4, WOOD, 2); p.ball(27, -29, 9, 7, IRON); p.ball(27, -34, 8, 2.4, '#e6b765', { flat: 1, lo: 3 }); for (const x of [-4, 7, 45, 57]) { p.ball(x, -27, 4, 2.6, CREAM); p.fill(x - 3, -29, 7, 1, '#e6b765', 4) } p.edge().shadow(27, 1, 42, 5) }],
 }

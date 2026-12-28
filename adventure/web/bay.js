@@ -187,7 +187,7 @@ function house(art, c, b, now, t, n, x, y) {
       if (hash(j + 3) < fire) art.rect(x + (hash(j * 5 + n) - .5) * 80 + Math.sin(a * 7 + j) * 6 + a * 16, y - 30 - a * 92, 2, 2, a < .5 ? '#ffd35a' : '#ff8a35')
     }
   }
-  if ((state === 'out' || state === 'saved') && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if ((state === 'out' || state === 'saved') && (b.rained ? b.phase === 'rain' || b.houses[n] === 'out' : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
   if (b.save?.includes(n)) onTop(c, () => {
     const v = y - 96 - Math.abs(Math.sin(t * 3)) * 4
     art.oval(x, v + 3, 7, 7, '#253342'); art.line(x, v - 9, x, v, '#253342', 7)
@@ -220,7 +220,17 @@ function house(art, c, b, now, t, n, x, y) {
 // left; mirrored for right.
 const MOUTH = { up: [-28, -58], out: [-74, -40] }
 const HOME = [51.4, 38], SHALLOW = [51.6, 36.3]
+// Once the rain has fallen it is calm for good: seen half from behind, looking towards the village or out to sea.
+// In all other pictures its eyes are red and its mouth is open; those are left to its anger and its long calls.
+const TO_VILLAGE = 3, TO_SEA = 5
 export function pose(b, now, people, t) {
+  const p = posed(b, now, people, t), s = b.scene
+  const calm = b.phase === 'calm' || b.phase === 'rain' && (b.step >= 1 || s?.kind === 'rain' && now - s.at > 4.4)
+  if (!calm || p.roar || p.anim === 'Attack' && !p.hail) return p
+  const touched = p.pet !== undefined && p.pet < 1.6, east = p.anim === 'Walk' && p.face > 4
+  return { ...p, anim: p.anim === 'Walk' ? 'Walk' : 'Idle', frame: t * 5, face: east ? TO_SEA : TO_VILLAGE, sink: b.wait ? 26 : 14, lift: touched ? -9 : 0 }
+}
+function posed(b, now, people, t) {
   const p = { x: px(HOME[0]), y: px(HOME[1]), face: 0, anim: 'Idle', frame: t * 5, lift: 0, sink: 12, mood: 'calm' }
   const s = b.scene, age = s ? now - s.at : 0
   if (b.phase === 'before' || b.phase === 'burn') {
@@ -294,10 +304,11 @@ export function pose(b, now, people, t) {
   // Waiting by the pier to come along: it swims in and lowers its back to plank height. Once you
   // agree it turns into a ball of light and follows.
   if (b.wait || b.left !== undefined) {
-    const came = s?.kind === 'home' ? ease((age - .6) / 1.9) : 1, low = s?.kind === 'home' ? ease((age - 2.5) / 1) : 1
-    p.x = px(mix(53.6, 50.3, came)); p.y = px(mix(41.8, 40.6, came)); p.face = 2
+    // Beside the pier and not beyond its end: there the box of the talk would cover it.
+    const came = s?.kind === 'home' ? ease((age - .6) / 1.9) : 1
+    p.x = px(mix(53.6, 50.1, came)); p.y = px(mix(41, 38.4, came)); p.face = 2
     if (came < 1) { p.anim = 'Walk'; p.frame = t * 6 }
-    p.lift = -26 * low; p.soft = came === 1; p.pet = 99
+    p.soft = came === 1; p.pet = 99
     if (b.gone) p.leave = now - b.left
     return p
   }
@@ -320,7 +331,7 @@ export function pose(b, now, people, t) {
 function dragon(art, c, p, t) {
   if (p.leave !== undefined) {
     const k = clamp(p.leave / 1.5), size = 2 * (1 - ease((k - .25) / .75)), x = mix(p.x, px(47), ease((k - .4) / .6)), y = p.y - Math.sin(k * Math.PI) * 26
-    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: 2, frame: t * 5, scale: size, sink: 12 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
+    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: TO_VILLAGE, frame: t * 5, scale: size, sink: 26 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
     c.globalCompositeOperation = 'lighter'; shine(c, '#bfeaff', x, y - 20 * size, 26 + 60 * Math.sin(k * Math.PI), Math.sin(k * Math.PI)); c.globalCompositeOperation = 'source-over'
     for (let n = 0; n < 3; n++) ripple(c, p.x, p.y, 20 + n * 16 + k * 40, .7 * (1 - k), 1.5)
     return splash(art, c, p.x, p.y, p.leave, 1.6, 5)
@@ -338,9 +349,9 @@ function dragon(art, c, p, t) {
   }
   if (p.vent !== undefined) smoke(c, 'white', p.mouth[0], p.mouth[1], t * 2, 3, .5 * (1 - p.vent), 3, 26)
   if (p.mood === 'spent') { const a = t * .8 % 1; for (const d of [0, .5]) { const q = (a + d) % 1; ripple(c, p.x - 34 - q * 14, y - 8, 4 + q * 7, .5 * (1 - q)) } }
-  if (p.soft && p.pet > 1.4) drawEmote(c, EMOTES.note, p.x - 34, y - 66, t, 0)
-  if (p.pet < 3) drawEmote(c, EMOTES.heart, p.x - 40, y - 64 - p.pet * 5, t, 0)
-  if (p.hail) drawEmote(c, EMOTES.note, p.x - 28, y - 92, t, 0)
+  if (p.soft && p.pet > 1.4) drawEmote(c, EMOTES.note, p.x - 44, y - 116 + sink, t, 0)
+  if (p.pet < 3) drawEmote(c, EMOTES.heart, p.x - 44, y - 116 + sink - p.pet * 5, t, 0)
+  if (p.hail) { drawEmote(c, EMOTES.heart, p.x - 44, y - 116 + sink, t, 0); const a = t * .8 % 1; ripple(c, p.x, y, 34 + a * 44, .8 * (1 - a), 2) }
 }
 function roar(c, x, y, t) {
   for (let k = 0; k < 4; k++) {
@@ -442,7 +453,8 @@ function westNet(art, c, objects, site, now, t) {
   objects.push([y - 3, () => stake(posts[0], tied && cut < 1)])
   objects.push([y + 1, () => stake(posts[1], tied && cut < 2)])
   function stake([u, v], loop) { A.stake(art, u, v, true); if (!loop) { art.line(u, v - 9, u + 4, v - 1, '#e0bd83', 1.5); art.line(u + 4, v - 1, u + 11, v + 1, '#e0bd83', 1.5) } }
-  objects.push([y, () => {
+  // Whoever cuts the ropes stands in front of the net, the man who guards it behind.
+  objects.push([y - 10, () => {
     art.oval(x, y + 1, 44, 9, '#6f4d2f55')
     if (!tied) {
       c.drawImage(A.flatNet(), x - 44, y - 13, 84, 24)
@@ -451,7 +463,9 @@ function westNet(art, c, objects, site, now, t) {
     }
     const shake = [0, 1, 2].map(k => captive(art, c, x + tug + [-20, 1, 21][k], y - [3, 9, 4][k], t, k, 1.2))
     const swell = shake.reduce((n, f) => n + f.hop, 0) / 21
-    c.drawImage(A.net(), x - 42 + tug, y - 42 - swell * 5, 84, 46 + swell * 5)
+    // With every rope cut the net gives way on that side and lies lower.
+    const lower = cut * 7, off = [0, 7, 2][Math.min(2, cut)]
+    c.drawImage(A.net(), x - 42 + tug + off, y - 42 - swell * 5 + lower, 84, 46 + swell * 5 - lower)
     orangeTag(art, x + 30 + tug, y - 16, .9) // the same tag as on the nets at Starfall Lake and on Sprout Bio's crates
     // Ropes tied to a stake: every cut snaps one, and its ends spring apart.
     ends.forEach(([u, v], n) => {
@@ -476,7 +490,7 @@ function mastCage(art, c, objects, site, now, t, bang) {
     c.drawImage(A.cageBack(), u - 27, v, 54, 48)
     if (tied) for (const k of [0, 1]) captive(art, c, u + [-10, 11][k], y + 1 - k * 5, t + (bang < .5 ? 3 : 0), k + 3, 1.08, .8)
     // The cage door opens a little with each pry and swings wide on the third.
-    const open = tied ? cut * .16 : 1, w = 41 * (1 - open * .82)
+    const open = tied ? cut * .3 : 1, w = 41 * (1 - open * .82)
     c.drawImage(A.cageDoor(), u - 20 - open * 5, v + 8 + open * 2, w, 35)
     c.drawImage(A.cageFront(), u - 27, v, 54, 48)
     // The lower half is under water.
@@ -493,16 +507,17 @@ function eastBarrel(art, c, objects, site, now, t) {
   objects.push([y, () => {
     art.oval(x + 2, y, 21, 6, '#00000038')
     if (!tied) {
-      // The emptied barrel lies on its side, its stones on the sand.
+      // The emptied barrel lies on its side, its stone behind it: beside it is where one stands to help.
+      c.drawImage(A.stone(), x + 12, y - 33, 34, 22)
       c.save(); c.translate(x + 4, y - 6); c.rotate(1.2); c.drawImage(A.barrel(), -19, -26, 38, 40); c.restore()
-      art.oval(x - 12, y + 4, 15, 4, '#5a8aa066'); c.drawImage(A.stone(), x - 42, y - 15, 34, 22)
+      art.oval(x - 12, y + 4, 15, 4, '#5a8aa066')
       return
     }
     c.drawImage(A.barrelBack(), x - 19 + jolt, y - 40, 38, 40)
     // The smallest one shows only half its body, pushing upwards.
     body(art, c, TAIL.magikarp, 'Hurt', x - 6 + jolt, y - 30 - f.hop * .9, { face: 2, frame: f.tired ? 0 : t * 9, scale: .95, sink: 9 })
     c.drawImage(A.barrel(), x - 19 + jolt, y - 40, 38, 40)
-    const slide = [0, 7, 15][Math.min(2, cut)] + (since < .3 ? -Math.sin(since / .3 * Math.PI) * 3 : 0)
+    const slide = [0, 12, 24][Math.min(2, cut)] + (since < .3 ? -Math.sin(since / .3 * Math.PI) * 3 : 0)
     c.drawImage(A.stone(), x - 5 + slide * .7 + jolt, y - 49 - Math.max(0, f.hop - 2) * .5 + slide * .25, 29, 19)
     if (!f.tired && f.hop > 4) for (let k = 0; k < 4; k++) art.rect(x + (hash(k + Math.floor(t * 6)) - .5) * 34, y - 40 - hash(k * 3 + Math.floor(t * 6)) * 12, 2, 2, '#bfeaff')
     if (since < .4) for (let k = 0; k < 5; k++) art.rect(x + slide + (hash(k) - .5) * 60 * since, y - 30 + 60 * since, 3, 2, '#b9bfba')
@@ -526,8 +541,9 @@ function carps(art, c, objects, b, now, t, D, people) {
         }
         return
       }
-      const angle = t * .55 + k * 1.047
-      const home = D ? [D.x + (b.step >= 1 && !calm ? 26 : 0) + Math.cos(angle) * 56, D.y + 9 + Math.sin(angle) * 15] : [px(51.4) + Math.cos(angle) * 62, px(41) + Math.sin(angle) * 20]
+      // Round the calm one they swim to and fro behind it and on its right: its head, on the left, stays free.
+      const free = D && (calm || b.step >= 1), turn = t * .55 + k * 1.047, angle = free ? Math.sin(turn) * 1.55 : turn, way = free ? Math.sign(Math.cos(turn)) || 1 : 1
+      const home = D ? [D.x + (b.step >= 1 && !calm ? 26 : 0) + Math.cos(angle) * (free ? 50 + k % 3 * 11 : 56), D.y + 9 + Math.sin(angle) * (free ? 19 : 15)] : [px(51.4) + Math.cos(angle) * 62, px(41) + Math.sin(angle) * 20]
       const age = site.freed !== undefined ? now - site.freed - n * .45 : 1e9
       // Just freed: into the water and home. The smallest one stops halfway and looks back.
       if (age < 60 && !calm) {
@@ -559,9 +575,9 @@ function carps(art, c, objects, b, now, t, D, people) {
         const q = beat < 0 ? -1 : fed < 4.6 ? beat % 1 : beat / .5
         if (q >= 0 && q < .62 && (fed >= 4.6 || beat < 4)) { hop = Math.sin(q / .62 * Math.PI) * (fed < 4.6 ? 32 : 20); wave = q }
         else if (q >= .62 && q < 1) wave = q
-        if (fed < 4.6 && fed > 1) tag = EMOTES.heart; else if ((small || b.gone) && near) tag = EMOTES.note
+        if (fed < 4.6 && fed > 1) tag = EMOTES.heart; else if ((small || b.gone) && near) tag = b.day > 0 ? EMOTES.note : EMOTES.heart
       }
-      const face = at.moving ? at.face : hop ? (k % 2 ? 2 : 6) : small ? 4 : heading(-Math.sin(angle), Math.cos(angle) * .3)
+      const face = at.moving ? at.face : hop ? (k % 2 ? 2 : 6) : small ? 4 : heading(-Math.sin(angle) * way, Math.cos(angle) * .3 * way)
       objects.push([at.y, () => {
         swimmer(art, c, at.x, at.y, face, scale, t + k * .7, hop)
         if (wave > .6 && wave < 1) splash(art, c, at.x, at.y, (wave - .6) * 1.6, .8, k)
@@ -673,6 +689,12 @@ function pail(art, c, x, y, full, t) {
   art.rect(x - 4, y - 7, 9, 8, '#35281f'); art.rect(x - 3, y - 6, 7, 6, '#9a683c'); art.rect(x - 3, y - 4, 7, 1, '#c8d0d2')
   if (full) { art.rect(x - 3, y - 7, 7, 2, '#7cc9e8'); if (t * 5 % 1 < .4) art.rect(x + 5, y - 5 + (t * 5 % 1) * 12, 1, 2, '#a8e4ff') }
 }
+// A beam of old ship's timber on the shoulder, along the way they walk.
+function beamOf(art, x, y, face) {
+  const side = face % 4 !== 0, half = side ? 21 : 8, tilt = side ? 1.5 : -5, v = y - 25
+  art.line(x - half, v + tilt, x + half, v - tilt, '#3b2718', 6); art.line(x - half, v + tilt, x + half, v - tilt, '#9a6a40', 4)
+  art.line(x - half + 2, v + tilt - 1, x + half - 2, v - tilt - 1, '#c08c58', 1)
+}
 function villager(art, c, objects, b, s, now, t, people) {
   const burning = b.phase === 'before' || b.phase === 'burn', wet = b.scene?.kind === 'rain' && now - b.scene.at > 5 || b.phase === 'rain' && b.rained
   const base = [px(s.x), px(s.y)], look = art.dressed(s.trainer, s.outfit), near = reach(people, ...base, 66)
@@ -695,12 +717,17 @@ function villager(art, c, objects, b, s, now, t, people) {
       if (load >= 0) pail(art, c, x + 9, y - 1, load, t)
       if (s.pour) for (let k = 0; k < 8; k++) { const a = (t * 2.2 + k / 8) % 1; art.rect(x - 12 - a * 24, y - 12 - Math.sin(a * Math.PI) * 9 + a * 12, 3, 2, k % 2 ? '#bfeaff' : '#7cc9e8') }
       if (s.part === 'night') pail(art, c, x + 11, y, 1, 0)
-      if (s.part === 'mend' && !near && !m.moving) {
+      if (s.part === 'mend' && !near && !m.moving) hammering()
+    }
+    if (s.id.startsWith('bay_folk')) {
+      if (s.load) beamOf(art, x, y, face)
+      else if (s.part === 'mend' && !near && !m.moving) hammering()
+    }
+    function hammering() {
         // Swinging a hammer at the boards.
         const q = t * 1.5 % 1, a = q < .25 ? mix(-2.3, -.2, q / .25) : mix(-.2, -2.3, ease((q - .25) / .6)), u = x + 6, v = y - 13
         art.line(u, v, u + Math.cos(a) * 12, v + Math.sin(a) * 12, '#a06c3e', 2.4); art.rect(u + Math.cos(a) * 12 - 3, v + Math.sin(a) * 12 - 3, 7, 5, '#4b555b')
         if (q > .22 && q < .4) for (const d of [-1, 0, 1]) art.line(u + 14, v - 2, u + 19, v - 2 + d * 5, '#ffe27a', 1.4)
-      }
     }
     if (s.id === 'bay_elder') {
       // Smoking a pipe; counts the fish as they return.
@@ -712,7 +739,7 @@ function villager(art, c, objects, b, s, now, t, people) {
         for (let k = 0; k < 6; k++) { const u = x - 19 + k * 8, on = k < n; art.oval(u, y - 43.5, 2.8, 2, on ? '#ef6a3a' : '#c9d3da'); art.rect(u + 2, y - 45.5, 2, 4, on ? '#ffd35a' : '#c9d3da') }
       }
     }
-    if (cheer || b.back && b.phase === 'calm' && !near && t % 5 < 2.4) drawEmote(c, wet ? EMOTES.note : EMOTES.heart, x, y - 30 - cheer, t, 0)
+    if (cheer || b.back && b.phase === 'calm' && !near && t % 5 < 2.4) drawEmote(c, EMOTES.heart, x, y - 30 - cheer, t, 0)
     if (s.call && !art.talking) onTop(c, () => calling(art, x, y, t))
   }])
 }
@@ -860,7 +887,6 @@ const SHOTS = {
   rain: [[0, 0, 51.4, 35], [.9, 1, 51.4, 35], [6.6, 1, 51.4, 34.6], [9.2, 1, 51, 30], [11, 1, 51, 30], [12, 0, 51, 32]],
   plank: [[0, 0, 49.6, 36.4], [1, 1, 49.6, 36.4], [4.8, 1, 49.2, 36.4], [5.6, 0, 49.2, 36.4]],
   part: [[0, 0, 49.4, 36.6], [.7, 1, 49.4, 36.6], [2.4, 1, 49.6, 36.8], [3, 0, 49.6, 36.8]],
-  home: [[0, 0, 49, 38.6], [1, 1, 49, 38.6], [4.2, 1, 48.8, 38.4], [5, 0, 48.8, 38.4]],
   sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
 }
 // In a merged view both cameras must move together or the picture splits: if the other player is
@@ -868,8 +894,11 @@ const SHOTS = {
 const lean = [null, null]
 // The line on screen of the talk after the battle, and since when (listen, called before the camera).
 // low: how far south the trainers stand, in pixels.
-const said = { line: -1, at: 0, low: 0 }
+// far: how far apart they stand, 1 where one picture parts into two halves.
+const said = { line: -1, at: 0, low: 0, far: 0 }
 export function listen(talks, t, at = []) {
+  const [p, q] = at
+  said.far = p && q ? Math.max(Math.abs(p[0] - q[0]) / 224, Math.abs(p[1] - q[1]) / 126) : 0
   said.low = Math.max(0, ...at.filter(Boolean).map(p => p[1]))
   const line = talks.find(o => o.spot === 'bay_down')?.line ?? -1
   if (line !== said.line) { said.line = line; said.at = t }
@@ -893,7 +922,8 @@ export function camera(trip, me, cx, cy, t, together, h = 252) {
   if (b?.now !== undefined || l.k) {
     const dt = clamp(t - l.t, 0, .1)
     // Back from a battle, or just arrived, the picture begins there.
-    l.k = t - l.t > .5 && want ? 1 : clamp(l.k + (want ? dt : -dt) * 1.2)
+    // Two halves never glide to one place: on the way there the same people would stand in both.
+    l.k = together && said.far > 1 ? want : t - l.t > .5 && want ? 1 : clamp(l.k + (want ? dt : -dt) * 1.2)
     l.t = t
     const look = b?.phase === 'rain' && b.step === 0 ? turnTo(t) : 0
     // Before the fight, whoever stands at the very end of the pier stays above the dialogue box, too.
@@ -901,10 +931,10 @@ export function camera(trip, me, cx, cy, t, together, h = 252) {
     l.down += clamp(need - l.down, -40 * dt, 40 * dt)
     cx = mix(cx, px(mix(49.6, STREET[0], look)), ease(l.k)); cy = mix(cy, px(mix(37, STREET[1], look)) + l.down, ease(l.k))
   }
-  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
+  if (!s || !SHOTS[s.kind] || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)
   if (age < 0 || n < 1) return [cx, cy, l.k > .5]
-  const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), far = mix(p[1], q[1], k)
+  const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), glide = mix(p[1], q[1], k), far = together && said.far > 1 ? Number(glide > 0) : glide
   let to = px(mix(p[3], q[3], k))
   if (FLOOR[s.kind]) to = Math.max(to, px(FLOOR[s.kind]) + 6 - h * .43)
   // A trainer who stands near is not cut off by the upper bar.
@@ -916,7 +946,7 @@ export function camera(trip, me, cx, cy, t, together, h = 252) {
 // ---- Baking hut sprites ahead ----
 // The current look and the ones it can turn into, one after the other in the sprite
 // worker; done within a second of entering the bay.
-const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out', 'saved'], saved: ['fixed'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
+const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out', 'saved'], saved: ['fixed'], collapsed: ['out'], charred: ['out'], out: ['tent'], tent: ['frame'], frame: ['mend'], mend: ['fixed'], fixed: [] }
 let baking = false
 function prepare(art, b) {
   if (baking || !art.imgs['world-houses']) return
@@ -961,6 +991,12 @@ export function sounds(s, t, me, near, play, couch = oneScreen()) {
     once('charge', m.at + m.charge * .25, 'beamCharge', far)
     once('beam', m.at + m.charge, 'beamFire', far)
     if (m.house !== null) { const at = b.houseAt[m.house]; if (at > 0) once('fall' + m.house, at, 'houseFall', far) } else once('surge', m.at + m.charge + .1, 'splash', far)
+  }
+  // From the arrival on one hears what is wrong before anybody says a word: it calls out at sea, and timber falls.
+  if (b.phase === 'before' && !b.scene) {
+    const beat = Math.floor(now / 12) * 12
+    once('far', beat, 'dragonRoar', .28 + .3 * near, 12)
+    once('ruin', beat + 5, 'houseFall', .3 + .4 * near)
   }
   const act = b.scene
   if (act?.kind === 'rain') once('roar', act.at + 1, 'dragonRoar', 1)

@@ -361,10 +361,10 @@ class StoryTest(BayStoryTest):
         self.enter()
         self.calm()
         self.finish()
-        day = int(f.flags[bay_data.DAY])
-        for passed, want in ((1, ['mend', 'out', 'out', 'out', 'mend']), (2, ['fixed', 'mend', 'out', 'mend', 'fixed']),
-                             (4, ['fixed']*5)):
-            f.flags[bay_data.DAY] = str(day-passed)
+        for steps, want in ((1, ['tent', 'out', 'out', 'tent', 'tent']), (2, ['frame', 'tent', 'tent', 'frame', 'frame']),
+                            (3, ['mend', 'frame', 'frame', 'mend', 'mend']), (4, ['fixed', 'mend', 'mend', 'fixed', 'fixed']),
+                            (5, ['fixed']*5)):
+            f.flags[bay_data.BUILT] = str(steps)
             self.assertEqual(want, f.bay_target())
             self.assertEqual({'state': 'gone'}, f.bay_site(WEST))
 
@@ -670,7 +670,7 @@ class PartnerTest(BayStoryTest):
         self.assertFalse(f.bay_back(0))
         self.travel(0, 1)
         self.assertIn(HOME, f.flags)
-        self.assertEqual({'fixed'}, {f.bay_state(n) for n in range(5)})
+        self.assertEqual({'out'}, {f.bay_state(n) for n in range(5)})  # so soon nothing is mended
         self.assertEqual(('home', [0, 1]), (f.bay_scene['kind'], f.bay_scene['seats']))
         self.run_for(bay_data.SCENES['home']+.2)
         for i in range(2):
@@ -687,9 +687,7 @@ class PartnerTest(BayStoryTest):
         self.back()
         fights = f.fights[:]
         self.choose(1, 'join')
-        # the other player still has this page open and cannot accept again
-        self.assertEqual([], f.actions(0)['buttons'])
-        self.choose(0, 'join')
+        self.assertEqual([None, None], f.panel)  # one yes counts for both, and nobody reads it again
         self.assertEqual((1, 1), (len(self.mine(0)), len(self.mine(1))))
         self.assertEqual(fights, f.fights)
         mon = self.mine(1)[0]
@@ -777,7 +775,9 @@ class HoldTest(BayStoryTest):
         self.assertIn('他们往北去了', f.actions(0)['text'])
         for i in range(2):
             self.assertIsNotNone(f.keepsake(i, 'bay_photo'))
-        f.panel[0] = None
+        self.run_for(.2)
+        self.assertIn('纪念册', f.actions(1)['text'])  # the friend is told as well
+        f.panel[:], f.words[:] = [None, None], [[], []]
         for active in (True, False):
             f.tide_story['active'] = active
             self.put(0, 30, 34, z=TOWN)

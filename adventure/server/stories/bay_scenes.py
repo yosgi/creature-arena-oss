@@ -8,12 +8,13 @@ from collections import deque
 from math import dist
 
 from field.awake import awake, waits_for
-from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
+from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL, GATHER,
                               GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
-                              INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
-                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP,
-                              WAIT, WITHIN)
-from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
+                              INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PIER_PLACES, PUSH_REST,
+                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP, TO_PIER,
+                              WAIT, WALK_MOST, WITHIN)
+from field.movement import direction
+from world.regions import TILE, cell, center, clear, near_gate, neighbours, route, visible
 
 def off_lane(p, a, b):
     """Distance in pixels from a point to the lane."""
@@ -44,7 +45,9 @@ class BayScenes:
             self.players[i]['moving'] = False
             self.grace[i] = max(self.grace[i], self.now+SCENES[kind]+4)
             self.changes[i] += 1
-        self.bay_scene = dict(kind=kind, at=self.now, seats=seats)
+        self.bay_scene = dict(kind=kind, at=self.now, seats=seats, span=SCENES[kind])
+        if kind == 'home':
+            self.bay_to_pier(seats)
         if kind == 'intro':
             self.bay_beam_start('house0', self.now+INTRO_BEAM)
         elif kind == 'rain':
@@ -60,8 +63,9 @@ class BayScenes:
             if free(i) and key not in self.seen[i]:
                 self.tell_team(i, key, free, self.tide_open)
 
-    def tick_bay(self):
+    def tick_bay(self, dt=0):
         self.tick_bay_push()
+        self.tick_bay_walk(dt)
         for key, at in self.bay_leave.items():
             # He only walks off once he has finished and the player closed the dialogue.
             if (at is None
@@ -120,10 +124,9 @@ class BayScenes:
 
     def tick_bay_home(self):
         """After the farewell, once every connected player was on another map and someone returns:
-        the roofs are mended and Gyarados waits by the pier. The rooms of the bay are no other map
-        (WITHIN); a night in them, NIGHT_IN hours at least, brings Gyarados to the pier, too, but mends no roof.
-        While someone stays in the bay nothing changes, so that no house is repaired before their
-        eyes. A save solved under the older story without catching it counts on entering.
+        Gyarados waits by the pier. The rooms of the bay are no other map (WITHIN); a night in them,
+        NIGHT_IN hours at least, brings Gyarados to the pier, too. How the village looks is told by
+        bay_works alone. A save solved under the older story without catching it counts on entering.
         """
         if (HOME in self.flags and SLEPT not in self.flags or self.bay_phase() != 'calm'
                 or self.shared_story_claimed(GYARADOS)):
@@ -140,22 +143,61 @@ class BayScenes:
         empty, self.bay_empty, self.bay_seen_on = self.bay_empty, '', (today, hours)
         if empty == 'away' or self.bay_legacy():
             self.flags.pop(SLEPT, None)
-            self.flags[HOME] = '沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。'
+            self.flags[HOME] = '回到沉船湾，暴鲤龙早早等在栈桥边。'
         elif empty and HOME not in self.flags:
             self.flags[SLEPT] = '1'
             self.flags[HOME] = '在沉船湾住了一晚。暴鲤龙早早等在栈桥边。'
         else:
             return
         self.bay_note(self.flags[HOME])
-        self.bay_houses = None
 
     def tick_bay_wait(self, here):
-        """The first time a returning player comes near the village, look at Gyarados by the pier.
-        Two players who come separately each see it.
+        """Once the trainers are back in the village they walk to the pier, where Gyarados waits: both, in one
+        picture. The first one there waits for a friend who is still on the way through the bay, for GATHER
+        seconds and never for one who has put the controller down (waits_for).
         """
         seats = [i for i in here if not self.bay_occupied(i) and HOMECOMING not in self.seen[i]]
-        if any(self.bay_in_village(i) for i in seats):
-            self.bay_start('home', seats)
+        there = [i for i in seats if self.bay_in_village(i)]
+        if not there:
+            self.bay_gather = None
+            return
+        self.bay_gather = self.now if self.bay_gather is None else self.bay_gather
+        late = [i for i in here if i not in there and HOMECOMING not in self.seen[i] and waits_for(self, i)]
+        if not late or self.now-self.bay_gather > GATHER:
+            self.bay_gather = None
+            self.bay_start('home', there)
+
+    def bay_to_pier(self, seats):
+        """Everybody walks to their place on the pier; the scene lasts until the last one is there."""
+        order = sorted(seats, key=lambda i: dist(self.players[i]['pos'], center(*PIER_PLACES[0])))
+        for i, at in zip(order, PIER_PLACES):
+            p = self.players[i]
+            way = route(p['pos'], center(*at), BAY, travel=True, blocked=self.walls(i, BAY))
+            if not way:
+                continue
+            far = sum(dist(a, b) for a, b in zip([p['pos'], *way[::-1]], way[::-1]))
+            self.bay_walk[i] = [way, max(TO_PIER, far/WALK_MOST)]
+            self.bay_scene['span'] = max(self.bay_scene['span'], far/self.bay_walk[i][1]+.6)
+
+    def tick_bay_walk(self, dt):
+        for i, walk in enumerate(self.bay_walk):
+            if not walk:
+                continue
+            p, (way, pace), left = self.players[i], walk, 0
+            if self.fights[i] or p['region'] != BAY or not self.bay_scene:
+                self.bay_walk[i] = None
+                continue
+            left = pace*dt
+            while way and left > 0:
+                q, gap = way[-1], dist(p['pos'], way[-1])
+                p.update(face=direction(q[0]-p['pos'][0], q[1]-p['pos'][1]) if gap else p['face'], moving=True)
+                if gap <= left:
+                    p['pos'], left = list(way.pop()), left-gap
+                else:
+                    p['pos'], left = [a+(b-a)*left/gap for a, b in zip(p['pos'], q)], 0
+            if not way:
+                self.bay_walk[i] = None
+                p.update(moving=False, face=direction(1, 0))
 
     def bay_in_village(self, i):
         x, y = cell(self.players[i]['pos'])
@@ -170,7 +212,7 @@ class BayScenes:
             self.bay_note(self.flags[MET])
             for n, state in enumerate(self.bay_target()):
                 self.bay_set_house(n, state)
-        if age < SCENES[kind]:
+        if age < scene['span']:
             return
         self.bay_scene = None
         self.bay_since = self.now

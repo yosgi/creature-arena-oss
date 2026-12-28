@@ -5,7 +5,7 @@ from math import dist
 
 import test_bay_folk
 from activities.mount_rules import MOOR_TIME
-from stories.bay_data import BAY, DAY, GYARADOS, HOLD, HOME, HOMECOMING, MET, SAVABLE, SAVED, SENT, SITES, SLEPT, WITHIN
+from stories.bay_data import BAY, BUILT, DAY, GYARADOS, HOLD, HOME, HOMECOMING, MET, SAVABLE, SAVED, SENT, SITES, SLEPT, WITHIN
 from stories.bay_ground import THINGS, cells_of
 from stories.homes_data import BAY_ROOMS
 from test_bay_story import BayStoryTest
@@ -62,7 +62,7 @@ class GroundTest(BayStoryTest):
         for name, (cells, _) in THINGS.items():
             if name in ('pier', 'fire'):
                 continue
-            days = {'timb': 1, 'tabl': 4}.get(name[:4]) or next(d for d in range(1, 5) if self.stage(d) and name in self.f.bay_due())
+            days = next(d for d in range(1, 6) if self.stage(d) and name in self.f.bay_due())
             for at in cells:
                 f = self.stage(days)
                 if name not in f.bay_due():
@@ -85,14 +85,18 @@ class GroundTest(BayStoryTest):
                         best = max(best, dist(far, f.players[0]['pos']))
                 self.assertGreater(best, 20, (name, at))
 
-    def test_the_long_table_waits_until_the_day_changes_under_somebody(self):
-        """As in the first review: day 4 begins while a trainer stands there."""
+    def works(self):
+        """The village has got one step further, and somebody comes back to the very place."""
+        self.f.flags[BUILT] = str(int(self.f.flags[BUILT])+1)
+        self.f.bay_houses = None
+
+    def test_the_long_table_is_laid_beside_whoever_stands_there(self):
         for at in THINGS['table'][0]:
-            f = self.stage(3, 23.9)
+            f = self.stage(4, 23.9)
             self.put(0, *at)
             self.run_for(.2)
             self.assertNotIn('table', f.bay_things)
-            f.life.offset += test_bay_folk.life_hour()*.2
+            self.works()
             self.run_for(1)
             self.assertIn('table', f.bay_things)
             self.assertIn(cell(f.players[0]['pos']), reach(f.bay_walls(BAY)))
@@ -120,6 +124,7 @@ class GroundTest(BayStoryTest):
 
     def midnight(self):
         self.f.life.offset += test_bay_folk.life_hour()*.2
+        self.works()
         self.run_for(1)
 
     def farthest(self, i):
@@ -136,8 +141,8 @@ class GroundTest(BayStoryTest):
 
     def test_it_waits_for_a_mount_and_whoever_sits_on_it(self):
         """Found in the second review: a table laid under a horse held it, and its riders, for good."""
-        for name, days, at, seats in (('table', 3, (58, 37), (0,)), ('table', 3, (57, 37), (1, 0)), ('table', 3, (59, 37), (0, 1)),
-                                      ('trestle0', 0, (48, 29), (0,)), ('timber3', 0, (46, 35), (1,))):
+        for name, days, at, seats in (('table', 4, (58, 37), (0,)), ('table', 4, (57, 37), (1, 0)), ('table', 4, (59, 37), (0, 1)),
+                                      ('trestle0', 2, (48, 29), (0,)), ('timber3', 0, (46, 35), (1,))):
             f = self.ridden(at, days, *seats)
             self.midnight()
             self.assertIn(name, f.bay_due())
@@ -148,7 +153,7 @@ class GroundTest(BayStoryTest):
             self.assertIn(name, f.bay_things, at)
 
     def test_getting_off_there_and_the_mount_that_waits_there(self):
-        f = self.ridden((58, 37), 3, 0)
+        f = self.ridden((58, 37), 4, 0)
         f.act(0, 'interact', {'ride': 'off'})
         self.midnight()
         run(f, 1.4)
@@ -207,9 +212,11 @@ class GroundTest(BayStoryTest):
                     walls = f.bay_walls(BAY)
                     for who in everybody:
                         self.assertTrue(clear(who.pos, BAY, walls), (days, hour, who.n, cell(who.pos)))
-                    if not any(who.path for who in everybody):
+                    if not any(who.waypoints for who in everybody):
                         break
                 for who in everybody:
+                    if who.load or who.fetch or f.bay_state(who.n) in ('tent', 'frame') if who in f.bay_folk else False:
+                        continue  # to and fro between the wreck and the hut
                     self.assertEqual(list(center(*who.goal)), list(who.pos), (days, hour, who.n, who.part))
                 self.assertEqual(f.bay_due(), f.bay_things, (days, hour))
 
@@ -254,10 +261,10 @@ class LeavingTest(BayStoryTest):
         self.go(TOWN, 32, 30)
         self.go(BAY, 46, 30)
         self.assertIn(HOME, f.flags)
-        self.assertEqual({'fixed'}, set(f.bay_target()))
+        self.assertEqual({'out'}, set(f.bay_target()))  # a moment away mends nothing
         self.assertTrue(f.bay_back(0))
 
-    def test_a_night_in_a_room_brings_it_to_the_pier_but_mends_nothing(self):
+    def test_a_night_in_a_room_brings_it_to_the_pier_and_a_tent(self):
         f = self.stage(0, 20)
         f.flags[SAVED+'1'] = 'saved'
         f.bay_houses = None
@@ -269,12 +276,12 @@ class LeavingTest(BayStoryTest):
         self.assertIn(HOME, f.flags)
         self.assertIn(SLEPT, f.flags)
         self.assertEqual(1, f.bay_days())
-        self.assertIn('out', f.bay_target())
+        self.assertEqual({'tent', 'saved', 'out'}, set(f.bay_target()))
         self.assertNotIn('屋顶全', f.bay_man(0)[0][1])
         self.assertIn('睡醒', str(f.bay_panel(0, 'bay_homecoming', 1)))
         self.go(TOWN, 32, 30)
         self.go(BAY, 46, 30)
-        self.assertEqual({'fixed'}, set(f.bay_target()))
+        self.assertNotIn('fixed', f.bay_target())
         self.assertNotIn(SLEPT, f.flags)
 
     def test_a_sunrise_in_a_room_is_no_night(self):

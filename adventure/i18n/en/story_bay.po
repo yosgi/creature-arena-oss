@@ -140,6 +140,14 @@ msgid "{mon}含着一大口水，等大家都空出手就喷！"
 msgstr "{mon} holds a big mouthful of water, ready to spray once everyone has their hands free!"
 
 #: server/stories/bay_brigade.py
+msgid "{mon}盯着火堆，鼓起了腮帮子。走过去，选「浇水」！"
+msgstr "{mon} stares at the fire with its cheeks puffed out. Go up to the fire and choose “Water”!"
+
+#: server/stories/bay_brigade.py
+msgid "灯塔下的电龙闻了闻，朝你的背包抬起头来。那张旧照就在包里。"
+msgstr "Ampharos below the lighthouse sniffs and lifts its head towards your bag. The old photo is in there."
+
+#: server/stories/bay_brigade.py
 msgid "消防队保住了{n}间屋子。"
 msgstr "Houses saved by the fire brigade: {n}."
 
@@ -303,6 +311,21 @@ msgstr "Nobody at the top said it would go this wild..."
 msgid "东西不要了，走。"
 msgstr "Forget the cargo. We're leaving."
 
+#. said by 黑衣人
+#: server/stories/bay_data.py
+msgid "就这点本事？回去歇着吧，别踩到我的网。"
+msgstr "That all you've got? Go and rest. And mind my nets."
+
+#. said by 黑衣人
+#: server/stories/bay_data.py
+msgid "走吧走吧，我还得看笼子呢。……下次叫它别咬我裤腿。"
+msgstr "Off you go, I've a cage to watch. ...And next time, tell it not to bite my trousers."
+
+#. said by 黑衣人头目
+#: server/stories/bay_data.py
+msgid "回去吧。这只，你们带不走。"
+msgstr "Go home. You're not taking this one."
+
 #: server/stories/bay_data.py
 msgid "剪断绳子"
 msgstr "Cut the ropes"
@@ -429,8 +452,13 @@ msgstr "We can look after the village ourselves. A father ought to go and see ho
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。"
-msgstr "Gyarados lowers its head, lower and lower, all the way to the pier, until its back is level with the planks."
+msgid "暴鲤龙靠到栈桥边，慢慢伏低身子，背正好和木板一样高。"
+msgstr "Gyarados comes up to the pier and slowly lowers its body, until its back is level with the planks."
+
+#. said by 海生婶
+#: server/stories/bay_data.py
+msgid "这么快就回来啦？你们前脚走，它后脚就守到栈桥边来了。"
+msgstr "Back so soon? You had hardly left when it came to wait by the pier."
 
 #. said by 海生婶
 #: server/stories/bay_data.py
@@ -462,15 +490,10 @@ msgstr "Someone is standing under the lighthouse with a Mareep in their arms. Th
 msgid "电龙的主人来过这里。他一直在盯着那伙黑衣人。"
 msgstr "Ampharos's trainer was here. He's been watching those strangers in black all along."
 
+#. said by 旁白
 #: server/stories/bay_data.py
-msgid "照片背面有一行字，墨水晕开了"
-msgstr "On the back there's a line in smudged ink"
-
-#. said by 照片背面有一行字，墨水晕开了
-#. said by 一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。背面写着
-#: server/stories/bay_data.py server/stories/bay_talks.py
-msgid "他们往北去了，我跟过去看看。"
-msgstr "They've gone north. I'm going after them to take a look."
+msgid "照片背面有一行字，墨水晕开了。写的是「他们往北去了，我跟过去看看。」"
+msgstr "There is a line on the back, the ink has run. It says “They went north. I'm going after them.”"
 
 #. said by B
 #: server/stories/bay_data.py
@@ -486,6 +509,11 @@ msgstr "The first crates went north, so he went after them."
 #: server/stories/bay_data.py
 msgid "往北。那我们也往北。"
 msgstr "North. Then north it is for us, too."
+
+#. said by A
+#: server/stories/bay_data.py
+msgid "先回潮声镇一趟吧。灯塔下的电龙等的，会不会就是他？"
+msgstr "Let's go back to Tide Town first. Ampharos below the lighthouse is waiting for someone. Could it be him?"
 
 #. said by 旁白
 #: server/stories/bay_data.py
@@ -524,6 +552,14 @@ msgstr "Only a few black posts are left. The ashes are still hot."
 #: server/stories/bay_data.py
 msgid "火灭了。焦黑的木板摸上去还是潮的。"
 msgstr "The fire is out. The charred boards are still damp to the touch."
+
+#: server/stories/bay_data.py
+msgid "地上扫干净了，先搭了一顶帐篷。木料码在旁边。"
+msgstr "The ground is swept and a tent is up for now. The timber is stacked beside it."
+
+#: server/stories/bay_data.py
+msgid "新柱子、新房梁，都是从大船上拆下来的旧船木。还没有墙。"
+msgstr "New posts and new beams, all of them old timber from the great ship. No walls yet."
 
 #: server/stories/bay_data.py
 msgid "新木板的味道很好闻。梯子靠在墙边，今天还要接着修。"
@@ -838,8 +874,8 @@ msgid "人都在，碗也够。行，我回水边去了。"
 msgstr "Everyone's here, and there are enough bowls. Good. I'm going back to the water."
 
 #: server/stories/bay_scenes.py
-msgid "沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。"
-msgstr "The roofs in Shipwreck Bay are mended. Gyarados has been waiting by the pier since early morning."
+msgid "回到沉船湾，暴鲤龙早早等在栈桥边。"
+msgstr "Back in Shipwreck Bay, Gyarados was already waiting by the pier."
 
 #: server/stories/bay_scenes.py
 msgid "在沉船湾住了一晚。暴鲤龙早早等在栈桥边。"
@@ -1006,8 +1042,8 @@ msgstr "The houses are all mended. It swims around off the pier every day, and t
 
 #. said by 海生婶
 #: server/stories/bay_talks.py
-msgid "你们回来啦！早上它又推回来两块木板，正好拿来补屋顶。"
-msgstr "You're back! It pushed in two more planks this morning, just what we need for the roof."
+msgid "你们回来啦！刚才它又推回来两块木板，正好留着补屋顶。"
+msgstr "You're back! It has just pushed in two more planks. We'll keep them for the roof."
 
 #. said by 海生婶
 #: server/stories/bay_talks.py
@@ -1042,6 +1078,11 @@ msgstr "The well's full again. And I haven't forgotten who put out that fire by 
 msgid "井水又满了。下回真着了火，我可不怕。"
 msgstr "The well's full again. Next time there's a fire, I'll be ready for it!"
 
+#. said by 阿满
+#: server/stories/bay_talks.py
+msgid "又来帮忙啦？先搭个棚子遮雨，梁和柱子一根一根来，急不得。"
+msgstr "Here to help again? First a shelter against the rain, then posts and beams, one by one. No rushing it."
+
 #: server/stories/bay_talks.py
 msgid "又来帮忙啦？这块板子钉好，今晚就能住人了。"
 msgstr "Come to help again? Once this plank is on, people can sleep here tonight."
@@ -1072,13 +1113,18 @@ msgstr "Go on, go and talk to it. It's a shy one. It'll never ask first."
 
 #. said by 老船工
 #: server/stories/bay_talks.py
-msgid "最小的那只跟着你们，长高了没有？那只大的天天朝你们走的那条路看。"
-msgstr "That smallest one you've got with you, has it grown? The big one looks down the road you took. Every day."
+msgid "最小的那只跟着你们，长高了没有？那只大的老朝你们走的那条路看。"
+msgstr "That smallest one you've got with you, has it grown? The big one keeps looking down the road you took."
 
 #. said by 老船工
 #: server/stories/bay_talks.py
-msgid "昨天我的船没拴牢，又是它推回来的。跟从前一样。"
-msgstr "Didn't tie my boat up properly yesterday, and it pushed it back again. Just like old times."
+msgid "刚才我的船没拴牢，又是它推回来的。跟从前一样。"
+msgstr "Didn't tie my boat up properly just now, and it pushed it back again. Just like old times."
+
+#. said by 老船工
+#: server/stories/bay_talks.py
+msgid "五只小的，一只大的，都在湾里。最小的那只跟着你们，我放心。"
+msgstr "Five little ones and a big one, all in the bay. The smallest is with you, so I don't worry."
 
 #. said by 老船工
 #: server/stories/bay_talks.py
@@ -1102,12 +1148,21 @@ msgid "沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面�
 msgstr "An old photo from the hold of the wreck: someone with a Mareep in their arms, standing under the lighthouse."
 
 #: server/stories/bay_talks.py
+msgid "照片上是潮声镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。"
+msgstr "The photo shows the lighthouse of Tide Town. Show it to Ampharos below the lighthouse. It may know him."
+
+#: server/stories/bay_talks.py
 msgid "旧照收进了纪念册。"
 msgstr "The old photo is in your album now."
 
 #: server/stories/bay_talks.py
 msgid "一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。背面写着"
 msgstr "Someone is standing under the lighthouse with a Mareep in their arms. The sea has washed the face away. On the back it says"
+
+#. said by 一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。背面写着
+#: server/stories/bay_talks.py
+msgid "他们往北去了，我跟过去看看。"
+msgstr "They've gone north. I'm going after them to take a look."
 
 #: server/stories/bay_talks.py
 msgid "原件留给了电龙，这一页是临下来的。"
