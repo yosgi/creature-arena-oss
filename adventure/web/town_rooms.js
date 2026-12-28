@@ -1,18 +1,18 @@
-// Interiors of Maple Bridge: inn, central station, bakery and Sprout Bio (its upper floors and signs
-// are in rooms/sprout.js). Walls,
+// Interiors of Maple Bridge: inn, bakery and Sprout Bio (its upper floors and signs are in
+// rooms/sprout.js; the hall of the station is in rooms/maple_bridge.js). Walls,
 // floors and furniture are baked into one picture; people, machines, screens and the lift are drawn
 // every frame from the server time, so both halves of a screen agree. A few things at Sprout Bio
 // are not quite right (the lift indicator, the queue of creatures, the innermost locker, a
 // researcher who leaves on seeing Lapras). They are only drawn, never hinted at in text.
 import { tr } from './i18n.js'
-import {clock,doodle,heart} from './town.js'
+import {clock,heart} from './town.js'
 import { TOWER, TOP, PANEL, stairs, drawSigns, drawUpper, paintUpper, shellOf } from './rooms/sprout.js'
 const T=24, PI=Math.PI, DARK='#2c2233', GOLD='#ffd36b', CREAM='#fff2cf', TEAL='#57b79c', LINE='#4f7f86'
 const mod=(a,b)=>((a%b)+b)%b, clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 const face8=(dx,dy)=>(8+Math.round(Math.atan2(-dx,dy)*4/PI))%8
 const FLOOR=TOWER
-const MINE=new Set(['room.homing_tent','room.maple_station','room.maple_bakery',...FLOOR])
+const MINE=new Set(['room.homing_tent','room.maple_bakery',...FLOOR])
 
 // The lady of the front desk: at her place, or round the desk to the door with the two wristbands (stories/maple_story.py).
 const TO_DOOR=[[10*T+12,6*T-13],[7*T+12,5*T],[7*T+12,12*T+10]], DESK_SPEED=95
@@ -165,13 +165,6 @@ export function drawTownRoom(art,g,objects,id,s,pos,t,ids) {
     for(const x of [192,216]) for(let k=0;k<2;k++) { const r=mod(now*.5+k/2,1); g.globalAlpha=(1-r)*.5; oval(x+Math.sin(now*2+k)*2,144-r*12,2+r*2,2+r*2,'#fff') } g.globalAlpha=1
     if(ids.togepi) objects.push([146,()=>art.sprite(ids.togepi,112,152,0,'Idle',.7,now,false,true)])
     glow(114,28,44,'#ffdf9a55'); return true
-  }
-  if(id==='room.maple_station') {
-    // A model engine runs in a small circle; the last two frames on the wall are portraits of the
-    // two players.
-    const a=now*1.2, x=210+Math.cos(a)*15, y=61+Math.sin(a)*4; oval(210,62,18,5,'#6b4131'); g.strokeStyle=GOLD; g.lineWidth=1; g.beginPath(); g.ellipse(210,61,15,4,0,0,7); g.stroke(); rect(x-4,y-7,8,6,'#c23a34'); rect(x-2,y-10,2,3,DARK); oval(x-2,y-13-mod(now*6,5),1.8,1.8,'#fff')
-    for(let k=0;k<4;k++) { const d=k<2?{seed:k*31+7}:town.drawings?.[k-2]; if(d) doodle(art,g,96+k*25,(k%2?22:17)+17,d,.33) }
-    worker(art,objects,0,232,112,2,null,'conductor'); return true
   }
   if(id==='room.maple_bakery') {
     glow(59,104,30+4*Math.sin(now*9),'#ff8f2088'); for(let k=0;k<6;k++) { const r=mod(now*1.2+k/6,1); rect(48+k*4+Math.sin(now*4+k)*2,112-r*22,2,3,r<.5?'#ffe187':'#ff9a3c') }

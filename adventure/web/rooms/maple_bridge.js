@@ -91,6 +91,11 @@ export const ROOMS = {
         for (const [a, r, w] of [[minutes / 720, 5.4, 2], [minutes / 60, 8.6, 1.2]]) E.art.line(x, y, x + Math.sin(a * 6.283) * r, y - Math.cos(a * 6.283) * r, '#3a2c34', w)
         FRAMES.forEach(([u, v], n) => { const d = n < 2 ? { seed: n * 31 + 7 } : hall.drawings[n - 2]; if (d && hall.paint) { c.save(); hall.paint(E.art, c, u - 1, v + 7, d); c.restore() } })
       })
+      // The clerk behind the brass bars.
+      E.put(95.1, () => {
+        c.save(); c.beginPath(); c.rect(29, 46, 63, 26); c.clip(); E.art.hero(E.art.dressed(2, 'maple_wood_guard'), 50, 84, 0, null, .95); c.restore()
+        range(20, k => { if (k % 7 !== 6) E.rect(30 + k * 3, 46, 1, 26, k % 2 ? '#e8b54a' : '#b98a34') })
+      })
       // The small train: an engine and two carriages, faster for a moment after somebody pushed it.
       E.put(119.1, () => {
         const push = E.since(2), a = t * .55 + (push < 3 ? (1 - (1 - push / 3) ** 2) * 6.283 : 0)
