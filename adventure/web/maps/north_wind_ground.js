@@ -100,8 +100,9 @@ function mountain(X, Y, map, R) {
   const foot = R.foot[n] * 2 - (Y & 1), crest = R.crest[n] * 2 + (Y & 1), tall = foot + crest, open = R.foot[n] < 255 && Y + foot < H * T
   const face = open ? Math.min(42, tall * .6) + (noise(16, X / 11, 3) - .5) * 9 : 0
   // At the gorge one only sees the back of the rock.
-  if (foot <= face && at(map, X / T | 0, (Y + foot + 5) / T | 0) !== 'V') return cliff(X, Math.floor(face - foot), face, 1 + (Y + foot >> 6) % 4)
-  if (foot < face + 3 && face) return SNOW[5]
+  const back = open && at(map, X / T | 0, (Y + foot + 5) / T | 0) === 'V'
+  if (foot <= face && !back) return cliff(X, Math.floor(face - foot), face, 1 + (Y + foot >> 6) % 4)
+  if (back ? foot < 4 : foot < face + 3 && face) return SNOW[5]
   // Its flanks: a strip of rock on the shady side, a rim of light on the other.
   const right = side(R, n, 1), left = side(R, n, -1), wild = noise(19, X / 5, Y / 9) * 4
   if (right < 3 + wild) return step(STONE[Math.floor(noise(20, 3, Y / 13) * 6)], right < 1 ? 0 : 1.2 + noise(20, X / 4, Y / 5) * 2.2)
