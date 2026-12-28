@@ -179,7 +179,7 @@ function ash({ art, t }, u, v, n, day) {
   if (!day) for (let k = 0; k < 6; k++) { const q = (t * .11 + hash(k, n + 9)) % 1; art.rect(u - 40 + hash(k, n) * 80 + Math.sin(q * 9 + k) * 6, v - 6 - q * 46, 2, 1, `rgba(120,112,112,${(.7 * (1 - q)).toFixed(2)})`) }
 }
 // Where timber and trestles stand while a hut is mended: beside it, off the road and the doorstep.
-const TIMBER = [[2, 1], [2, 1], [2, 1], [3, 0], [-1, 2]], TRESTLE = [[2, 1], [2, 1], [-3, 1], [3, 0], [-1, 2]]
+const TIMBER = [[2, 1], [2, 1], [2, 1], [0, 2], [-1, 2]], TRESTLE = [[2, 1], [2, 1], [-3, 1], [0, 2], [-1, 2]]
 function rebuild(E) {
   const bay = E.trip?.bay, { day, fire } = village(bay)
   if (day < 0 && !fire) return
