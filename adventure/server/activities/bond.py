@@ -91,6 +91,9 @@ class RacePlan:
         return dict(vars(self), search=None)
 
 
+MOURNED = 'mourned:'  # flag, and the name of the map: the last day on which nobody jokes there
+
+
 class Bond:
     """Mixed into Field."""
 
@@ -154,6 +157,17 @@ class Bond:
         a, b = self.players
         return dist(a['pos'], b['pos']) if a['region'] == b['region'] else None
 
+    def mourn(self, z):
+        """Something sad happened on this map: for the rest of the day, until the next sunrise, nobody jokes there. A story calls
+        it once; it is saved with the flags."""
+        self.flags[MOURNED+REGION_IDS[z]] = str(self.egg_morning())
+        self.banter, self.speech, self.want_save = [], [None, None], True
+
+    def mourning(self, z):
+        """Whether today is such a day on this map, or in a house there. For whoever else would be cheerful."""
+        z = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+        return self.flags.get(MOURNED+REGION_IDS[z]) == str(self.egg_morning())
+
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
         from stories import registry
@@ -161,6 +175,8 @@ class Bond:
         from stories.valley import VALLEY, inside
         p = self.players[0]
         zones = {z if z < OUTDOORS else ROOMS[z-OUTDOORS][0] for z in (q['region'] for q in self.players)}
+        if any(self.mourning(z) for z in zones):
+            return True
         if any(tense(self, z) for tense in registry.hooks('tense') for z in zones):  # also in a house there
             return True
         return bool(self.fog_apart() or p['region'] == WOODS and self.fog_on()
