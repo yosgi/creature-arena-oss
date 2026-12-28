@@ -443,6 +443,18 @@ msgstr "The bridge isn't going anywhere."
 msgid "拆下茶棚的旧横梁，送给了桥。"
 msgstr "Took the old beam out of her tea shed and gave it to the bridge."
 
+#: server/stories/north_data.py server/stories/north_folk.py
+msgid "阿绒"
+msgstr "Flossie"
+
+#: server/stories/north_data.py
+msgid "红的给雪人，蓝的给她爷爷。"
+msgstr "“Red for the snowmen, blue for her grandpa.”"
+
+#: server/stories/north_data.py
+msgid "以前送饭要绕一个钟头。现在汤到了还烫嘴。"
+msgstr "Bringing him lunch used to take an hour the long way. Now the soup is still hot when she gets there."
+
 #: server/stories/north_data.py
 msgid "高兴了秀肌肉，着急了四只手乱挥。"
 msgstr "Flexes when it's happy, waves all four arms when it's upset."
@@ -567,10 +579,6 @@ msgstr "This time Machamp coughed a little later."
 #: server/stories/north_eggs.py
 msgid "从中午比到傍晚。先认输的是木桩。"
 msgstr "From noon till evening they wrestled. The first to give up was the stump."
-
-#: server/stories/north_folk.py
-msgid "阿绒"
-msgstr "Flossie"
 
 #: server/stories/north_folk.py
 msgid "每年给小棠刻一只。今年这只，腿上多留了点木头，结实。"

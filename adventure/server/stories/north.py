@@ -239,6 +239,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return at == 'soup'
         if k == STUMP:
             return done
+        if k == SNOW:
+            return at != 'soup'  # the soup is right beside it
         return True
 
     def north_point(self, point):

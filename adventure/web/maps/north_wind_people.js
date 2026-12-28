@@ -1,5 +1,5 @@
 // North Wind Mountain: people, Machamp, snowmen, flags and speech bubbles.
-import { INK, SNOW, WOOD, clamp, sway } from './north_wind_kit.js'
+import { INK, WOOD, clamp, sway } from './north_wind_kit.js'
 
 // ---- Creatures in the scene, whose sprites are loaded in advance ----
 export function forms(trip) {

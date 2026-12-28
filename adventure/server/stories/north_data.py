@@ -127,6 +127,8 @@ CARDS = {
         (TIE, '收留了吃掉他一冬天钉子的可可多拉。')]),
     'nuan': dict(name='暖婆婆', look=13, zone='north_wind', line='「桥又不会跑。」', moments=[
         (NUAN, '拆下茶棚的旧横梁，送给了桥。')]),
+    'mom': dict(name='阿绒', look=5, zone='north_wind', line='「红的给雪人，蓝的给她爷爷。」', moments=[
+        ('bridge', '以前送饭要绕一个钟头。现在汤到了还烫嘴。')]),
     'machamp': dict(name='怪力', look='machamp', zone='north_wind', line='高兴了秀肌肉，着急了四只手乱挥。', moments=[
         ('north_met', '一个人扛着木头，一遍遍往对岸伸。'),
         (CHOICE, GO, '系着旧头巾，和我们一起上路。'),

@@ -387,7 +387,7 @@ class Bridge(unittest.TestCase):
         f = make(False, at=(45, 6))
         f.flags.update({STEP: 'soup', 'bridge': '通了'})
         for i in (0, 1):
-            put(f, i, 35+i*2, 8)
+            put(f, i, 45+i*2, 6)
             tap(f, i, SOUP)
         pick(f, 0, GO)
         pick(f, 1, STAY)
