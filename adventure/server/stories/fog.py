@@ -20,7 +20,7 @@ asks fog_keeper_gone).
 """
 from math import dist
 
-from field.awake import awake, waits_for
+from field.awake import awake, dozes, waits_for
 from field.dialogue import ALONE, JOINT
 from i18n import Line, say
 from stories.episode import Episode, Once
@@ -787,7 +787,8 @@ class FogStory(FogApart, FogDream):
         (since, line), gap = self.fog_soft, self.bond_gap()
         if not self.fog_mourns():
             self.fog_soft = None
-        elif not (self.at_ease(0) and self.at_ease(1)) or gap is None or gap > 4*TILE:
+        elif (not (self.at_ease(0) and self.at_ease(1)) or gap is None or gap > 4*TILE
+                or dozes(self, 0) or dozes(self, 1)):  # nobody answers themselves (speak_up)
             self.fog_soft = self.now, line
         elif self.now-since > SOFTLY*(line == 0) and not any(self.speech):
             self.speak_up(1-line, WALK_SOFTLY[line])
