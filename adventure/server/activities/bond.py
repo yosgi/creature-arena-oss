@@ -16,11 +16,12 @@ from activities import shop
 from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, GIVES, GREW, POKED,
                                    POKED_OUT, RACE_DRAW, RACE_EARLY, RACE_LOST, RACE_TIE, RACE_WON, THANKS)
 from creatures.field_data import FORMS
+from field.awake import dozes
 from field.movement import WALK, direction
 from i18n import say
 from stories import scenes
 from stories.episode import Episode
-from world.regions import (OUTDOORS, REGION_IDS, TILE, Z, ZONES, cell, center, clear, near_gate,
+from world.regions import (OUTDOORS, REGION_IDS, ROOMS, TILE, Z, ZONES, cell, center, clear, near_gate,
                            route, visible)
 from world.sky import RAIN
 
@@ -159,7 +160,8 @@ class Bond:
         from stories.fog import WOODS
         from stories.valley import VALLEY, inside
         p = self.players[0]
-        if any(tense(self, q['region']) for tense in registry.hooks('tense') for q in self.players):
+        zones = {z if z < OUTDOORS else ROOMS[z-OUTDOORS][0] for z in (q['region'] for q in self.players)}
+        if any(tense(self, z) for tense in registry.hooks('tense') for z in zones):  # also in a house there
             return True
         return bool(self.fog_apart() or p['region'] == WOODS and self.fog_on()
                     and not self.fog_done()
@@ -194,6 +196,8 @@ class Bond:
 
     # ---- Speaking ----
     def speak_up(self, i, text, kind='', stay=None):
+        if not kind and dozes(self, i):
+            i = 1-i  # nobody talks in their sleep: the one who plays says it
         self.speech_id += 1
         self.speech[i] = [text, self.speech_id, self.now+(stay or seconds(text)), kind]
 
@@ -305,7 +309,8 @@ class Bond:
             self.telling = None  # she tells it again
             self.speech = [row if row and row[3] else None for row in self.speech]
             return
-        ease = self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
+        ease = (self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
+                and not dozes(self, 0) and not dozes(self, 1))
         gap = self.bond_gap()
         if not ease or gap is None or gap > HEAR*1.6:
             self.calm = self.now
