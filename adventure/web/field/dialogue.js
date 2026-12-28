@@ -130,12 +130,14 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
-  choiceCaps()
+  drawCaps() // also under a reward card, or the page has no rows once that is gone
 }
 // Draws the rows, with the keys of the device in use. Again after a change between controller,
 // keyboard and touch; what a finger holds stays held.
 export function choiceCaps() {
-  if(!choosing())return
+  if(choosing())drawCaps()
+}
+function drawCaps() {
   const {box,rows,way,out,leave}=picks
   drawChoices(box,rows,slot=>[pad.choiceKey(slot===out&&out!=='start'?'leave':slot)],holdChoice,way?[way,()=>leaveChoices(),out]:null)
 }

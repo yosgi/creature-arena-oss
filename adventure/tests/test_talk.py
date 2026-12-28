@@ -97,6 +97,8 @@ class PartnerMove(unittest.TestCase):
         host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
         self.assertIn('friendMove(id, cmd, cmds, other.talk()?.holds)', host)
         self.assertIn('holds:!!now&&!!holding&&!shared(holding.at)', page)
+        # A page that changes under the card of a new partner has its rows when the card is gone.
+        self.assertIn('drawCaps()', page[page.index('function offerChoices'):page.index('export function choiceCaps')])
         # The friend's answer draws this page anew: what is held is found again by its command.
         paint = page[page.index('function paintStory'):page.index('let quietEnd')]
         self.assertLess(paint.index('const held='), paint.index('picks=holding=null'))
