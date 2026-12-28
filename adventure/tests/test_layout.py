@@ -48,6 +48,8 @@ CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
 # old woman while she is there, and the traveller's note is left after they went
 # (stories/valley.py valley_visible).
 NEVER_TOGETHER = {frozenset(pair) for pair in [('village', 'valley_granny'), ('valley_guest', 'valley_note')]}
+# Lapras is a place in the cove only when the men in black are beaten or gone (stories/lake.py: lake_in_cove).
+NEVER_TOGETHER.add(frozenset(('lake_net', 'lake_tied')))
 # A hut of the fishing village is a place to look at until it is repaired, then its door.
 NEVER_TOGETHER |= {frozenset((key, 'door%d' % n)) for key, room in zip(HOUSES, BAY_ROOMS)
                    for n, g in enumerate(GATES[REGION_IDS.index('shipwreck_bay')]) if g['to'] == room}

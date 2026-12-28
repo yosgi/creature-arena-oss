@@ -11,7 +11,7 @@ from world.regions import MAPS, Z
 WEB = Path(__file__).resolve().parents[1]/'web'
 # Trees of the map, and a fingerprint of the picture chosen for each. If the map or its trees change on purpose,
 # look at the whole map and write the new values here.
-APPROVED = {'starfall_lake': (757, '9b426eab28c9'), 'fog_woods': (1495, 'b7dcdc69d130')}
+APPROVED = {'starfall_lake': (759, '81a70a9a0653'), 'fog_woods': (1495, 'b7dcdc69d130')}
 
 
 class Grove(unittest.TestCase):
