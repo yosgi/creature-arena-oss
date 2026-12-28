@@ -8,7 +8,7 @@ from stories.bay_brigade import EGG
 from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, GYARADOS, HOUSES, PATCH, RAIN, SAVABLE, SITES
 from test_bay_story import BayStoryTest
 from world.places import SPOTS
-from world.regions import TOWN, center, clear
+from world.regions import TOWN, cell, center, clear
 
 
 class BrigadeTest(BayStoryTest):
@@ -99,6 +99,39 @@ class BrigadeTest(BayStoryTest):
         f.announce = lambda text, *a, **k: said.append(str(text))
         self.wet(bay_data.NEXT_HOUSE[0])
         self.assertIn(bay_data.HOUSE_NAME[bay_data.NEXT_HOUSE[1]], said[-1])
+
+    def test_auntie_pearl_her_words_the_hint_and_the_journal_mean_one_house(self):
+        """Whichever house they save first, and while the friend reads something else."""
+        for order in ((3, 1, 4), (4, 3, 1), (1, 4, 3)):
+            with self.subTest(order=order):
+                self.setUp()
+                f, said = self.brigade(), []
+                f.flags[bay_data.TALK] = 'x'
+                f.announce = lambda text, *a, **k: said.append(str(text))
+                for n in (None, *order):
+                    if n is not None:
+                        self.wet(n)
+                    to = f.bay_next_house()
+                    if to is None:
+                        self.assertNotEqual(f.view(0)['goal']['id'], bay_data.HOUSES[order[-1]])
+                        continue
+                    name, at = bay_data.HOUSE_NAME[to], bay_data.CALLS_FROM[to]
+                    goal = f.view(0)['goal']
+                    self.assertEqual((bay_data.HOUSES[to], *at), (goal['id'], goal['x'], goal['y']))
+                    self.assertIn(name, goal['name'])
+                    if n is not None:
+                        self.assertIn(name, said[-1])
+                    aunt = f.bay_pair[bay_data.AUNT]
+                    where = lambda: ''.join(row[1] for row in f.bay_calls())
+                    self.assertTrue(name in where() or dist(aunt.pos, center(*at)) <= 48, where())
+                    # The friend beside her reads a page of something else: she runs all the same.
+                    self.put(0, 20, 32)
+                    self.put(1, *cell(aunt.pos))
+                    f.panel[1] = (bay_data.MAST, 999)
+                    self.run_for(9)
+                    self.assertLess(dist(aunt.pos, center(*at)), 48, (order, n, aunt.pos))
+                    self.assertIn('屋顶', where())
+                    f.panel[1] = None
 
     def test_no_house_is_saved_before_the_brigade(self):
         f = self.burning()

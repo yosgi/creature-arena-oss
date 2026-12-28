@@ -15,9 +15,9 @@ from world.places import SPOTS
 from world.regions import TILE, cell, center, clear, route
 from world.sky import RAIN as WET
 
-PACE = 44  # pixels per second
+PACE, RUN = 44, 110  # pixels per second; Auntie Pearl on the way to a house that can be saved
 STACK, HAMMER = 2, 14  # seconds at the wreck for the next beam, and at the hut with the last one
-SUPPER = 17, 20  # hours at the long table
+SUPPER = 17, 22  # hours at the long table
 MORNING, NIGHT = 6, 20
 KEYS = tuple('bay_folk%d' % n for n in range(5))
 HOSTS_AT = tuple('home_bay%d' % n for n in range(5))  # the same people at home
@@ -101,6 +101,7 @@ class BayFolk:
     def init_bay_folk(self):
         self.bay_folk = [Neighbour(n, REFUGE[n]) for n in range(5)]
         self.bay_pair = {k: Neighbour(k, (SPOTS[k]['x'], SPOTS[k]['y'])) for k in EVENING}
+        self.bay_called = [None, None]  # the day each trainer was last called to supper
         self.bay_settled = False  # everybody goes to their place with the first tick, once a save is loaded
         for who in (*self.bay_folk, *self.bay_pair.values()):
             self.bay_folk_settle(who)
@@ -125,6 +126,16 @@ class BayFolk:
     def bay_supper(self):
         return (self.bay_days() >= TABLE_DAY and SUPPER[0] <= self.life.hour(self.now) < SUPPER[1]
                 and self.sky not in WET)
+
+    def tick_bay_supper(self):
+        """Once an evening Auntie Pearl calls everybody who is in the village to the table, as soon as they are free."""
+        if not self.bay_supper():
+            return
+        today = self.life.day(self.now)
+        for i in self.bay_here():
+            if self.bay_called[i] != today and not self.bay_occupied(i) and not self.egg_scene and not self.bay_scene:
+                self.bay_called[i] = today
+                self.notice(i, '海生婶喊大家开饭啦！东边的长桌，位子都给你们留好了。')
 
     def bay_pair_part(self, key):
         """What one of the three does now, '' at their usual place."""
@@ -202,17 +213,20 @@ class BayFolk:
                 self.set_place(i, q)
 
     def bay_make_room(self, who, here, dt):
-        """While somebody reads a page, whoever stands so close above or below a trainer that one hides the other takes
-        a step aside, and goes back once nobody is hidden there. Returns whether that is what they do now."""
-        reading = any(self.panel[i] for i in here)
-        if who.beside is None and reading and (who.n in EVENING or not self.bay_indoors(who.n)) and any(covers(who.pos, self.players[i]['pos']) for i in here):
+        """Whoever stands so close above or below a trainer who reads a page that one hides the other takes a step
+        aside, and goes back once nobody is hidden there. Returns whether that is what they do now. Somebody who is
+        wanted elsewhere goes there as soon as their own talk is over, whatever the friend still reads."""
+        own = any(self.panel[i] and self.panel[i][0] == (who.n if who.n in EVENING else KEYS[who.n]) for i in here)
+        readers = [i for i in here if self.panel[i] and dist(self.players[i]['pos'], who.pos) < 3*TILE]
+        if (who.beside is None and (own or not who.waypoints) and (who.n in EVENING or not self.bay_indoors(who.n))
+                and any(covers(who.pos, self.players[i]['pos']) for i in readers)):
             who.beside = self.bay_aside(who)
             if who.beside is None:
                 self.bay_step_off(who, here)
         if who.beside is None:
             return False
-        if not reading and (self.bay_folk_goal(who.n, self.bay_folk_part(who.n)) != who.goal
-                            or not any(covers(center(*who.goal), self.players[i]['pos']) for i in here)):
+        if not own and (self.bay_folk_goal(who.n, self.bay_folk_part(who.n)) != who.goal
+                        or not readers and not any(covers(center(*who.goal), self.players[i]['pos']) for i in here)):
             who.beside, who.goal = None, None  # looks for the way again
             return False
         gap, step = dist(who.pos, who.beside), PACE*dt
@@ -262,7 +276,7 @@ class BayFolk:
                 self.bay_step_back(who)
             if give_way(self, who, closed):
                 continue
-            left = PACE*dt
+            left = (RUN if who.n == AUNT and self.bay_next_house() is not None else PACE)*dt
             while who.waypoints and left > 0:
                 q = who.waypoints[-1]
                 gap = dist(who.pos, q)

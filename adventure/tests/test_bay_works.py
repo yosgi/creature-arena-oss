@@ -42,6 +42,82 @@ class WorksTest(test_bay_story.BayStoryTest):
         self.f.life.offset += hours*real
         self.run_for(.2)
 
+    def watch(self, hours):
+        """The clock runs by itself; nobody sleeps."""
+        for _ in range(hours):
+            self.f.pressed_at[:] = self.f.now, self.f.now
+            self.pass_hours(1)
+
+    def grows(self, seen):
+        order = ['out', 'tent', 'frame', 'mend', 'fixed']
+        for n in range(5):
+            steps = [order.index(row[n]) for row in seen]
+            self.assertTrue(all(0 <= b-a <= 1 for a, b in zip(steps, steps[1:])), steps)
+            self.assertEqual(4, steps[-1])
+
+    def test_every_night_slept_in_the_open_brings_the_village_on(self):
+        from activities.life import HOUR as real
+        f = self.f
+        seen = [self.look()[0]]
+        for _ in range(6):
+            f.pressed_at[:] = f.now, f.now
+            f.life.offset += (32-f.life.hour(f.now)) % 24*real  # till eight in the morning, as the menu does
+            self.run_for(.3)
+            seen.append(self.look()[0])
+            self.watch(3)
+            self.assertEqual(seen[-1], self.look()[0], 'nothing changes by day before their eyes')
+        self.grows(seen)
+
+    def test_who_never_sleeps_finds_it_done_in_the_dark(self):
+        """In the middle of the village, awake for a week: a step a night, before sunrise."""
+        f, seen = self.f, [self.look()[0]]
+        for _ in range(24*7):
+            self.watch(1)
+            self.run_for(1.2)  # the picture is black for a moment
+            if self.look()[0] != seen[-1]:
+                self.assertTrue(4.9 <= f.life.hour(f.now) < 6.2, f.life.hour(f.now))
+                seen.append(self.look()[0])
+        self.assertEqual(6, len(seen))
+        self.grows(seen)
+
+    def test_the_picture_is_black_when_a_hut_changes_before_somebody_awake(self):
+        f = self.f
+        f.pressed_at[:] = f.now, f.now
+        f.life.offset += (28.95-f.life.hour(f.now)) % 24*HOUR  # just before five
+        self.run_for(.2)
+        old, at, shown = self.look()[0], None, []
+        for _ in range(140):
+            f.pressed_at[:] = f.now, f.now
+            f.tick(.05)
+            shown.append(f.bay_view(0, BAY)['bay'].get('blink'))
+            if at is None and self.look()[0] != old:
+                at = f.now
+        self.assertIsNotNone(at)
+        self.assertIsNone(shown[0])
+        dark = at-f.bay_blink
+        self.assertTrue(.75 < dark < 1.2, dark)
+        code = "const {blink}=await import(process.argv[1]); console.log(JSON.stringify(%s.map(blink)))" % [0, .7, dark, 1.7, 2.8]
+        web = Path(test_bay_story.__file__).parents[1]/'web/bay.js'
+        k = json.loads(subprocess.run(['node', '--input-type=module', '-e', code, web.as_uri()], capture_output=True,
+                                      text=True, check=True).stdout)
+        self.assertEqual([0, 1, 1, 1, 0], k)
+
+    def test_an_older_save_only_goes_forward(self):
+        f = self.f
+        f.flags[bay_data.BUILT], f.flags[bay_data.LOOKED] = '3', '%d:%d' % (f.life.day(f.now)+40, 9999)
+        f.bay_houses, f.bay_watched = None, False
+        self.run_for(.2)
+        self.assertEqual(3, f.bay_days())
+
+    def test_a_rest_till_evening_builds_nothing(self):
+        from activities.life import HOUR as real
+        f = self.f
+        f.life.offset += (32-f.life.hour(f.now)) % 24*real
+        self.run_for(.3)
+        before = self.look()[0]
+        self.pass_hours(12)
+        self.assertEqual(before, self.look()[0])
+
     def test_a_friend_who_put_the_controller_down_does_not_stop_the_work(self):
         f = self.f
         for i in (0, 1):
@@ -60,15 +136,13 @@ class WorksTest(test_bay_story.BayStoryTest):
             self.run_for(.2)
         self.assertGreater(f.bay_days(), before)
 
-    def test_nothing_is_built_while_a_friend_looks_on(self):
+    def test_nothing_is_built_by_day_while_a_friend_looks_on(self):
         f = self.f
-        for i in (0, 1):
-            self.put(i, 38, 30)
+        f.life.offset += (32-f.life.hour(f.now)) % 24*HOUR
         self.run_for(.2)
         before = f.bay_days()
         self.put(0, 32, 30, z=test_bay_story.TOWN)
-        self.pass_hours(48)
-        f.pressed_at[:] = f.now, f.now
+        self.watch(10)
         self.put(0, 38, 30)
         self.run_for(.2)
         self.assertEqual(before, f.bay_days())
@@ -82,20 +156,6 @@ class WorksTest(test_bay_story.BayStoryTest):
             self.put(i, 38, 30)
         self.run_for(.2)
 
-    def test_nothing_changes_before_their_eyes(self):
-        before = self.look()
-        for _ in range(9):
-            self.pass_hours(8)
-            self.assertEqual(before, self.look())
-
-    def test_one_trainer_who_stays_sees_no_change_either(self):
-        before = self.look()
-        self.put(1, 32, 30, z=test_bay_story.TOWN)
-        self.pass_hours(80)
-        self.put(1, 38, 30)
-        self.run_for(.2)
-        self.assertEqual(before, self.look())
-
     def test_the_village_grows_visit_by_visit(self):
         seen = [self.look()[0]]
         for _ in range(8):
@@ -108,9 +168,7 @@ class WorksTest(test_bay_story.BayStoryTest):
             self.assertEqual(4, steps[-1])
         self.assertGreater(len(set(seen[2])), 1)  # not all of them alike
 
-    def test_a_long_absence_never_mends_everything_at_once(self):
-        self.away(24*30)
-        self.assertNotIn('fixed', self.look()[0])
+    def test_after_a_long_absence_everything_stands(self):
         self.away(24*30)
         self.assertEqual({'fixed'}, set(self.look()[0]))
 

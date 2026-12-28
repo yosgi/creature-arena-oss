@@ -320,6 +320,28 @@ class StoryTest(BayStoryTest):
         self.assertTrue(f.shared_story_claimed(CARP))
         self.assertTrue(f.bonded(0, len(f.books[0])-1))
 
+    def test_one_feeds_the_carp_while_the_friend_invites_it(self):
+        """Each has a page of their own open; both answers count, whoever is first."""
+        for order in (('join', 'feed'), ('feed', 'join')):
+            with self.subTest(order=order):
+                self.setUp()
+                f = self.f
+                self.enter(0, 1)
+                self.calm()
+                self.finish()
+                self.run_for(.2)
+                f.panel[:], f.listen[:] = [None, None], [None, None]
+                f.flags.pop(bay_data.FED, None)
+                f.bay_feed = None
+                for i in (0, 1):
+                    self.at(i, CARP)
+                    f.panel[i] = (CARP, 900+i)
+                for i, cmd in enumerate(order):
+                    f.act(i, 'resolve', [900+i, cmd])
+                self.assertTrue(f.shared_story_claimed(CARP), order)
+                self.assertIn(bay_data.FED, f.flags, order)
+                self.assertIsNotNone(f.bay_feed, order)
+
     def test_carp_can_be_reached_from_the_shore_and_the_pier(self):
         """It can be used wherever it is drawn: in reach from the shore and the pier, and choosing
         it walks there.
@@ -816,6 +838,21 @@ class HoldTest(BayStoryTest):
         self.choose(0, 'give_photo')
         self.assertEqual(bay_data.LAMP, f.panel[0][0])
         self.assertTrue(f.bay_view(0, TOWN)['lampNorth'])
+
+    def test_both_may_choose_to_show_the_photo(self):
+        """Both read the same page: the answer of the second one leads to the same next page, too."""
+        f = self.f
+        f.flags[bay_data.PHOTO] = 'x'
+        f.tide_story['active'] = True
+        for i in range(2):
+            self.put(i, 21+i, 38, z=TOWN)
+            self.assertEqual('lamplight', f.nearest(i, 'lamplight') and 'lamplight')
+            f.panel[i] = ('lamplight', 900+i)
+            self.assertIn('give_photo', [c for c, _ in f.actions(i)['buttons']])
+        for i in range(2):
+            f.act(i, 'resolve', [900+i, 'give_photo'])
+        self.run_for(1)
+        self.assertEqual([bay_data.LAMP]*2, [p and p[0] for p in f.panel])
 
     def find_photo(self, *seats):
         f = self.f

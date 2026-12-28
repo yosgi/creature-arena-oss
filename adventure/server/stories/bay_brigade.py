@@ -13,7 +13,7 @@ from math import dist
 from creatures.field_data import FORMS, ability
 from i18n import say
 from stories import eggs
-from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, GIVEN, HOUSE_NAME, LIVED_IN, NEXT_HOUSE, PAIL, PHOTO, SAVABLE, SAVED, WITHIN
+from stories.bay_data import AUNT, BAY, BRIGADE, CALLS_FROM, DOUSED, FIRE, GIVEN, HOUSE_NAME, LIVED_IN, NEXT_HOUSE, PAIL, PHOTO, SAVABLE, SAVED, WITHIN
 from stories.eggs import (Cast, Egg, Picture, Take, emote, face, go, line, mark, pose, prop, run, sound,
                           together, wait)
 from world.places import SPOTS
@@ -155,6 +155,7 @@ class BayBrigade:
         return next((n for n in NEXT_HOUSE if self.bay_can_save(n)), None)
 
     def bay_save_house(self, i, n):
+        called = self.bay_next_house()
         self.flags[SAVED+str(n)] = 'whole' if self.bay_state(n) == 'whole' else 'saved'
         self.bay_set_house(n, self.bay_saved(n))
         self.stats[i]['rescues'] += 1
@@ -163,4 +164,17 @@ class BayBrigade:
         if not left:
             self.bay_note(say('消防队保住了{n}间屋子。', n=done))
         self.want_save = True
-        self.announce(say('这间保住了！还有{left}间。海生婶往{house}跑过去了！', left=left, house=HOUSE_NAME[self.bay_next_house()]) if left else '能保的都保住了！')
+        if not left:
+            return self.announce('能保的都保住了！')
+        goes, house = self.bay_next_house(), HOUSE_NAME[self.bay_next_house()]
+        self.announce(say('这间保住了！还有{left}间。海生婶在{house}那边招手呢！', left=left, house=house) if goes == called
+                      else say('这间保住了！还有{left}间。海生婶往{house}跑过去了！', left=left, house=house))
+
+    def bay_calls(self):
+        """What Auntie Pearl says while a house is left: at the house itself, or still on her way there."""
+        n = self.bay_next_house()
+        if dist(self.bay_pair[AUNT].pos, center(*CALLS_FROM[n])) <= 2*TILE:
+            if self.bay_state(n) == 'whole':
+                return (('海生婶', '火星落到屋顶上了！快，趁还没烧起来，把它浇透！'),)
+            return (('海生婶', '这间还立着！快，往屋顶上浇！'),)
+        return (('海生婶', say('{house}还立着！我先跑过去，你们快来！', house=HOUSE_NAME[n])),)

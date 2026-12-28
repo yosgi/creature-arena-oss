@@ -29,7 +29,7 @@ def off_lane(p, a, b):
 STANDS = {GYARADOS: ((51.4, 38), 110, False), DOWN: ((51.6, 36.3), 100, False), 'rain': ((51.6, 36.3), 100, False),
           RAINED: ((51.6, 38.4), 110, False),
           'plank': ((50.1, 38.4), 110, False), PARTING: ((50.1, 38.4), 110, True), 'part': ((50.1, 38.4), 110, True),
-          FAREWELL: ((51.7, 38.4), 110, True)}
+          FAREWELL: ((51.7, 38.4), 110, True), 'pet': ((50.2, 40.9), 110, False)}
 
 
 def bay_hush(f, i):
