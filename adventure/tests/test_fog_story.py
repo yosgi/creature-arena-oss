@@ -11,6 +11,7 @@ from math import dist
 from pathlib import Path
 from unittest import mock
 
+from field.staging import fits, meets
 from field.wild import Field
 from rooms.session import Adventure
 from stories import chapter4, fog
@@ -905,6 +906,80 @@ class PlayedOnce(Helpers):
         self.assertEqual([ENDING, ENDING], [self.panel(i) for i in (0, 1)])
         self.assertEqual(f.actions(0)['text'], f.actions(1)['text'])
         self.assertNotIn('去世', str(f.notices))
+
+    def go_up_to_her(self, i):
+        self.put(i, (9, 24))
+        self.f.act(i, 'site', BRIDGE)
+
+    def together_with_her(self, seats=(0, 1)):
+        f = self.f
+        self.assertEqual([ENDING]*len(seats), [self.panel(i) for i in seats])
+        self.assertTrue(fits([*fog.HOME_CAST, *(f.hero_box(i) for i in seats)]), f.players)
+        for i in seats:
+            self.assertEqual(2, len(f.stage_view(i)['boxes']))
+            x0, y0, x1, y1 = f.hero_box(i)  # without the name above the head
+            self.assertFalse(any(meets((x0, y0+10, x1, y1), b) for b in fog.HOME_CAST), [p['pos'] for p in f.players])
+
+    def test_all_are_in_the_picture_wherever_the_friend_was(self):
+        for way in (DETOUR, STRAIGHT):
+            for bringer in (0, 1):
+                for far in ((26, 14), (44, 24), (52, 40), (20, 34), (11, 24)):
+                    with self.subTest(way=way, bringer=bringer, far=far):
+                        self.g = self.game()
+                        f = self.f = self.g.field
+                        self.part()
+                        self.choose(way)
+                        f.flags.update({FOUND[0]: '1', FOUND[1]: '1', WON: '1', FOX: str(bringer), COMBED: '3'})
+                        self.put(1-bringer, far)
+                        self.go_up_to_her(bringer)
+                        self.tick(.5)
+                        self.together_with_her()
+
+    def test_the_ending_waits_for_the_menu_of_the_friend(self):
+        f = self.bring((26, 14))
+        f.act(0, 'here', ['menu', True])
+        self.go_up_to_her(1)
+        self.assertIn('忙完', str(f.notices[1]))  # the press is answered
+        self.tick(1)
+        self.assertNotIn(END, f.flags)
+        self.assertIsNone(self.panel(1))
+        f.act(0, 'here', ['menu', False])
+        self.tick(1)
+        self.together_with_her()
+
+    def test_a_battle_that_begins_meanwhile_is_waited_for_too(self):
+        f = self.bring((26, 14))
+        f.act(0, 'here', ['menu', True])
+        self.go_up_to_her(1)
+        f.menus[0], f.results[0] = None, dict(outcome='victory', text='', title='')
+        f.pressed_at[0] = f.now
+        self.tick(2)
+        self.assertNotIn(END, f.flags)
+        f.results[0] = None
+        self.tick(1)
+        self.together_with_her()
+
+    def test_whoever_comes_while_the_friend_reads_a_result_is_answered(self):
+        f = self.bring((26, 14))
+        f.results[0] = dict(outcome='victory', text='', title='')
+        f.pressed_at[0] = f.now
+        self.go_up_to_her(1)
+        self.assertEqual('help_friend', self.panel(1))
+        f.results[0] = None
+        self.shut(1)
+        self.go_up_to_her(1)
+        self.tick(1)
+        self.together_with_her()
+
+    def test_nobody_waits_for_ever(self):
+        f = self.bring((26, 14))
+        f.act(0, 'here', ['menu', True])
+        self.go_up_to_her(1)
+        for _ in range(70):
+            f.pressed_at[0] = f.now
+            f.act(0, 'here', ['menu', True])
+            self.tick(1)
+        self.assertEqual(ENDING, self.panel(1))
 
     def test_who_is_on_another_map_is_not_told_the_ending(self):
         f = self.bring((26, 14))

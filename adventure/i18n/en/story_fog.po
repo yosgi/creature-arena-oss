@@ -308,6 +308,10 @@ msgid "两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下�
 msgstr "Two soft taps. Hazefox lifts its head, shuffles a little closer to the sound and lies down again."
 
 #: server/stories/fog.py
+msgid "等{name}忙完，就一起把它带到婆婆身边。"
+msgstr "As soon as {name} is free, you will bring it to her together."
+
+#: server/stories/fog.py
 msgid "{name}把雾面狐带回桥边了。"
 msgstr "{name} has brought the Hazefox back to the bridge."
 
