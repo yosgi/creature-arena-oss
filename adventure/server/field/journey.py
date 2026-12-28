@@ -32,6 +32,7 @@ class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards,
         self.panel = [None, None]
         self.offline = [False, False]
         self.invite = None
+        self.refused = None  # (which battle, until when) the friend did not want to come along
         self.init_together()
         # After a rival invitation is declined or expires, a new one waits 30 seconds. The client
         # hides the action button by the same value (duelWait).

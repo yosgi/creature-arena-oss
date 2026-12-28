@@ -126,7 +126,7 @@ class Scenery(unittest.TestCase):
 
     def test_the_opening_picture_shows_the_ground_of_the_battle(self):
         f = SimpleNamespace(players=[dict(region=TOWN, pos=center(24, 24))], bay_burning=lambda: True)
-        self.assertEqual(dict(floor='grass', smoke=False), scenery.opening(scenery.at(f, 0)))
+        self.assertEqual(dict(floor='grass', smoke=False, foeSize=1), scenery.opening(scenery.at(f, 0)))
         rows = MAPS[TOWN]['rows']
         x, y = next((x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == '~')
         f.players[0]['pos'] = center(x, y)

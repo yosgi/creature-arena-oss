@@ -73,6 +73,37 @@ class PartnerMove(unittest.TestCase):
         got = js("return [['lamplight','give_bread'],['lamplight','keep_bread'],['x','fight'],['x','befriend'],['x','join'],['x','pay'],['x','stay'],['lake','accept'],['x','']].map(a=>t.partnerMove(...a))")
         self.assertEqual(set(got), {''})
 
+    def test_where_each_chooses_alone_nobody_loses_the_answer_they_are_holding(self):
+        # Every page that mixes answers for both with answers of one's own (each row: the page, its answers).
+        pages = [['bay_carp', ['join', 'feed', 'later']], ['valley_dawn', ['pet', 'join', 'later']],
+                 ['bay', ['fight', 'coop', 'later']], ['lamplight', ['photo', 'pet', 'stay']],
+                 ['north_bridge', ['ball', 'more']]]
+        got = js('return '+json.dumps(pages)+""".map(([id,cmds])=>[t.eachAlone(id,cmds),
+          ...cmds.filter(c=>c!=='coop').map(c=>t.friendMove(id,c,cmds,true))])""")
+        for page, (alone, *moves) in zip(pages, got):
+            self.assertTrue(alone, page)
+            self.assertEqual({''}, set(moves), page)
+
+    def test_the_rest_goes_on_as_before(self):
+        got = js("""const carp=['join','feed','later'], quest=['accept','later'], fight=['fight','coop']
+          return [t.friendMove('bay_carp','join',carp,false),t.friendMove('bay_carp','feed',carp,false),
+            t.friendMove('tide_quest','later',quest,true),t.friendMove('tide_quest','accept',quest,true),
+            t.friendMove('x','coop',fight,true),t.eachAlone('tide_quest',[...quest,''])]""")
+        # Joined: settled for both. Fed: only by one. One answer for both: it counts though the friend holds
+        # another. An invitation comes in the place of the page.
+        self.assertEqual(['close', '', 'same', 'close', 'close', False], got)
+
+    def test_the_host_asks_what_the_friend_is_holding(self):
+        host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
+        self.assertIn('friendMove(id, cmd, cmds, other.talk()?.holds)', host)
+        self.assertIn('holds:!!now&&!!holding&&!shared(holding.at)', page)
+        # A page that changes under the card of a new partner has its rows when the card is gone.
+        self.assertIn('drawCaps()', page[page.index('function offerChoices'):page.index('export function choiceCaps')])
+        # The friend's answer draws this page anew: what is held is found again by its command.
+        paint = page[page.index('function paintStory'):page.index('let quietEnd')]
+        self.assertLess(paint.index('const held='), paint.index('picks=holding=null'))
+        self.assertIn('holding={at,since:held.since}', paint[paint.index('offerChoices(box'):])
+
 
 CAST = """
 const S=(id,name,x,y,o={})=>({id,name,x,y,kind:'story',form:'',...o}), C=n=>n*24+12

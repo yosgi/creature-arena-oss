@@ -61,7 +61,7 @@ def at(field, i, site=None, water=False):
 
 def opening(look):
     """What the picture before the battle has to know, so that it shows the same place (web/battle_intro.js)."""
-    return dict(floor=look['ground'], smoke=look['smoke']) if look else {}
+    return dict(floor=look['ground'], smoke=look['smoke'], foeSize=look['size']) if look else {}
 
 
 OURS = ('player', 'a1', 'a2')

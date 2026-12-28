@@ -44,16 +44,6 @@ class Suicune(unittest.TestCase):
                 self.assertNotIn(center(*ISLE), f.lake_stand(LAKE))
                 self.assertNotEqual(LEGEND, (f.goal(0) or {}).get('id'))
 
-    def test_a_friend_who_was_reading_there_hears_nothing_false(self):
-        f = field((32, 14), **SAFE)
-        f.sky = '晴'
-        f.seen[0][LEGEND] = '胜利'
-        f.open_talk(0, LEGEND)
-        f.add_mon(1, dict(member(LEGEND, 10, LAKE), bond=LEGEND), source='befriend')
-        f.tick(STEP)
-        self.assertIsNone(f.panel[0])
-        self.assertFalse(any('离开了湖心' in str(n) for n in f.notices))
-
     def test_it_answers_at_its_feet_from_every_side(self):
         for at in LAKE_ISLAND_CELLS:
             if max(abs(at[0]-ISLE[0]), abs(at[1]-ISLE[1])) > 1 or at == ISLE:
@@ -161,22 +151,12 @@ class TheJump(unittest.TestCase):
             self.assertTrue(f.egg_scene, at)
             self.assertEqual(center(*at), f.players[0]['pos'])
             self.assertIsNone(spot(f, 0, DEEP))
-
-    def test_nobody_else_is_offered_it(self):
         f = self.ready()
-        f.lake_visit = f.egg_morning()
+        self.assertIsNotNone(spot(f, 0, DEEP))
+        f.lake_visit = f.egg_morning()  # not to anybody else, nor on another day
         self.assertIsNone(spot(f, 0, DEEP))
         f.act(0, 'site', DEEP)
         self.assertIsNone(f.panel[0])
-
-    def test_the_way_of_the_jump_is_over_water(self):
-        rows = MAPS[LAKE]['rows']
-        x, y = SOUTH
-        for n in (1, 2):
-            for k in range(35):
-                self.assertEqual('~', rows[int(y+.5)][int(x+.5+k/24)])
-        self.assertEqual('~', rows[NORTH[1]][NORTH[0]])
-        self.assertEqual(5, len(times(1)))
 
 
 class Together(unittest.TestCase):

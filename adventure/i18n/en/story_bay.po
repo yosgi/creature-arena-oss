@@ -19,7 +19,7 @@ msgstr "The barrel on East Shore"
 msgid "黑衣人头目"
 msgstr "Boss in black"
 
-#: server/stories/bay.py server/stories/bay_data.py server/stories/bay_talks.py
+#: server/stories/bay.py server/stories/bay_brigade.py server/stories/bay_data.py server/stories/bay_talks.py
 msgid "海生婶"
 msgstr "Auntie Pearl"
 
@@ -78,6 +78,10 @@ msgstr "Look in the hold of the wreck for what the strangers in black left behin
 #: server/stories/bay.py
 msgid "着火的渔村"
 msgstr "The village on fire"
+
+#: server/stories/bay.py
+msgid "海生婶在{house}等你们浇水"
+msgstr "Auntie Pearl waits with water to throw: {house}"
 
 #: server/stories/bay.py
 msgid "救出小鲤鱼王"
@@ -148,12 +152,30 @@ msgid "消防队保住了{n}间屋子。"
 msgstr "Houses saved by the fire brigade: {n}."
 
 #: server/stories/bay_brigade.py
+msgid "能保的都保住了！"
+msgstr "Everything that could be saved is safe!"
+
+#: server/stories/bay_brigade.py
+msgid "这间保住了！还有{left}间。海生婶在{house}那边招手呢！"
+msgstr "This one is safe! Still to go: {left}. Auntie Pearl is waving: {house}!"
+
+#: server/stories/bay_brigade.py
 msgid "这间保住了！还有{left}间。海生婶往{house}跑过去了！"
 msgstr "This one is safe! Still to go: {left}. Auntie Pearl is running ahead: {house}!"
 
+#. said by 海生婶
 #: server/stories/bay_brigade.py
-msgid "能保的都保住了！"
-msgstr "Everything that could be saved is safe!"
+msgid "火星落到屋顶上了！快，趁还没烧起来，把它浇透！"
+msgstr "Sparks on the roof! Quick, soak it before it catches!"
+
+#. said by 海生婶
+#: server/stories/bay_brigade.py
+msgid "这间还立着！快，往屋顶上浇！"
+msgstr "This one is still standing! Quick, water on the roof!"
+
+#: server/stories/bay_brigade.py
+msgid "{house}还立着！我先跑过去，你们快来！"
+msgstr "{house}: it's still standing! I'll run ahead, hurry!"
 
 #. said by 旁白
 #: server/stories/bay_data.py
@@ -884,6 +906,10 @@ msgstr "I am only stopping by for a sip. ...Mm, just the right salt."
 msgid "人都在，碗也够。行，我回水边去了。"
 msgstr "Everyone's here, and there are enough bowls. Good. I'm going back to the water."
 
+#: server/stories/bay_folk.py
+msgid "海生婶喊大家开饭啦！东边的长桌，位子都给你们留好了。"
+msgstr "Auntie Pearl calls everyone to supper! The long table in the east, your seats are waiting."
+
 #: server/stories/bay_scenes.py
 msgid "回到沉船湾，暴鲤龙早早等在栈桥边。"
 msgstr "Back in Shipwreck Bay, Gyarados was already waiting by the pier."
@@ -939,8 +965,8 @@ msgstr "We fed the little Magikarp by the pier."
 
 #. said by 海生婶
 #: server/stories/bay_talks.py
-msgid "就剩这儿了，趁它还立着！快，往屋顶上浇！"
-msgstr "This one is next, while it still stands! Quick, pour it on the roof!"
+msgid "晚饭摆在东边的长桌上，天黑前后都有热汤。你们一定要来！"
+msgstr "Supper is at the long table in the east, hot soup from dusk till late. You must come!"
 
 #. said by 旁白
 #: server/stories/bay_talks.py
@@ -987,6 +1013,11 @@ msgstr "Ask little Magikarp along"
 #: server/stories/bay_talks.py
 msgid "喂它吃点东西"
 msgstr "Give it a snack"
+
+#. said by 旁白
+#: server/stories/bay_talks.py
+msgid "最小的那只鲤鱼王要跟你们一起走了。它绕着栈桥转圈，张着嘴等吃的。"
+msgstr "The smallest Magikarp is coming with you. It circles by the pier, mouth open, waiting for a bite."
 
 #. said by 旁白
 #: server/stories/bay_talks.py

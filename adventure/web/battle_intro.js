@@ -36,6 +36,12 @@ export function nextExpected(previous, measured) {
   const v = Number.isFinite(previous) && previous > 0 ? (previous + measured) / 2 : measured
   return Math.round(Math.max(600, Math.min(12000, v)))
 }
+// Screen pixels for one pixel of a creature that the battle draws at its plain size. All get the same, so that they
+// are as large against each other as in the battle; the largest decides whether everybody fits.
+export function castScale(team, foe, unit, w, h) {
+  const fits = (mon, high, wide) => (mon?.sheet ? Math.min(h * high / mon.sheet.tall, w * wide / mon.sheet.w) / (mon.size || 1) : Infinity)
+  return Math.min(unit * 2, ...team.map(mon => fits(mon, .17, .3)), fits(foe, .34, .5))
+}
 // Region look to scenery set. floor: the ground the battle will stand on (battle/scenery.py): the same one lies here.
 export function sceneryFor(look = {}, indoor = false, beach = false, floor = '') {
   if (indoor) return 'indoor'
@@ -274,9 +280,10 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
 
     const line = (horizon + 14) * unit // the line the partners walk on
     const place = (node, x, bottom) => { node.style.left = Math.round(x) + 'px'; node.style.bottom = Math.round(h - bottom) + 'px' }
+    const plain = castScale(team, foe, unit, W, h)
     team.forEach((mon, i) => {
       if (!mon.sheet) return
-      const m = sprite(mon.sheet, unit, h, .17)
+      const m = sprite(mon.sheet, plain * (mon.size || 1))
       const x = W * .3 - (i ? Math.min(W * .16, m.w * .8) : 0)
       place(m.wrap, x - m.w / 2, line + i * 3 * unit)
       m.wrap.style.zIndex = 3 + i
@@ -290,7 +297,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     wrap.style.width = bw + 'px'
     place(wrap, W * .74 - bw / 2, line + 2 * unit)
     if (foe?.sheet) {
-      const m = sprite(foe.sheet, unit, h, .16)
+      const m = sprite(foe.sheet, plain * (foe.size || 1))
       place(m.wrap, W * (wild ? .74 : .7) - m.w / 2, line)
       m.wrap.style.zIndex = 2
       scene.append(m.wrap)
@@ -320,8 +327,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     }
   }
   // A walk or idle strip inside a window one frame wide.
-  function sprite(sheet, unit, h, share) {
-    const s = Math.max(1, Math.round(Math.min(unit * 2, h * share / sheet.tall) * 2) / 2)
+  function sprite(sheet, scale) {
+    const s = Math.max(1, Math.round(scale * 2) / 2)
     const wrap = box('biMon'), hop = box('biHop', wrap), view = box('biView', hop), copy = document.createElement('canvas')
     copy.width = sheet.canvas.width; copy.height = sheet.canvas.height
     copy.getContext('2d').drawImage(sheet.canvas, 0, 0)
@@ -357,7 +364,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     /* start({ id, width, height, shot, look, indoor, minutes, weather, team, foe, side, line, expected })
          shot       canvas with the field as the fight began, optional
          kind       'wild' (hides behind cover) or who else is met, see introLine
-         team, foe  { sheet } from art.walkStrip; sheet may be null */
+         team, foe  { sheet, size }: sheet from art.walkStrip, may be null; size: how large the battle draws it */
     start(o) {
       api.stop()
       opts = o; id = o.id; began = performance.now()
@@ -458,6 +465,9 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     open(arena, button = true) {
       if (!el || phase !== 'done') return
       const node = el, old = loops
+      // The ball still covers everything: what lies above the field takes its place for the battle now, not when
+      // the ball is gone (css/battle.css).
+      node.dataset.opening = ''
       el = null; loops = []
       clear()
       const gone = () => { old.forEach(a => a.cancel()); node.remove() }

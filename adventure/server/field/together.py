@@ -260,7 +260,8 @@ class Together:
         else:
             self.stop(i)
             self.get_off(i)
-            self.players[i].update(region=z, pos=self.companion_landing(self.players[j]['pos'], z, i), moving=False)
+            spot = self.companion_landing(self.players[j]['pos'], z, i)
+            self.players[i].update(region=z, pos=self.with_a_way_back(i, spot, z), moving=False)
             self.set_apart(i)
         self.arrival(i)
         self.arrived[i], self.stood_clear[i] = self.now, False  # not out again by a door right there

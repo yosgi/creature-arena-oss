@@ -12,7 +12,7 @@ The server says what goes on since when, web/maps/starfall_lake_story.js moves t
 from math import dist
 
 from field.awake import awake, waits_for
-from stories.lake_data import (ASIDE, BOLT, EAST, FRONT, HER_BANK, HER_WAY, ISLE, LAKE, MEN, NET_CELL, POSTS, REEDS, THROUGH,
+from stories.lake_data import (ASIDE, BOARDWALK_ROW, BOLT, EAST, FRONT, HER_BANK, HER_WAY, ISLE, LAKE, MEN, NET_CELL, POSTS, REEDS, THROUGH,
                                STAGE, TIES, WATCH, WATER)
 from stories.lake_walks import DRAGON, LAPRAS, SUICUNE, LakeWalks, along, long, way
 from stories.scenes import watches
@@ -86,6 +86,13 @@ class LakeStage(LakeWalks):
 
     def lake_near(self, i, spot, far=NEAR):
         return self.players[i]['region'] == LAKE and dist(self.players[i]['pos'], center(*spot)) < far
+
+    def lake_at_net(self, i):
+        return self.lake_near(i, NET_CELL, 5*TILE)
+
+    def lake_south(self, i):
+        """South of the boardwalk, with the planks between them and the island."""
+        return self.players[i]['region'] == LAKE and self.players[i]['pos'][1] > BOARDWALK_ROW*TILE
 
     def lake_calm(self, i):
         """Whether a scene may begin before the eyes of this trainer now."""
@@ -354,7 +361,9 @@ class LakeStage(LakeWalks):
             self.lake_dragon_leaves(GAIT['home'], STAYS)
             self.lake_hears = self.now+HEARS
         elif self.now >= self.lake_hears:
-            self.lake_open(HEAR, HEARD, FRONT, far=1e9)
+            # Whoever is at the spring already is the one who speaks: they see what it is.
+            there = any(self.lake_at_net(i) for i in self.team(0))
+            self.lake_open(HEAR, HEARD, NET_CELL if there else FRONT, far=1e9)
 
     def lake_parts(self):
         """Ampharos comes running, its lightning strikes the water, and Suicune turns and walks away."""
@@ -411,7 +420,7 @@ class LakeStage(LakeWalks):
     # ---- Scene 11 ----
     def lake_men_come(self):
         """They come out as soon as somebody is at the net."""
-        if not any(self.lake_near(i, NET_CELL, 5*TILE) for i in self.team(0) if not self.offline[i]):
+        if not any(self.lake_at_net(i) for i in self.team(0) if not self.offline[i]):
             return
         seats = self.lake_audience(NET_CELL)
         if not seats:

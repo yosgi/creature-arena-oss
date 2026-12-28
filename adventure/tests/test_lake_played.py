@@ -113,7 +113,8 @@ class Sides(unittest.TestCase):
             f.act(left, 'site', FIRST)
             page = f.actions(left)
             f.act(left, 'resolve', [page['ticket'], 'accept'])
-            self.assertTrue(any(f.fights))
+            f.act(1-left, 'reply', [f.invite['ticket'], True])
+            self.assertTrue(all(f.fights))
             # The friend is set down on the other side meanwhile.
             f.players[left]['pos'], f.players[1-left]['pos'] = center(17, 23), center(15, 23)
             f.finish_trial(f.fights[left], 'A')

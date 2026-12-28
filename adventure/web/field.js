@@ -263,7 +263,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     '" aria-label="' + tr('手记') + '" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="word">' +
     tr('手记') + '</span></button><div id="fieldWallet"><div id="fieldMoney"><span>' + tr('金币') +
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
-    tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
+    tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><small id="requestHow" hidden></small><button class="gold" id="acceptTrip">' + tr('接受') +
     '<small class="keyHint">C</small></button><button id="declineTrip">' + tr('婉拒') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
@@ -616,6 +616,9 @@ function tripUpdate(a){
   asks(v && v.host!==seat ? 'invited '+v.ticket : a.departing ? 'along '+a.departing.ticket : '')
   bar.classList.remove('told')
   $('declineTrip').hidden=false
+  // In the menu the keys turn and close its pages.
+  $('requestHow').textContent=tr('关上菜单再答')
+  $('requestHow').hidden=!inMenu || !(v ? v.host!==seat : a.departing)
   if(v){
     const incoming=v.host!==seat
     $('acceptTrip').hidden=!incoming

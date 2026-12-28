@@ -13,6 +13,7 @@ from unittest import mock
 
 from field.staging import fits, meets
 from field.wild import Field
+from activities.life import HOUR
 from rooms.session import Adventure
 from stories import chapter4, fog
 from stories.fog_apart import PARTED
@@ -564,6 +565,7 @@ class Apart(Helpers):
         f = self.f
         self.enter()
         self.assertEqual([LEAD, GRANNY], [f.goal(i)['id'] for i in (0, 1)])
+        self.put(0, (20, 24))  # not beside it when the friend comes (Together)
         self.assertIn('小家伙们一出浓雾', self.look(1, LEAD)['text'])
         # while the other one is talking, walking to the same cell does not reach it
         self.assertIsNone(self.look(0, LEAD))
@@ -1006,6 +1008,7 @@ class PlayedOnce(Helpers):
         self.put(1, (28, 20))
         self.look(0, LEAD)
         self.pick(0, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], True])  # asked, also from right beside
         self.assertTrue(all(f.fights))
         f.finish_trial(f.fights[0], 'A')
 
@@ -1034,6 +1037,8 @@ class PlayedOnce(Helpers):
         f = self.bring((26, 14))
         f.act(0, 'here', ['menu', True])
         self.go_up_to_her(1)
+        self.tick(1)
+        self.assertNotEqual(ENDING, self.panel(1))  # it does wait for the friend in the menu
         for _ in range(70):
             f.pressed_at[0] = f.now
             f.act(0, 'here', ['menu', True])
@@ -1632,7 +1637,192 @@ WEB = Path(__file__).parents[1] / 'web'
 
 
 @unittest.skipUnless(shutil.which('node'), 'needs node')
+class Together(Helpers):
+    """What the third round of play found."""
+    def test_nobody_vanishes_before_a_trainer_who_has_had_no_talk(self):
+        """One who has waited long may have the other talk as well: she was gone then for the friend beside her."""
+        for mine, hers in ((LEAD, GRANNY), (GRANNY, LEAD)):
+            with self.subTest(first=mine):
+                self.g = self.game()
+                f = self.f = self.g.field
+                self.enter()
+                self.look(0, mine)
+                self.shut(0)
+                self.at(1, hers)
+                f.fog_going[0] = True
+                shown = lambda: hers in [s['id'] for s in f.trip_view(1)['spots']]
+                self.assertTrue(shown())
+                self.look(0, hers)
+                self.assertEqual({HEARD[mine]: '0', HEARD[hers]: '0'}, {k: f.flags[k] for k in HEARD.values()})
+                self.assertTrue(shown())
+                f.act(1, 'site', hers)  # and the friend may listen, too
+                self.assertEqual(hers, self.panel(1))
+                self.assertEqual('0', f.flags[HEARD[hers]])
+                self.shut(0)
+                self.assertNotIn(THIN, f.flags)  # while the friend still reads
+                self.shut(1)
+                self.tick(1)
+                self.assertIn(THIN, f.flags)
+
+    def after_her_death(self, solo=False, hour=15):
+        self.g = self.game(solo)
+        f = self.f = self.g.field
+        self.part()
+        f.life.offset += ((hour-f.life.hour(f.now)) % 24)*HOUR
+        f.flags.update({ROUTE: DETOUR, FOUND[0]: '1', FOUND[1]: '1', FOX: '0', COMBED: '3'})
+        self.put(0, (9, 24))
+        self.put(1, (11, 24))
+        self.look(0, BRIDGE)
+        self.assertEqual(ENDING, self.panel(0))
+        for _ in range(20):
+            for i in (0, 1):
+                if f.panel[i]:
+                    self.shut(i)
+            self.tick(1)
+        return f
+
+    def test_no_jokes_for_the_rest_of_that_day(self):
+        """Three seconds after her death the companion played a guessing game about her new Psyduck."""
+        for solo in (True, False):
+            for hour, steps, until in ((15, 900, 14.5), (4, 300, 4.2)):  # in the small hours the next sunrise is too near
+                with self.subTest(solo=solo, hour=hour):
+                    f = self.after_her_death(solo, hour)
+                    f.mate_news = [['caught', 'psyduck', 'psyduck', -999]]
+                    f.bond_event('won', 0)
+                    f.banter_from = f.news_from = f.news_next = 0
+                    said = set()
+                    for z, at in ((WOODS, (12, 24)), (LAKE, (20, 20))):  # wherever they go
+                        for i in (0, 1):
+                            self.put(i, (at[0]+i, at[1]), z)
+                        for _ in range(steps):
+                            self.tick(.1)
+                            said |= {str(row[0]) for row in f.speech if row}
+                        self.assertTrue(f.bond_hush())
+                        self.assertIsNone(f.offer)
+                    self.assertLessEqual(said, set(fog.WALK_SOFTLY))
+                    self.assertTrue(f.mourning(WOODS) or hour == 4)  # the shared one, which is saved
+                    self.assertTrue(f.fog_mourns())
+                    f.life.offset += until*HOUR-180
+                    self.assertTrue(f.fog_mourns())
+                    f.life.offset += HOUR
+                    self.assertFalse(f.fog_mourns())
+                    self.assertFalse(f.bond_hush())
+
+    def test_she_is_gone_on_the_first_morning(self):
+        def there():
+            s = next(s for s in f.trip_view(0)['spots'] if s['id'] == BRIDGE)
+            return s.get('pose'), s.get('pet')
+        f = self.after_her_death()
+        self.assertEqual(('gone', 'hazefox'), there())
+        f.life.offset += 6*HOUR  # the evening of the same day
+        self.tick()
+        self.assertEqual(('gone', 'hazefox'), there())
+        f.life.offset += 11*HOUR  # slept until eight, close by
+        self.tick()
+        self.assertEqual((None, 'hazefox'), there())  # the fox stays, beside the comb
+        # Whoever is awake beside her never sees her vanish.
+        f = self.after_her_death()
+        hour = f.life.offset
+        while f.egg_morning() == f.fog_night[0]:
+            f.life.offset += HOUR/4
+            self.tick(.1)
+        self.assertEqual('gone', there()[0])
+        self.assertLess(hour, f.life.offset)
+        for i in (0, 1):
+            self.put(i, (40+i, 24))
+        self.tick()
+        self.assertIsNone(there()[0])
+
+    def test_the_folk_of_the_woods_speak_of_her(self):
+        from stories import fog_folk
+        f = self.after_her_death()
+        words = lambda key: f.actions(0)['text'] if self.look(0, key) else None
+        for key in fog_folk.FOLK:
+            f.fog_posts[key] = f.fog_post(key) if f.fog_post(key)[0] else ((20, 7), 'noon')
+        heard = {}
+        for key in fog_folk.FOLK:
+            f.panel[0] = (key, 5000+len(heard))
+            heard[key] = str(f.actions(0)['text'])
+            self.assertIn(fog_folk.QUIET[key], heard[key])
+        f.panel[0] = None
+        f.life.offset += 24*HOUR
+        f.fog_stay = False
+        for n, key in enumerate(fog_folk.FOLK):
+            f.panel[0] = (key, 6000+n)
+            self.assertIn(fog_folk.FAREWELL[key], str(f.actions(0)['text']))
+
+    def test_weezing_is_brief_the_second_time(self):
+        """After a lost battle its three pages began again by themselves."""
+        f = self.f
+        self.part()
+        self.choose(STRAIGHT)
+        self.look(0, LEAD)
+        full = str(f.actions(0)['text'])
+        self.assertIn('不能再改走别的路', full)
+        f.act(0, 'heard', [f.panel[0][1], len(full.split('\n'))-1])
+        f.at_end[0] = (f.panel[0][1], ('fog_guard',))
+        self.pick(0, 'fight')
+        f.finish_trial(f.fights[0], 'B')
+        f.act(0, 'ok', None)
+        self.tick()
+        self.assertEqual(LEAD, self.panel(0))
+        self.assertEqual(1, len(str(f.actions(0)['text']).split('\n')))
+        self.assertIn('fight', dict(f.actions(0)['buttons']))
+
+    def test_it_stands_up_once_its_fur_is_combed(self):
+        f = self.f
+        self.part()
+        self.choose(DETOUR)
+        f.flags.update({FOUND[0]: '1', FOUND[1]: '1'})
+        self.look(0, DITCH)
+        self.pick(0, 'tap')
+        for left in (3, 2, 1):
+            self.assertEqual((left, False), (f.trip_view(0)['fox']['left'], f.trip_view(0)['fox']['up']))
+            self.pick(0, 'comb')
+        self.assertEqual([True]*2, [f.trip_view(i)['fox']['up'] for i in (0, 1)])  # on both screens
+        self.shut(0)
+        if f.panel[1]:
+            self.shut(1)
+        self.assertTrue(f.trip_view(0)['fox']['up'])  # and it waits so until they go
+        self.put(0, (20, 24))
+        self.assertFalse(f.trip_view(0)['fox']['up'])
+
+
 class Client(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_the_fox_comes_nearer_with_each_stroke(self):
+        """The words say so: half a step, the chin on the shoe, on its feet. Its head is beside the trainer until then."""
+        code = '''
+const F = await import('%s')
+const out = []
+for (const from of [-60, 60]) for (const [left, up] of [[3, false], [2, false], [1, false], [0, true], [0, false]]) {
+  const at = [500 + from, 300], calls = [], none = () => {}
+  let s
+  const c = new Proxy({}, { get: (_, k) => k === 'translate' ? (x, y) => calls.push(['lies', x, y]) : none, set: () => true })
+  const art = new Proxy({}, { get: (_, k) => k === 'sprite' ? (id, x, y, face, anim) => calls.push(['stands', x, y, face, anim]) : k === 'bake' ? () => ({}) : none })
+  for (let k = 0; k < 90; k++) {
+    s = F.heel(from > 0 ? 1 : 0, at, [500, 300], false, 100 * out.length + k * .033)
+    calls.length = 0
+    F.followFox(art, c, 1, s, { left, up, stroke: false }, 100 * out.length + k * .033)
+  }
+  const [how, x, y, face, anim] = calls[0]
+  out.push([how, Math.round(Math.abs(x - 500)), Math.sign(x - 500) === Math.sign(from), s.y > 300, face, anim])
+}
+console.log(JSON.stringify(out))
+''' % (WEB/'fog_art.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        rows = json.loads(out.stdout)
+        for side in (rows[:5], rows[5:]):
+            far, near, chin, up, after = side
+            self.assertTrue(all(r[2] and r[3] for r in side), side)  # on its own side, and before the trainer
+            self.assertEqual(['lies']*3+['stands', 'lies'], [r[0] for r in side])
+            self.assertGreaterEqual(far[1]-near[1], 6)
+            self.assertGreaterEqual(near[1]-chin[1], 6)
+            self.assertEqual(chin[1], after[1])
+            self.assertEqual('Idle', up[5])
+        self.assertEqual([6, 2], [rows[3][4], rows[8][4]])  # it looks at the trainer
+
     def js(self, body):
         head = ''.join('const %s=await import(%s);' % (n, json.dumps((WEB / f).as_uri()))
                        for n, f in (('talk', 'talk.js'), ('world', 'world.js'), ('music', 'story_music.js')))

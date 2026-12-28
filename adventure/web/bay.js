@@ -112,6 +112,7 @@ const FIRES = {
   collapsed: [[16, -30, 'l'], [37, -26, 'm'], [-4, -42, 'm'], [50, -4, 's'], [-38, -34, 's'], [26, 2, 's']],
   charred: [[-22, -6, 's'], [25, -4, 's']],
 }
+const CAUGHT = [[-24, -66, 's'], [20, -58, 's']]
 const SMOKE = { burning: [9, 1], collapsed: [11, 1.25], charred: [5, .6] }
 // Rain puts the fires out one by one: seconds after it starts until hut n begins to fade.
 // When each hut is out after the first drops: the two by the water first, then along the street.
@@ -188,6 +189,11 @@ function house(art, c, b, now, t, n, x, y) {
     }
   }
   if ((state === 'out' || state === 'saved') && (b.rained ? b.phase === 'rain' || b.houses[n] === 'out' : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if (state === 'whole' && b.save?.includes(n)) {
+    // Sparks have caught on the roof: why it has to be wetted before it burns.
+    smoke(c, 'dark', x + 4, y - 62, t, 4, .5, n * 7 + 1, 70)
+    flames(c, CAUGHT, x, y, t, 1, n)
+  }
   if (b.save?.includes(n)) onTop(c, () => {
     const v = y - 96 - Math.abs(Math.sin(t * 3)) * 4
     art.oval(x, v + 3, 7, 7, '#253342'); art.line(x, v - 9, x, v, '#253342', 7)
@@ -707,7 +713,7 @@ function beamOf(art, x, y, face) {
 function villager(art, c, objects, b, s, now, t, people) {
   const burning = b.phase === 'before' || b.phase === 'burn', wet = b.scene?.kind === 'rain' && now - b.scene.at > 5 || b.phase === 'rain' && b.rained
   const base = [px(s.x), px(s.y)], look = art.dressed(s.trainer, s.outfit), near = reach(people, ...base, 66)
-  let goal = base, speed = 74, load = -1
+  let goal = base, speed = s.id === 'bay_aunt' && b.save ? 130 : 74, load = -1
   if (s.id === 'bay_man' && burning && !near) {
     // Draws water at the well, runs to the fire, throws it, runs back.
     const lap = t * .16 % 1, k = lap < .42 ? lap / .42 : lap < .52 ? 1 : lap < .92 ? 1 - (lap - .52) / .4 : 0
@@ -837,11 +843,15 @@ function hold(art, c, objects, b, t) {
   objects.push([px(6) + 8, () => c.drawImage(A.bell(), px(9) - 20, px(6) - 36, 40, 48)])
 }
 
+// As if the eyes fell shut before sunrise: black from .7 to 1.8 s, while the huts change (BLINK in bay_data.py).
+export const blink = age => age < 0 ? 0 : ease(age / .7) * (1 - ease((age - 1.8) / .9))
 // Drawn above the night tint: beam, roar, dark clouds, spray and letterbox bars. at[i] are the
 // player positions, null when elsewhere.
 export function overlay(art, c, stageNow, view, at, me, t) {
   if (!stageNow) return
   const { b, D, now } = stageNow, { x, y, w, h } = view, s = b.scene, age = s ? now - s.at : 0
+  const shut = b.blink === undefined ? 0 : blink(now - b.blink)
+  if (shut > 0) onTop(c, () => art.rect(x - 2, y - 2, w + 4, h + 4, `rgba(8,12,26,${shut.toFixed(3)})`)) // over the signs of the huts, too
   if (D && b.beam) shot(art, c, b.beam, D, now, t)
   if (D?.roar) roar(c, D.x - (D.face === 2 ? 26 : 0), D.y - 84, t)
   ;(b.hits || []).forEach((hit, i) => {

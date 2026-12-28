@@ -489,6 +489,16 @@ msgstr "Come on, come on, let's go and see!"
 msgid "得过去看看！"
 msgstr "I have to go and look!"
 
+#. said by B
+#: server/stories/lake_data.py
+msgid "撞木桩的是它……是只拉普拉斯！"
+msgstr "That's what was hitting the stakes… it's a Lapras!"
+
+#. said by A
+#: server/stories/lake_data.py
+msgid "网都勒进背里了。得帮它！"
+msgstr "The net is cutting into its back. We have to help!"
+
 #. said by 旁白
 #: server/stories/lake_data.py
 msgid "一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。"
@@ -544,6 +554,19 @@ msgstr "Lapras swims a little way out. Then it turns, comes back to the shore an
 #: server/stories/lake_data.py
 msgid "（轻鸣）谢谢。要过湖的话，我带你们去。"
 msgstr "(A soft cry) Thank you. If you want to cross the lake, I will take you."
+
+#. said by B
+#: server/stories/lake_data.py
+msgid "水君就在湖心的小岛上，栈道北边。沿着栈道往北走到头，从那儿骑上拉普拉斯，对面就是。今天不去也没事，它又不会跑。"
+msgstr "Suicune is on the little island in the middle of the lake, north of the boardwalk. Follow the boardwalk north to its very end and ride Lapras from there: it's right across. No need to go today, it won't run off."
+
+#: server/stories/lake_data.py
+msgid "水君在湖心的小岛上。从栈道最北头骑拉普拉斯过去最近。"
+msgstr "Suicune is on the little island in the lake. It is closest by riding Lapras from the northern end of the boardwalk."
+
+#: server/stories/lake_data.py
+msgid "小岛在栈道北边。上岸往北走到栈道尽头，再从那儿下水。"
+msgstr "The island is north of the boardwalk. Go ashore, follow the boardwalk north to its end, and set out from there."
 
 #. said by B
 #: server/stories/lake_data.py

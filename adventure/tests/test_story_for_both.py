@@ -263,7 +263,8 @@ class EveryTalk(Two):
         return f
 
     def test_back_never_loses_a_line_of_the_story(self):
-        """"Back" on the first of three lines closed the page and counted it as read."""
+        """"Back" on the first of three lines closed the page and counted it as read. Walking keeps it as well, but not
+        for ever, and what was read before is left at any line."""
         f = self.long_page()
         for i in (0, 1):
             self.assertTrue(f.point_of(i)['keep'])
@@ -279,8 +280,6 @@ class EveryTalk(Two):
         self.tick(reads=())
         self.assertEqual([None, None], f.panel)
         self.assertEqual([True, True], [f.has_read(i, 'tide_departure') for i in range(2)])
-
-    def test_walking_does_not_lose_it_either_but_nobody_is_held_for_ever(self):
         f = self.long_page()
         self.tick(1, reads=())
         f.push_ticket = [99, 99]
@@ -288,6 +287,12 @@ class EveryTalk(Two):
         self.assertIsNotNone(f.panel[0])
         self.tick(STUCK, reads=())
         f.act(0, 'axis', [1, 0])
+        self.assertIsNone(f.panel[0])
+        f = self.long_page()
+        for i in (0, 1):
+            f.note_read(i, 'tide_departure')
+            self.assertNotIn('keep', f.point_of(i))
+        f.act(0, 'dismiss', [f.panel[0][1], 0])
         self.assertIsNone(f.panel[0])
 
     def test_letting_go_of_the_stick_closes_no_unread_page(self):
@@ -302,14 +307,6 @@ class EveryTalk(Two):
                     f.act(i, 'axis', idle)
                     self.assertEqual('tide_departure', f.panel[i] and f.panel[i][0], (shown, i))
             self.assertEqual([False, False], [f.has_read(i, 'tide_departure') for i in range(2)])
-
-    def test_small_talk_and_what_was_read_before_is_left_at_any_line(self):
-        f = self.long_page()
-        for i in (0, 1):
-            f.note_read(i, 'tide_departure')
-            self.assertNotIn('keep', f.point_of(i))
-        f.act(0, 'dismiss', [f.panel[0][1], 0])
-        self.assertIsNone(f.panel[0])
 
     def test_a_press_meant_for_the_map_does_not_close_it(self):
         f = self.start()
@@ -724,10 +721,9 @@ class SmallTalk(Two):
         return f.panel[1] is not None
 
     def test_the_friend_forty_steps_away_goes_on(self):
+        """But a battle and the story reach everybody on the map."""
         self.assertTrue(self.joins(5))
         self.assertFalse(self.joins(30))
-
-    def test_a_battle_and_the_story_reach_everybody_on_the_map(self):
         self.assertTrue(self.joins(30, buttons=[('coop', '一起上'), ('later', '等等')]))
         self.assertTrue(self.joins(30, key='school_home'))
 

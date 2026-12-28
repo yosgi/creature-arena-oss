@@ -199,6 +199,10 @@ msgid "自己上"
 msgstr "Go in alone"
 
 #: server/field/challenges.py
+msgid "能带三只上场呢。电脑箱里还有伙伴，在「队伍」里带上它们，一起来。"
+msgstr "You can bring three. There are more partners in your box: add them under “Team” and come back."
+
+#: server/field/challenges.py
 msgid "能带三只上场呢。去草丛里再抓 {n} 只，一起来。"
 msgstr "You can bring three. Catch {n} more in the tall grass and come back."
 
@@ -273,6 +277,18 @@ msgstr "No answer from your friend. Try inviting again in a while."
 #: server/field/challenges.py
 msgid "现在还去不了，等这边忙完再接受吧。"
 msgstr "You can't go just yet. Accept once things settle here."
+
+#: server/field/challenges.py
+msgid "你婉拒了邀请。"
+msgstr "You said no this time."
+
+#: server/field/challenges.py
+msgid "{name}这次不来，你可以自己上。"
+msgstr "{name} is not coming this time. You can go alone."
+
+#: server/field/challenges.py
+msgid "{name}这次不来。"
+msgstr "{name} is not coming this time."
 
 #: server/field/challenges.py
 msgid "邀请已取消。"
@@ -825,6 +841,14 @@ msgstr "Arrived at {sign}"
 #: server/field/staging.py
 msgid "{name}喊你，你跑了过来。"
 msgstr "{name} calls you, and you come running."
+
+#: server/field/staging.py
+msgid "你们一起赶了过来。"
+msgstr "You both hurried over."
+
+#: server/field/staging.py
+msgid "你赶了过来。"
+msgstr "You hurried over."
 
 #: server/field/together.py
 msgid "{name}在钓鱼呢，等收了竿再一起走吧。"

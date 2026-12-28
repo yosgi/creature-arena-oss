@@ -36,8 +36,9 @@ export function startIntro(a, arena) {
   const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? document.documentElement.dataset.side : ''
   const pals = side ? state.players : together && other ? [mine, other] : [mine]
   const foeKey = a.key
-  const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
-    { sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
+  const size = form => world.battleSizes?.[form] || 1 // as large, against each other, as in the battle
+  const cast = () => [pals.map(p => ({ size: size(p.lead), sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
+    { size: size(foeKey) * (a.foeSize || 1), sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
   const [team, foe] = cast()
   // The switch from merged to split view happens in the next frame, so compute for half a screen
   // already.

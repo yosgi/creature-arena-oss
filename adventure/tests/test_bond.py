@@ -153,6 +153,27 @@ class Banter(unittest.TestCase):
                     f.tick(.5)
                     self.assertEqual([None, None], f.speech)
 
+    def test_nobody_jokes_on_a_sad_day(self):
+        """A few seconds after an old woman had died the friend began a guessing game beside her."""
+        f = field(solo=True)
+        z = f.players[0]['region']
+        while not any(f.speech):
+            f.tick(.1)
+        f.mourn(z)
+        self.assertEqual(([None, None], []), (f.speech, f.banter))
+        for _ in range(300):
+            f.tick(.5)
+            self.assertEqual([None, None], f.speech)
+        self.assertEqual([True, False], [f.mourning(z), f.mourning(z+1)])  # only there
+        f.now += 24*HOUR
+        self.assertFalse(f.mourning(z))  # and until the next sunrise
+        f.banter_from = f.now
+        for _ in range(300):
+            f.tick(.5)
+            if any(f.speech):
+                break
+        self.assertTrue(any(f.speech))
+
     def test_a_dialogue_ends_it(self):
         f = field()
         while not any(f.speech):
