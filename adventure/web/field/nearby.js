@@ -229,8 +229,10 @@ export function promptNear(x,y) {
   // The hands are on something: nothing more is offered until it is done (map_play.py).
   if(busyHands(state.scene.play,seat)) return
   if(state.scene.trip?.bond?.race) return // both only have to run (activities/bond.py)
-  const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
+  const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,g.ferry?near[0]:near,
     {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  // On the head of a pier water is on every side: where the boat is, the key is for the boat.
+  const boat=()=>offers.find(o=>o.kind==='door' && map.gates[o.id]?.ferry)
   if(justCameIn(cameIn,performance.now(),x,y) && map.gates.some(g=>g.kind!=='gate' && Math.hypot(g.x*24+12-x,g.y*24+12-y)<near[0])) { crowded=true; return }
   // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.
   const enter=()=>{
@@ -267,6 +269,7 @@ export function promptNear(x,y) {
   const behind=map.room?.keeper && map.inspect && y<map.inspect[1]*tile
   if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   gates()
+  if(boat()) boat().front=true
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
@@ -307,7 +310,7 @@ export function promptNear(x,y) {
         const kind=map.rows[j]?.[i]
         const fishing=kind==='~' && !look(region).lava
         // The host says whether one can fish from here and where the float lands (activities/casting.py).
-        if(kind==='~' && (somebodyNear || ashore) || fishing && !state.scene.cast) continue
+        if(kind==='~' && (somebodyNear || ashore || boat()) || fishing && !state.scene.cast) continue
         if(!fishing && (things || state.scene.spent?.some(([a,b])=>a===i && b===j))) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,fishing?'cast':[i,j],kind==='T'?'tree':kind==='R'?'rock':fishing?'fish':'lava',
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)

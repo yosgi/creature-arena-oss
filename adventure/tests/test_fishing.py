@@ -145,6 +145,26 @@ class Float(unittest.TestCase):
         self.assertGreater(places, 3000)
         self.assertLess(none, places*.03)
 
+    def test_no_float_on_what_a_story_shows_in_the_water(self):
+        """The line went over the net in which Lapras was caught."""
+        f, moved = self.f, 0
+        for z, at in list(self.shores())[::40]:
+            f.players[0].update(region=z, pos=center(*at))
+            f.players[1]['region'] = -1
+            spot = casting.landing(f, 0)
+            if not spot:
+                continue
+            u, v = center(*spot)
+            box = (u-30, v-30, u+30, v+30)
+            with patch.object(casting, 'kept_clear', lambda f, z: [box]):
+                other = casting.landing(f, 0)
+            self.assertNotEqual(spot, other)
+            if other:
+                moved += 1
+                a, b = center(*other)
+                self.assertFalse(box[0] < a < box[2] and box[1] < b < box[3])
+        self.assertTrue(moved)
+
     def test_never_on_a_boat_or_behind_something(self):
         """Whichever way one looks, the drawn float is in sight: not on the roof of the ferry, not behind reeds."""
         f, shut_in = self.f, 0
