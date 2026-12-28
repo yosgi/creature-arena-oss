@@ -97,8 +97,7 @@ class PanelClock(unittest.TestCase):
         f.flags.update({FIRST: '1', NET: '1', LAPRAS: '1', 'school': '1', 'spring': '1', 'bay': '1', 'road': '1'})
         for key, cmd, before, after, why in (
                 ('mew', 'fight', (1, '晴'), (8, '晴'), '天亮了'),
-                ('ho-oh', 'fight', (8, '晴'), (13, '晴'), '时间过了'),
-                ('suicune', 'fight', (12, '小雨'), (12, '晴'), '雨停了')):
+                ('ho-oh', 'fight', (8, '晴'), (13, '晴'), '时间过了')):
             with self.subTest(key):
                 buttons = dict(self.stand(key, *before)['buttons'])
                 self.assertIn(cmd, buttons)
@@ -106,6 +105,16 @@ class PanelClock(unittest.TestCase):
                 self.hour(after[0])
                 self.assertIn(why, self.press(cmd))
                 self.assertIsNone(f.fights[0])
+
+    def test_suicune_stays_when_the_rain_stops(self):
+        """It stands on its island until it comes along (lake_visible), so the button still does what it says."""
+        f = self.f
+        f.tide_story['active'] = True
+        f.flags.update({FIRST: '1', NET: '1', LAPRAS: '1'})
+        self.assertIn('fight', dict(self.stand('suicune', 12, '小雨')['buttons']))
+        f.sky = '晴'
+        self.assertIsNone(self.press('fight'))
+        self.assertTrue(f.fights[0])
 
     def test_a_place_that_is_gone_says_so_too(self):
         """The faceless one keeps its button in the panel, but it only stands there in the mist."""
