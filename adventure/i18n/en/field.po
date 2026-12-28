@@ -1059,12 +1059,20 @@ msgid "就在这儿了，四处看看吧。"
 msgstr "This is the place. Have a look around."
 
 #: server/field/way.py
+msgid "先下来，再走过去。"
+msgstr "Get off first, then walk there."
+
+#: server/field/way.py
 msgid "从这里走不过去。先看看怎么过这片水吧。"
 msgstr "You can't walk there from here. Find a way across the water first."
 
 #: server/field/way.py
-msgid "先下来，再走过去。"
-msgstr "Get off first, then walk there."
+msgid "道馆里的机关还挡着路。先想办法打开它。"
+msgstr "The gym's devices still block the way. Find out how to open it first."
+
+#: server/field/way.py
+msgid "现在还走不到那儿。先看看附近还有什么没做完。"
+msgstr "You cannot get there yet. See what is left to do nearby first."
 
 #: server/field/wild_moves.py
 msgid "{mon}扑了过来！"
