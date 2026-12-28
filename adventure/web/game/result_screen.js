@@ -45,6 +45,14 @@ const resultsAnimated = new Set()
 let resultRun = null
 // Milliseconds before "continue" reacts.
 const RESULT_HOLD = 500
+// The friend may ask for the next battle while the result is still open.
+export function resultAsked({asked}) {
+  const line=ui.querySelector('.battle-result .asked')
+  if (!line) return
+  if (asked && line.hidden) beep('notice')
+  line.hidden=!asked
+  line.textContent=asked||''
+}
 export function wildResult(a) {
   const {result}=a
   const caught=a.eliteCapture||(result==='caught'?a:null)
@@ -71,12 +79,14 @@ export function wildResult(a) {
       tr('{name}趴在地上了。点「继续探索」后 {down} 秒内投球，比平时好抓得多。', { name, down: a.down })) + '</p>':'')+
     (a.braved||[]).map(([old,now])=>'<p class="braved">'+tr('{who}在战斗中进化成了{mon}！', { who: field.formName(old), mon: field.formName(now) })+'</p>').join('')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
+    '<p class="capHint asked" hidden></p>'+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
     (a.advice?'<p class="capHint">'+a.advice+'</p>':'')+
     (a.coinsLost!=null?'<p class="gymLoss">' + tr('落败扣款') + ' <strong>' + tr('−{coinsLost} 金币', { coinsLost: a.coinsLost }) + '</strong></p>':'')+
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok',tr('继续探索'),'gold'),'battle-result')
   ui.querySelector('.battle-result h3').textContent=title
+  resultAsked(a)
   if (badge) ui.querySelector('.badge-award strong').textContent=badge
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {

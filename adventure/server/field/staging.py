@@ -120,6 +120,15 @@ class Staging:
             if found:
                 near.append(i)
             done.append(i)
+        if self.solo and 0 in seats:
+            self.bring_companion(boxes)
+
+    def bring_companion(self, boxes):
+        """She reads nothing by herself, but she speaks in these scenes: she stands in the picture as well."""
+        p, q = self.players
+        if (q['region'] == p['region'] and not (self.fights[1] or q.get('battling') or self.held(1)
+                                                or self.ch3_rival_away())):
+            self.bring(1, boxes, [0])
 
     def gather_scene(self, name, region, boxes):
         """For a scene that runs by itself: the seats it may start with now, or () while it waits for the friend's
@@ -170,7 +179,7 @@ class Staging:
         self.changes[i] += 1
         if far and called and others and not self.solo and not self.offline[1-i]:
             self.notice(i, say('{name}喊你，你跑了过来。', name=self.partner_name(i)), 'step')
-        elif far:
+        elif far and not (self.solo and i):
             self.notice(i, '你们一起赶了过来。' if both else '你赶了过来。', 'step')
         return True
 

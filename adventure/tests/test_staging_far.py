@@ -85,22 +85,22 @@ class FarAway(unittest.TestCase):
                 starts += [(at, 'rapidash') for at in sorted(ends(land))[:2]] + [(at, 'lapras') for at in sorted(ends(water))]
                 for key, boxes in casts(f).items():
                     for at, form in starts:
-                        for n in seats:
+                        for n in (0, 1):  # alone, the companion stands in the picture as well: she speaks
                             f.players[n].update(pos=[center(*at)[0]+4*n, center(*at)[1]], ride=form and dict(
                                 form=form, seat=n, z=z, ph='ride', v=0, at=list(center(*at)), since=0))
                             if not form:
                                 f.players[n].pop('ride')
                             f.panel[n] = None
-                        if fits([*map(main_part, boxes), *(f.hero_box(n) for n in seats)]):
+                        if fits([*map(main_part, boxes), *map(f.hero_box, (0, 1))]):
                             continue  # in the picture already, so nobody is moved, nor taken off a mount
                         f.bring_all(seats, boxes)
                         tried += 1
-                        where = [p['pos'] for p in f.players[:len(seats)]]
-                        good = (fits([*map(main_part, boxes), *(f.hero_box(n) for n in seats)])
+                        where = [p['pos'] for p in f.players]
+                        good = (fits([*map(main_part, boxes), *map(f.hero_box, (0, 1))])
                                 and all(cell(p) in land and clear(p, z, f.walls(0, z)) for p in where)
-                                and (solo or dist(*where) >= 24)
+                                and dist(*where) >= 24
                                 and (dist(center(*at), where[0]) < 5*TILE or all(self.beside(p, boxes) for p in where))
-                                and not any(f.players[n].get('ride') for n in seats))
+                                and not any(p.get('ride') for p in f.players))
                         if not good:
                             missing.append((name, key, 'solo' if solo else 'two', at, form, [cell(p) for p in where]))
         self.assertGreater(tried, 300)
@@ -147,7 +147,7 @@ class FarAway(unittest.TestCase):
             with self.subTest(solo=solo):
                 f = stage('bay-down', solo)
                 seats = (0,) if solo else (0, 1)
-                for n in seats:
+                for n in (0, 1):
                     f.players[n]['pos'] = [center(*NORTH)[0]+4*n, center(*NORTH)[1]]
                 seen, told = set(), [[], []]
                 f.notice = lambda i, text, *a, real=f.notice, **k: (told[i].append(str(text)), real(i, text, *a, **k))[1]
@@ -158,7 +158,7 @@ class FarAway(unittest.TestCase):
                         view, panel = f.stage_view(n), f.panel[n]
                         if view:
                             seen.add(panel[0] if panel else f.bay_scene['kind'])
-                            self.assertTrue(fits([*map(main_part, view['boxes']), *(f.hero_box(k) for k in seats)]),
+                            self.assertTrue(fits([*map(main_part, view['boxes']), *map(f.hero_box, (0, 1))]),
                                             (panel, [cell(p['pos']) for p in f.players]))
                         if panel and panel[0] in AFTERMATH_PAGES[:-1]:
                             f.act(n, 'dismiss', panel[1])

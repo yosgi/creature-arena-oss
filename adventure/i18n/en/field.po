@@ -235,10 +235,6 @@ msgid "同伴还没结束对战。"
 msgstr "Your friend is still in a battle."
 
 #: server/field/challenges.py
-msgid "等同伴看完上场战果吧。"
-msgstr "Give your friend a moment to see how the battle went."
-
-#: server/field/challenges.py
 msgid "等好友回来再约战吧。"
 msgstr "Wait until your friend is back to battle."
 
@@ -257,6 +253,10 @@ msgstr "Your friend invites you: {name}. You can answer when you've finished tal
 #: server/field/challenges.py
 msgid "同伴邀请你：{name}。按「接受」上标的键答应。"
 msgstr "Your friend invites you: {name}. Press the key shown on Accept to say yes."
+
+#: server/field/challenges.py
+msgid "{name}邀请你：{what}。看完战果就能回应。"
+msgstr "{name} invites you: {what}. Answer once you have seen the result."
 
 #: server/field/challenges.py
 msgid "{name}那边还没忙完，过一会儿再邀请吧。"
@@ -303,12 +303,20 @@ msgid "发起人离开了挑战地点。"
 msgstr "The one who asked has walked away."
 
 #: server/field/challenges.py
+msgid "{name}自己先上了。"
+msgstr "{name} went ahead alone."
+
+#: server/field/challenges.py
 msgid "{name}开始对战了。"
 msgstr "{name} has started a battle."
 
 #: server/field/challenges.py
 msgid "对战已结束，双方回到原处。"
 msgstr "The battle is over, and you're both back where you were."
+
+#: server/field/challenges.py
+msgid "先不打了，你回到了原处。"
+msgstr "You called it off and are back where you were."
 
 #: server/field/challenges.py
 msgid "连接中断"
@@ -923,16 +931,16 @@ msgid "{name}回来了，就在你身边。"
 msgstr "{name} is back, right beside you."
 
 #: server/field/together.py
+msgid "等{name}看完战果，这里才接着往下讲。"
+msgstr "What follows here is told once {name} has seen the result."
+
+#: server/field/together.py
 msgid "{name}还在战斗呢，我去帮忙吧！"
 msgstr "{name} is still battling. I'll go and help!"
 
 #: server/field/together.py
 msgid "{name}还在战斗呢，等打完再说吧。"
 msgstr "{name} is still battling. This can wait until it's over."
-
-#: server/field/together.py
-msgid "等{name}收拾好，再一起来吧。"
-msgstr "Let's wait until {name} is ready and come back together."
 
 #: server/field/trails.py
 msgid "痕迹往{direction}去了。"
@@ -1059,12 +1067,20 @@ msgid "就在这儿了，四处看看吧。"
 msgstr "This is the place. Have a look around."
 
 #: server/field/way.py
+msgid "先下来，再走过去。"
+msgstr "Get off first, then walk there."
+
+#: server/field/way.py
 msgid "从这里走不过去。先看看怎么过这片水吧。"
 msgstr "You can't walk there from here. Find a way across the water first."
 
 #: server/field/way.py
-msgid "先下来，再走过去。"
-msgstr "Get off first, then walk there."
+msgid "道馆里的机关还挡着路。先想办法打开它。"
+msgstr "The gym's devices still block the way. Find out how to open it first."
+
+#: server/field/way.py
+msgid "现在还走不到那儿。先看看附近还有什么没做完。"
+msgstr "You cannot get there yet. See what is left to do nearby first."
 
 #: server/field/wild_moves.py
 msgid "{mon}扑了过来！"

@@ -26,6 +26,11 @@ JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 # same map a plain press by one trainer does not decide them (Panels.resolve).
 ALONE = set()
 SPENDING = {'pay'}  # answers that cost both trainers coins
+# Pages on which each trainer answers for themselves: a friend beside the place gets a page of their own.
+EACH = set()
+# Answers that only leave. Whoever holds one of them loses nothing when the friend's answer closes the page.
+LEAVES = {'later', 'dismiss', 'awake', 'leave', 'no', 'bye'}
+PRESS = 3  # seconds after which an answer reported as held no longer counts: a row is full much sooner
 # So often a talk said only once comes back without being closed. Whatever is wrong with it, a save
 # can always be opened and played on.
 RETURNS = 5
@@ -66,6 +71,9 @@ class Dialogue:
         self.answer_rows = {}  # ticket -> the answers to a battle, in the places they had first (challenges.py)
         self.last_line = [None, None]  # ticket of the page whose last line was on the screen
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
+        self.pressing_on = [None, None]  # [ticket, cmd, since] of an answer this trainer holds for themselves
+        self.gave = None  # the answer carried out now or last
+        self.through = [None, None]  # (ticket, seat): a page kept from a talk that seat began
         self.agreed = False  # while a decision of both is carried out
         self.resting = None  # the hour asked for
         self.asking = None  # a small game offered: (seat, title, start)
@@ -237,7 +245,7 @@ class Dialogue:
         """The same for a trainer who may still be riding or walking. late: they waited long enough for the friend."""
         return not (self.talk_coming(i) or self.panel[i] or self.fights[i] or self.results[i]
                     or self.players[i].get('battling') or self.held(i) or self.offline[i] or self.town_busy(i)
-                    or not late and self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i))
+                    or not late and (self.mate_fights(i) or self.mate_looks(i)) or self.bond_choosing(i) or scenes.star(self, i))
 
     def tick_words(self):
         for i in range(2):
@@ -522,8 +530,12 @@ class Dialogue:
     def join_in(self, j, i):
         """The friend stops and reads along."""
         way = self.halt(j)
-        self.listen[j], self.mirror[j], self.leftover[j] = i, self.panel[i], None
-        self.panel[j] = self.panel[i]
+        if self.panel[i][0] in EACH and self.beside(j, self.panel[i][0]):
+            self.ticket += 1
+            self.panel[j], self.offered[j] = (self.panel[i][0], self.ticket), self.ticket
+        else:
+            self.listen[j], self.mirror[j], self.leftover[j] = i, self.panel[i], None
+            self.panel[j] = self.panel[i]
         self.finish_step(j, way)
         self.changes[j] += 1
 
@@ -547,7 +559,10 @@ class Dialogue:
                 self.offered[i] = self.panel[i][1]
                 self.changes[j] += 1
         elif self.answered[i] or self.fights[j]:
-            self.hush(j)
+            if not self.keep_page(j, self.mirror[j], i):
+                self.hush(j)
+        elif self.keep_page(j, self.mirror[j], i):
+            pass  # the speaker left while this one was about to answer
         else:
             # The speaker closed it first: the listener finishes reading, without choices. A short
             # word the speaker has next is theirs; what concerns both waits for each of them (tell).
@@ -556,6 +571,46 @@ class Dialogue:
             self.leftover[j] = last and dict(last, ticket=self.panel[j][1])
             if not self.leftover[j]:
                 self.hush(j)
+
+    def keep_page(self, j, page, host=None):
+        """The friend's answer has just counted while this trainer holds another one: the page stays until theirs is
+        given as well, unless it no longer goes or something else has begun, such as a battle. host: who began the talk j reads along."""
+        held, p = self.pressing_on[j], self.players[j]
+        if (not held or held[0] != page[1] or held[1] == self.gave or self.gave in ('fight', 'coop') or held[1] in LEAVES or self.now-held[2] > PRESS
+                or self.fights[j] or self.results[j] or p.get('battling') or self.invite or self.held(j) or self.town_busy(j)
+                or self.panel[j] not in (None, page)):
+            return False
+        before = self.panel[j], self.listen[j], self.mirror[j], self.leftover[j]
+        self.panel[j], self.listen[j], self.mirror[j], self.leftover[j] = page, None, None, None
+        try:
+            goes = any(cmd == held[1] for cmd, _ in self.actions(j)['buttons'])
+        except (KeyError, TypeError):  # the page belonged to a step that is over
+            goes = False
+        if not goes:
+            self.panel[j], self.listen[j], self.mirror[j], self.leftover[j] = before
+            return False
+        self.offered[j], self.through[j] = page[1], host is not None and (page[1], host) or None
+        self.changes[j] += 1
+        return True
+
+    def answer_kept(self, i, value):
+        """The answer on a page kept from the friend's talk counts where the friend began it, as it would have a
+        moment before. True when done."""
+        kept, page = self.through[i], self.panel[i]
+        if (not kept or kept[0] != page[1] or self.panel[kept[1]] or self.fights[kept[1]]
+                or not isinstance(value, list) or len(value) != 2 or value[0] != page[1]
+                or not any(cmd == value[1] for cmd, _ in self.actions(i)['buttons'])):
+            return False
+        host, self.through[i] = kept[1], None
+        self.talk_read(i, page)
+        self.panel[i], self.panel[host] = None, page
+        self.changes[i] += 1
+        self.pressing = i
+        try:
+            self.resolve(host, value)
+        finally:
+            self.pressing = None
+        return True
 
     last_point = (None, None)
 
@@ -634,6 +689,8 @@ class Dialogue:
         if action == 'dismiss' and type(value) is int and value != self.panel[i][1]:
             return True  # meant for the page before, which is gone
         self.meet_speakers(i)
+        if action == 'dismiss':
+            self.gave = None
         if self.panel[i][0] == SETTLE:
             if action == 'dismiss':
                 self.drop_settle()
@@ -664,12 +721,22 @@ class Dialogue:
                     or not any(cmd == value[1] for cmd, _ in shown['buttons'])):
                     return True
                 self.answered[host] = True
+                self.gave, self.pressing_on[i] = value[1], None
+                page = self.panel[host]
                 self.pressing = i
                 try:
                     self.resolve(host, value)
                 finally:
                     self.pressing = None
+                if not self.panel[host]:
+                    self.keep_page(host, page)
                 self.tick_dialogue()
+            elif (not self.leftover[i] and self.answered[host] and isinstance(value, list) and len(value) == 2
+                    and self.pressing_on[i] and value == self.pressing_on[i][:2]
+                    and self.keep_page(i, self.mirror[i], host)):
+                # Both rows were full in the same moment, and the speaker's answer came in first.
+                self.pressing_on[i] = None
+                self.answer_kept(i, value)
             return True
         if self.panel[i][0] == WORD:
             if action == 'dismiss':
@@ -679,6 +746,8 @@ class Dialogue:
             return True
         if action == 'resolve':
             self.answered[i] = True
+            self.gave, self.pressing_on[i] = value[1] if isinstance(value, list) and len(value) == 2 else None, None
+            return self.answer_kept(i, value)
         return False
 
     # ---- Deciding together ----
@@ -725,7 +794,10 @@ class Dialogue:
 
     def pledge(self, i, value):
         """This trainer holds a choice ([ticket, cmd]) or lets go ([ticket, None])."""
-        old, self.pledges[i] = self.pledges[i], None
+        old, self.pledges[i], self.pressing_on[i] = self.pledges[i], None, None
+        if (isinstance(value, list) and len(value) == 2 and self.panel[i] and value[0] == self.panel[i][1]
+                and isinstance(value[1], str) and value[1] not in (self.joint(i) or ())):
+            self.pressing_on[i] = [*value, self.now]  # an answer of their own: see keep_page
         if (not isinstance(value, list) or len(value) != 2 or not self.panel[i]
             or value[0] != self.panel[i][1] or value[1] not in (self.joint(i) or ())):
             self.let_go[i] = True

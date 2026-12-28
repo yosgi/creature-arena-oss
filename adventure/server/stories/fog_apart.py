@@ -212,19 +212,20 @@ class FogApart:
         return since > MET or since > LIFTED and not q['moving'] and dist(p['pos'], q['pos']) < BESIDE
 
     def fog_see_again(self, here):
-        """Two players who stand beside each other for the first time since they lost each other say so."""
+        """Two players who stand beside each other for the first time since they lost each other say so. While one of
+        them has put the controller down it waits: speak_up would give both lines to the other."""
         if self.fog_answer and self.now >= self.fog_answer[0]:
             seat, self.fog_answer = self.fog_answer[1], None
-            if self.players[seat]['region'] == WOODS:
+            if self.players[seat]['region'] == WOODS and awake(self, seat):
                 self.speak_up(seat, AGAIN_HERE[1])
-        if (self.solo or len(here) < 2 or AGAIN_SEEN in self.flags or not all(map(self.fog_free, here))
+        if (self.solo or len(here) < 2 or AGAIN_SEEN in self.flags
+                or not all(self.fog_free(i) and awake(self, i) for i in here)
                 or dist(self.players[0]['pos'], self.players[1]['pos']) > IN_SIGHT):
             return
         self.flags[AGAIN_SEEN] = '1'
         self.want_save = True
         first = 0 if self.players[0]['moving'] or not self.players[1]['moving'] else 1  # whoever comes speaks first
-        self.speak_up(first, AGAIN_HERE[0])
-        self.fog_answer = self.speech[first][2]+.2, 1-first
+        self.fog_answer = self.speak_up(first, AGAIN_HERE[0])+.2, 1-first
 
     def fog_led(self, i):
         """The story shows something and nobody walks by themselves."""

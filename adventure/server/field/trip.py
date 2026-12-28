@@ -66,7 +66,7 @@ class Trip:
     def trip_action(self, i, action, value):
         if action in ('mark', 'meet', 'share') and self.fog_apart():
             return self.notice(i, FAR)
-        if self.dialogue_act(i, action, value):
+        if action == 'resolve' and self.yes_at_once(i, value) or self.dialogue_act(i, action, value):
             return
         if action == 'team':
             self.manage(i, value)

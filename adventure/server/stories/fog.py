@@ -20,7 +20,7 @@ asks fog_keeper_gone).
 """
 from math import dist
 
-from field.awake import awake, waits_for
+from field.awake import awake, dozes, waits_for
 from field.dialogue import ALONE, JOINT
 from i18n import Line, say
 from stories.episode import Episode, Once
@@ -36,7 +36,7 @@ from stories.fog_data import (  # some of these names are used by other modules
     WALK_SOFTLY, WON, WOODS)
 from world.boxes import creature, person
 from world.places import SPOTS
-from world.regions import TILE, cell, center
+from world.regions import REGION_IDS, TILE, cell, center
 
 JOINT[CHANGE] = ('keep', 'switch')  # in this order on the page of two: the usual key keeps the way
 JOINT[BRIDGE] = ((STRAIGHT, DETOUR), (AGAIN, STAY))
@@ -45,6 +45,7 @@ STILL = {STRAIGHT: 6, DETOUR: 9}  # seconds the last words of an ending stay bef
 QUIET = 3  # and those in which nothing else shows on the map or is told after it
 SIGHT = 15*TILE  # she does not go while a trainer is nearer than this
 CLEAR = 5*TILE  # as far as one sees somebody in the mist of the two who are apart
+NEAR_HER = 8*TILE  # around her place nobody makes small talk on the day after
 SOFTLY = 12  # seconds of quiet after her death before one of the two says something
 LEAST = 3  # hours the quiet after her death lasts at least
 SETTLES = 20  # seconds until the last words of the ending are on the screen at the latest
@@ -535,7 +536,7 @@ class FogStory(FogApart, FogDream):
             elif end:
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)
             elif route == STRAIGHT:
-                rows = (('双弹瓦斯', '又来了？——孩子们，躲好。'),)
+                rows = (('双弹瓦斯', '还要过来？——孩子们，躲好。'),)
                 if self.told_long(i, 'fog_guard', ticket):
                     rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
                             ('双弹瓦斯', '冲我们来。——后面的，不许碰。'),
@@ -758,6 +759,14 @@ class FogStory(FogApart, FogDream):
         """The rest of the day on which she died, wherever they are: no jokes and no games (tense, for every zone)."""
         return self.mourning(WOODS) or self.life.offset+self.now < self.fog_grief
 
+    def fog_at_her_place(self):
+        """The day after, beside the place where she sat: small talk about something else ("I thought something was
+        different") would sound as if it were about her."""
+        from activities.bond import MOURNED  # which imports the stories
+        s = SPOTS[BRIDGE]
+        return self.flags.get(MOURNED+REGION_IDS[WOODS]) == str(self.egg_morning()-1) and any(
+            p['region'] == WOODS and dist(p['pos'], center(s['x'], s['y'])) < NEAR_HER for p in self.players)
+
     def fog_night_over(self):
         """The first morning after the ending: she is no longer there. Never before the eyes of anybody: in a night
         slept through, or as soon as nobody is near."""
@@ -778,7 +787,8 @@ class FogStory(FogApart, FogDream):
         (since, line), gap = self.fog_soft, self.bond_gap()
         if not self.fog_mourns():
             self.fog_soft = None
-        elif not (self.at_ease(0) and self.at_ease(1)) or gap is None or gap > 4*TILE:
+        elif (not (self.at_ease(0) and self.at_ease(1)) or gap is None or gap > 4*TILE
+                or dozes(self, 0) or dozes(self, 1)):  # nobody answers themselves (speak_up)
             self.fog_soft = self.now, line
         elif self.now-since > SOFTLY*(line == 0) and not any(self.speech):
             self.speak_up(1-line, WALK_SOFTLY[line])
@@ -1004,7 +1014,7 @@ EPISODE = Episode(
     act=lambda f, i, action, value: (f.fog_swept(i) or f.fog_arrives(i)) and action not in READS or f.fog_dream_act(i, action, value),
     holds=lambda f, i: f.fog_holds(i),
     attends=lambda f, i: f.fog_attends(i),
-    tense=lambda f, z: f.fog_mourns(),
+    tense=lambda f, z: f.fog_mourns() or z == WOODS and f.fog_at_her_place(),
     stage=lambda f, i: f.fog_hushed(i) and f.fog_home_cast() or None,  # the quiet after the last words
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
     seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i) or f.fog_arrives(i),

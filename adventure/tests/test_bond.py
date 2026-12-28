@@ -174,6 +174,18 @@ class Banter(unittest.TestCase):
                 break
         self.assertTrue(any(f.speech))
 
+    def test_it_ends_when_one_of_them_falls_asleep_over_it(self):
+        for seat in (0, 1):
+            f = field()
+            f.now = 1000
+            f.pressed_at = [f.now, f.now]
+            while not f.banter:
+                f.tick(.1)
+                f.pressed_at = [f.now, f.now]
+            f.pressed_at[seat] = f.now-100
+            f.tick(.1)
+            self.assertEqual(([None, None], []), (f.speech, f.banter))
+
     def test_a_dialogue_ends_it(self):
         f = field()
         while not any(f.speech):

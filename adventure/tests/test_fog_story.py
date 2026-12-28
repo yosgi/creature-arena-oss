@@ -15,7 +15,7 @@ from field.staging import fits, meets
 from field.wild import Field
 from activities.life import HOUR
 from rooms.session import Adventure
-from stories import chapter4, fog
+from stories import chapter4, fog, fog_apart
 from stories.fog_apart import PARTED
 from stories.fog import (
     ASIDE, BEFORE_HER, BRIDGE, COMBED, DETOUR, DITCH, END, ENDING, ENTER, FADE, FOUND, FOX, GRANNY, GROOM, HEARD,
@@ -993,10 +993,9 @@ class PlayedOnce(Helpers):
         f.results[0] = dict(outcome='victory', text='', title='')
         f.pressed_at[0] = f.now
         self.go_up_to_her(1)
-        self.assertEqual('help_friend', self.panel(1))
+        self.assertIsNone(self.panel(1))
+        self.assertIn('忙完', str(f.notices[1]))
         f.results[0] = None
-        self.shut(1)
-        self.go_up_to_her(1)
         self.tick(1)
         self.together_with_her()
 
@@ -1024,7 +1023,8 @@ class PlayedOnce(Helpers):
         self.assertTrue(fog.UNDER_IT <= f.fog_walls(WOODS))
         self.at(0, LEAD)
         f.act(0, 'site', LEAD)
-        self.assertEqual('help_friend', self.panel(0))  # and whoever asks is answered
+        self.assertIsNone(self.panel(0))  # its place is not empty yet, and whoever asks is answered
+        self.assertIn('看完战果', str(f.notices[0]))
         f.act(1, 'ok', None)
         self.tick()
         self.assertEqual([FADE]*2, [self.panel(i) for i in (0, 1)])
@@ -1664,6 +1664,65 @@ class Together(Helpers):
                 self.tick(1)
                 self.assertIn(THIN, f.flags)
 
+    def meet_again(self, asleep=(), back=()):
+        """Beside each other for the first time since they lost each other. Whoever is asleep has not pressed anything
+        for long; whoever is back was offline just now. Returns what was said, by whom, and at which moment."""
+        self.g = self.game(False)
+        f = self.f = self.g.field
+        self.part()
+        f.now += 1000
+        for i in (0, 1):
+            self.put(i, (34+i, 26))
+            f.panel[i] = None
+        f.flags.pop(fog_apart.AGAIN_SEEN, None)
+        f.unread = [[], []]
+        f.set_presence([i in back for i in (0, 1)])
+        return self.listen(8, asleep, back)
+
+    def listen(self, seconds, asleep=(), back=()):
+        f, said = self.f, []
+        for n in range(round(seconds/.1)):
+            if n == 20 and back:
+                f.set_presence([False, False])
+            for i in (0, 1):
+                f.pressed_at[i] = f.now-200 if i in asleep else f.now
+            f.tick(.1)
+            for i, row in enumerate(f.speech):
+                if row and str(row[0]) in map(str, fog_apart.AGAIN_HERE) and (i, str(row[0])) not in said:
+                    said.append((i, str(row[0])))
+        return said
+
+    def test_meeting_again_waits_for_whoever_sleeps(self):
+        """With the first seat asleep the room broke down and closed: its line was said by the other one."""
+        lines = [str(row) for row in fog_apart.AGAIN_HERE]
+        self.assertEqual([(0, lines[0]), (1, lines[1])], self.meet_again())
+        for asleep, back in (((0,), ()), ((1,), ()), ((0, 1), ()), ((0,), (1,)), ((1,), (0,)), ((1,), (1,)), ((), (1,))):
+            with self.subTest(asleep=asleep, back=back):
+                said = self.meet_again(asleep, back)
+                if asleep:
+                    self.assertEqual([], said)
+                    self.assertNotIn(fog_apart.AGAIN_SEEN, self.f.flags)
+                    said = self.listen(8)  # they take the controller again
+                self.assertEqual([(0, lines[0]), (1, lines[1])], said)
+
+    def test_an_answer_is_not_said_by_the_same_one(self):
+        self.meet_again((0,))
+        said = self.listen(.3)
+        self.assertEqual(1, len(said))
+        self.assertEqual([], [row for row in self.listen(8, (1,)) if row[1] != said[0][1]])
+
+    def test_nobody_answers_themselves_on_the_quiet_day(self):
+        for asleep in (0, 1):
+            with self.subTest(asleep=asleep):
+                f, said = self.after_her_death(), []
+                f.speech = [None, None]
+                f.fog_soft = f.now, 0
+                for _ in range(300):
+                    f.pressed_at = [f.now-200 if i == asleep else f.now for i in (0, 1)]
+                    f.tick(.1)
+                    said += [str(row[0]) for row in f.speech if row]
+                self.assertEqual([], said)
+
     def after_her_death(self, solo=False, hour=15):
         self.g = self.game(solo)
         f = self.f = self.g.field
@@ -1707,6 +1766,26 @@ class Together(Helpers):
                     f.life.offset += HOUR
                     self.assertFalse(f.fog_mourns())
                     self.assertFalse(f.bond_hush())
+
+    def test_no_small_talk_at_her_place_on_the_day_after(self):
+        """There "I thought something was different" was about a creature that had grown, but sounded like her."""
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f = self.after_her_death(solo)
+                self.assertEqual([True, True], [self.g.view(i)['quiet'] for i in (0, 1)])
+                f.life.offset += 17*HOUR  # eight in the morning
+                self.tick()
+                self.assertFalse(self.g.view(0)['quiet'])
+                here = lambda x: [self.put(i, (x+i, 24)) for i in (0, 1)] and f.bond_hush()
+                self.assertTrue(here(9))
+                f.mate_news = [['grew', 'charmander', 'charmeleon', -999]]
+                f.banter_from = f.news_from = f.news_next = 0
+                for _ in range(600):
+                    self.tick(.1)
+                    self.assertEqual([None, None], f.speech)
+                self.assertFalse(here(30))  # further on they talk as always
+                f.life.offset += 24*HOUR
+                self.assertFalse(here(9))  # and from the next day also here
 
     def test_she_is_gone_on_the_first_morning(self):
         def there():

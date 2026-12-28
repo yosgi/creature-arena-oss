@@ -91,6 +91,14 @@ class Boxes(unittest.TestCase):
         self.assertEqual([96, True], got[:2])
         self.assertLess(max(got[2]), 1, 'west, east, north, south')
 
+    def test_the_box_of_one_leaves_the_half_of_the_other_free(self):
+        """In a gym 1P stood above, and their box lay over the lower half of 2P, who was beside it."""
+        got = node(ARRANGE+"""
+          const mine=q=>[Object.assign(q,{seat:0})], res=[]
+          for(const box of [mine([5,170,235,265]),[[5,170,235,265]]]) { t+=5; const o=look([600,500],[660,760],{boxes:box,right:1}); res.push(o.u[0]>.99) }
+          out(res)""")
+        self.assertEqual([True, False], got)
+
     def test_a_box_with_room_above_leaves_the_split_alone(self):
         got = node(ARRANGE+"""
           const o=look([400,600],[900,620],{boxes:[[45,170,435,264]]}); out([o.u[0]>.99,o.bodies.every(b=>b[3]<=171)])""")

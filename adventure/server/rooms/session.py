@@ -59,7 +59,7 @@ class Adventure:
                      ) if encounter else None
         return dict(scene=scene, solo=self.solo, players=players, ready=self.ready.copy(),
                     rev=self.revision_for(i), fight=fight,
-                    journal=journal)
+                    journal=journal, quiet=bool(self.field and self.field.quiet_day(i)))
 
     def choose(self, i, picks):
         if self.kind != 'pick' or self.ready[i] or not valid(picks):

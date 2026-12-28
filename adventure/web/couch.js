@@ -454,7 +454,7 @@ function shareTalk(a, b, one, two) {
   const picked = other => (id, cmd) => {
     // A talk one started and the other listens to: a single answer counts for both.
     const heard = a.talk()?.mirror || b.talk()?.mirror
-    const move = heard && cmd !== 'dismiss' ? 'mirror' : friendMove(id, cmd, cmds, other.talk()?.holds)
+    const move = friendMove(id, cmd, cmds, other.talk()?.holds, heard)
     if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : move === 'mirror' ? move : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))
@@ -489,7 +489,7 @@ let swapped = false // 1P is on the right
 function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
   const both = [one, two]
-  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }
@@ -639,8 +639,9 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
   // The dialogue boxes on it, for the camera: the one for both, or each page's own.
   const boxesOf = (list, left, width) => view => {
     const k = view.w / width, both = sharedBox()
-    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap(x => x && guard(() => x.talkBox()) || [])
-    return rects.map(([l, t, r, b]) => [view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k])
+    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap((x, i) => (x && guard(() => x.talkBox()) || []).map(q => Object.assign([...q], { seat: ss[i]?.me })))
+    // seat: whose own box it is; one for both has none.
+    return rects.map(({ seat, 0: l, 1: t, 2: r, 3: b }) => Object.assign([view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k], { seat }))
   }
   // What is open for one player: the halves make room for the other one.
   const windowsOf = view => apis.flatMap((x, i) => (x && guard(() => x.windows()) || []).map(r => ({ seat: ss[i].me, rect: r.map(v => v * view.w / innerWidth) })))

@@ -64,6 +64,21 @@ msgstr "You’re back? So is the wind."
 msgid "饭还热着呢。再来一场？"
 msgstr "Dinner’s still warm. Another round?"
 
+#. said by 海音
+#: server/stories/home_gyms.py
+msgid "水正好。想好了，就下场吧。"
+msgstr "The water is just right. Step in when you are ready."
+
+#. said by 铃野
+#: server/stories/home_gyms.py
+msgid "风等着呢。你想好了就来。"
+msgstr "The wind is waiting. Come when you are ready."
+
+#. said by 阿穗
+#: server/stories/home_gyms.py
+msgid "饭还热着。想好了，就开始吧。"
+msgstr "The rice is still warm. We begin when you are ready."
+
 #: server/stories/home_gyms.py
 msgid "海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」"
 msgstr "Coraline puts the Wave Badge in your hand. “When the tide comes in next time, come and listen again.”"

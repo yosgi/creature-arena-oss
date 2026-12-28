@@ -139,8 +139,67 @@ class BrigadeTest(BayStoryTest):
         f.act(0, 'site', HOUSES[1])
         self.assertNotIn(HOUSES[1], f.bay_work)
 
+    def go_now(self, i):
+        self.f.act(i, 'goal', None)
+        self.run_for(6)
+
+    def test_go_now_leads_to_the_house_and_never_pours(self):
+        """In front of it, behind it and from afar, as often as they like: the water is thrown by hand only."""
+        for spots in (((45, 32), (44, 32)), ((36, 29), (52, 31)), ((43, 36), (44, 36))):
+            with self.subTest(spots=spots):
+                self.setUp()
+                f = self.brigade()
+                f.flags[bay_data.TALK] = 'x'
+                for i in (0, 1):
+                    self.put(i, *spots[i])
+                for _ in range(4):  # what the second one still had to hear
+                    for i in (0, 1):
+                        if f.panel[i]:
+                            f.act(i, 'dismiss', None)
+                    self.run_for(5)
+                self.assertEqual([None, None], f.panel)
+                for i in (0, 1):
+                    self.put(i, *spots[i])
+                n = f.bay_next_house()
+                for i in (0, 1, 0, 1, 0, 1, 0, 1):
+                    self.go_now(i)
+                    self.assertNotIn('走不过去', str((f.notices[i] or [0, ''])[1]))
+                self.assertEqual((n, {}, ''), (f.bay_next_house(), {k: v for k, v in f.bay_work.items() if k in HOUSES}, f.bay_saved(n)))
+                for i in (0, 1):
+                    self.assertLess(dist(f.players[i]['pos'], center(SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y'])), 36, i)
+                    self.assertTrue(f.stands_at(i, f.nearest(i, HOUSES[n])))
+                self.wet(n)
+                self.assertEqual('saved', f.bay_saved(n))
+
+    def test_go_now_never_unties_the_little_ones(self):
+        f = self.brigade()
+        for n in SAVABLE:
+            self.wet(n)
+        f.flags[bay_data.TALK] = 'x'
+        self.put(0, 40, 30)
+        self.run_for(1)
+        key = f.view(0)['goal']['id']
+        self.assertIn(key, SITES)
+        f.flags[key+bay_data.WON] = 'x'
+        for _ in range(4):
+            self.assertEqual(key, f.view(0)['goal']['id'])
+            self.go_now(0)
+        self.assertNotIn(key, f.flags)
+        self.assertNotIn(key, f.bay_work)
+        self.assertTrue(f.stands_at(0, f.nearest(0, key)))
+
+    def test_a_house_that_can_be_saved_waits_for_them(self):
+        """Neither time nor the beam nor the rescues put it out or bring it down once the brigade is on its way."""
+        f = self.brigade()
+        for sites in ((), SITES[:1], SITES[:2], SITES):
+            f.flags.update(dict.fromkeys(sites, 'x'))
+            self.put(0, 38, 29)
+            self.run_for(60)
+            self.assertEqual(list(SAVABLE), [n for n in SAVABLE if f.bay_can_save(n)], sites)
+
     def test_a_fallen_house_cannot_be_saved(self):
         f = self.brigade()
+        f.flags[BRIGADE] = '1'  # a save from before the houses waited
         f.flags.update({SITES[0]: 'x', SITES[1]: 'x'})
         f.bay_houses = None
         self.assertEqual([4], [n for n in SAVABLE if f.bay_can_save(n)])

@@ -214,5 +214,28 @@ class Page(unittest.TestCase):
                 "read({side:'a',state:{elapsed:5},events:[{type:'timing_together',sides:['a','b']}]}); return played", seat=seat)))
 
 
+class OneFrameToTheArena(unittest.TestCase):
+    """What engine.sync does with a frame, run from the lines of game/arena.js: a quiet ending mutes the music before
+    the arena hears of the ending, and in couch play the arena's page lets the friend's press stop its ring."""
+
+    def test_quiet_first_then_the_frame_and_the_ring_of_a_friend(self):
+        source = (Path(__file__).resolve().parents[1] / 'web/game/arena.js').read_text('utf-8')
+        start = source.index('      if (endsQuietly(frame, state.quiet)) {')
+        block = source[start:source.index('    if (this.controlOnly && this.lastFrame?.id', start)].rsplit('}', 1)[0]
+        script = """
+          const run = (quiet, controlOnly, couch) => {
+            const did = [], host = couch ? {} : null, frame = { id: 7 }, state = { quiet }, fight = { id: 7 }
+            const endsQuietly = (f, q) => q, couchHost = () => host
+            const engine = { controlOnly, endedQuietly: null, mixAudio() { did.push('mix' + this.endedQuietly) }, push(x) { did.push(x === frame ? 'frame' : 'ring' + x.ring) } }
+            ;(function () { %s }).call(engine)
+            host?.stopRing?.(3)
+            return did
+          }
+          console.log(JSON.stringify([run(true, false, true), run(false, false, true), run(true, true, true), run(true, false, false)]))""" % block
+        done = subprocess.run(['node', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', done.stderr)
+        self.assertEqual([['mix7', 'frame', 'ring3'], ['frame', 'ring3'], ['mix7'], ['mix7', 'frame']], json.loads(done.stdout))
+
+
 if __name__ == '__main__':
     unittest.main()

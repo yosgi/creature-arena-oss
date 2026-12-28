@@ -172,8 +172,8 @@ msgstr "Weezing knows you now. It doesn't gather the little ones behind it any m
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
-msgid "又来了？——孩子们，躲好。"
-msgstr "Back again? —Little ones, get behind me."
+msgid "还要过来？——孩子们，躲好。"
+msgstr "Still coming closer? Children, hide."
 
 #. said by 旁白
 #: server/stories/fog.py

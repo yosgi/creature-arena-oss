@@ -1224,8 +1224,8 @@ msgid "{name} 挣脱了！先对战"
 msgstr "{name} broke free! Battle it first"
 
 #: web/field.js
-msgid "关上菜单再答"
-msgstr "Close the menu to answer"
+msgid "在这里选，或关上菜单再答"
+msgstr "Choose here, or close the menu to answer"
 
 #: web/field.js
 msgid "等待回应"
@@ -2670,6 +2670,10 @@ msgstr "A talk you share"
 #: web/talk.js
 msgid "长按按键来选，各选各的"
 msgstr "Hold a button to choose, each for yourself"
+
+#: web/talk.js
+msgid "长按按键来选，一起上会先问好友"
+msgstr "Hold a button to choose; going together asks your friend first"
 
 #: web/talk.js
 msgid "长按按键来选，谁选都算两个人的"

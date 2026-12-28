@@ -71,6 +71,54 @@ class Together(unittest.TestCase):
         self.assertIsNotNone(f.fights[0])
         self.assertIs(f.fights[0], f.fights[1])
 
+    def shared(self):
+        """The first began the talk at the net, and the second reads along on the same page."""
+        f = self.start()
+        for i in (0, 1):
+            self.stand(f, i, NET)
+        f.panel[1] = None
+        for _ in range(3):
+            f.tick(.05)
+        self.assertEqual(0, f.listen[1])
+        return f, [f.panel[i][1] for i in (0, 1)]
+
+    def test_both_pressing_it_in_the_same_moment_is_a_yes(self):
+        for first in (0, 1):
+            with self.subTest(first=first):
+                f, page = self.shared()
+                f.act(first, 'resolve', [page[first], 'coop'])
+                self.assertEqual(first, f.invite['host'])
+                f.act(1-first, 'resolve', [page[1-first], 'coop'])
+                self.assertIsNotNone(f.fights[0])
+                self.assertIs(f.fights[0], f.fights[1])
+                self.assertIsNone(f.invite)
+
+    def test_only_the_same_answer_on_the_same_page_in_that_moment_is_a_yes(self):
+        for how in ('twice', 'other page', 'other answer', 'late'):
+            with self.subTest(how):
+                f, page = self.shared()
+                f.act(0, 'resolve', [page[0], 'coop'])
+                if how == 'late':
+                    f.now += 3
+                f.act(0 if how == 'twice' else 1, 'resolve',
+                      [page[1]+(50 if how == 'other page' else 0), 'fight' if how == 'other answer' else 'coop'])
+                self.assertEqual([None, None], f.fights)
+                self.assertEqual(0, f.invite['host'])
+
+    def test_after_a_no_only_a_battle_one_can_fight_alone_says_so(self):
+        for key, site in SPOTS.items():
+            if not (site.get('duo') or site.get('coop_only')) and key != NET:
+                continue
+            with self.subTest(key):
+                f = self.start()
+                f.gym_staff_remaining = lambda *a: []
+                f.ch4_request_ok = f.ch4_team_ok = lambda *a: True
+                self.stand(f, 0, key)
+                f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+                f.request(0, key)
+                f.act(1, 'reply', [f.invite['ticket'], False])
+                self.assertEqual(key == NET, '自己上' in str(f.notices[0]), f.notices[0])
+
     def test_after_a_no_one_can_go_alone(self):
         for how in ('no', 'nothing'):
             with self.subTest(how):
@@ -138,6 +186,104 @@ class Together(unittest.TestCase):
                         self.assertIsNotNone(f.fights[0])
                     else:
                         self.assertTrue(f.fights[0] or f.notices[0] or f.panel[0], 'no answer at all')
+
+    def result_page(self, key):
+        """1P stands at a battle; 2P, on the same map, has just finished one and still looks at the result."""
+        f = self.start()
+        f.now = 1000
+        f.pressed_at = [f.now, f.now]
+        f.gym_staff_remaining = lambda *a: []
+        self.stand(f, 0, key)
+        f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+        f.results[1] = dict(kind='wildResult', result='victory', key='magikarp')
+        f.notices = [None, None]
+        return f
+
+    def test_a_finished_battle_keeps_nobody_waiting(self):
+        """The friend looked at the result for 100 seconds: one could neither ask, nor go alone, nor set out."""
+        for key in (NET, 'tide'):
+            with self.subTest(key):
+                f = self.result_page(key)
+                self.assertFalse(f.mate_fights(0))
+                self.assertLessEqual({'coop', 'fight'}, {c for c, _ in f.actions(0)['buttons']})
+                self.press(f, 0, 'fight')
+                self.assertIsNotNone(f.fights[0])
+                self.assertIsNotNone(f.results[1])
+                # Asked: the page of the result says so, the time stands, and they answer as soon as it is closed.
+                f = self.result_page(key)
+                self.press(f, 0, 'coop')
+                self.assertEqual(0, f.invite['host'])
+                self.assertIn(f.invite['name'].split(' ')[-1], str(f.view(1)['asked']))
+                left = f.invite['until']-f.now
+                for _ in range(100):
+                    f.now += 1
+                    f.tick_invite()
+                self.assertGreaterEqual(f.invite['until']-f.now, left-1)
+                f.close_result(1)
+                f.act(1, 'reply', [f.invite['ticket'], True])
+                self.assertTrue(all(f.fights))
+
+    def test_a_battle_only_two_can_fight_begins_with_a_friend_who_put_the_controller_down(self):
+        """At the twin gym of Maple Bridge one could only ask again and again: nobody answered, and there is no other way."""
+        needs = [k for k, s in SPOTS.items() if s.get('duo') or s.get('coop_only')]
+        self.assertIn('maple', needs)
+        for key in needs:
+            for state in ('stands', 'reads', 'result', 'awake'):
+                with self.subTest(key, state=state):
+                    f = self.start()
+                    f.now = 1000
+                    f.pressed_at = [f.now, f.now-(0 if state == 'awake' else 100)]
+                    f.gym_staff_remaining = lambda *a: []
+                    f.ch4_request_ok = f.ch4_team_ok = lambda *a: True
+                    self.stand(f, 0, key)
+                    f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+                    if state == 'reads':
+                        f.panel[1] = ('somebody', 99)
+                    if state == 'result':
+                        f.results[1] = dict(kind='wildResult', result='victory', key='magikarp')
+                    f.story_fight(0, key)
+                    if state == 'awake':
+                        self.assertEqual([None, None], f.fights)  # asked, as before
+                        self.assertEqual(key, f.invite['id'])
+                    else:
+                        self.assertIsNotNone(f.fights[0])
+                        self.assertIs(f.fights[0], f.fights[1])
+                        self.assertIsNone(f.panel[1] or f.results[1] or f.invite)
+
+    def test_at_an_opponent_just_beaten_one_reads_that_the_story_waits(self):
+        """Weezing was still drawn there while its talk said that the place was empty."""
+        for result, waits in (('victory', True), ('loss', False)):
+            f = self.result_page(LEAD)
+            f.panel[0] = None
+            f.results[1].update(result=result, site=LEAD, fogStory=LEAD)
+            f.act(0, 'site', LEAD)
+            self.assertEqual(waits, '看完战果' in str(f.notices[0]), result)
+
+    def test_the_question_stays_while_the_friend_talks_and_they_read_when_one_went_alone(self):
+        f = self.result_page(NET)
+        f.results[1], f.panel[1] = None, ('somebody', 99)
+        self.press(f, 0, 'coop')
+        for _ in range(60):
+            f.now += 1
+            f.tick_invite()
+        self.assertGreaterEqual(f.invite['until']-f.now, 30)
+        self.stand(f, 0, NET)
+        self.press(f, 0, 'fight')
+        self.assertIsNone(f.invite)
+        self.assertEqual('甲自己先上了。', f.notices[1][1])
+        f.finish(0, 'retreat')
+        self.assertEqual('先不打了，你回到了原处。', f.notices[0][1])
+
+    def test_a_leader_does_not_tell_everything_again_after_the_friend_said_no(self):
+        f = self.result_page('tide')
+        f.results[1] = None
+        long = f.actions(0)['dialogue'] if 'dialogue' in f.actions(0) else f.actions(0)['text']
+        self.press(f, 0, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], False])
+        self.stand(f, 0, 'tide')
+        page = f.actions(0)
+        self.assertIn('想好了，就下场吧', str(page))
+        self.assertLess(len(str(page.get('dialogue', page.get('text')))), len(str(long)))
 
     def test_nobody_waits_for_a_friend_who_put_the_controller_down(self):
         f = self.f
@@ -336,7 +482,22 @@ class Together(unittest.TestCase):
         for i in (0, 1):
             self.stand(f, i, key)
         self.press(f, 0, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], True])
+        self.assertIsNotNone(f.fights[0])
         self.assertIs(f.fights[0], f.fights[1])
+
+    def test_a_gym_student_asks_the_friend_again_after_a_no(self):
+        f = self.f
+        key = 'gym_staff:tide:0'
+        for i in (0, 1):
+            self.stand(f, i, key)
+        self.press(f, 0, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], False])
+        f.now += 1
+        self.stand(f, 0, key)
+        self.press(f, 0, 'coop')
+        self.assertEqual((0, key), (f.invite['host'], f.invite['id']))
+        self.assertNotIn('不在这间道馆', str(f.notices[0]))
 
 
 if __name__ == '__main__':

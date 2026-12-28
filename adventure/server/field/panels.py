@@ -16,7 +16,7 @@ from stories import scenes
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
-from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
+from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_ASKED, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
 from world.sky import RAIN
 
@@ -234,8 +234,10 @@ class Panels:
             fights = self.battle_buttons(i, s)
             buttons += fights
             if key in GYM_DIALOGUE and fights:
-                # The leader told about themselves before the first try; after a loss a word is enough.
-                again = GYM_AGAIN.get(key) if self.tries.get(key) else None
+                # The leader told about themselves before the first try; after a loss, or once the friend was asked, a
+                # word is enough.
+                again = (GYM_AGAIN.get(key) if self.tries.get(key) else
+                         GYM_ASKED.get(key) if self.refused and self.refused[0] == key else None)
                 text = self.tide_lines((again,) if again else GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
         if won:
@@ -250,7 +252,7 @@ class Panels:
     def battle_buttons(self, i, s):
         key, buttons = s['id'], []
         alone = self.solo or self.offline[1-i]
-        beside = self.side_by_side(i, key)
+        beside = self.side_by_side(i, key) or self.takes_along(i, key)
         if s.get('duo'):
             # The twin gym has no solo option: the AI companion fills the second seat when the
             # friend is away.

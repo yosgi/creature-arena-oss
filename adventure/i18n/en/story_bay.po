@@ -455,8 +455,8 @@ msgstr "Gyarados swims up to the pier and nudges the drifting planks back with i
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "最小的那只鲤鱼王没有回去。它在你脚边的水里打转。"
-msgstr "The smallest Magikarp hasn't gone back. It's swimming in circles in the water at your feet."
+msgid "最小的那只鲤鱼王没有回去。它在栈桥边的水里打转。"
+msgstr "The smallest Magikarp hasn't gone back. It's swimming in circles in the water beside the pier."
 
 #. said by B
 #: server/stories/bay_data.py
@@ -937,6 +937,14 @@ msgstr "The beam keeps striking in front of the pier. There's no way through. Fr
 #: server/stories/bay_talks.py
 msgid "黑衣人抓走了暴鲤龙的孩子，关在西滩、断桅下和东岸。"
 msgstr "The strangers in black took Gyarados's children. They're being held at West Beach, Broken Mast and East Shore."
+
+#: server/stories/bay_talks.py
+msgid "到了！选「浇水」，按三下就能浇灭。"
+msgstr "Here we are! Choose “Water”: three times and it's out."
+
+#: server/stories/bay_talks.py
+msgid "到了！一下一下来，三下就能放开它们。"
+msgstr "Here we are! One pull at a time: three and they are free."
 
 #: server/stories/bay_talks.py
 msgid "秆子喝饱了水，一根一根直了起来。"

@@ -32,6 +32,7 @@ class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards,
         self.panel = [None, None]
         self.offline = [False, False]
         self.invite = None
+        self.asked_on = 0, (), 0  # the last invitation: ticket, the pages it was asked on, when
         self.refused = None  # (which battle, until when) the friend did not want to come along
         self.init_together()
         # After a rival invitation is declined or expires, a new one waits 30 seconds. The client

@@ -355,7 +355,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return dict(f.scene(i) if isinstance(f, Trial) else f.scene(),
                         wallet=self.life.coins[i])
         if self.results[i]:
-            return dict(self.results[i], wallet=self.life.coins[i])
+            return dict(self.results[i], wallet=self.life.coins[i], asked=self.asked_meanwhile(i))
         x, y = self.players[i]['pos']
         z = self.players[i]['region']
         self.ensure_wild_day(z)

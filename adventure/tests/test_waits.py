@@ -36,7 +36,6 @@ NO_WAIT = {
     'fog_apart.fog_part': 'whether they arrive together; SLOWER and STUCK end every wait',
     'bay_folk.bay_make_room': 'a villager stands one step aside for that page; nobody waits for them',
     'fog.fog_weezing_gone': 'how long it is still seen after the battle; the way on is open at once',
-    'fog_apart.fog_see_again': 'a greeting that is said a little later; it holds nobody',
     'lake_stage.tick_lake_side': 'only remembers who stood on the left before the battle',
     'lake_stage.lake_audience': 'those it waits for were chosen by the rule before',
     'meadow.close_road_result': 'ends after 10 seconds (tick_road_move)', 'meadow.hands_wait': 'ends after PAGE_TIME',
