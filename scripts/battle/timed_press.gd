@@ -14,6 +14,7 @@ const PERFECT := 0.07
 const WIDE := 1.8              # factor of both windows with the "wider" setting, and for a trainer's first prompt
 const LEAD := 0.9              # the ring is visible for at most this long before the moment
 const MIN_LEAD := 0.55         # attacks that leave less time get no prompt
+const FIRST_LEAD := 0.7       # the same for a trainer who has not managed one yet
 const GAP := 5.0               # seconds between two prompts of one trainer
 const FOLLOW_GAP := 7.5        # the same before a FOLLOW prompt, so that GUARD goes first
 const OPENING := 3.0           # none before the battle has begun properly
@@ -23,6 +24,7 @@ const CHARGE := {"good": 0.06, "perfect": 0.10}    # of the ultimate
 const ENERGY := {"good": 0.12, "perfect": 0.20}    # of one energy ball, while there is no ultimate to charge
 const CUT := {"good": 0.15, "perfect": 0.30}       # of the damage of the guarded attack
 const GUARD_TIME := 0.5        # the guard also covers later hits of the same attack
+const TOGETHER := 2.0          # two partners who both press in time within this get a small shared moment, worth nothing
 const LATENCY := 0.3           # how late a press may arrive: a slow line between two homes
 const STEP := 0.08             # presses made between two referee steps are a little ahead of the simulation
 
@@ -30,6 +32,7 @@ var trainers: Dictionary = {}  # side -> {mode: "on" | "wide" | "off", known: bo
 var known: Dictionary = {}     # side -> true once that trainer has pressed in time
 var _open: Dictionary = {}     # side -> prompt
 var _last: Dictionary = {}     # side -> time of the last prompt
+var _hits: Dictionary = {}     # side -> time of its last press in time, until it was part of a shared moment
 var _next := 1
 
 
@@ -67,7 +70,7 @@ func tick(sim) -> void:
 
 func _start(sim, side: String, mine, found: Dictionary) -> void:
 	var trainer: Dictionary = trainers[side]
-	var first := not bool(trainer["known"]) and not known.has(side)
+	var first := _is_new(side)
 	var wide := WIDE if first or trainer["mode"] == "wide" else 1.0
 	var prompt := {"id": _next, "unit_id": mine.id, "moment": sim.elapsed + float(found["left"]), "good": GOOD * wide,
 		"perfect": PERFECT * wide, "taken": 0, "flying": false, "grade": ""}
@@ -79,23 +82,32 @@ func _start(sim, side: String, mine, found: Dictionary) -> void:
 		"left": prompt["left"], "good": prompt["good"], "perfect": prompt["perfect"], "first": first})
 
 
+func _is_new(side: String) -> bool:
+	return not bool(trainers[side]["known"]) and not known.has(side)
+
+
+func _least(side: String) -> float:
+	return FIRST_LEAD if _is_new(side) else MIN_LEAD
+
+
 # The attack about to hit this creature, or {}: the hardest one that leaves enough time.
 func _incoming(sim, mine) -> Dictionary:
 	var best := {}
+	var least := _least(mine.side)
 	var most := float(mine.max_hp) * GUARD_SHARE
 	for tele in sim.telegraphs:
 		if tele.has("pattern") or sim.same_team(mine.side, String(tele["side"])):
 			continue
 		var left := float(tele["time_left"])
 		var foe = sim.units.get(String(tele["unit_id"]))
-		if foe == null or left < MIN_LEAD or left > LEAD or sim.telegraph_depth(tele, mine.position, mine.radius) <= 0.0:
+		if foe == null or left < least or left > LEAD or sim.telegraph_depth(tele, mine.position, mine.radius) <= 0.0:
 			continue
 		var harm: float = sim.estimate_damage(foe, mine, String(tele["move_id"]), false)
 		if harm > most:
 			most = harm
 			best = {"kind": "guard", "foe": foe.id, "move": String(tele["move_id"]), "left": left, "tele": String(tele["id"])}
 	for foe in sim.enemy_on_field_units(mine.side):
-		var found := _attack(sim, foe, mine)
+		var found := _attack(sim, foe, mine, least)
 		if found.is_empty():
 			continue
 		var harm: float = sim.estimate_damage(foe, mine, foe.current_move_id, false)
@@ -112,7 +124,7 @@ func _outgoing(sim, mine) -> Dictionary:
 	var foe = sim.units.get(mine.target_id)
 	if foe == null:
 		return {}
-	var found := _attack(sim, mine, foe)
+	var found := _attack(sim, mine, foe, _least(mine.side))
 	if found.is_empty():
 		return {}
 	var strongest := 0.0
@@ -124,14 +136,14 @@ func _outgoing(sim, mine) -> Dictionary:
 
 
 # {left}: seconds until the attack that `from` is winding up reaches `to`; {} when there is none or the time does not fit.
-static func _attack(sim, from, to) -> Dictionary:
+static func _attack(sim, from, to, least := MIN_LEAD) -> Dictionary:
 	if from.state != "attacking" or from.target_id != to.id or from.has_status("mirror_transform") or not to.is_targetable():
 		return {}
 	var move: Dictionary = sim.config.move(from.current_move_id)
 	if float(move.get("power", 0.0)) <= 0.0 or from.action_time_left <= 0.0:
 		return {}
 	var left: float = from.action_time_left + _travel(sim, from, to, move)
-	return {"left": left} if left >= MIN_LEAD and left <= LEAD else {}
+	return {"left": left} if left >= least and left <= LEAD else {}
 
 
 # Time between the end of the windup and the hit.
@@ -151,6 +163,7 @@ static func _travel(sim, from, to, move: Dictionary) -> float:
 
 
 # Watches the attack behind an open prompt: takes the prompt back without a word when there is nothing left to answer.
+# Once a press would count the prompt stays, even if the attack ends early or misses: the hand is already on its way.
 func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	var over: float = sim.elapsed - float(prompt["moment"])
 	if String(prompt["grade"]) != "":
@@ -159,7 +172,7 @@ func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 		return
 	var gone: bool = still or not trainers.has(side) or String(sim.active.get(side, "")) != String(prompt["unit_id"]) \
 		or over > float(prompt["good"]) + LATENCY + STEP
-	if not gone and int(prompt["taken"]) == 0 and over < 0.0:
+	if not gone and int(prompt["taken"]) == 0 and over < -float(prompt["good"]):
 		gone = not _still_coming(sim, prompt)
 	if gone:
 		_open.erase(side)
@@ -229,13 +242,33 @@ func press(sim, side: String, id: Variant, off: Variant) -> String:
 	if CHARGE.has(grade):
 		known[side] = true
 		_reward(sim, side, sim.units[String(prompt["unit_id"])], grade, event)
+	sim.emit_event("timing_result", event)
+	if CHARGE.has(grade):
 		if prompt["kind"] == "guard" and int(prompt["taken"]) > 0:
 			# The hit was a moment before the press: give back what the guard would have kept.
 			var mine = sim.units[String(prompt["unit_id"])]
 			if mine.is_alive():
+				var before: int = mine.hp
 				mine.hp = mini(mine.max_hp, mine.hp + roundi(int(prompt["taken"]) * float(CUT[grade])))
-	sim.emit_event("timing_result", event)
+				_kept(sim, prompt, mine.hp - before)
+		_together(sim, side)
 	return grade
+
+
+# Tells the picture that the guard really kept some damage off. A guarded attack may also miss: then nothing is said.
+func _kept(sim, prompt: Dictionary, amount: int) -> void:
+	if amount > 0:
+		sim.emit_event("timing_guarded", {"prompt": prompt["id"], "side": side_of(sim, prompt), "unit_id": prompt["unit_id"], "amount": amount})
+
+
+func _together(sim, side: String) -> void:
+	for other in _hits:
+		if other != side and trainers.has(other) and sim.same_team(side, String(other)) and sim.elapsed - float(_hits[other]) <= TOGETHER:
+			_hits.erase(other)
+			_hits.erase(side)
+			sim.emit_event("timing_together", {"sides": [other, side]})
+			return
+	_hits[side] = sim.elapsed
 
 
 func _reward(sim, side: String, mine, grade: String, event: Dictionary) -> void:
@@ -261,7 +294,9 @@ func soften(sim, attacker, target, move_id: String, amount: int) -> int:
 			or prompt["move"] != move_id:
 		return amount
 	if CUT.has(prompt["grade"]):
-		return maxi(1, roundi(amount * (1.0 - float(CUT[prompt["grade"]]))))
+		var left := maxi(1, roundi(amount * (1.0 - float(CUT[prompt["grade"]]))))
+		_kept(sim, prompt, mini(amount, target.hp) - mini(left, target.hp))
+		return left
 	if prompt["grade"] == "":
 		prompt["taken"] = int(prompt["taken"]) + mini(amount, target.hp)
 	return amount

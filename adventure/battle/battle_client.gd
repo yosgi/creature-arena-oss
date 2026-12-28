@@ -139,6 +139,10 @@ func _process(_delta):
 		events.clear()
 		match_id = ""
 		return
+	if packet.has("ring"):   # the page saw the press: the ring stops at once, the referee's answer follows
+		if screen != null and packet.ring is Dictionary:
+			screen.arena_view._timing.stop(packet.ring)
+		return
 	if not packet.has("state"):
 		return
 	var fresh := str(packet.id) != match_id

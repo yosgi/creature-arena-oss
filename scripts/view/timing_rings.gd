@@ -14,6 +14,9 @@ const SPREAD := 2.35           # size of the ring when a prompt opens, as a mult
 const LEAD := 0.9
 const RESULT_LIFE := 0.95
 const FADE := 0.16
+const WAIT := 1.2              # how long a stopped ring waits for the referee
+const HOLD := 0.06             # a perfect press holds the own creature this long, in the picture alone
+const DASHES := 10             # the second seat of a couch has a broken ring, so colour is not the only difference
 const LESSON := 3.2            # how long the first explanation stays
 const SPARKS := 7
 const INK := Color(0.03, 0.06, 0.1)
@@ -31,11 +34,15 @@ class Prompt extends RefCounted:
 	var closed_at := -1.0   # taken back or missed: fades
 	var grade := ""
 	var done_at := -1.0
+	var stopped_at := -1.0  # pressed on this device: the ring stands until the referee answers
 	var press_r := 1.0      # size of the ring when it was stopped
+	var both_at := -1.0     # both partners were in time
 	var at := Vector2.ZERO  # last place of the creature on the screen
 	var r := 40.0
 	var word := TextLine.new()
 	var gain := TextLine.new()
+	var both := TextLine.new()
+	var kept := 0           # damage a guard kept off
 	var lesson_until := -1.0
 
 var _stage: ArenaStage
@@ -63,7 +70,19 @@ static func _now() -> float:
 	return Time.get_ticks_usec() / 1000000.0
 
 
+# The page saw the press of its player: {side, prompt, off}. The ring stops at once and says nothing yet.
+func stop(ring: Dictionary) -> void:
+	var p: Prompt = _prompts.get(str(ring.get("side", "")))
+	if p == null or p.id != int(ring.get("prompt", -1)) or p.done_at >= 0.0 or p.closed_at >= 0.0 or p.stopped_at >= 0.0:
+		return
+	p.stopped_at = _now()
+	p.press_r = _size(p, p.moment + float(ring.get("off", 0.0)))
+
+
 func handle(ev: Dictionary) -> void:
+	if str(ev["type"]) == "timing_together":
+		_share(ev)
+		return
 	var side := str(ev.get("side", ""))
 	if not _keys.has(side):
 		return
@@ -80,6 +99,9 @@ func handle(ev: Dictionary) -> void:
 		p.perfect = float(ev.get("perfect", 0.07))
 		p.closed_at = -1.0
 		p.done_at = -1.0
+		p.stopped_at = -1.0
+		p.both_at = -1.0
+		p.kept = 0
 		p.grade = ""
 		_aim(p, ev)
 		if bool(ev.get("first", false)):
@@ -94,6 +116,8 @@ func handle(ev: Dictionary) -> void:
 			p.closed_at = _now()
 		"timing_result":
 			_finish(p, side, ev)
+		"timing_guarded":
+			_guarded(p, side, int(ev.get("amount", 0)))
 
 
 func _aim(p: Prompt, ev: Dictionary) -> void:
@@ -111,12 +135,11 @@ func _settle(p: Prompt, now: float) -> void:
 func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
 	p.grade = str(ev.get("grade", ""))
 	p.done_at = _now()
-	p.press_r = _size(p, p.done_at)
+	if p.stopped_at < 0.0:
+		p.press_r = _size(p, p.done_at)
 	var font: Font = Loc.font()
 	var px := maxi(_stage._min_px(), roundi((36.0 if p.grade == "perfect" else 30.0) * _stage.view_scale / 1.5))
 	var key := "battle.timing." + p.grade
-	if p.grade == "good" or p.grade == "perfect":
-		key = "battle.timing.%s_%s" % ["guard" if p.guard else "follow", p.grade]
 	p.word.clear()
 	p.word.add_string(BattleText.shown(font, BattleText.t(key)), font, px)
 	p.gain.clear()
@@ -129,10 +152,40 @@ func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
 	var v = _stage._views.get(p.unit_id)
 	if v == null:
 		return
-	var color := TeamView.side_color(_stage.sim, _stage.viewer_side, side)
-	if p.guard:
-		_stage._fx.spawn_ring(v.position, 20.0, 74.0, color, 5.0, 0.34, 0.5)
+	if p.grade == "perfect":
+		v.hit_stop(HOLD)
 	_stage._fx.spawn_ring(v.position, 12.0, 96.0, PERFECT if p.grade == "perfect" else LIGHT, 4.0, 0.42, 0.5)
+
+
+# The guarded attack really hit, and hit softer. An attack that missed gets no such word.
+func _guarded(p: Prompt, side: String, amount: int) -> void:
+	if amount <= 0 or p.done_at < 0.0:
+		return
+	p.kept += amount
+	var font: Font = Loc.font()
+	var px := maxi(_stage._min_px(), roundi(20.0 * _stage.view_scale / 1.5))
+	p.gain.clear()
+	p.gain.add_string(BattleText.shown(font, BattleText.t("battle.timing.guarded", {"n": p.kept})), font, px)
+	p.done_at = maxf(p.done_at, _now() - RESULT_LIFE * 0.3)   # leaves time to read it
+	var v = _stage._views.get(p.unit_id)
+	if v != null:
+		_stage._fx.spawn_ring(v.position, 20.0, 74.0, TeamView.side_color(_stage.sim, _stage.viewer_side, side), 5.0, 0.34, 0.5)
+
+
+# Both partners were in time shortly after each other: a small shared glow, worth nothing.
+func _share(ev: Dictionary) -> void:
+	var font: Font = Loc.font()
+	var px := maxi(_stage._min_px(), roundi(24.0 * _stage.view_scale / 1.5))
+	for side in ev.get("sides", []):
+		var p: Prompt = _prompts.get(str(side))
+		if p == null or not _keys.has(str(side)):
+			continue
+		p.both_at = _now()
+		p.both.clear()
+		p.both.add_string(BattleText.shown(font, BattleText.t("battle.timing.together")), font, px)
+		var v = _stage._views.get(p.unit_id)
+		if v != null:
+			_stage._fx.spawn_ring(v.position, 16.0, 120.0, LIGHT, 4.0, 0.6, 0.45)
 
 
 # Size of the closing ring as a multiple of the band.
@@ -143,7 +196,7 @@ func _size(p: Prompt, now: float) -> float:
 # True when a tap at this point answers the viewer's own prompt.
 func tapped(point: Vector2) -> bool:
 	var p: Prompt = _prompts.get(_stage.viewer_side)
-	return p != null and p.closed_at < 0.0 and p.done_at < 0.0 and point.distance_to(p.at) <= p.r * SPREAD * 1.15
+	return p != null and p.closed_at < 0.0 and p.done_at < 0.0 and p.stopped_at < 0.0 and point.distance_to(p.at) <= p.r * SPREAD * 1.15
 
 
 func draw(font: Font, k: float) -> void:
@@ -164,6 +217,9 @@ func draw(font: Font, k: float) -> void:
 		var color := TeamView.side_color(_stage.sim, _stage.viewer_side, str(side))
 		if p.lesson_until > now:
 			_draw_lesson(str(side), color, font, k, minf(1.0, (p.lesson_until - now) / 0.3))
+		if p.both_at >= 0.0 and now - p.both_at < RESULT_LIFE:
+			var t := (now - p.both_at) / RESULT_LIFE
+			_draw_line(p.both, p.at + Vector2(0.0, p.r * 1.35 - 10.0 * k * t), Color(LIGHT, 1.0 - smoothstep(0.6, 1.0, t)), k)
 		if p.done_at >= 0.0:
 			if now - p.done_at < RESULT_LIFE:
 				_draw_result(p, str(side), color, k, (now - p.done_at) / RESULT_LIFE)
@@ -172,25 +228,34 @@ func draw(font: Font, k: float) -> void:
 		_settle(p, now)
 		if p.closed_at >= 0.0:
 			a = 1.0 - (now - p.closed_at) / FADE
+		elif p.stopped_at >= 0.0:
+			a = 1.0 - (now - p.stopped_at - WAIT) / FADE
 		elif now > p.moment + p.good:
 			a = 1.0 - (now - p.moment - p.good) / FADE
 		if a > 0.0 and v != null:
-			_draw_prompt(p, str(side), color, font, k, now, a)
+			_draw_prompt(p, str(side), color, font, k, now, minf(a, 1.0))
 
 
 func _draw_prompt(p: Prompt, side: String, color: Color, font: Font, k: float, now: float, a: float) -> void:
 	var ci := _stage._overlay
-	var off := now - p.moment
-	var hot := absf(off) <= p.good
+	var stopped := p.stopped_at >= 0.0
+	var hot := not stopped and absf(now - p.moment) <= p.good
 	var w := maxf(3.0, 4.5 * k)
 	# The band is as wide as the ring travels within the time that counts.
 	var band := maxf(w * 2.0, p.r * (SPREAD - 1.0) * p.good / LEAD * 2.0)
-	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(INK, 0.55 * a), band + w, true)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(INK, 0.8 * a), band + w * 1.6, true)
 	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(LIGHT if hot else color, (0.85 if hot else 0.42) * a), band, true)
 	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(PERFECT, a), w * 0.7, true)
-	var r := p.r * _size(p, now)
-	ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(INK, 0.7 * a), w * 2.1, true)
-	ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(color.lightened(0.25), a), w * 1.25, true)
+	var r := p.r * (p.press_r if stopped else _size(p, now))
+	var tint := LIGHT if stopped else color.lightened(0.25)
+	if _keys.size() > 1 and int(_keys[side].get("seat", 1)) == 2:
+		for n in DASHES:
+			var from := TAU * n / DASHES
+			ci.draw_arc(p.at, r, from - 0.05, from + TAU / DASHES * 0.62 + 0.05, 7, Color(INK, 0.9 * a), w * 2.6, true)
+			ci.draw_arc(p.at, r, from, from + TAU / DASHES * 0.62, 7, Color(tint, a), w * 1.4, true)
+	else:
+		ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(INK, 0.9 * a), w * 2.6, true)
+		ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(tint, a), w * 1.4, true)
 	# Four notches point inwards, so the movement reads even at a glance.
 	for n in 4:
 		var d := Vector2.from_angle(TAU * (n + 0.5) / 4.0)
@@ -288,7 +353,7 @@ func _draw_lesson(side: String, color: Color, font: Font, k: float, a: float) ->
 	var line: TextLine = _lessons.get(side)
 	if line == null:
 		line = TextLine.new()
-		var text := BattleText.shown(font, BattleText.t("battle.timing.lesson", {"key": str(_keys[side].get("key", ""))}))
+		var text := BattleText.shown(font, BattleText.t("battle.timing.lesson_tap" if bool(_keys[side].get("tap", false)) else "battle.timing.lesson", {"key": str(_keys[side].get("key", ""))}))
 		var px := _px
 		line.add_string(text, font, px)
 		while line.get_size().x > room - 20.0 * k and px > 9:

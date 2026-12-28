@@ -30,6 +30,7 @@ func _run() -> void:
 	_test_quiet_ends()
 	_test_who_is_asked()
 	_test_two_seats()
+	_test_first_prompts()
 	_test_whole_battles()
 	await _test_view()
 	for f in failures:
@@ -153,6 +154,8 @@ func _test_guard() -> void:
 	sim.elapsed += 0.6
 	mine.hp = 50
 	sim.timed.press(sim, "player", prompt["id"], 0.0)
+	var told: Array = sim.drain_events().filter(func(ev): return ev.type == "timing_guarded")
+	_check(told.size() == 1 and told[0]["amount"] == 12, "the picture hears what the guard kept off")
 	_check(mine.hp == 62, "a press just after the hit gives back what the guard keeps, got %d" % mine.hp)
 	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 28, "later hits of that attack are softer")
 	_check(sim.timed.soften(sim, foe, mine, "other", 40) == 40 and sim.timed.soften(sim, null, mine, prompt["move"], 40) == 40, "nothing else is")
@@ -180,6 +183,19 @@ func _test_quiet_ends() -> void:
 	_check(not _closed(sim), "the prompt stays while the attack comes")
 	sim.units["opponent_0"].state = "idle"
 	_check(_closed(sim), "a cancelled attack takes the prompt back")
+	# Once a press would count, an attack that ends early or misses takes nothing away.
+	sim = _guard()
+	sim.elapsed += 0.6 - TimedPress.GOOD + 0.01
+	sim.units["opponent_0"].state = "idle"
+	_check(not _closed(sim), "the prompt stays in the last moment")
+	sim.elapsed += TimedPress.GOOD - 0.01
+	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0) == "perfect", "and a press then counts")
+	var said: Array = sim.drain_events().map(func(ev): return ev.type)
+	_check(said.has("timing_result") and not said.has("timing_guarded"), "but nothing claims that a missed attack was blocked")
+	sim = _guard()
+	sim.elapsed += 0.6 - TimedPress.GOOD - 0.05
+	sim.units["opponent_0"].state = "idle"
+	_check(_closed(sim), "before that it is still taken back")
 	sim = _guard()
 	sim.units["opponent_0"].hp = 0
 	_check(_closed(sim), "so does a fainted attacker")
@@ -228,6 +244,23 @@ func _test_two_seats() -> void:
 	var two: int = sim.timed._open["opponent"]["id"]
 	_check(one != two and sim.timed.press(sim, "opponent", one, 0.0) == "", "one trainer cannot answer for the other")
 	_check(sim.timed.press(sim, "player", one, 0.0) == "perfect" and sim.timed.press(sim, "opponent", two, 0.1) == "good", "both may press in the same step")
+	_check(not sim.drain_events().any(func(ev): return ev.type == "timing_together"), "rivals share no moment")
+	for row in [[0.0, 1], [TimedPress.TOGETHER - 0.1, 1], [TimedPress.TOGETHER + 0.1, 0]]:
+		sim = _guard()
+		sim.side_teams["opponent"] = sim.side_teams["player"]
+		sim.timed.seat("opponent", "on", true)
+		sim.timed._hits.clear()
+		sim.timed._together(sim, "opponent")
+		sim.elapsed += row[0]
+		sim.timed._together(sim, "player")
+		var shared: Array = sim.drain_events().filter(func(ev): return ev.type == "timing_together")
+		_check(shared.size() == row[1], "two partners in time within a short while: %s s" % row[0])
+
+
+func _test_first_prompts() -> void:
+	for row in [[false, TimedPress.FIRST_LEAD], [true, TimedPress.MIN_LEAD]]:
+		for ev in _prompts(_sim(["player"], "on", row[0])):
+			_check(ev["left"] >= row[1] - 0.001, "a new trainer is asked only when there is time: %s" % ev["left"])
 
 
 func _hash(attached: bool, presses: bool) -> String:
@@ -284,8 +317,19 @@ func _test_view() -> void:
 	sim.elapsed -= 0.2
 	ring._settle(p, ring._now())
 	_check(p.moment == set_to, "a slower one does not")
+	ring.stop({"side": "player", "prompt": 9, "off": 0.0})
+	_check(p.stopped_at < 0.0, "a stop for another prompt is ignored")
+	ring.stop({"side": "player", "prompt": 1, "off": 0.1})
+	var size: float = p.press_r
+	_check(p.stopped_at >= 0.0 and size < 1.0 and p.grade == "" and p.word.get_size().x == 0.0 and not ring.tapped(p.at), "the ring stops at once and says nothing")
+	await process_frame
 	view.handle_event({"type": "timing_result", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "grade": "perfect",
 		"reward": "energy", "amount": 0.2, "time": sim.elapsed})
 	await process_frame
 	_check(p.grade == "perfect" and p.word.get_size().x > 0.0 and p.gain.get_size().x > 0.0 and not ring.tapped(p.at), "the result is written once")
+	_check(p.press_r == size, "the ring stays where it was stopped")
+	view.handle_event({"type": "timing_guarded", "side": "player", "unit_id": "player_0", "prompt": 1, "amount": 7, "time": sim.elapsed})
+	view.handle_event({"type": "timing_together", "sides": ["player", "other"], "time": sim.elapsed})
+	await process_frame
+	_check(p.kept == 7 and p.both_at >= 0.0, "a real block and a shared moment are shown")
 	view.queue_free()
