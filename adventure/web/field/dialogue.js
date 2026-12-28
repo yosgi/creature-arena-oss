@@ -50,6 +50,11 @@ const CHOICE_HOLD=450
 // Two who read together both need the time to read: a line stays a little after all of it is there.
 // A press meanwhile is kept, only the latest, and turns the page then.
 const FIRST_HOLD=450, SHOWN_HOLD=120, SHARED_HOLD=700, LAST_PHRASE=450
+// Whoever hurries through the result of a battle still presses when the next talk is there. Those presses
+// belong to the result until they pause for a moment, but no longer than CALM.
+const PAUSE=350, CALM=1500
+let resultAt=-Infinity
+export const resultClosed=()=>{ resultAt=performance.now() }
 let lineUntil=0, readAt=0, firstUntil=0, lineBox=null, early=false
 let restUntil=0, choiceFrom=0, kept=null
 export const lineHeld=()=>performance.now()<lineUntil
@@ -69,7 +74,10 @@ function showLine() {
 function pressedEarly(again=null) {
   if(waits)return true
   const now=performance.now()
-  if(now<firstUntil)return true
+  if(now<firstUntil){
+    if(now-resultAt<CALM)firstUntil=Math.max(firstUntil,Math.min(now+PAUSE,resultAt+CALM))
+    return true
+  }
   if(lineHeld()&&!early){showLine();return true}
   if(again&&together&&now<restUntil){kept={box:lineBox,again};return true}
   return lineHeld()
