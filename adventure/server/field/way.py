@@ -5,11 +5,14 @@ It pauses, and goes on by itself, in two cases only: a talk or scene came betwee
 or they came out of a room. It ends when they are there and the page of the goal opens, when they
 move or press something else, when the friend does not come along, when there is no way or the goal is another one
 now, in a battle, and after LIMIT. What has ended never begins again without a press."""
+from math import dist
+
 from stories.scenes import scene_of
-from world.regions import OUTDOORS
+from world.regions import OUTDOORS, center
 
 # What a trainer does while reading: none of it means going somewhere else.
 READING = {'here', 'heard', 'dismiss', 'resolve', 'pledge', 'ok'}
+HERE = 60  # pixels from the goal at which they are there
 LIMIT = 180  # seconds from the press, with everything that comes between
 
 
@@ -37,6 +40,19 @@ class Way:
 
     def staged(self, i):
         return bool(self.held(i) or scene_of(self, i)[0])
+
+    def why_not(self, i, told):
+        """Just pressed: they go, something opens, or one line says why not. told: the notice before."""
+        if (self.walk_to[i] or self.paths[i] or self.panel[i] or self.life.talk[i] or self.departing[i] or self.fights[i]
+                or self.results[i] or self.staged(i) or self.staff_approach[i] or self.notices[i] is not told
+                or not (goal := self.travel_view(i)['goal'])):
+            return
+        if goal['z'] == self.players[i]['region'] and dist(center(goal['x'], goal['y']), self.players[i]['pos']) < HERE:
+            return self.notice(i, '就在这儿了，四处看看吧。')
+        ride = self.players[i].get('ride')
+        if ride and not self.steed_kind(ride):
+            return self.notice(i, '还在水上呢。先靠岸，再走过去。')
+        self.notice(i, '从这里走不过去。先看看怎么过这片水吧。' if not ride else '先下来，再走过去。')
 
     def set_off(self, i):
         """Just pressed: a page that opens at once is the one they came for."""

@@ -1002,6 +1002,22 @@ msgstr "You've seen all the tracks around here."
 msgid "钓线断了，它游走了。"
 msgstr "The line broke, and it swam away."
 
+#: server/field/way.py
+msgid "就在这儿了，四处看看吧。"
+msgstr "This is the place. Have a look around."
+
+#: server/field/way.py
+msgid "还在水上呢。先靠岸，再走过去。"
+msgstr "You're still on the water. Go ashore first, then walk there."
+
+#: server/field/way.py
+msgid "从这里走不过去。先看看怎么过这片水吧。"
+msgstr "You can't walk there from here. Find a way across the water first."
+
+#: server/field/way.py
+msgid "先下来，再走过去。"
+msgstr "Get off first, then walk there."
+
 #: server/field/wild_moves.py
 msgid "{mon}扑了过来！"
 msgstr "{mon} is charging at you!"
