@@ -8,7 +8,7 @@ import { HAIR } from './hair_art.js'
 import { COSTUMES, HOODS } from './outfit_art.js'
 import { FOLK_LOOKS } from './tide_folk_looks.js'
 import { FOLK_LOOKS as LAKE_LOOKS } from './lake_folk_looks.js'
-import { FOLK_LOOKS as MAPLE_LOOKS } from './maps/maple_bridge_looks.js'
+import { FOLK_LOOKS as MAPLE_LOOKS } from './maple_folk_looks.js'
 
 export const INK = '#2a2338'
 // Width of a cell, wide enough for pigtails, ears and tails, and of a sheet.

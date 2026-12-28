@@ -201,6 +201,10 @@ class SignTest(unittest.TestCase):
                 order.append('photo')  # found in the bay, brought to Ampharos
                 f.flags['bay_photo_given'] = '1'
                 continue
+            if g['id'] == 'stamp_desk':
+                order.append('master')  # the station master of Maple Town, who saw the man go north
+                f.has_read = lambda i, key, read=f.has_read: key == 'maple_lost' or read(i, key)
+                continue
             k = next(k for k in GOALS if not f.goal_done(0, k))
             order.append(k)
             f.seen[0][k] = '胜利'
@@ -208,9 +212,9 @@ class SignTest(unittest.TestCase):
             if k == 'bay': f.flags['bay_photo'] = '1'
             f.flags['school_end'] = 'stay' if k == 'school' else f.flags.get('school_end')
             if f.flags['school_end'] is None: f.flags.pop('school_end')
-        self.assertEqual(['wind', 'bay', 'photo', 'village', 'school', 'bridge'], order)
+        self.assertEqual(['wind', 'bay', 'photo', 'village', 'school', 'bridge', 'master'], order)
         self.assertEqual('maple', f.goal(0)['id'])
-        levels = [SPOTS[k]['level'] for k in order+['maple'] if k != 'photo']
+        levels = [SPOTS[k]['level'] for k in order+['maple'] if k not in ('photo', 'master')]
         self.assertEqual(sorted(levels), levels)
 
     def test_next_gate_reaches(self):

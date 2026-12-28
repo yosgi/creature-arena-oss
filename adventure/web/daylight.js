@@ -22,6 +22,7 @@ export function skyAt(minutes) {
 // of the long shadows. Strengths are the fourth number. moon: blue haze added to everything, since
 // yellow sand and brown roads multiplied by blue would be grey.
 export const NIGHT = { land: [.48, .585, .885], water: [.325, .405, .535], shine: [160, 180, 208, .08], band: [212, 222, 236, .155], sun: [90, 110, 200, 0], shade: 0, moon: [6, 11, 34] }
+const SNOW_NIGHT = [.715, .72, .715]
 const DARK = [0, 0, 0]
 const DAY = { land: [1, 1, 1], water: [1, 1, 1], shine: [255, 220, 170, 0], band: [255, 236, 190, 0], sun: [255, 214, 140, 0], shade: 0 }
 export const ROSE = { land: [.95, .7, .73], water: [.78, .52, .7], shine: [255, 106, 128, .36], band: [255, 158, 104, .5], sun: [255, 120, 112, .24], shade: .3 }
@@ -78,6 +79,7 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
     // The two share no arrays, so out may be both source and target.
     blend(out, out, forced[1], sky.k)
     out.night = mix(out.night, sky.night, sky.k)
+    if (sky.k > .5 && sky.twilight > 0) out.morning = false // its low sun stands in the west, whatever the hour
   }
   // Clouds, fog and rain take the colour out of the low sun but leave the time of day.
   const fair = clamp(clear) * (look?.fog ? .55 : 1)
@@ -102,8 +104,9 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
     out.shine[3] = out.band[3] = 0
     out.moon.fill(0)
   } else if (look?.particles === 'snow') {
-    // Snow throws the moonlight back.
-    for (let i = 0; i < 3; i++) out.land[i] = mix(out.land[i], [.5, .62, .94][i], out.night * .8)
+    // Snow throws the moonlight back: a pale blue grey, about #a9b7ce, and never as dark as grass.
+    // A map with its own snow may set `night` in its look (server/world/looks.py).
+    for (let i = 0; i < 3; i++) out.land[i] = mix(out.land[i], (look.night || SNOW_NIGHT)[i], out.night)
   }
   return out
 }

@@ -301,7 +301,7 @@ class Eggs(EggHints, EggCast):
             if (p['region'] != egg.z or not self.egg_ready(s['seat'], True) or self.egg_stage(egg.z)
                 or p['slot'] != s['slot'] or self.solo and not self.egg_ready(0, True)):
                 return self.egg_end()
-            if dist(p['pos'], center(*egg.at)) > LEAVE:
+            if not s.get('roams') and dist(p['pos'], center(*egg.at)) > LEAVE:
                 return self.egg_return()
         elif p['region'] != egg.z or self.now > s['home'] or self.egg_stage(egg.z):
             return self.egg_end()
@@ -344,6 +344,9 @@ class Eggs(EggHints, EggCast):
             return 'all', waits
         if kind == 'wait':
             return after(args[0])
+        if kind == 'roam':
+            s.update(roams=True, over=False)
+            return 'roam', now+args[0], s['next']-1
         if kind == 'mark':
             return self.egg_mark()
         if kind == 'run':
@@ -402,6 +405,11 @@ class Eggs(EggHints, EggCast):
             return self.now >= args[0]
         if kind == 'room':
             return self.egg_room_made()
+        if kind == 'roam':
+            s = self.egg_scene
+            over = getattr(s['egg'].takes[s['take']], s['script'])[args[1]][2]
+            s['over'] = bool(over and over(self, s))
+            return s['over'] or self.now >= args[0]
         who, dest, late = args
         a = self.egg_scene['cast'][who]
         if a['path'] and self.now > late:
@@ -416,7 +424,7 @@ class Eggs(EggHints, EggCast):
         """Whether this trainer is there to say something: on this map, near and connected."""
         i, egg = TRAINERS[who], self.egg_scene['egg']
         return bool(self.players[i]['region'] == egg.z and (self.solo or not self.offline[i])
-                    and dist(self.players[i]['pos'], center(*egg.at)) <= LEAVE)
+                    and (self.egg_scene.get('roams') or dist(self.players[i]['pos'], center(*egg.at)) <= LEAVE))
 
     def egg_say(self, who, text, either=False):
         s, stay = self.egg_scene, reading(text)

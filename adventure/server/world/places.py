@@ -26,6 +26,8 @@ GYM_ASKED = {}  # the same after the friend was asked along and did not come
 GYM_STAFF = {}
 # Clue -> field ability of the lead partner that settles it.
 SKILLS = {'rock': '碎岩', 'lamp': '照明', 'ford': '渡水', 'reed': '寻物'}
+# Where a trainer steps off such a road, by its key and the zone it leads to; elsewhere in the middle of the map.
+TRACK_ENDS = {('village', 'red_rock_valley'): (6, 32)}
 # Shortcuts: [flag that opens it, name, zone, zone].
 TRACKS = [[key, name, Z(a), Z(b)] for key, name, a, b in [
     ['bay', '潮汐暗道', 'shipwreck_bay', 'starfall_lake'],
@@ -50,7 +52,8 @@ def spot(key, z, x, y, name, kind='clue', form='', level=0, **extra):
 
 
 def gym_staff(leader, room, terrain, crew, looks=(7, 9)):
-    """Register the students of a gym: crew is [(name, form, level, line)]."""
+    """Register the students of a gym: crew is [(name, form, level, line)]. looks has one entry for each: the
+    number of a figure, or (figure, outfit) for somebody with clothes of their own, as for a spot."""
     for n, ((name, form, level, line), (x, y)) in enumerate(
             zip(crew, GYM_ROOMS[room]['checkpoints'])):
         key = f'gym_staff:{leader}:{n}'
