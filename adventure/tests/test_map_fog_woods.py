@@ -31,6 +31,44 @@ def node(js):
     return json.loads(out.stdout)
 
 
+class Tracks(unittest.TestCase):
+    """The words speak of footprints: they have to be there, also under whoever stands and reads them."""
+    def drawn(self, spots, view='{x:700,y:150,w:640,h:360}'):
+        return node(f"""
+          const {{tracks}}=await import({json.dumps((WEB/'maps/fog_woods_prints.js').as_uri())}), out=[], objects=[]
+          tracks({{art:{{oval:(x,y,w,h,hue)=>out.push([x,y,w,h,hue])}},trip:{{spots:{json.dumps(spots)}}},view:{view},objects}})
+          objects.forEach(o=>o[1]()); console.log(JSON.stringify([objects.map(o=>o[0]),out]))""")
+
+    def test_the_rows_are_seen_beside_whoever_stands_on_them(self):
+        for key, view in (('fog_print0', '{x:700,y:150,w:640,h:360}'), ('fog_print1', '{x:900,y:650,w:640,h:360}')):
+            with self.subTest(key):
+                depth, ovals = self.drawn([dict(id=key)], view)
+                self.assertEqual([-1], depth)  # on the ground, under everybody
+                x, y = center(SPOTS[key]['x'], SPOTS[key]['y'])
+                pads = [q for q in ovals if q[2] == 2.4]
+                free = [q for q in pads if not (abs(q[0]-x) < 14 and -44 < q[1]-y < 9)]
+                self.assertGreaterEqual(len(free), 5)
+                self.assertLess(min(abs(q[0]-x)+abs(q[1]-y) for q in pads), 24)
+                light = lambda hue: sum(int(hue[n:n+2], 16) for n in (1, 3, 5))
+                mud = light('#857254')
+                self.assertIn('#85725499', {q[4] for q in ovals})
+                # Clear enough to read, not so bright that it looks like something laid on the ground.
+                self.assertTrue(all(100 < mud-light(q[4]) < 220 for q in pads))
+
+    def test_they_begin_on_land_and_meet_the_water(self):
+        rows = MAPS[WOODS]['rows']
+        ways = node(f"""const {{TRACKS}}=await import({json.dumps((WEB/'maps/fog_woods_prints.js').as_uri())}); console.log(JSON.stringify(TRACKS))""")
+        for way, wet in ((ways['fog_print0'], -1), (ways['fog_print1'], 0)):
+            x, y = (int(v) for v in way[wet])
+            self.assertTrue(any(rows[y+b][x+a] == '~' for a in (-1, 0, 1) for b in (-1, 0, 1)), way[wet])
+            for a, b in way:
+                self.assertIn(rows[int(b)][int(a)], PASSABLE, (a, b))
+
+    def test_only_while_the_story_speaks_of_them(self):
+        self.assertEqual([[], []], self.drawn([dict(id='fog_bridge')]))
+        self.assertEqual([[], []], self.drawn([dict(id='fog_print0')], '{x:0,y:800,w:400,h:300}'))
+
+
 class Layout(unittest.TestCase):
     def reach(self, start, shut=()):
         seen, todo = {start}, deque([start])
@@ -49,6 +87,11 @@ class Layout(unittest.TestCase):
                   **{g['name']: (g['x'], g['y']) for g in GATES[WOODS]}, **{k: s['at'] for k, s in HERE.items()}}
         for name, at in places.items():
             self.assertIn(at, seen, name)
+
+    def test_nobody_stands_on_the_low_stump_of_the_fox(self):
+        seen = self.reach((10, 24))
+        self.assertFalse(clear(center(32, 26), WOODS))
+        self.assertTrue({(31, 27), (33, 27), (32, 28), (32, 27), (32, 25)} <= seen)
 
     def test_no_open_ground_is_cut_off(self):
         """The terrain turns ground nobody can get to into rock, bare brown slabs in the picture. Whatever is closed

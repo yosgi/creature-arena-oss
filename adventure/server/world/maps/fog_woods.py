@@ -150,6 +150,7 @@ SOLID = {
     'fw_nursery': [(x, 0) for x in range(5)], 'fw_gate': [(0, 0)], 'fw_glow': [(0, 0)], 'fw_reeds': [(0, 0)],
     'fw_hollowlog': [(-1, 0), (0, 0), (1, 0)], 'fw_nestlog': [(0, 0), (1, 0), (2, 0), (3, 0)], 'fw_nestend': [(0, 0), (1, 0)],
     'fw_truck': [(0, 0), (1, 0)], 'fw_boulder': [(0, 0)], 'fw_bench': [(0, 0), (1, 0)],
+    'fw_foxstump': [(0, 0)],
 }
 
 SIZE = {'fog_cabin': 1}

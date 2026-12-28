@@ -2,6 +2,7 @@
 // gathers for the fog (fog_woods_fog.js) where it has to open.
 import { fog } from './fog_woods_fog.js'
 import { aside } from './fog_woods_aside.js'
+import { tracks } from './fog_woods_prints.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -89,6 +90,7 @@ export function scene(E) {
   const s = ago(E, 'fw_echo')
   if (s < 5) opens.push([U(14), V(35), 60 + s * 26, clamp((5 - s) / 2.5)])
   low(E)
+  tracks(E)
   // Wisps close to the ground, soft and few, in front of the roots and behind people.
   for (let i = 0; i < 6; i++) {
     const span = view.w + 260, x = view.x - 130 + ((i * 191 + t * (5 + i)) % span + span) % span, y = view.y + ((i * 97 + 40) % view.h)
