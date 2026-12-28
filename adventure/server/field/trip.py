@@ -10,8 +10,8 @@ from i18n import say
 from stories import people, scenes
 from stories.fog import FAR
 from stories.registry import hooks
-from world.places import SPOTS, STEPS, TRACKS, heading
-from world.regions import OUTDOORS, cell, center, route
+from world.places import SPOTS, STEPS, TRACK_ENDS, TRACKS, heading
+from world.regions import OUTDOORS, REGION_IDS, cell, center, route
 
 # What a look around finds: right here, not far away, further away.
 NEW_TRACE = ('隐约有新的痕迹，就在附近。', '隐约有新的痕迹，在{direction}边不远处。',
@@ -154,7 +154,8 @@ class Trip:
         z = self.players[i]['region']
         if not self.open_track(key) or z not in (a, b):
             return
-        self.cross(i, dict(to=b if z == a else a, landing=(32, 24)))
+        to = b if z == a else a
+        self.cross(i, dict(to=to, landing=TRACK_ENDS.get((key, REGION_IDS[to]), (32, 24))))
 
     def last_clue(self, i):
         # Only the evidence: entries in `seen` (chapter two). Chapter five keeps its two trails in
