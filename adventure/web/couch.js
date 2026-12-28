@@ -639,8 +639,9 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
   // The dialogue boxes on it, for the camera: the one for both, or each page's own.
   const boxesOf = (list, left, width) => view => {
     const k = view.w / width, both = sharedBox()
-    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap(x => x && guard(() => x.talkBox()) || [])
-    return rects.map(([l, t, r, b]) => [view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k])
+    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap((x, i) => (x && guard(() => x.talkBox()) || []).map(q => Object.assign([...q], { seat: ss[i]?.me })))
+    // seat: whose own box it is; one for both has none.
+    return rects.map(({ seat, 0: l, 1: t, 2: r, 3: b }) => Object.assign([view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k], { seat }))
   }
   // What is open for one player: the halves make room for the other one.
   const windowsOf = view => apis.flatMap((x, i) => (x && guard(() => x.windows()) || []).map(r => ({ seat: ss[i].me, rect: r.map(v => v * view.w / innerWidth) })))
