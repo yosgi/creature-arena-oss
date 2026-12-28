@@ -288,6 +288,14 @@ msgid "{name}，剩余 {count} 个；切换球"
 msgstr "{name}, {count} left. Switch ball"
 
 #: web/field/battle_bar.js
+msgid "再按一次：两个人都不打了"
+msgstr "Press again: neither of you fights"
+
+#: web/field/battle_bar.js
+msgid "再按一次：两个人一起撤退"
+msgstr "Press again: you both retreat"
+
+#: web/field/battle_bar.js
 msgid "馆主战"
 msgstr "Gym battle"
 
@@ -1568,8 +1576,12 @@ msgid "X 副键"
 msgstr "X Second action"
 
 #: web/game/controller.js
-msgid "Y 手记/接受邀请"
-msgstr "Y Journal / accept invite"
+msgid "Y 手记"
+msgstr "Y Journal"
+
+#: web/game/controller.js
+msgid "RT 接受邀请"
+msgstr "RT Accept invite"
 
 #: web/game/controller.js
 msgid "LB 潜行"
