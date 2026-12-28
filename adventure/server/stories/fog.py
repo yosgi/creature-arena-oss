@@ -31,7 +31,7 @@ from stories.fog_data import (  # some of these names are used by other modules
     DETOUR_END, DITCH, DITCH_LINES, END, ENDING, END_LOGS, ENTER, ENTER_ALONE, EVENING, FRONT, ENTER_LINES, FADE,
     FADE_LINES, FAR, FOUND, FOUND_YOU, FOX, GRANNY, GRANNY_LINES, GROOM, GROOM_LINES, HAIR, HAIR_END, HALL, HARBOR,
     HEARD, HOLLOW, HOLLOW_LINES, HOST, HOST_LOOK, KEEPER_LOOK, KNOCK, LAKE, LEAD, LEAD_LINES, LEAF, LEVEL,
-    LOGS, MORE, MOURN, POWER, PRINT0_LINES, PRINT1_LINES, PRINTS, ROUTE, SEA, SPOT_KEYS, START, STAY, STORY, STRAIGHT,
+    LOGS, MORE, POWER, PRINT0_LINES, PRINT1_LINES, PRINTS, ROUTE, SEA, SPOT_KEYS, START, STAY, STORY, STRAIGHT,
     STRAIGHT_END, STRAYS, TAG, TAG_AGAIN, TAG_LINES, TANGLES, THIN, THIN_LINE, THIN_TALK, TOGETHER, TUFTS, UNTIL,
     WALK_SOFTLY, WON, WOODS)
 from world.boxes import creature, person
@@ -94,6 +94,7 @@ class FogStory(FogApart, FogDream):
         self.fog_stay = False
         self.fog_kept = set()  # (seat, talk) that the friend began while this trainer stood there
         self.fog_night = None  # (morning, clock) while she is there
+        self.fog_grief = 0  # on the clock of the day: until then in any case, when she dies shortly before sunrise
         self.fog_soft = None  # after her death: (since when the two walk quietly, which line comes next)
         self.fog_more = [None, None]  # the step whose "talk more" is open
         self.fog_stroke = -9  # time of the last stroke, for the drawing
@@ -755,8 +756,7 @@ class FogStory(FogApart, FogDream):
 
     def fog_mourns(self):
         """The rest of the day on which she died, wherever they are: no jokes and no games (tense, for every zone)."""
-        until = self.flags.get(MOURN, '')
-        return until.isdigit() and self.egg_morning() < int(until)
+        return self.mourning(WOODS) or self.life.offset+self.now < self.fog_grief
 
     def fog_night_over(self):
         """The first morning after the ending: she is no longer there. Never before the eyes of anybody: in a night
@@ -794,9 +794,8 @@ class FogStory(FogApart, FogDream):
         self.fog_night = self.egg_morning(), self.life.offset+self.now
         if end == DETOUR:
             from activities.life import HOUR
-            from stories.egg_scene import SUNRISE
-            late = self.life.day(self.now-(SUNRISE-LEAST)*HOUR) > self.fog_night[0]
-            self.flags[MOURN] = str(self.fog_night[0]+1+late)
+            self.mourn(WOODS)
+            self.fog_grief = self.life.offset+self.now+LEAST*HOUR
             self.fog_soft = self.now, 0
         self.fog_act('home', seat=self.fog_brought)
         self.fog_record(END_LOGS[end])

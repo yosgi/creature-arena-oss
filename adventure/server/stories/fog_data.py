@@ -50,7 +50,6 @@ STRAIGHT, DETOUR = 'straight', 'detour'
 # Easter egg 6: its two scenes, and the choice at the bridge.
 EVENING, FRONT = 'fog_evening', 'fog_front'
 AGAIN, STAY = 'again', 'stay'
-MOURN = 'fog_mourn'  # flag: the morning (egg_morning) on which the quiet after her death ends
 
 LEVEL = 9
 POWER = 2.3

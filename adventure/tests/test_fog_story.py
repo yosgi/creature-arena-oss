@@ -1681,7 +1681,7 @@ class Together(Helpers):
     def test_no_jokes_for_the_rest_of_that_day(self):
         """Three seconds after her death the companion played a guessing game about her new Psyduck."""
         for solo in (True, False):
-            for hour, until in ((15, 14.5), (4, 25)):  # in the small hours the next sunrise is too near
+            for hour, steps, until in ((15, 900, 14.5), (4, 300, 4.2)):  # in the small hours the next sunrise is too near
                 with self.subTest(solo=solo, hour=hour):
                     f = self.after_her_death(solo, hour)
                     f.mate_news = [['caught', 'psyduck', 'psyduck', -999]]
@@ -1691,13 +1691,13 @@ class Together(Helpers):
                     for z, at in ((WOODS, (12, 24)), (LAKE, (20, 20))):  # wherever they go
                         for i in (0, 1):
                             self.put(i, (at[0]+i, at[1]), z)
-                        for _ in range(900):
+                        for _ in range(steps):
                             self.tick(.1)
                             said |= {str(row[0]) for row in f.speech if row}
                         self.assertTrue(f.bond_hush())
                         self.assertIsNone(f.offer)
                     self.assertLessEqual(said, set(fog.WALK_SOFTLY))
-                    self.assertEqual('fog_mourn' in f.flags, True)
+                    self.assertTrue(f.mourning(WOODS) or hour == 4)  # the shared one, which is saved
                     self.assertTrue(f.fog_mourns())
                     f.life.offset += until*HOUR-180
                     self.assertTrue(f.fog_mourns())
