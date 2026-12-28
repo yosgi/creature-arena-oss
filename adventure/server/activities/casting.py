@@ -64,6 +64,12 @@ def dry(f, z):
     return any(hook(f, z) for hook in registry.hooks('dry'))
 
 
+def kept_clear(f, z):
+    """Pixel boxes (x0, y0, x1, y1) in which a story shows something in the water: no float lands on it."""
+    from stories import registry
+    return [box for hook in registry.hooks('no_float') for box in hook(f, z) or ()]
+
+
 def landing(f, i, toward=None):
     """The cell where the float of trainer i lands from where they stand, or None when nobody can fish
     from here. toward: a cell somebody pointed at; otherwise where they look."""
@@ -86,6 +92,7 @@ def landing(f, i, toward=None):
     if toward:
         u, v = center(*toward)
         way = atan2(pos[0]-u, v-pos[1])
+    boxes = kept_clear(f, z)
     rows, best, cost = MAPS[z]['rows'], None, 1e9
     for v in range(y-4, y+5):
         for u in range(x-4, x+5):
@@ -98,6 +105,7 @@ def landing(f, i, toward=None):
             edge = sum(not water(z, u+a, v+b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
             rank = abs(d-BEST)+60*turn+14*edge
             if (rank >= cost or any(covers(b, at) for b in bodies)
+                or any(a < at[0] < c and b < at[1] < d for a, b, c, d in boxes)
                 or any(dist(at, q) < APART for q in (*floats, *beasts))):
                 continue
             line = [cell([a+(b-a)*n/12 for a, b in zip(pos, at)]) for n in range(1, 12)]

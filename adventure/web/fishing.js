@@ -207,16 +207,17 @@ function showHaul(haul) {
     card.onclick = () => card.classList.remove('show')
     document.body.appendChild(card)
   }
-  card.dataset.kind = kind
+  const things = kind === 'loot' || kind === 'found' // on the hook, or with one's own hands (sea_life.py)
+  card.dataset.kind = things ? 'loot' : kind
   card.dataset.rarity = kind === 'mon' && RARITY_LABELS[rarity] ? rarity : ''
-  card.querySelector('b').textContent = kind === 'loot' ? LOOT_ICON[key] || '?' : kind === 'mon' ? '!' : '~'
-  card.querySelector('strong').textContent = kind === 'loot' ? tr('钓到了东西！') :
+  card.querySelector('b').textContent = things ? LOOT_ICON[key] || '?' : kind === 'mon' ? '!' : '~'
+  card.querySelector('strong').textContent = things ? kind === 'found' ? tr('找到了东西！') : tr('钓到了东西！') :
     kind === 'mon' ? tr('上钩了！{name}被拽上了岸', { name: names?.[key] || '' }) : tr('{name}扑通一声跳回水里', { name: names?.[key] || '' })
   card.querySelector('small').textContent = kind === 'mon' && RARITY_LABELS[rarity] ? RARITY_LABELS[rarity] + ' · ' + text : text
   card.classList.remove('show')
   void card.offsetWidth
   card.classList.add('show')
-  beep?.(kind === 'loot' ? 'coin' : 'fishSplash')
+  beep?.(things ? 'coin' : 'fishSplash')
   if (kind === 'mon') navigator.vibrate?.([60, 30, 60])
   clearTimeout(card.timer)
   card.timer = setTimeout(() => card.classList.remove('show'), kind === 'mon' ? 3600 : 2600)

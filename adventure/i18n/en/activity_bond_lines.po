@@ -500,8 +500,8 @@ msgstr "Yes. Side by side."
 
 #. said by A
 #: server/activities/bond_lines.py
-msgid "湖水又变清了。"
-msgstr "The lake is clear again."
+msgid "还记得吗？湖水变清的那天。"
+msgstr "Remember the day the lake turned clear?"
 
 #. said by B
 #: server/activities/bond_lines.py

@@ -1,5 +1,5 @@
 """One referee and one authoritative outcome, even when two browsers are playing."""
-from battle import comeback
+from battle import comeback, scenery
 from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
@@ -203,6 +203,7 @@ class Trial:
             parties.extend(opposing_teams(spot, power, self.coop))
         self.game = Match([], field.solo or not team, opponents=['coop'] if self.coop else [],
                           gates=[])
+        self.game.look = scenery.of(field.players[host]['region'], spot)
         set_parties(self.game, parties)
         if self.coop:
             # Two trainers already support each other: no partner cards, one active partner each,

@@ -1,6 +1,7 @@
 """What the picture review of Shipwreck Bay asked for: the second beam is watched, whoever speaks in the rain is there,
 one decision counts for both, and nothing small comes before the story while the village burns."""
 from math import dist
+from unittest import mock
 
 from activities import casting
 from stories import bay_data
@@ -8,7 +9,7 @@ from stories.bay_data import (ASK, AUNT, BAY, BOX, BYE, COME, DOWN, EAST, ELDER,
                               RAIN, RAINED, SITES, WEST)
 from test_bay_story import BayStoryTest
 from world.places import SPOTS
-from world.regions import MAPS, PASSABLE, TILE, cell, center
+from world.regions import MAPS, PASSABLE, TILE, Z, cell, center
 
 LAND = [(x, y) for y, row in enumerate(MAPS[BAY]['rows']) for x, k in enumerate(row) if k in PASSABLE]
 
@@ -85,6 +86,8 @@ class DirectorTest(BayStoryTest):
             f.flags.update(flags, **({bay_data.DAY: str(f.life.day(f.now))} if GYARADOS in flags else {}))
             self.put(0, 41, 30)
             self.assertTrue(f.bond_hush())
+            with mock.patch.dict(f.players[0], region=Z('room.bay_street')), mock.patch.dict(f.players[1], region=Z('room.bay_street')):
+                self.assertTrue(f.bond_hush(), 'nor in a house there')
             for at in shore:
                 self.put(0, *at)
                 self.assertIsNone(casting.landing(f, 0), at)

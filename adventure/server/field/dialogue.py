@@ -564,6 +564,14 @@ class Dialogue:
         self.last_point = tuple(keep)
         return point
 
+    def meet_speakers(self, i):
+        """The journal knows whoever spoke in the talk that is ending, for all who read it."""
+        who = {str(row.get('speaker') or '') for row in (self.point_of(i) or {}).get('dialogue') or []}
+        for seat in (0, 1):
+            if self.panel[seat] == self.panel[i]:
+                for name in who-{''}:
+                    self.seen[seat].setdefault('spoke:'+name, 1)
+
     def dialogue_act(self, i, action, value):
         """Answers in a shared talk. Return True when done."""
         if action == 'pledge':
@@ -573,6 +581,7 @@ class Dialogue:
             return False
         if action == 'dismiss' and type(value) is int and value != self.panel[i][1]:
             return True  # meant for the page before, which is gone
+        self.meet_speakers(i)
         if self.panel[i][0] == SETTLE:
             if action == 'dismiss':
                 self.drop_settle()

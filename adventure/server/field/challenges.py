@@ -81,7 +81,7 @@ class Challenges:
         """The friend runs over, so that both stand at the place when the battle is over."""
         here, friend = self.players[i], self.players[1-i]
         if dist(here['pos'], friend['pos']) > 72:
-            friend['pos'] = self.companion_landing(here['pos'], here['region'], 1-i)
+            friend['pos'] = self.companion_landing(here['pos'], here['region'], 1-i, back=friend['pos'])
 
     def fight_buttons(self, i):
         """The two ways into a story battle. Together comes first."""

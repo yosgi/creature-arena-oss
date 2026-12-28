@@ -222,6 +222,32 @@ class Ranch(Journal):
         self.assertIn('风味道不对', reads())
         self.assertGreaterEqual(len(set(said)), 5)
 
+    def test_a_place_nobody_has_been_to_is_only_named(self):
+        """The journal told of a burning village before anybody had seen the smoke."""
+        f, bay = self.f, Z('shipwreck_bay')
+        self.stand(Z('fog_woods'), 20, 20)
+        with mock.patch.object(type(f), 'chapter_goal', lambda f, *a: 'bay_aunt'), \
+                mock.patch('field.signs.hooks', lambda kind: []):
+            self.assertEqual('沉船湾', f.goal(0)['name'])
+            f.visited[0].append(bay)
+            self.assertEqual(SPOTS['bay_aunt']['name'], f.goal(0)['name'])
+
+    def test_somebody_is_a_stranger_until_spoken_to(self):
+        f = self.f
+        self.stand(RANCH, 30, 26)
+        people = lambda: [s for s in f.trip_view(0)['spots'] if 'trainer' in s]
+        first = next(s for s in people() if s.get('stranger'))
+        f.players[0]['pos'] = center(first['x'], first['y'])
+        f.visit(0, first['id'])
+        self.assertNotIn('stranger', next(s for s in people() if s['id'] == first['id']))
+        # And whoever spoke in a scene that began by itself.
+        other = next(s for s in people() if s.get('stranger'))
+        f.panel[0] = f.panel[1] = ('scene', 1)
+        with mock.patch.object(type(f), 'point_of', lambda f, i: dict(dialogue=[dict(speaker=other['name'], text='喂！')])):
+            f.meet_speakers(0)
+        f.panel[:] = [None, None]
+        self.assertNotIn('stranger', next(s for s in people() if s['id'] == other['id']))
+
     def test_names_in_the_list_come_with_the_people(self):
         f = self.f
         self.stand(RANCH, 30, 26)

@@ -246,7 +246,7 @@ ROOM_TABLE = [
      '房梁上刻着全村人的名字。最下面还空着一块，是留给你们的。'),
     ('room.bay_inlet', 'shipwreck_bay', 43, 35, 'bay_hut', '湾边的木屋', '贝壳收藏',
      '按声音排的：叮、咚、呼噜噜。'),
-    ('room.bay_shore', 'shipwreck_bay', 59, 34, 'bay_hut', '岸上的木屋', '老照片',
+    ('room.bay_shore', 'shipwreck_bay', 59, 34, 'bay_hut', '帆顶的木屋', '老照片',
      '一条小船，船边探出一个很大的脑袋。背面写着：「又帮我们推船，谢谢你。」'),
     # The upper half of the Sprout Biotech tower (stories/sprout.py).
     ('room.sprout_showroom', 'maple_bridge', 50, 20, 'sprout_floor', '五楼展示厅', '留言墙',

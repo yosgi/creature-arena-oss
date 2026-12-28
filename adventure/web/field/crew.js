@@ -45,11 +45,20 @@ export function dropCrewHold() { crewHold=0 }
 export function crewSync(){
   const a=state?.scene?.trip
   if(a && freed && !($('fieldSheet')?.open && $('crew'))) lateFreed(a.released)
+  if(a?.grown) grown(a.grown)
   if(!a || !$('fieldSheet')?.open || !$('crew') || $('crew').dataset.key===crewKey(a,state.scene.book))return
   if(performance.now()<crewHold)return
   crewBusy=0
   crewFreed(a.released)
   partyPage()
+}
+// A story lets a partner grow: {id, growth} for a while. Shown once, as soon as nothing else is on the screen.
+const shownGrown=new Set()
+function grown(done){
+  const key=seat+':'+done.id
+  if(shownGrown.has(key) || state.scene.kind!=='field' || document.querySelector('dialog[open]') || storyActive())return
+  shownGrown.add(key)
+  evolve(done)
 }
 // The panel was closed before the result arrived: still tell it, and show evolutions. Waits while
 // something else is going on.

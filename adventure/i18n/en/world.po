@@ -2619,10 +2619,6 @@ msgid "按声音排的：叮、咚、呼噜噜。"
 msgstr "Sorted by sound: ting, bong and brrrumm."
 
 #: server/world/zones.py
-msgid "岸上的木屋"
-msgstr "The cabin on the shore"
-
-#: server/world/zones.py
 msgid "老照片"
 msgstr "Old Photo"
 

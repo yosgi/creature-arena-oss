@@ -49,10 +49,12 @@ def register(places):
         places.DETAIL[key] = line
     places.CLUES.update({
         'nest': '蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。',
+        'ford': '一串空木桶用绳子连着，把一条浅水道拦住了。桶里什么也没有。',
         'spring': '捞起泉眼里的废网。水底有一枚浅蓝色的脚印。',
     })
     places.SETTLED.update({
         'nest': '蜂群追来了！快离开巢穴。',
+        'ford': '木桶都推到一边了，浅水道又露出来了。',
         'spring': '泉水清了，雨天再来吧。',
     })
     places.VERBS['spring'] = '清理泉眼'

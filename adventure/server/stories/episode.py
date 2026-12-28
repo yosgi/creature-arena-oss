@@ -114,6 +114,8 @@ class Episode:
     tense: Hook = None
     # (field, z) -> True while nobody can fish in this zone.
     dry: Hook = None
+    # (field, z) -> boxes (x0, y0, x1, y1) in pixels in which no float may land now: something of the story is there.
+    no_float: Hook = None
     # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
     hands: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or

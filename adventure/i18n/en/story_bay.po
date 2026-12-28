@@ -530,10 +530,6 @@ msgid "天黑以后，灯塔台阶上亮起一道光，一直照着北边。"
 msgstr "After dark, a light comes on at the lighthouse steps. It shines to the north, all night long."
 
 #: server/stories/bay_data.py
-msgid "帆顶的木屋"
-msgstr "Sail-roofed hut"
-
-#: server/stories/bay_data.py
 msgid "门窗都关严了，屋里没人。火还没烧到这一间。"
 msgstr "Doors and shutters are closed, and nobody is inside. The fire has not reached this one yet."
 

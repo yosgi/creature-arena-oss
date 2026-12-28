@@ -20,6 +20,10 @@ msgid "{name}用怪力推开了{thing}！"
 msgstr "{name} pushed the {thing} away with Strength!"
 
 #: server/activities/skills.py
+msgid "从这边够不着，绕过去再试试。"
+msgstr "You can't reach it from this side. Go around and try again."
+
+#: server/activities/skills.py
 msgid "再靠近一点。"
 msgstr "Get a little closer."
 

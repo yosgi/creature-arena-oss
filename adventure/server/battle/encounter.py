@@ -83,6 +83,8 @@ def gain(partner, amount, line, cap=MAX_LEVEL, one_level=True):
             roll = partner.get('evolution_roll', 0)
             # 27% Vaporeon, 27% Jolteon, 26% Flareon, 10% Espeon, 10% Umbreon.
             form = EEVEE_EVOLUTIONS[bisect_right((27, 54, 80, 90), roll)]
+    if partner.get('stays') is not None:  # a little one of a story that grows when the story says so
+        form = partner['form']
     return dict(partner, xp=new_xp, level=new_level, form=form,
                 floor=levels[new_level-1], next=levels[new_level] if new_level < cap else None)
 

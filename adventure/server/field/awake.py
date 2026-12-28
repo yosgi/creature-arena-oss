@@ -13,6 +13,11 @@ def awake(f, i):
     return not (f.offline[i] or f.solo and i) and f.now-f.pressed_at[i] < AWAY
 
 
+def dozes(f, i):
+    """Whether the friend of trainer i plays on while i has put the controller down: then i says nothing."""
+    return not f.solo and awake(f, 1-i) and not awake(f, i)
+
+
 def waits_for(f, i):
     """Whether a step of the story waits until this trainer has free hands."""
     if f.offline[i] or f.solo and i:
