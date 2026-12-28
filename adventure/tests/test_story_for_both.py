@@ -172,6 +172,21 @@ class EveryTalk(Two):
                         self.tick(1)
                         self.assertEqual([1, 1], self.count('tide_reveal'))
 
+    def test_no_page_opens_over_the_journal_of_one_who_only_reads_there(self):
+        """2P read the journal for longer than AWAY: the story went on with 1P, and its page lay over the journal."""
+        self.start()
+        f = self.again()
+        f.act(1, 'here', ['menu', True])
+        f.menus[1] = OPEN
+        f.pressed_at[1] = f.now-AWAY-5
+        for i in (0, 1):
+            f.tide_open(i, 'tide_reveal')
+        self.tick(1, active=(0,))
+        self.assertEqual([1, 0], self.count('tide_reveal'))
+        f.act(1, 'here', ['menu', False])
+        self.tick(1)
+        self.assertEqual([1, 1], self.count('tide_reveal'))
+
     def test_a_menu_nobody_speaks_of_any_more_is_closed(self):
         """The page went into a battle, or the room went back to a moment when the menu was open."""
         self.start()
@@ -679,6 +694,29 @@ class GoNow(Two):
     def test_walking_elsewhere_ends_it(self):
         self.f.act(1, 'axis', [0, 1])
         self.assertIsNone(self.f.on_way[1])
+
+
+class SmallTalk(Two):
+    """Whom a talk stops: what the story tells both, or a battle, everybody on the map; small talk those nearby."""
+
+    def joins(self, cells, key='somebody', buttons=()):
+        f = self.start()
+        f.players[1]['pos'] = center(30+cells, 22)
+        said = dict(id=key, title='珠姨', text='', buttons=[list(b) for b in buttons], form='', level=0,
+                    dialogue=[dict(speaker='珠姨', text='来得正好。')])
+        f.actions = lambda i: dict(said, ticket=f.panel[i][1])
+        f.ticket += 1
+        f.panel[0] = (key, f.ticket)
+        f.tick_dialogue()
+        return f.panel[1] is not None
+
+    def test_the_friend_forty_steps_away_goes_on(self):
+        self.assertTrue(self.joins(5))
+        self.assertFalse(self.joins(30))
+
+    def test_a_battle_and_the_story_reach_everybody_on_the_map(self):
+        self.assertTrue(self.joins(30, buttons=[('coop', '一起上'), ('later', '等等')]))
+        self.assertTrue(self.joins(30, key='school_home'))
 
 
 if __name__ == '__main__':

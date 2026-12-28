@@ -62,7 +62,10 @@ class Both:
     def tide_open(self, i, key):
         """A story opens this talk for trainer i: now, or as soon as both can hear it."""
         if not self.waits_for_both(i, key):
-            self.open_talk(i, key)
+            if self.for_both(key) and self.in_menu(i) and not self.by_hand and not self.has_read(i, key):
+                self.owe_talk(i, key)  # the friend reads already; not over the journal of this one
+            else:
+                self.open_talk(i, key)
         elif self.by_hand and self.panel[i] and self.hand_page and self.panel[i][0] == self.hand_page[0] and self.owes(i, key):
             self.panel[i] = None  # the page whose button brought this talk is done, also the friend's own of it
             self.changes[i] += 1
