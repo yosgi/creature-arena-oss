@@ -721,6 +721,15 @@ class FogStory(FogApart, FogDream):
         """She and the fox, for as long as they are at the bridge."""
         return HOME_CAST if self.fog_stay and not self.fog_dream else None
 
+    def fog_attends(self, i):
+        """The last words and the quiet are about her and the fox, and so is whatever is read beside them then:
+        partners keep clear of the two (Placing.attention)."""
+        panel = self.panel[i]
+        if not self.fog_home_cast() or not (panel and self.location(panel[0], WOODS) is None or self.fog_hushed(i)):
+            return None
+        p, fox = self.players[i], center(8, 22)
+        return fox if p['region'] == WOODS and dist(p['pos'], fox) < 5*TILE else None
+
     def fog_finish(self, seats):
         """Back at the bridge with the fox: the ending depends only on the chosen way and is
         settled once. seats: who sees it now; a friend who is still busy reads it afterwards.
@@ -933,6 +942,7 @@ EPISODE = Episode(
     actions_here=lambda f, i, z: f.fog_dream_buttons(i, z),
     act=lambda f, i, action, value: (f.fog_swept(i) or f.fog_arrives(i)) and action not in READS or f.fog_dream_act(i, action, value),
     holds=lambda f, i: f.fog_holds(i),
+    attends=lambda f, i: f.fog_attends(i),
     stage=lambda f, i: f.fog_hushed(i) and f.fog_home_cast() or None,  # the quiet after the last words
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
     seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i) or f.fog_arrives(i),
