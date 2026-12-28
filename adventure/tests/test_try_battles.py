@@ -26,10 +26,15 @@ class TryBattles(unittest.TestCase):
     def test_a_wild_and_a_gym_battle_start_alone_and_together(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
             stage, _ = try_battles.make(folder)['try']
+            from battle.encounter import reward
+            from creatures.field_data import LINES
             for solo in (True, False):
                 with self.subTest(solo=solo):
                     f = try_battles.ready(stage, solo)
                     self.assertTrue(all(mon['level'] == 6 for i in (0, 1) for mon in (f.books[i][n] for n in f.party[i][:3])))
+                    for i in (0, 1):
+                        for mon in (f.books[i][n] for n in f.party[i][:3]):
+                            self.assertEqual(mon['form'], reward(mon, dict(key='geodude', level=6, rank=1), LINES[mon['key']])['form'])
                     try_battles.begin(stage, True)
                     self.assertEqual('geodude', f.fights[0].target['key'])
                     self.assertTrue(f.fights[1] is f.fights[0])

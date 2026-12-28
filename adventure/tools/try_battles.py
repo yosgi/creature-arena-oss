@@ -22,7 +22,7 @@ sys.path[:0] = [str(HERE.parent/'server'), str(HERE/'stage')]
 PAGE = """<!doctype html><meta charset="utf-8"><title>试一试对战</title>
 <style>body{font:20px system-ui;background:#132b33;color:#fff6d2;display:grid;place-content:center;height:100vh;margin:0;text-align:center;gap:18px}
 button{font:inherit;padding:14px 34px;margin:0 8px;border:0;background:#ffe06a;cursor:pointer}p{margin:0;line-height:1.7}</style>
-<p>先一场野外战，再一场道馆战，来回轮流。<br>圈碰到亮环时按一下。手柄 RB；单人键盘 G；双人键盘左边 E、右边 P。</p>
+<p>先一场野外战，再一场道馆战，来回轮流。<br>圈碰到亮环时按一下。手柄 RB；单人键盘 G；双人键盘左边 E、右边 P。<br>打完点「继续探索」：手柄 A；单人键盘 E；双人键盘左边 F、右边 K。</p>
 <div><button onclick="go(1)">一个人</button><button onclick="go(0)">两个人</button></div>
 <script>async function go(solo){
 await fetch('/try/start?solo='+solo,{method:'POST'})
@@ -30,7 +30,8 @@ for(const p of ['','couch2.'])for(const k of ['keyboard','touch','pad'])localSto
 localStorage.setItem('summer.%(code)s','%(one)s');localStorage.setItem('wild.mode.%(code)s',solo?'solo':'couch')
 if(!solo)localStorage.setItem('couch2.summer.%(code)s','%(two)s')
 location.href=solo?'/#%(code)s':'/couch.html?resume=%(code)s'}</script>"""
-TEAM = ('charmander', 'mareep', 'sentret'), ('squirtle', 'pichu', 'sentret')
+# Grown already: at this level a young one would evolve after the first battle and hold up the next.
+TEAM = ('charmeleon', 'flaaffy', 'furret'), ('wartortle', 'pikachu', 'furret')
 PAUSE = 2.5  # seconds in the field before the next battle
 
 
@@ -129,6 +130,8 @@ def main():
                 asyncio.get_running_loop().call_later(.5, webbrowser.open, url)
         app.on_startup.append(show)
         web.run_app(app, host='127.0.0.1', port=args.port, access_log=None, print=None)
+        # The referee's pipes are collected after the loop has closed; that is no news to somebody pressing Ctrl-C.
+        sys.unraisablehook = lambda _: None
 
 
 if __name__ == '__main__':
