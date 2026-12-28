@@ -48,6 +48,8 @@ HEARS = 1.9  # and until they hear the noise from the spring
 BY_THE_WALK = ('come', 'part', 'near')  # scenes on the west boardwalk; the others are at the net
 NEAR = 11*TILE  # whoever is this near watches
 STEP = 92  # pixels per second to one's place
+SIDE, PAST = 40, 2  # pixels, and seconds of walking, after which the sides change (couch_sides.js)
+PARTS = 14*TILE  # so far apart each has a half of the picture
 LATE = 6  # seconds after which a scene no longer waits for whoever walks to their place
 
 
@@ -66,6 +68,7 @@ class LakeStage(LakeWalks):
         self.lake_ties = [None, None]  # who unties each knot: dict(seat, at)
         self.lake_off = None  # the two in black on their way out of sight: dict(at, paths)
         self.lake_side = 0  # who of the two is on the left
+        self.lake_past = 0  # seconds they have walked the other way round
         self.lake_hears = 0  # when they notice the noise
         self.init_lake_walks()
 
@@ -147,16 +150,25 @@ class LakeStage(LakeWalks):
         for i in seats:
             self.lake_walk(i, places[i if left == 0 else 1-i], 4)
 
-    def tick_lake_side(self):
-        """Who of the two is on the left, 0 or 1. A battle and its result keep that, as the picture does, for the
-        friend is set down beside the other one meanwhile."""
-        if FIRST in self.flags and LEFT not in self.flags:
-            return  # from the end of the battle until they stand there and watch
-        if any(self.fights) or any(self.results) or self.lake_scene or any(p['region'] != LAKE for p in self.players):
+    def tick_lake_side(self, dt):
+        """Who of the two is on the left of a shared picture, 0 or 1, by the rule of web/world/couch_sides.js:
+        whoever walks past the other changes sides only after a while of walking, and at once when they are so
+        far apart that the picture parts. A battle and its result keep the sides, for the friend is set down
+        beside the other one meanwhile."""
+        if (FIRST in self.flags and LEFT not in self.flags  # until they stand there and watch
+                or any(self.fights) or any(self.results) or self.lake_scene):
             return
-        a, b = (p['pos'][0] for p in self.players)
-        if abs(a-b) > TILE:
-            self.lake_side = int(b < a)
+        a, b = self.players
+        wide, high = b['pos'][0]-a['pos'][0], abs(b['pos'][1]-a['pos'][1])
+        left = int(wide < 0)
+        if a['region'] != b['region'] or left == self.lake_side or abs(wide) <= SIDE or abs(wide) < .4*high:
+            self.lake_past = 0
+        elif abs(wide) > PARTS:
+            self.lake_side, self.lake_past = left, 0
+        elif a['moving'] or b['moving']:
+            self.lake_past += dt
+            if self.lake_past >= PAST:
+                self.lake_side, self.lake_past = left, 0
 
     def tick_lake_walk(self, dt):
         for i, go in enumerate(self.lake_go):
@@ -498,7 +510,7 @@ class LakeStage(LakeWalks):
 
     # ---- Every step ----
     def tick_lake_stage(self, dt):
-        self.tick_lake_side()
+        self.tick_lake_side(dt)
         self.tick_lake_walk(dt)
         self.tick_lake_ties()
         self.tick_lake_figures()
