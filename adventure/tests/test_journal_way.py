@@ -141,6 +141,10 @@ class Answers(Journal):
             self.stand(lake, 36, 24)
             self.assertEqual((True, None), self.press())
             f.stop(0)
+            # On its very cell while it is not there: a way of no length is no way.
+            self.stand(lake, 38, 22)
+            self.assertEqual('就在这儿了，四处看看吧。', self.press()[1])
+            f.stop(0)
             f.players[0]['pos'] = center(*sorted(LAKE_ISLAND_CELLS)[0])
             self.assertEqual((False, '从这里走不过去。先看看怎么过这片水吧。'), self.press())
             self.assertIsNone(f.on_way[0])

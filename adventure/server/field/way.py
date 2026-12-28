@@ -43,6 +43,8 @@ class Way:
 
     def why_not(self, i, told):
         """Just pressed: they go, something opens, or one line says why not. told: the notice before."""
+        if not self.walk_to[i] and self.paths[i] and dist(self.paths[i][0], self.players[i]['pos']) < 2:
+            self.paths[i] = []  # they stand where it would lead
         if (self.walk_to[i] or self.paths[i] or self.panel[i] or self.life.talk[i] or self.departing[i] or self.fights[i]
                 or self.results[i] or self.staged(i) or self.staff_approach[i] or self.notices[i] is not told
                 or not (goal := self.travel_view(i)['goal'])):
