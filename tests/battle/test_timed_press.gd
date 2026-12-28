@@ -317,6 +317,11 @@ func _test_view() -> void:
 	sim.elapsed -= 0.2
 	ring._settle(p, ring._now())
 	_check(p.moment == set_to, "a slower one does not")
+	for n in ring.RECENT:
+		sim.elapsed += 0.001
+		ring._settle(p, ring._now())
+	_check(p.moment > set_to + 0.15, "but a referee that stood still moves the moment")
+	ring.handle(open.merged({"time": sim.elapsed}, true))
 	ring.stop({"side": "player", "prompt": 9, "off": 0.0})
 	_check(p.stopped_at < 0.0, "a stop for another prompt is ignored")
 	ring.stop({"side": "player", "prompt": 1, "off": 0.1})

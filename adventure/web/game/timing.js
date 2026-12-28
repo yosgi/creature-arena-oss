@@ -9,6 +9,7 @@ import { state, me, send } from './session.js'
 import { beep } from './sound.js'
 
 const seconds = () => performance.now() / 1000
+const RECENT = 5 // states that tell the time of the moment
 let open = null // { prompt, at, moment } while a ring closes: at in the time of the battle, moment on this screen
 let streak = 0
 
@@ -86,12 +87,14 @@ export function read(frame) {
     if (event.type !== 'timing_open' && event.type !== 'timing_moved') continue
     if (event.type === 'timing_moved' && open?.prompt !== event.prompt) continue
     if (event.type === 'timing_open') ticked = 0
-    open = { side: event.side, prompt: event.prompt, at: event.time + event.left, moment: Infinity }
+    open = { side: event.side, prompt: event.prompt, at: event.time + event.left, guesses: [], moment: 0 }
   }
   // An event can be much older than the state it came with (rooms/sending.py collects them), and several
-  // frames can arrive at once: the state that came through fastest tells the time. The arena does the same.
+  // frames can arrive at once: the state that came through fastest tells the time. Only the last few
+  // count: when the referee stood still for a while, the hit comes later too. The arena does the same.
   if (!open) return
-  open.moment = Math.min(open.moment, seconds() + open.at - frame.state.elapsed)
+  open.guesses = [...open.guesses, seconds() + open.at - frame.state.elapsed].slice(-RECENT)
+  open.moment = Math.min(...open.guesses)
   lead()
 }
 export function forget() {

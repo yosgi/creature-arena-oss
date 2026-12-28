@@ -149,6 +149,11 @@ class Page(unittest.TestCase):
     def test_a_state_that_took_longer_changes_nothing(self):
         self.assertEqual([.1], self.presses([0, 5, [self.event()]], [.4, 5.1, []], at=.9))
 
+    def test_a_referee_that_stood_still_moves_the_moment(self):
+        # Steps of 75 ms; after the third the referee loses 0.3 s and goes on in its old pace.
+        states = [[n*.075+(.3 if n > 3 else 0), 5+n*.075, [] if n else [self.event()]] for n in range(10)]
+        self.assertEqual([0], self.presses(*states, at=1.1))
+
     def test_a_moved_and_a_closed_prompt(self):
         moved = self.event('moved', time=5.2, left=.7)
         self.assertEqual([0], self.presses([0, 5, [self.event()]], [.5, 5.5, [moved]], at=.9))

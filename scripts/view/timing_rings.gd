@@ -10,10 +10,11 @@ const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
-const SPREAD := 2.35           # size of the ring when a prompt opens, as a multiple of the band
+const SPREAD := 2.0            # size of the ring when a prompt opens, as a multiple of the band
 const LEAD := 0.9
 const RESULT_LIFE := 0.95
 const FADE := 0.16
+const RECENT := 5              # snapshots that tell the time of the moment; older ones know nothing of a stall since
 const WAIT := 1.2              # how long a stopped ring waits for the referee
 const HOLD := 0.06             # a perfect press holds the own creature this long, in the picture alone
 const DASHES := 10             # the second seat of a couch has a broken ring, so colour is not the only difference
@@ -29,6 +30,8 @@ class Prompt extends RefCounted:
 	var guard := true
 	var due := 0.0          # in the time of the battle
 	var moment := 0.0       # real seconds
+	var guesses: Array[float] = []   # the moment by each of the last snapshots
+	var told := -1.0        # time of the snapshot that gave the last one
 	var good := 0.17
 	var perfect := 0.07
 	var closed_at := -1.0   # taken back or missed: fades
@@ -122,14 +125,22 @@ func handle(ev: Dictionary) -> void:
 
 func _aim(p: Prompt, ev: Dictionary) -> void:
 	p.due = float(ev.get("time", _stage.sim.elapsed)) + float(ev.get("left", 0.0))
-	p.moment = INF
+	p.guesses.clear()
+	p.told = -1.0
 	_settle(p, _now())
 
 
 # An event may be much older than the snapshot it came with, and several snapshots can arrive at once: the one that came
-# through fastest tells the real time of the moment. The page does the same for the press (adventure/web/game/timing.js).
+# through fastest tells the real time of the moment. Only the last few count: when the referee itself stood still for a
+# while, the hit comes later as well. The page does the same for the press (adventure/web/game/timing.js).
 func _settle(p: Prompt, now: float) -> void:
-	p.moment = minf(p.moment, now + p.due - _stage.sim.elapsed)
+	if p.stopped_at >= 0.0 or p.told == _stage.sim.elapsed:
+		return
+	p.told = _stage.sim.elapsed
+	p.guesses.append(now + p.due - p.told)
+	if p.guesses.size() > RECENT:
+		p.guesses.pop_front()
+	p.moment = p.guesses.min()
 
 
 func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
@@ -213,7 +224,7 @@ func draw(font: Font, k: float) -> void:
 		var v = _stage._views.get(p.unit_id)
 		if v != null:
 			p.at = _stage._disp_to_screen(_stage._body(v))
-			p.r = maxf(30.0 * k, _stage._disp_to_screen(Vector2(v.radius * 1.55, 0.0)).x - _stage._disp_to_screen(Vector2.ZERO).x)
+			p.r = maxf(38.0 * k, _stage._disp_to_screen(Vector2(v.radius * 2.0, 0.0)).x - _stage._disp_to_screen(Vector2.ZERO).x)
 		var color := TeamView.side_color(_stage.sim, _stage.viewer_side, str(side))
 		if p.lesson_until > now:
 			_draw_lesson(str(side), color, font, k, minf(1.0, (p.lesson_until - now) / 0.3))
@@ -241,21 +252,24 @@ func _draw_prompt(p: Prompt, side: String, color: Color, font: Font, k: float, n
 	var stopped := p.stopped_at >= 0.0
 	var hot := not stopped and absf(now - p.moment) <= p.good
 	var w := maxf(3.0, 4.5 * k)
-	# The band is as wide as the ring travels within the time that counts.
-	var band := maxf(w * 2.0, p.r * (SPREAD - 1.0) * p.good / LEAD * 2.0)
-	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(INK, 0.8 * a), band + w * 1.6, true)
-	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(LIGHT if hot else color, (0.85 if hot else 0.42) * a), band, true)
-	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(PERFECT, a), w * 0.7, true)
+	# The band is as wide as the ring travels within the time that counts, but never so wide that it covers the
+	# creature: a wider window then shows by the band lighting up earlier.
+	var half := clampf(p.r * (SPREAD - 1.0) * p.good / LEAD, w, p.r * 0.24)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(LIGHT if hot else color, (0.62 if hot else 0.3) * a), half * 2.0, true)
+	for edge in [p.r - half, p.r + half]:
+		ci.draw_arc(p.at, edge, 0.0, TAU, 48, Color(INK, 0.75 * a), w * 0.7, true)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(INK, 0.6 * a), w * 1.5, true)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(LIGHT, a), w * 0.7, true)
 	var r := p.r * (p.press_r if stopped else _size(p, now))
-	var tint := LIGHT if stopped else color.lightened(0.25)
+	var tint := LIGHT if stopped else color
 	if _keys.size() > 1 and int(_keys[side].get("seat", 1)) == 2:
 		for n in DASHES:
 			var from := TAU * n / DASHES
-			ci.draw_arc(p.at, r, from - 0.05, from + TAU / DASHES * 0.62 + 0.05, 7, Color(INK, 0.9 * a), w * 2.6, true)
-			ci.draw_arc(p.at, r, from, from + TAU / DASHES * 0.62, 7, Color(tint, a), w * 1.4, true)
+			ci.draw_arc(p.at, r, from - 0.05, from + TAU / DASHES * 0.62 + 0.05, 7, Color(INK, 0.9 * a), w * 3.0, true)
+			ci.draw_arc(p.at, r, from, from + TAU / DASHES * 0.62, 7, Color(tint, a), w * 1.9, true)
 	else:
-		ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(INK, 0.9 * a), w * 2.6, true)
-		ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(tint, a), w * 1.4, true)
+		ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(INK, 0.9 * a), w * 3.0, true)
+		ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(tint, a), w * 1.9, true)
 	# Four notches point inwards, so the movement reads even at a glance.
 	for n in 4:
 		var d := Vector2.from_angle(TAU * (n + 0.5) / 4.0)
@@ -263,7 +277,7 @@ func _draw_prompt(p: Prompt, side: String, color: Color, font: Font, k: float, n
 	_draw_button(p, side, color, font, k, hot, a)
 
 
-# The button of this player's device, above the creature and always inside the field.
+# The button of this player's device, beside the creature: over it are its health and its states. Always inside the field.
 func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, hot: bool, a: float) -> void:
 	var line: TextLine = _labels.get(side)
 	if line == null:
@@ -274,14 +288,15 @@ func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, h
 	var size := line.get_size()
 	var h := size.y + 10.0 * k
 	var wide := maxf(h, size.x + 20.0 * k)
-	var c := p.at - Vector2(0.0, p.r * 1.12 + h * 0.75)
 	var field := _stage.field_rect
-	if _keys.size() > 1:
-		# Two creatures often stand side by side: each button leans to its player's side, so neither covers the other.
-		c.x += p.r * (-0.75 if float(_keys[side].get("x", 0.5)) < 0.5 else 0.75)
+	# Two creatures often stand side by side: each button is on its player's side, so neither covers the other.
+	var way := -1.0 if _keys.size() > 1 and float(_keys[side].get("x", 0.5)) < 0.5 else 1.0
+	var reach := p.r * 1.3 + wide * 0.6
+	if p.at.x + way * (reach + wide * 0.6) > field.end.x or p.at.x + way * (reach + wide * 0.6) < field.position.x:
+		way = -way
+	var c := p.at + Vector2(way * reach, -p.r * 0.55)
 	# The page may show a title over the top of the field.
-	if c.y - h * 0.6 < field.position.y + field.size.y * 0.085:
-		c.y = p.at.y + p.r * 1.12 + h * 0.75
+	c.y = maxf(c.y, field.position.y + field.size.y * 0.085 + h * 0.6)
 	c.x = clampf(c.x, field.position.x + wide * 0.6, field.end.x - wide * 0.6)
 	var press := 3.0 * k if hot else 0.0
 	var box := Rect2(c.x - wide * 0.5, c.y - h * 0.5 + press, wide, h)
