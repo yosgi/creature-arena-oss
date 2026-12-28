@@ -43,7 +43,7 @@ function advance(v, t) {
   for (const name of ['give', 'pet']) {
     const e = v[name]
     if (!e) delete events[name]
-    else if (!events[name] || Math.abs(t - e[1] - events[name].start) > .8 || events[name].seat !== e[0]) events[name] = { seat: e[0], start: t - e[1] }
+    else if (!events[name] || Math.abs(t - e[1] - events[name].start) > .8 || events[name].seat !== e[0]) events[name] = { seat: e[0], start: t - e[1], both: !!e[2] }
   }
   // Villagers who stand still: time has stopped for them, and they vanish in that same pose.
   if (!['choice', 'farewell', 'fading'].includes(v.phase)) stopped = t
@@ -377,8 +377,8 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       drift(c, G, t, v.phase)
     })
     mark('绯婆婆', G.x, G.y + 5, 34) // i18n: skip
-    // the flower flies from her hand to the player's hair
-    if (target && q > 1 && q < 1.8) objects.push([Math.max(G.y, target[1]) + 9, () => { const k = ease((q - 1) / .8); wear(c, mix(G.x, target[0], k) - 6, mix(G.y - 6, target[1], k) - Math.sin(k * 3.1) * 8, 0) }])
+    // the flower flies from her hand to the player's hair, and one to the friend beside them
+    for (const target of give && q > 1 && q < 1.8 ? [players[give.seat], give.both && players[1 - give.seat]] : []) if (target) objects.push([Math.max(G.y, target[1]) + 9, () => { const k = ease((q - 1) / .8); wear(c, mix(G.x, target[0], k) - 6, mix(G.y - 6, target[1], k) - Math.sin(k * 3.1) * 8, 0) }])
   }
   if (v.claimed) return
   let fu = F.x, fv = F.y, face = F.face, moving = F.moving, lying = false, flower = false

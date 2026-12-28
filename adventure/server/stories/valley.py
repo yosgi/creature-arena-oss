@@ -123,7 +123,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_heard = [{}, {}]  # how often each villager has spoken to each trainer
         self.valley_again = [None, None]  # the panel that repeats a talk
         self.valley_votes = {}
-        self.valley_give = None  # (seat, time): the old woman puts a flower on someone
+        self.valley_give = None  # (seat, time, whether on both): the old woman puts a flower on someone
         self.valley_pet = None  # (seat, time): petting Ninetales
         # the seat that petted it in the morning: ask afterwards whether it should come along
         self.valley_ask = None
@@ -305,7 +305,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                        laid=int(LAID in self.flags))
         for name, event in (('give', self.valley_give), ('pet', self.valley_pet)):
             if event and now-event[1] < 6:
-                out[name] = [event[0], round(now-event[1], 2)]
+                out[name] = [event[0], round(now-event[1], 2), *map(int, event[2:])]
         if phase in ('odd', 'choice') and open_at(WELL):
             out['mirror'] = 1
         if open_at(MEMORY):
@@ -489,10 +489,13 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         """What follows after inspect opened a panel."""
         phase = self.valley_phase()
         if key == GRANNY and phase in ('live', 'odd') and FLOWER not in self.seen[i]:
-            self.seen[i][FLOWER] = 1
-            self.valley_again[i] = self.panel[i][1]
-            self.valley_give = (i, self.now)
-            self.keep(i, FLOWER, '绯婆婆的花', '她踮起脚，把花别在你头上，说今天的花开得特别好。')
+            # The friend who hears it with them gets one as well.
+            seats = [j for j in self.witnesses(i) if FLOWER not in self.seen[j] and (j == i or self.panel[j] in (None, self.panel[i]))]
+            for j in seats:
+                self.seen[j][FLOWER] = 1
+                self.valley_again[j] = self.panel[i][1]
+                self.keep(j, FLOWER, '绯婆婆的花', '她踮起脚，把花别在你头上，说今天的花开得特别好。')
+            self.valley_give = (i, self.now, len(seats) > 1)
             if MET not in self.flags:
                 self.flags[MET] = '1'
                 self.valley_record(MET)

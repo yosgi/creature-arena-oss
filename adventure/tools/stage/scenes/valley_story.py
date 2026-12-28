@@ -48,7 +48,9 @@ def at(x, y, hour=18, **more):
 
 
 def enter(s):
-    ready(s, 30, 33, known=(), second=(31, 33))
+    """Two steps before the first stones of the street: walk left. (Inside it the talk would begin while only one of
+    the two pages has joined the new room.)"""
+    ready(s, 33, 33, known=(V.MEMORY,), second=(34, 33))
 
 
 def supper(s):

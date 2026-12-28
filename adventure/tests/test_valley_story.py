@@ -509,6 +509,28 @@ class Locals(Village):
         self.assertEqual(3, len(set(said)))
 
 
+class Flowers(Village):
+    def test_both_get_one_when_they_stand_together_and_later_ones_their_own(self):
+        f = self.f
+        self.enter()
+        self.put(1, 31, 35)
+        self.open(0, V.GRANNY)
+        self.assertEqual([1, 1], [f.seen[i].get(V.FLOWER) for i in (0, 1)])
+        self.assertTrue(all(f.keepsake(i, V.FLOWER) for i in (0, 1)))
+        self.assertEqual(f.actions(0)['text'], f.actions(1)['text'])
+        self.assertEqual([1, 1], f.trip_view(0)['valley']['wear'])
+
+    def test_one_who_is_far_away_gets_theirs_later(self):
+        f = self.f
+        self.enter()
+        self.put(1, 40, 20)
+        self.open(0, V.GRANNY)
+        self.close()
+        self.assertNotIn(V.FLOWER, f.seen[1])
+        self.open(1, V.GRANNY)
+        self.assertIn(V.FLOWER, f.seen[1])
+
+
 class AtTheGrave(Village):
     def test_she_finishes_her_words_there_when_it_was_the_last_clue(self):
         f = self.f
