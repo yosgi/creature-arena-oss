@@ -20,6 +20,7 @@ class FolkTest(BayStoryTest):
         life.offset += (hour-life.hour(f.now)) % 24*life_hour()
         f.flags[DAY] = str(life.day(f.now)-days)
         f.flags[BUILT] = str(min(days, max(bay_data.REPAIR)))
+        f.flags[bay_data.LOOKED] = str(life.day(f.now-bay_data.NIGHT_WORK[0]*life_hour()))  # no night is owed
         f.sky, f.bay_houses = sky, None
         f.tick_weather = lambda *a, **k: None
         for i in range(2):

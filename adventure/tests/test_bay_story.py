@@ -851,7 +851,8 @@ class HoldTest(BayStoryTest):
             self.assertIn('give_photo', [c for c, _ in f.actions(i)['buttons']])
         for i in range(2):
             f.act(i, 'resolve', [900+i, 'give_photo'])
-            self.assertEqual(bay_data.LAMP, f.panel[i][0], i)
+        self.run_for(1)
+        self.assertEqual([bay_data.LAMP]*2, [p and p[0] for p in f.panel])
 
     def find_photo(self, *seats):
         f = self.f
