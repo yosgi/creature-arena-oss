@@ -57,5 +57,16 @@ class Bar(unittest.TestCase):
             self.assertEqual([[False, True, True, False, False, True], 2], got)
 
 
+    def test_a_battle_for_two_asks_before_it_ends_for_both(self):
+        for more, two in (('coop:true', True), ('duel:true', True), ('coop:false', False)):
+            got = node("""
+              const a=gym({%s}), b=()=>document.getElementById('retreat'), n=[], press=()=>{b().onclick();n.push(sent.length)}
+              B.battleUI(ui,a,x=>sent.push(x)); B.updateBattle(a)
+              press(); const says=b().textContent; press(); pass(4100); B.updateBattle(a)
+              press(); pass(600); press()
+              out([n,says])""" % more)
+            self.assertEqual([[0, 0, 0, 1] if two else [1, 2, 3, 4], two], [got[0], '两个人' in got[1]], more)
+
+
 if __name__ == '__main__':
     unittest.main()

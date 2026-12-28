@@ -100,6 +100,22 @@ class FriendFirst(unittest.TestCase):
         f.offline[1] = True
         self.assertEqual(3, len(f.one_way(0, point)['buttons']))
 
+    def test_an_answer_keeps_its_place_while_the_page_is_open(self):
+        """The friend came near: "alone" became "later" under the finger, and "later" became "back"."""
+        f = game()
+        three = [['coop', '一起'], ['fight', '自己'], ['later', '再说']]
+        show = lambda i, rows, ticket=5: f.keep_places(i, dict(ticket=ticket, buttons=[r for r in three if r[0] in rows]))
+        self.assertEqual(three, show(0, ('coop', 'fight', 'later'))['buttons'])
+        near = show(0, ('coop', 'later'))
+        self.assertEqual((three, ['fight']), (near['buttons'], list(near['shut'])))
+        self.assertEqual(near, dict(show(1, ('coop', 'later')), shut=near['shut']))  # the reader sees the same rows
+        self.assertNotIn('shut', show(0, ('coop', 'fight', 'later')))
+        # On a new page only what goes is offered; what becomes possible later comes last.
+        self.assertEqual(['coop', 'later'], [b[0] for b in show(0, ('coop', 'later'), 6)['buttons']])
+        self.assertEqual(['coop', 'later', 'fight'], [b[0] for b in show(0, ('coop', 'fight', 'later'), 6)['buttons']])
+        other = dict(ticket=7, buttons=[['yes', ''], ['no', '']])
+        self.assertIs(other, f.keep_places(0, other))
+
     def test_a_press_from_the_page_before_does_not_close_the_talk(self):
         s = SPOTS['tide']
         f = game()

@@ -252,7 +252,7 @@ class Games(Town):
         f = self.f
         self.go(1, 'game_koi')
         f.request(0, 'tide', True)
-        self.assertIn('按 Y 接受', f.notices[1][1])
+        self.assertIn('答应', f.notices[1][1])
 
     def test_race_finishes_without_any_help(self):
         self.play('race')

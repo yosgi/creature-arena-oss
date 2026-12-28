@@ -189,7 +189,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)
-        if self.presses_past(i, action):
+        if self.presses_past(i, action) or self.cuts_short(i, action, value):
             return
         action, value = self.bookmark(i, action, value)
         if any(act(self, i, action, value) for act in hooks('act')):

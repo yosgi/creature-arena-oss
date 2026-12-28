@@ -189,7 +189,7 @@ class Trip:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)
         if point:
-            point = self.one_way(i, point)
+            point = self.keep_places(i, self.one_way(i, point))
         joint = self.joint_view(i)
         if point:
             point = {k: v for k, v in point.items() if k != 'news'}
@@ -204,7 +204,7 @@ class Trip:
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),
-            log=self.log[i][-30:], marks=self.markers,
+            log=self.memories(i), marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
             people=people.met(self, i), invited=invitation, departing=self.departing_view(i),

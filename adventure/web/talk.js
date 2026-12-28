@@ -113,7 +113,7 @@ export function createTalk(press, seats = () => []) {
         ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: { ...own, leave: one.picks.out === 'start' ? 'Start' : 'X' } } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.hush, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.keep, b.keep, a.hush, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
       if (key === drawn) {
         if ((a.early || b.early) && performance.now() < litAt) finish(box), litAt = 0
         return
@@ -166,7 +166,7 @@ export function createTalk(press, seats = () => []) {
       if (many) foot.before(grid(a, b, press))
       if (many) button(tr('确认'), a.focus, true, 'a', keys('A'))
       else button(go < 0 ? tr('继续　›') : a.choices[go], go, true, 'a', keys('A'))
-      button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
+      if (!(a.keep || b.keep)) button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
       if (many) {
         foot.lastChild.classList.toggle('at1', a.onBack)
         foot.lastChild.classList.toggle('at2', b.onBack)

@@ -6,7 +6,7 @@ from math import dist
 from unittest import mock
 
 from field.both import MENU_SAID, WAIT
-from field.dialogue import WORD
+from field.dialogue import STUCK, WORD
 from field.together import AWAY
 from field.way import LIMIT
 from field.wild import Field
@@ -234,6 +234,54 @@ class EveryTalk(Two):
             f.act(0, 'axis', [-1, 0])  # also while still walking
             self.tick(1)
         self.assertEqual([1, 1], self.count('tide_reveal'))
+
+    def long_page(self):
+        """A talk of three lines that both read."""
+        f = self.start()
+        rows = [dict(speaker='', text=str(n)) for n in range(3)]
+        patch = mock.patch.object(f, 'actions', lambda i: dict(id=f.panel[i][0], ticket=f.panel[i][1], title='', text='x', buttons=[], dialogue=rows))
+        patch.start()
+        self.addCleanup(patch.stop)
+        f.tide_open(0, 'tide_departure')
+        self.tick(reads=())
+        self.assertEqual(['tide_departure']*2, [p and p[0] for p in f.panel])
+        return f
+
+    def test_back_never_loses_a_line_of_the_story(self):
+        """"Back" on the first of three lines closed the page and counted it as read."""
+        f = self.long_page()
+        for i in (0, 1):
+            self.assertTrue(f.point_of(i)['keep'])
+            for line in (0, 1):
+                f.act(i, 'dismiss', [f.panel[i][1], line])
+                self.tick(reads=())
+                self.assertEqual('tide_departure', f.panel[i] and f.panel[i][0], (i, line))
+        self.assertEqual([False, False], [f.has_read(i, 'tide_departure') for i in range(2)])
+        for i in (1, 0):
+            ticket = f.panel[i][1]
+            f.act(i, 'heard', ticket)
+            f.act(i, 'dismiss', [ticket, 2])
+        self.tick(reads=())
+        self.assertEqual([None, None], f.panel)
+        self.assertEqual([True, True], [f.has_read(i, 'tide_departure') for i in range(2)])
+
+    def test_walking_does_not_lose_it_either_but_nobody_is_held_for_ever(self):
+        f = self.long_page()
+        self.tick(1, reads=())
+        f.push_ticket = [99, 99]
+        f.act(0, 'axis', [1, 0])
+        self.assertIsNotNone(f.panel[0])
+        self.tick(STUCK, reads=())
+        f.act(0, 'axis', [1, 0])
+        self.assertIsNone(f.panel[0])
+
+    def test_small_talk_and_what_was_read_before_is_left_at_any_line(self):
+        f = self.long_page()
+        for i in (0, 1):
+            f.note_read(i, 'tide_departure')
+            self.assertNotIn('keep', f.point_of(i))
+        f.act(0, 'dismiss', [f.panel[0][1], 0])
+        self.assertIsNone(f.panel[0])
 
     def test_a_press_meant_for_the_map_does_not_close_it(self):
         f = self.start()
