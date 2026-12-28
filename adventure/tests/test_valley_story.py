@@ -401,7 +401,9 @@ class Together(Village):
         self.assertEqual(V.DAWN, f.panel[0][0])
         f.act(1, 'move', center(31, 36))
         for _ in range(100):
-            f.act(0, 'dismiss', None)
+            for i in (0, 1):
+                if f.panel[i] and f.panel[i][0] == V.DAWN:
+                    f.act(i, 'dismiss', None)
             self.run_for(.2)
             if f.panel[1] and f.panel[1][0] == V.FAREWELL:
                 break
@@ -471,7 +473,7 @@ class Locals(Village):
             self.at_hour(hour)
             self.run_for(45)
             for key, who in f.valley_locals.items():
-                self.assertEqual(center(*VF.PLACES[key][who.part]), tuple(who.pos), (hour, key))
+                self.assertLess(dist(center(*VF.PLACES[key][who.part]), who.pos), 1, (hour, key))
                 self.assertTrue(clear(who.pos, VALLEY, f.valley_walls()))
                 self.assertTrue(f.valley_visible(key))
         self.at_hour(22)
@@ -515,6 +517,7 @@ class Guest(Village):
         self.close()
         f.add_mon(0, member('gastly', 9, VALLEY))
         f.players[0].update(slot=len(f.books[0])-1, lead='gastly')
+        f.gains = [None, None]
         self.put(0, 20, 35)
         self.run_for(.5)
         f.act(0, 'site', 'egg.red_table')

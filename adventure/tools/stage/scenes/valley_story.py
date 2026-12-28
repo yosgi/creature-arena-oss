@@ -70,8 +70,8 @@ def farewell(s):
 
 def asleep(s):
     """The same with the second controller put down for a minute."""
-    farewell(s)
-    s.f.pressed_at[1] = s.f.now-1000
+    choice(s)
+    s.f.flags[CHOICE] = 'stop'
 
 
 def grave(s):
@@ -99,8 +99,8 @@ SCENES = {
     'valley-street-night': at(26, 33, 22, done=LIVE), 'valley-street-west': at(13, 32, 18, done=LIVE),
     'valley-enter': enter, 'valley-supper': supper,
     'valley-guest-small': guest('gastly'), 'valley-guest-hands': guest('haunter'), 'valley-guest-big': guest('gengar'),
-    'valley-well': at(26, 30, 18, done=CLUES), 'valley-grave': grave, 'valley-choice': choice, 'valley-farewell': farewell, 'valley-asleep': asleep,
-    'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(20, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
+    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-choice': choice, 'valley-farewell': farewell, 'valley-asleep': asleep,
+    'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(18, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
     'valley-ruin-grave': at(18, 27, 8, done=AFTER, days=3),
     'valley-rest': at(18, 27, 10, done={**TRUTH, V.FOX: LEAVE, REST: '1'}, days=2),
     'valley-dry': local(AUNTIE, 8, 1, 1), 'valley-stones': local(AUNTIE, 13), 'valley-toss': local(TINDER, 13),

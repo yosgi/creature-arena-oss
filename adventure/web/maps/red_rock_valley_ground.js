@@ -112,6 +112,8 @@ const AROUND = [[0, 1], [1, 0], [-1, 0], [0, -1], [.7, .7], [-.7, .7], [.7, -.7]
 function material(X, Y, map, own) {
   const u = X + (noise(451, X / 27, Y / 24) - .5) * 44 + (noise(455, X / 12, Y / 13) - .5) * 20 + (noise(452, X / 5, Y / 5) - .5) * 6, v = Y + (noise(453, X / 27, Y / 24) - .5) * 36 + (noise(454, X / 5, Y / 5) - .5) * 6
   const k = at(map, Math.floor(u / T), Math.floor(v / T))
+  // Grass grows in from the edge in tongues, and nowhere along a line.
+  if (k === ',') { const q = at(map, Math.floor((u + (noise(456, X / 16, Y / 15) - .5) * 70) / T), Math.floor((v + (noise(457, X / 16, Y / 15) - .5) * 60) / T)); return LOOSE.includes(q) ? q : k }
   if (LOOSE.includes(k)) return k
   if (LOOSE.includes(own)) return own
   for (const r of [10, 18, 27, 36]) for (const [i, j] of AROUND) { const q = at(map, Math.floor((u + i * r) / T), Math.floor((v + j * r) / T)); if (LOOSE.includes(q)) return q }

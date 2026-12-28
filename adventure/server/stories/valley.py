@@ -665,7 +665,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.grace[i] = max(self.grace[i], self.now+1)
         if phase in ('live', 'odd', 'choice'):
             for i in here:
-                if (ENTER not in self.seen[i] and self.valley_free(i)
+                if (ENTER not in self.seen[i] and self.valley_free(i) and not self.rest[i] and not self.walk_to[i]
                     and in_street(self.players[i]['pos'])):
                     self.tell_team(i, ENTER, self.valley_free, self.valley_tell)
         if phase == 'farewell':
@@ -712,25 +712,25 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 if self.panel[i] and self.panel[i][0] == FOX:
                     self.panel[i] = None  # the one left at the choice after the friend stepped forward
                     self.changes[i] += 1
-            for i in self.gather_scene('valley_farewell', VALLEY, boxes(self, 'granny', 'fox')):
-                self.valley_told.add(i)
-                self.open_talk(i, FAREWELL)
-            if self.valley_told:
+            seats = self.gather_scene('valley_farewell', VALLEY, boxes(self, 'granny', 'fox'))
+            if seats:
+                self.valley_told = set(seats)
                 self.valley_slept = {i: self.pressed_at[i] for i in self.valley_seats() if not awake(self, i)}
+            for i in seats:
+                if not self.valley_sleeps(i):
+                    self.open_talk(i, FAREWELL)
             return
         if any(self.attends(i, FAREWELL) and waits_for(self, i) for i in self.valley_told if i in here):
             return
         self.valley_fading = self.now
         for i in self.valley_seats():
-            pressed, page = self.valley_slept.get(i), self.panel[i] and self.panel[i][0] == FAREWELL
+            page, slept = self.panel[i] and self.panel[i][0] == FAREWELL, self.valley_sleeps(i)
             if page:
                 self.panel[i] = None
                 self.changes[i] += 1
-            # The page of the friend was open before a sleeper as well, but nobody was there to read it.
-            slept = pressed == self.pressed_at[i] and any(awake(self, j) for j in self.valley_told-{i})
             if slept:
                 self.seen[i].pop('once:'+FAREWELL, None)
-            if slept or page or not self.has_read(i, FAREWELL):
+            if slept or page or i not in self.valley_told and not self.has_read(i, FAREWELL):
                 self.owe_talk(i, FAREWELL)  # they are told later, wherever they are now
                 for row in self.unread[i]:
                     if row[0] == FAREWELL:
@@ -738,6 +738,12 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_told |= set(here)  # whoever wakes up now watches with the friend
         for i in self.valley_told:
             self.stop(i)
+
+    def valley_sleeps(self, i):
+        """Whether this trainer has put the controller down since before she began to say goodbye. The page is not
+        opened for them, not even on the screen they share: nobody would read it."""
+        return (self.valley_phase() in ('farewell', 'fading') and self.valley_slept.get(i) == self.pressed_at[i]
+                and any(awake(self, j) for j in self.valley_told-{i}))
 
     def valley_morning(self, here):
         """All gone, and a real day begins: set the world clock to the next morning, as when
@@ -816,7 +822,7 @@ EPISODE = Episode(
         MEMORY: Once(still=lambda f, i: f.valley_phase() == 'choice', near=lambda f, i: near(f, i, FOX_MOUTH),
                      cast=lambda f, i: boxes(f, 'granny', 'fox')),
         # Told once more after it has happened, but never over the houses that go out.
-        FAREWELL: Once(still=lambda f, i: f.valley_phase() in ('farewell', 'fading', 'ruin'), near=lambda f, i: not f.valley_fading,
+        FAREWELL: Once(still=lambda f, i: f.valley_phase() in ('farewell', 'fading', 'ruin'), near=lambda f, i: not (f.valley_fading or f.valley_sleeps(i)),
                        cast=lambda f, i: boxes(f, 'granny', 'fox') if f.valley_phase() == 'farewell' else None),
         DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
                    still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX)),
