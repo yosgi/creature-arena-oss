@@ -68,12 +68,16 @@ msgid "坐小火车"
 msgstr "Ride the little train"
 
 #: server/stories/maple_town.py
-msgid "站长"
-msgstr "Stationmaster"
-
-#: server/stories/maple_town.py
 msgid "看集章卡"
 msgstr "Look at the stamp card"
+
+#: server/stories/maple_town.py
+msgid "时刻板"
+msgstr "Timetable board"
+
+#: server/stories/maple_town.py
+msgid "看看时刻板"
+msgstr "Look at the timetable"
 
 #: server/stories/maple_town.py
 msgid "小画家"
@@ -300,6 +304,14 @@ msgid "晨芽的员工"
 msgstr "Dawnbud employee"
 
 #: server/stories/maple_town.py
+msgid "北边的栏杆"
+msgstr "North railing"
+
+#: server/stories/maple_town.py
+msgid "看看铁轨"
+msgstr "Look at the tracks"
+
+#: server/stories/maple_town.py
 msgid "看看墙上的画"
 msgstr "Look at the pictures on the wall"
 
@@ -360,12 +372,16 @@ msgid "坐过站的爷爷"
 msgstr "The grandpa who missed his stop"
 
 #: server/stories/maple_town.py
-msgid "我知道啊，我就是喜欢坐。"
-msgstr "Oh, I know. I just like the ride."
-
-#: server/stories/maple_town.py
 msgid "在小火车上叫醒了他。他没坐过站，他就是喜欢坐。"
 msgstr "We woke him up on the little train. He hadn't missed his stop at all. He just likes the ride."
+
+#: server/stories/maple_town.py
+msgid "往北的货车那一行还空着，没写几点开。"
+msgstr "The line for the freight train north is still empty. It has no time yet."
+
+#: server/stories/maple_town.py
+msgid "铁轨穿过树林，一直往北，看不到头。"
+msgstr "The tracks run through the woods and on to the north, with no end in sight."
 
 #: server/stories/maple_town.py
 msgid "这张集章卡送你！玩一样，盖一个章。"
@@ -454,14 +470,6 @@ msgstr "Thank you for visiting us today! This health band is for your partner. I
 #: server/stories/maple_town.py
 msgid "不用了，谢谢"
 msgstr "No, thank you"
-
-#: server/stories/maple_town.py
-msgid "戴上真好看！路上小心。"
-msgstr "Oh, that looks lovely! Safe journey."
-
-#: server/stories/maple_town.py
-msgid "好的，下次再来玩！"
-msgstr "Of course. Come and see us again!"
 
 #: server/stories/maple_town.py
 msgid "滴——地下一层要刷员工卡。"
@@ -578,10 +586,6 @@ msgstr "{name} sits down next to you."
 #: server/stories/maple_town.py
 msgid "{name}到了。"
 msgstr "This is {name}."
-
-#: server/stories/maple_town.py
-msgid "嗯……到哪儿了？"
-msgstr "Mm... where are we?"
 
 #: server/stories/maple_town.py
 msgid "下一站{name}下车。"

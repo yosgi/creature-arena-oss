@@ -14,6 +14,21 @@ const face8=(dx,dy)=>(8+Math.round(Math.atan2(-dx,dy)*4/PI))%8
 const FLOOR=TOWER
 const MINE=new Set(['room.homing_tent','room.maple_station','room.maple_bakery',...FLOOR])
 
+// The lady of the front desk: at her place, or round the desk to the door with the two wristbands (stories/maple_story.py).
+const TO_DOOR=[[10*T+12,6*T-13],[7*T+12,5*T],[7*T+12,12*T+10]], DESK_SPEED=95
+function deskLady(offer,now) {
+  const [x0,y0]=TO_DOOR[0], still={x:x0,y:y0,face:0,home:true,walks:false}
+  if(!offer) return still
+  const lengths=TO_DOOR.slice(1).map(([x,y],n)=>Math.hypot(x-TO_DOOR[n][0],y-TO_DOOR[n][1])), all=lengths[0]+lengths[1]
+  const out=Math.min(all,((offer[1]??now)-offer[0])*DESK_SPEED), back=offer[1]==null?0:Math.max(0,now-offer[1]-1.5)*DESK_SPEED
+  let d=Math.max(0,out-back)
+  if(!d) return still
+  const walks=back?true:offer[1]==null&&out<all, leg=d>lengths[0]?1:0
+  if(leg) d-=lengths[0]
+  const [ax,ay]=TO_DOOR[leg], [bx,by]=TO_DOOR[leg+1], k=d/lengths[leg]
+  return {x:ax+(bx-ax)*k,y:ay+(by-ay)*k,home:false,walks,face:walks?face8((bx-ax)*(back?-1:1),(by-ay)*(back?-1:1)):0}
+}
+
 // ---- Walls and floors ----
 function shell(art,g,map,{wall,low,trim,floor,skirting='#6b4131'}) {
   const {rect}=art, rows=map.rows, W=rows[0].length, exit=map.gates.find(q=>q.kind==='exit')||map.gates[0]
@@ -172,7 +187,12 @@ export function drawTownRoom(art,g,objects,id,s,pos,t,ids) {
     ;['togepi','eevee','chikorita','pichu'].forEach((k,n)=>{ if(!ids[k]) return; const loop=mod(now/6+n*.25,1), x=sx-14+loop*150, y=sy+48+n%2*6; g.save(); g.translate(x,y-8); if(n%2) g.rotate(loop*PI*8); art.sprite(ids[k],0,8,6,n%2?'Idle':'Walk',.62,now+n,false,true); g.restore() }); g.restore()
     for(let k=1;k<5;k++) rect(sx+k*T-.5,sy,1,58,'#ffffff30'); rect(sx,sy+29,5*T,1,'#ffffff30')
     // The receptionist, the round guide robot, and staff walking about.
-    const talk=town.says?.some(q=>q[0]==='sprout_desk'); objects.push([6*T-15,()=>art.hero(art.dressed(4,'blue_dress'),10*T+12,6*T-13-(talk?Math.abs(Math.sin(t*8))*2:0),0,null,.95)])
+    const talk=town.says?.some(q=>q[0]==='sprout_desk'); const lady=deskLady(town.offer,now)
+    objects.push([lady.home?6*T-15:lady.y,()=>{ const y=lady.y-(talk&&!lady.walks?Math.abs(Math.sin(t*8))*2:0)
+      if(!lady.home) oval(lady.x,lady.y+1,8,2.6,'#14263433')
+      art.hero(art.dressed(4,'blue_dress'),lady.x,y,lady.face,lady.walks?now*7:null,.95)
+      if(!lady.home && (lady.face===0||lady.face===2)) { rect(lady.x-9,y-15,18,3,DARK); rect(lady.x-8,y-14.5,16,1.6,'#dfe9ee'); for(const [n,d] of [[0,-4],[1,4]]) { oval(lady.x+d,y-16.5,3,2.2,'#2f6f86'); oval(lady.x+d,y-16.5,1.8,1.2,'#f7fbff'); if(mod(now+n*.7,1.6)<.8) { rect(lady.x+d-.6,y-17.6,1.2,1.2,'#5fd0ff'); glow(lady.x+d,y-17,7,'#5fd0ff66') } } }
+    }])
     const r=shuttle(now,2.4*T,13*T,24,0), ry=8.7*T; objects.push([ry,()=>{ const hop=Math.sin(now*5)*1.4; oval(r.x,ry+1,9,3,'#14263444'); oval(r.x,ry-11+hop,12,11,LINE); oval(r.x,ry-11.5+hop,11,10,'#fff'); rect(r.x-8,ry-15+hop,16,7,'#24485a'); const e=r.moving?(r.face===6?2:-2):0; for(const d of [-3.5,3.5]) rect(r.x+d-1+e,ry-13+hop,2,mod(now,3.4)<.14?1:3,'#8ff0d2'); oval(r.x,ry-23+hop,3,2,TEAL); line(r.x,ry-21+hop,r.x,ry-23+hop,LINE,1) }])
     ;[[3,13.4,19.4,7.7,31,0],[6,19.2,13.4,10.9,27,9],[1,1.6,7.4,10.6,29,4],[7,13,2,11.4,25,13]].forEach(([look,a,b,y,v,shift],n)=>{ const w=shuttle(now,a*T,b*T,v,shift); worker(art,objects,look,w.x,y*T,w.moving?w.face:0,w.moving?now*7:null,n%2?'labcoat':'suit',(x,y)=>{ if(n%2) { rect(x+5,y-13,7,9,'#38565e'); rect(x+6,y-12,5,7,'#dff4f0') } }) })
     // The researcher reading at the lift: sees Lapras, freezes, turns and enters the lift.

@@ -1,0 +1,198 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#. said by B
+#: server/stories/maple_story.py
+msgid "您见过一个往北走的人吗？他有只电龙，没带在身边。"
+msgstr "Have you seen a man heading north? He has an Ampharos, but it isn’t with him."
+
+#. said by 站长
+#: server/stories/maple_story.py
+msgid "他叫什么名字？"
+msgstr "What’s his name?"
+
+#. said by B
+#: server/stories/maple_story.py
+msgid "我们忘了问。"
+msgstr "We forgot to ask."
+
+#. said by 站长
+#: server/stories/maple_story.py
+msgid "背旅行包的那位？见过。问我往北的货车几点开。"
+msgstr "The one with the travel bag? I’ve seen him. He asked me when the freight train north leaves."
+
+#. said by 站长
+#: server/stories/maple_story.py
+msgid "我说货车不载客。他说，知道，就问问。"
+msgstr "I told him freight trains don’t take passengers. He said he knew. He was just asking."
+
+#. said by A
+#: server/stories/maple_story.py
+msgid "后来呢？"
+msgstr "And then?"
+
+#. said by 站长
+#: server/stories/maple_story.py
+msgid "后来他就不见了。车倒是准点开的。"
+msgstr "Then he was gone. The train left right on time, though."
+
+#. said by 旁白
+#: server/stories/maple_story.py
+msgid "站长低头看了看怀表。"
+msgstr "The stationmaster looks down at his pocket watch."
+
+#. said by 站长
+#: server/stories/maple_story.py
+msgid "下一班往北的货车，还没排上时刻表。"
+msgstr "The next freight train north isn’t on the timetable yet."
+
+#. said by B
+#: server/stories/maple_story.py
+msgid "到这儿就没人见过他了。"
+msgstr "So nobody has seen him past here."
+
+#. said by A
+#: server/stories/maple_story.py
+msgid "那就等。……你看那边，是不是在捞鲤鱼王？"
+msgstr "Then we wait. ...Look over there. Are they scooping Magikarp?"
+
+#. said by B
+#: server/stories/maple_story.py
+msgid "你们见过一个往北走的人吗？"
+msgstr "Have you seen a man heading north?"
+
+#. said by 阿穗
+#: server/stories/maple_story.py
+msgid "往北？那得问站长，镇上的车他都认得。"
+msgstr "North? Ask the stationmaster. He knows every train in town."
+
+#. said by 阿麦
+#: server/stories/maple_story.py
+msgid "他就在中央站门口，拿着怀表的那位。"
+msgstr "He’s right outside Central Station, the one with the pocket watch."
+
+#. said by 阿麦
+#: server/stories/maple_story.py
+msgid "你们在等往北的货车？镇上最高那栋楼，屋顶谁都能上。"
+msgstr "You’re waiting for the freight train north? Anyone can go up on the roof of the tallest building in town."
+
+#. said by 阿穗
+#: server/stories/maple_story.py
+msgid "往北的铁轨，那儿看得最远。"
+msgstr "That’s where you can see farthest along the tracks north."
+
+#. said by A
+#: server/stories/maple_story.py
+msgid "好远啊。"
+msgstr "It goes so far."
+
+#. said by B
+#: server/stories/maple_story.py
+msgid "他就是往那边去的。"
+msgstr "That’s the way he went."
+
+#: server/stories/maple_story.py
+msgid "屋顶"
+msgstr "Rooftop"
+
+#: server/stories/maple_story.py
+msgid "嗯……到哪儿了？"
+msgstr "Mm... where are we?"
+
+#: server/stories/maple_story.py
+msgid "以前我开这趟车，光看前头，没看过两边。"
+msgstr "I used to drive this train. I only ever looked ahead, never to the sides."
+
+#: server/stories/maple_story.py
+msgid "两边有什么？"
+msgstr "What’s at the sides?"
+
+#: server/stories/maple_story.py
+msgid "你坐下。"
+msgstr "Sit down."
+
+#: server/stories/maple_story.py
+msgid "那个轮子，比我开得还慢。"
+msgstr "That wheel goes even slower than I did."
+
+#: server/stories/maple_story.py
+msgid "那个轮子，晚上是一圈灯。"
+msgstr "At night that wheel is a ring of lights."
+
+#: server/stories/maple_story.py
+msgid "桥是红的。我开了三十年，都没留意。"
+msgstr "The bridge is red. Thirty years, and I never noticed."
+
+#: server/stories/maple_story.py
+msgid "桥是红的。水里还有一座，我开了三十年，都没留意。"
+msgstr "The bridge is red. There’s another one in the water. Thirty years, and I never noticed."
+
+#: server/stories/maple_story.py
+msgid "糖饼的味道，要坐这一节才闻得到。"
+msgstr "You can only smell the sugar cakes from this carriage."
+
+#: server/stories/maple_story.py
+msgid "摊子收了，糖饼的味道还在。"
+msgstr "The stall is closed, but you can still smell the sugar cakes."
+
+#: server/stories/maple_story.py
+msgid "那栋楼，以前没有。"
+msgstr "That building wasn’t there before."
+
+#: server/stories/maple_story.py
+msgid "那栋楼，以前没有。晚上也不关灯。"
+msgstr "That building wasn’t there before. Its lights stay on all night."
+
+#: server/stories/maple_story.py
+msgid "往北的货车，一排上我就去叫你们。"
+msgstr "I’ll come and get you as soon as the freight train north is on the timetable."
+
+#: server/stories/maple_story.py
+msgid "等{name}选好，就一起出去。"
+msgstr "We’ll go out together once {name} has decided."
+
+#: server/stories/maple_story.py
+msgid "戴上真好看！路上小心。"
+msgstr "Oh, that looks lovely! Safe journey."
+
+#: server/stories/maple_story.py
+msgid "好的，下次再来玩！"
+msgstr "Of course. Come and see us again!"
+
+#: server/stories/maple_story.py
+msgid "问问中央站的站长，有没有见过那个往北走的人。"
+msgstr "Ask the stationmaster at Central Station whether he has seen the man heading north."
+
+#: server/stories/maple_story.py
+msgid "往北的货车还没排上时刻表。等车的时候，去枫桥双人道馆试试。"
+msgstr "The freight train north isn’t on the timetable yet. While you wait, try the Maple Bridge Twin Gym."
+
+#: server/stories/maple_story.py
+msgid "镇上最高的那栋楼"
+msgstr "The tallest building in town"
+
+#: server/stories/maple_story.py
+msgid "到镇上最高那栋楼的屋顶，看看往北的铁轨。"
+msgstr "Go up on the roof of the tallest building in town and look at the tracks north."
+
+#: server/stories/maple_story.py
+msgid "坐电梯，到七楼屋顶看看往北的铁轨。"
+msgstr "Take the lift to the roof on the seventh floor and look at the tracks north."
+
+#: server/stories/maple_story.py
+msgid "到栏杆边，看看往北的铁轨。"
+msgstr "Go to the railing and look at the tracks north."
+
+#: server/stories/maple_story.py
+msgid "一楼的门"
+msgstr "The door on the ground floor"
+
+#: server/stories/maple_story.py
+msgid "从一楼大厅出去，回镇上等车。"
+msgstr "Leave through the lobby and wait for the train in town."
+
+#: server/stories/maple_story.py
+msgid "等往北的货车。站前的时刻板上，会写着它几点开。"
+msgstr "Wait for the freight train north. The board outside the station will show when it leaves."

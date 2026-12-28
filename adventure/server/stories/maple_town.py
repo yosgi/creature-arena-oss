@@ -6,10 +6,11 @@ town_games.py.
 ending games, the stamp card with its prizes, deliveries, leaf piles in the maple wood, the prize
 shelf at the inn, the pictures in the station, and the lift, check-up and wristband at Sprout
 Biotech.
-- It has no main story and never becomes a goal. Shared progress is in flags; keys with a seat
+- The main story (scenes 22 to 26: the station master, the lap, the roof, the wristband) and its goals are in
+maple_story.py. Shared progress is in flags; keys with a seat
 number (maple_xxx:0, maple_xxx:1) are per player.
 - What seems wrong at Sprout Biotech is only drawn by the client, or slips out in what its people say
-(stories/sprout.py for the upper floors); write no journal lines, cards or goals about it. Later chapters may use two things: whether the wristband was accepted
+(stories/sprout.py for the upper floors); write no journal lines or cards about it. Later chapters may use two things: whether the wristband was accepted
 (band_flag(i), 'yes' or 'no', missing if never asked) and the lift (LIFT).
 """
 from math import dist, hypot
@@ -18,6 +19,7 @@ from activities.town_games import GAMES
 from creatures.field_data import FORMS
 from i18n import listing, say
 from stories.episode import Episode
+from stories.maple_story import ASKED, BOARD, GYM, HINT, HIS_CAR, LOST, ONCE, RAILING, RAILS, ROOF, TALKS, VIEW, MapleStory
 from world import town_map
 from world import town_train
 from world.places import SPOTS
@@ -73,6 +75,7 @@ def place(key, z, x, y, name, label, form='', **extra):
 for n, s in enumerate(STATIONS):
     place('stop_'+s['id'], TOWN, *s['wait'], s['name'], '坐小火车', stop=n)
 place('stamp_desk', TOWN, 35, 15, '站长', '看集章卡', trainer=0, outfit='conductor')
+place(BOARD, TOWN, 28, 13, '时刻板', '看看时刻板')
 place('town_painter', TOWN, 39, 17, '小画家', '让小画家画一张', trainer=5, outfit='baker')
 place('long_train', TOWN, 33, 10, '远途列车', '去别的地方')
 place('game_koi', TOWN, 11, 21, '捞鲤鱼王', '捞鲤鱼王', 'magikarp', reach=GAME_REACH)
@@ -131,6 +134,7 @@ STAFF = {
 }
 for key, (z, x, y, look, lines) in STAFF.items():
     place(key, z, x, y, '晨芽的员工', '对话', trainer=look, outfit='labcoat')
+place(VIEW, ROOF, *RAILING, '北边的栏杆', '看看铁轨')
 place('town_drawings', STATION, 5, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
@@ -188,8 +192,9 @@ def public():
                 leaves=[k for k, *_ in LEAVES], lifts=list(LIFTS))
 
 
-class MapleTown:
+class MapleTown(MapleStory):
     def init_town(self):
+        self.init_maple_story()
         self.town_ride = [None, None]  # dict(car=number of the car)
         self.town_wait = [None, None]  # the stop where one waits for the train
         self.town_off = [False, False]  # get off at the next stop
@@ -271,7 +276,15 @@ class MapleTown:
             self.town_turn[i, key] = n+1
             lines = TALKERS[key]
             return self.town_say(key, lines[n % len(lines)])
+        if key == BOARD:
+            return self.town_say(key, '往北的货车那一行还空着，没写几点开。')
+        if key == VIEW:
+            if self.maple_wants(i) == RAILS:
+                return self.tide_open(i, RAILS)
+            return self.town_say(key, '铁轨穿过树林，一直往北，看不到头。')
         if key == 'stamp_desk':
+            if self.maple_master(i):
+                return
             if not self.town_flag('maple_card', i):
                 self.town_set('maple_card', i)
                 self.town_say(key, '「这张集章卡送你！玩一样，盖一个章。」')
@@ -318,8 +331,14 @@ class MapleTown:
             self.big(seat, say('围裙口袋里钻出一只皮丘，嘴边全是糖渣。\n糖饼婆婆送了你{item}',
                                item=self.stow(seat, 'bread', 1)))
 
+    @staticmethod
+    def town_floors():
+        return FLOORS
+
     # Panels: lift, picture frames, wall pictures, prize shelf, wristband.
     def town_panel(self, i, key, ticket):
+        if key in TALKS:
+            return self.maple_panel(i, key, ticket)
         text, buttons = '', []
         title = SPOTS[key]['name'] if key in SPOTS else '前台'
         if key in LIFTS:
@@ -343,12 +362,7 @@ class MapleTown:
 
     def town_resolve(self, i, key, cmd):
         if key == 'sprout_band':
-            # One answer for everyone in the lobby who has not been asked yet.
-            for seat in self.team(i):
-                if self.players[seat]['region'] == LOBBY and band_flag(seat) not in self.flags:
-                    self.town_set('maple_band', seat, 'yes' if cmd == 'yes' else 'no')
-            self.town_say('sprout_desk', '「戴上真好看！路上小心。」' if cmd == 'yes' else '「好的，下次再来玩！」')
-            return self.town_out(i)
+            return self.band_answer(i, cmd)
         if (key in LIFTS
             and dist(center(SPOTS[key]['x'], SPOTS[key]['y']), self.players[i]['pos']) <= 60):
             if cmd == 'b1':
@@ -382,14 +396,9 @@ class MapleTown:
         """The first time someone who visited the upper floors leaves, the front desk offers the
         wristband. Return True to keep them inside for now.
         """
-        if (self.players[i]['region'] != LOBBY or obj['to'] != TOWN or band_flag(i) in self.flags
-                or not self.town_flag('maple_tour', i) or getattr(self, 'town_exit', None) == i):
+        if self.players[i]['region'] != LOBBY or obj['to'] != TOWN or getattr(self, 'town_exit', None) == i:
             return False
-        self.stop(i)
-        self.ticket += 1
-        self.panel[i] = ('sprout_band', self.ticket)
-        self.changes[i] += 1
-        return True
+        return self.band_bars(i)
 
     def town_out(self, i):
         self.town_exit = i
@@ -750,13 +759,8 @@ class MapleTown:
         elif k == 'x':
             for seat in self.town_seats(i):
                 self.town_ride[seat]['car'] = (self.town_ride[seat]['car']+1) % self.town_cars()
-        elif k == 'y' and ride['car'] == 2:
-            n = self.town_turn.get(('grandpa', i), 0)
-            self.town_turn['grandpa', i] = n+1
-            self.town_say('grandpa', '「我知道啊，我就是喜欢坐。」' if n % 2 else '「嗯……到哪儿了？」')
-            if n % 2 and GRANDPA not in self.flags:
-                self.flags[GRANDPA] = '1'
-                self.want_save = True
+        elif k == 'y' and ride['car'] == HIS_CAR:
+            self.maple_wake(i)
         elif k == 'b':
             if stop is not None:
                 return self.town_alight(i)
@@ -839,6 +843,9 @@ class MapleTown:
             self.tick_nudge(dt)
         elif any(self.town_ride):
             self.town_ride = [None, None]
+        self.tick_maple_ride()
+        self.tick_maple_talks()
+        self.tick_band()
         self.tick_job(dt)
         if self.town_fx and self.now-self.town_fx[0][4] > 9:
             self.town_fx.pop(0)
@@ -884,8 +891,7 @@ class MapleTown:
             if type(value) is int and value != self.panel[i][1]:
                 return True  # meant for an earlier page
             # Leaving without choosing: do not ask now, but again the next time they leave.
-            self.panel[i] = None
-            self.town_out(i)
+            self.band_leave(i)
             return True
         if not play and not ride or action not in self.HELD:
             return False
@@ -910,6 +916,8 @@ class MapleTown:
                    fx=[q for q in self.town_fx if self.now-q[4] < 9],
                    stamps=[k for k, _ in STAMPS if 'maple_stamp:%d:%s' % (i, k) in self.flags],
                    card=bool(self.town_flag('maple_card', i)))
+        if self.town_tale:
+            out['awake'] = True  # the grandpa tells something, also between two lines
         if CARRIAGE in self.flags:
             out['names'] = [p.get('name') or '' for p in self.players]
         if self.town_wait[i] is not None:
@@ -938,6 +946,8 @@ class MapleTown:
                               mine=i in seats, done=bool(job['end']), seats=seats)
         if z == LOBBY and self.town_shy[i] is not None:
             out['shy'] = self.town_shy[i]
+        if z == LOBBY and self.town_offer:
+            out['offer'] = [None if at is None else round(at, 2) for at in self.town_offer]
         if z in (STATION, TOWN):
             out['drawings'] = [d for d in (self.town_drawing(n) for n in (0, 1)) if d]
         if z == INN:
@@ -955,7 +965,9 @@ EPISODE = Episode(
     register=register,
     places=frozenset(TOWN_SPOTS),
     # The front desk offers the wristband in a panel without a place.
-    talks=frozenset({*TOWN_SPOTS, 'sprout_band'}),
+    talks=frozenset({*TOWN_SPOTS, 'sprout_band', *TALKS}),
+    panels={LOST: TOWN, ASKED: GYM, HINT: GYM, RAILS: ROOF},
+    once=ONCE,
     again={
         'sprout_band': 'the front desk asks until it is answered',
     },
@@ -966,6 +978,9 @@ EPISODE = Episode(
     start=lambda f: f.init_town(),
     tick=lambda f, dt: f.tick_town(dt),
     act=lambda f, i, action, value: f.town_act(i, action, value),
+    goal=lambda f, i, home: f.maple_goal(i, home),
+    later_goal=lambda f, i: f.maple_later(i),
+    goal_location=lambda f, i, key: f.maple_goal_location(i, key),
     people=street_people,
     seated=lambda f, i: f.town_hold(i),
     busy=lambda f, i: f.town_busy(i),

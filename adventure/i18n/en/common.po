@@ -12,7 +12,7 @@ msgstr ", "
 msgid "看看"
 msgstr "Look"
 
-#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/fog_data.py server/stories/home_gyms.py server/stories/lake.py server/stories/lake_data.py server/stories/little_one.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
+#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/fog_data.py server/stories/home_gyms.py server/stories/lake.py server/stories/lake_data.py server/stories/little_one.py server/stories/maple_story.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
 msgid "旁白"
 msgstr "Narrator"
 
@@ -46,11 +46,11 @@ msgstr "Won"
 msgid "铃野"
 msgstr "Bellamy"
 
-#: server/activities/gyms.py server/stories/home_gyms.py
+#: server/activities/gyms.py server/stories/home_gyms.py server/stories/maple_story.py
 msgid "阿穗"
 msgstr "Maisie"
 
-#: server/activities/gyms.py server/stories/home_gyms.py
+#: server/activities/gyms.py server/stories/home_gyms.py server/stories/maple_story.py
 msgid "阿麦"
 msgstr "Rye"
 
@@ -597,6 +597,14 @@ msgstr "Telescope"
 #: server/stories/lamplight.py server/stories/tide.py
 msgid "灯塔下的电龙"
 msgstr "Ampharos under the lighthouse"
+
+#: server/stories/maple_story.py server/stories/maple_town.py
+msgid "站长"
+msgstr "Stationmaster"
+
+#: server/stories/maple_story.py server/stories/maple_town.py
+msgid "我知道啊，我就是喜欢坐。"
+msgstr "Oh, I know. I just like the ride."
 
 #: server/stories/maple_town.py server/world/zones.py web/town_art.js
 msgid "送货站"

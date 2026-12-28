@@ -65,6 +65,8 @@ class Tower(Town):
 
     def test_mirror_needs_both(self):
         f = self.f
+        f.players[1].update(region=sprout.SHOWROOM, pos=center(6, 10))
+        f.pressed_at = [f.now]*2
         self.stand(0, sprout.PADS[0])
         self.run_for(3)
         self.assertIsNone(f.sprout_show)
@@ -76,6 +78,7 @@ class Tower(Town):
     def test_one_reads_and_the_other_turns_the_dial(self):
         f = self.f
         bags = [dict(b) for b in f.life.bags]
+        f.players[0].update(region=sprout.ARCHIVE, pos=center(9, 9))
         self.go(1, sprout.BOX)
         self.assertIn('值班册', f.actions(1)['text'])
         f.act(1, 'resolve', [f.actions(1)['ticket'], 'sign0'])
@@ -103,6 +106,29 @@ class Tower(Town):
         self.go(0, sprout.BOX)
         self.assertEqual(sprout.LETTER, f.actions(0)['id'])
         self.assertEqual(bags[0].get('tonic', 0)+1, f.life.bags[0]['tonic'])
+
+    def test_a_friend_asleep_or_away_is_replaced_by_the_own_partner(self):
+        f = self.f
+        for away in ('offline', 'asleep', 'elsewhere'):
+            with self.subTest(away):
+                f.flags.pop(sprout.BOX, None)
+                f.panel = [None, None]
+                self.stand(1, sprout.PADS[1] if away != 'elsewhere' else sprout.LEDGER)
+                f.players[1]['pos'] = center(6, 10) if away != 'elsewhere' else f.players[1]['pos']
+                f.offline[1] = away == 'offline'
+                self.stand(0, sprout.PADS[0])
+                f.sprout_show = None
+                f.pressed_at = [f.now, f.now-(500 if away == 'asleep' else 0)]
+                self.run_for(2)
+                self.assertTrue(f.sprout_show)
+                self.assertEqual(f.players[0]['lead'], f.sprout_show[1][0])
+                f.players[1].update(region=sprout.ARCHIVE if away != 'elsewhere' else mt.TOWN, pos=center(6, 10))
+                f.pressed_at = [f.now, f.now-(500 if away == 'asleep' else 0)]
+                self.go(0, sprout.BOX)
+                self.assertEqual(4, len(f.sprout_code))
+                for n in list(f.sprout_code):
+                    f.act(0, 'resolve', [f.actions(0)['ticket'], 'sign%d' % n])
+                self.assertIn('小圆', str(f.actions(0)['text']))
 
 
 class Alone(Town):

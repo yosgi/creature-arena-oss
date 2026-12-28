@@ -1,0 +1,327 @@
+"""Scenes 22 to 26 in Maple Town: who hears what when, with a friend who is far away, asleep, busy or offline."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from rooms import saves
+from rooms.room import Room
+from stories import maple_story as ms, maple_town as mt
+from test_maple_town import Town
+from world import town_train as tt
+from world.places import SPOTS
+from world.regions import GATES, cell, center
+
+ROOF_AT = (6, 4)
+
+
+class Story(Town):
+    def setUp(self):
+        super().setUp()
+        self.f.flags[ms.HIS_PHOTO] = '1'
+        for i in (0, 1):
+            if mt.TOWN not in self.f.visited[i]:
+                self.f.visited[i].append(mt.TOWN)
+
+    def words(self, i):
+        point = self.f.actions(i)
+        return ''.join(str(row['speaker'])+str(row['text']) for row in point['dialogue'])
+
+    def close(self, *seats):
+        for i in seats:
+            self.f.act(i, 'dismiss', None)
+        self.f.tick(1/30)
+
+    def heard(self, *keys, seats=(0, 1)):
+        for i in seats:
+            for key in keys:
+                self.f.note_read(i, key)
+
+    def awake_both(self):
+        self.f.pressed_at = [self.f.now]*2
+
+    def put(self, i, z, x, y):
+        self.f.players[i].update(region=z, pos=center(x, y), moving=False)
+        self.f.stop(i)
+
+
+class Together(Story):
+    def test_the_station_master_tells_both_and_only_once(self):
+        f = self.f
+        self.go(1, ms.MASTER)
+        self.f.tick(1/30)
+        for i in (0, 1):
+            self.assertEqual(ms.LOST, f.panel[i][0])
+            self.assertIn('货车不载客', self.words(i))
+        self.close(1, 0)
+        self.assertTrue(all(f.has_read(i, ms.LOST) for i in (0, 1)))
+        self.go(0, ms.MASTER)
+        self.assertNotEqual(ms.LOST, (f.panel[0] or [''])[0])
+        self.assertIn(ms.MASTER, f.town_bubbles)
+
+    def test_nobody_stands_on_the_rails_while_he_tells(self):
+        f = self.f
+        for places in (((34, 17), (36, 17)), ((36, 16), (35, 16)), ((35, 16), (35, 19))):
+            f.read = [{}, {}]
+            for i, (x, y) in enumerate(places):
+                self.put(i, mt.TOWN, x, y)
+                f.seen[i].pop('once:'+ms.LOST, None)
+            self.awake_both()
+            self.f.act(0, 'site', ms.MASTER)
+            self.until(lambda: f.panel[0], 8)
+            self.run_for(4)
+            self.assertEqual({(34, 15), (36, 15)}, {tuple(cell(p['pos'])) for p in f.players}, places)
+            self.close(0, 1)
+
+    def test_without_the_photo_he_only_has_his_stamps(self):
+        del self.f.flags[ms.HIS_PHOTO]
+        self.go(0, ms.MASTER)
+        self.assertIsNone(self.f.panel[0])
+        self.assertTrue(self.f.town_flag('maple_card', 0))
+        self.assertEqual('maple', self.f.goal(0)['id'])
+
+    def test_a_friend_far_away_hears_it_later_and_says_nothing(self):
+        f = self.f
+        self.put(1, mt.WOOD, 32, 24)
+        self.go(0, ms.MASTER)
+        self.assertEqual(ms.LOST, f.panel[0][0])
+        self.assertNotIn('乙', self.words(0))
+        self.close(0)
+        self.assertFalse(f.has_read(1, ms.LOST))
+        self.assertEqual(ms.MASTER, f.goal(1)['id'])
+
+    def test_goals_follow_the_story(self):
+        f = self.f
+        self.assertEqual(ms.MASTER, f.goal(0)['id'])
+        self.heard(ms.LOST)
+        self.assertEqual('maple', f.goal(0)['id'])
+        for i in (0, 1):
+            f.seen[i]['maple'] = '胜利'
+        self.assertEqual('sprout_lift', f.goal(0)['id'])
+        self.put(0, mt.LAB, 5, 8)
+        self.assertEqual('sprout_lift_3', f.goal(0)['id'])
+        self.put(0, ms.ROOF, *ROOF_AT)
+        self.assertEqual(ms.VIEW, f.goal(0)['id'])
+        self.heard(ms.RAILS)
+        f.town_set('maple_tour', 0)
+        self.put(0, mt.LOBBY, 5, 8)
+        self.assertEqual(ms.DESK, f.goal(0)['id'])
+        self.assertIsNotNone(f.goal_way(0))
+
+    def test_the_rails_are_seen_once_and_not_before_the_trail_was_lost(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, ms.ROOF, ROOF_AT[0]+i, ROOF_AT[1])
+        self.run_for(1)
+        self.assertEqual([None, None], f.panel)
+        self.heard(ms.LOST)
+        self.awake_both()
+        self.run_for(1)
+        self.assertEqual([ms.RAILS]*2, [p and p[0] for p in f.panel])
+        self.close(0, 1)
+        self.run_for(1)
+        self.assertEqual([None, None], f.panel)
+
+    def test_the_roof_comes_back_after_a_restart_in_the_middle(self):
+        f = self.f
+        self.heard(ms.LOST)
+        for i in (0, 1):
+            self.put(i, ms.ROOF, ROOF_AT[0]+i, ROOF_AT[1])
+        self.awake_both()
+        self.run_for(1)
+        with tempfile.TemporaryDirectory() as folder:
+            room, again = Room(), Room()
+            room.game, room.path = self.game, Path(folder)/'room'
+            again.path = room.path
+            room.tokens = ['one', 'two']
+            saves.checkpoint(room)
+            self.assertTrue(saves.restore(again, 'one'))
+        again = again.game
+        again.field.offline = [False, False]
+        again.field.pressed_at = [again.field.now]*2
+        for _ in range(60):
+            again.field.tick(1/30)
+        self.assertEqual([ms.RAILS]*2, [p and p[0] for p in again.field.panel])
+
+    def test_the_twins_point_to_the_tower_or_to_the_station(self):
+        f = self.f
+        for i in (0, 1):
+            f.seen[i]['maple'] = '胜利'
+            self.put(i, ms.GYM, 11+i*2, 7)
+        self.awake_both()
+        self.run_for(1)
+        self.assertIn('站长', self.words(0))
+        self.close(0, 1)
+        self.run_for(1)
+        self.assertEqual([None, None], f.panel)
+        self.heard(ms.LOST)
+        self.run_for(1)
+        self.assertIn('屋顶谁都能上', self.words(1))
+        self.close(0, 1)
+        self.run_for(1)
+        self.assertEqual([None, None], f.panel)
+
+
+class Wristband(Story):
+    """Scene 26: each answers for themselves."""
+
+    def setUp(self):
+        super().setUp()
+        for i in (0, 1):
+            self.f.town_set('maple_tour', i)
+            self.put(i, mt.LOBBY, 5+i, 11)
+        self.awake_both()
+
+    def leave(self, i):
+        self.f.cross(i, GATES[mt.LOBBY][0])
+
+    def answer(self, i, cmd):
+        self.f.act(i, 'resolve', [self.f.actions(i)['ticket'], cmd])
+
+    def bands(self):
+        return [self.f.flags.get(mt.band_flag(i)) for i in (0, 1)]
+
+    def zones(self):
+        return [p['region'] for p in self.f.players]
+
+    def test_different_answers_in_both_orders(self):
+        for first, second in ((0, 1), (1, 0)):
+            with self.subTest(first=first):
+                self.setUp()
+                f = self.f
+                self.leave(first)
+                self.assertEqual([ms.BAND]*2, [p and p[0] for p in f.panel])
+                self.answer(first, 'yes')
+                self.assertIsNone(self.bands()[second])
+                self.assertEqual([mt.LOBBY]*2, self.zones())
+                self.leave(first)
+                self.assertEqual(mt.LOBBY, f.players[first]['region'], 'waits for the friend')
+                self.answer(second, 'no')
+                self.assertEqual({first: 'yes', second: 'no'}, dict(enumerate(self.bands())))
+                self.assertEqual([mt.TOWN]*2, self.zones())
+                self.put(first, mt.LOBBY, 5, 11)
+                self.leave(first)
+                self.assertEqual(mt.TOWN, f.players[first]['region'], 'never asked twice')
+
+    def test_an_answer_never_changes_an_earlier_one(self):
+        self.f.town_set('maple_band', 1, 'yes')
+        self.leave(0)
+        self.assertIsNone(self.f.panel[1])
+        self.answer(0, 'no')
+        self.assertEqual(['no', 'yes'], self.bands())
+
+    def test_a_friend_asleep_offline_or_upstairs_is_not_answered_for(self):
+        for away in ('asleep', 'offline', 'upstairs'):
+            with self.subTest(away):
+                self.setUp()
+                f = self.f
+                f.offline[1] = away == 'offline'
+                if away == 'asleep':
+                    f.pressed_at[1] = f.now-500
+                if away == 'upstairs':
+                    self.put(1, mt.CANTEEN, 5, 9)
+                self.leave(0)
+                self.answer(0, 'yes')
+                self.assertEqual(['yes', None], self.bands())
+                self.assertEqual(mt.TOWN, f.players[0]['region'])
+                self.assertIsNone(f.panel[1])
+
+    def test_nobody_waits_longer_than_a_minute(self):
+        f = self.f
+        self.leave(0)
+        self.answer(0, 'yes')
+        for _ in range(62*30):
+            f.pressed_at[1] = f.now
+            f.tick(1/30)
+        self.leave(0)
+        self.run_for(1)
+        self.assertEqual(mt.TOWN, f.players[0]['region'])
+        self.assertIsNone(self.bands()[1])
+
+    def test_closing_asks_again_on_the_next_visit(self):
+        f = self.f
+        self.leave(0)
+        f.act(0, 'dismiss', None)
+        f.act(1, 'dismiss', None)
+        self.assertEqual([mt.TOWN]*2, self.zones())
+        self.assertEqual([None, None], self.bands())
+        self.run_for(.1)
+        self.put(0, mt.LOBBY, 5, 11)
+        self.leave(0)
+        self.assertEqual(ms.BAND, f.panel[0][0])
+
+
+class Ride(Story):
+    def board(self, *seats):
+        for i in seats:
+            self.f.town_ride[i] = dict(car=2, since=self.f.now)
+
+    def ride(self, seconds):
+        said = [self.f.town_bubbles.get('grandpa')]
+        for _ in range(round(seconds*30)):
+            self.f.tick(1/30)
+            q = self.f.town_bubbles.get('grandpa')
+            if q not in said:
+                said.append(q)
+        return [text for _, text in said[1:]]
+
+    def test_he_tells_and_names_the_tower_last(self):
+        f = self.f
+        self.board(0, 1)
+        f.town_act(0, 'town', ['y'])
+        f.town_act(1, 'town', ['y'])
+        said = self.ride(12)
+        self.assertEqual('两边有什么？', f.speech[1][0])
+        said += self.ride(4)
+        self.assertEqual([row[2] for row in ms.WAKING if row[1] == 'grandpa'], said)
+        self.assertIn('maple_grandpa', f.flags)
+        f.pressed_at = [f.now]*2
+        said = self.ride(tt.LAP*2)
+        self.assertEqual(4, len(said))
+        self.assertIn('那栋楼', said[-1])
+        self.assertIn(ms.LAPPED, f.flags)
+        self.assertEqual([], self.ride(tt.LAP))
+
+    def test_getting_off_keeps_what_was_seen(self):
+        f = self.f
+        f.flags.update({ms.HEARD: '1', 'maple_saw:wheel': '1'})
+        self.board(0)
+        said = self.ride(tt.LAP*2)
+        self.assertEqual(3, len(said))
+
+    def test_alone_nobody_else_speaks(self):
+        f = self.f
+        f.offline[1] = True
+        self.board(0)
+        f.town_act(0, 'town', ['y'])
+        self.ride(13)
+        self.assertEqual('两边有什么？', f.speech[0][0])
+
+
+class Solo(Story):
+    solo = True
+
+    def test_the_whole_way(self):
+        f = self.f
+        self.go(0, ms.MASTER)
+        self.assertIn('乙', self.words(0))
+        self.close(0)
+        f.seen[0]['maple'] = '胜利'
+        f.town_set('maple_tour', 0)
+        for i in (0, 1):
+            self.put(i, ms.ROOF, ROOF_AT[0]+i, ROOF_AT[1])
+        self.run_for(1)
+        self.assertEqual(ms.RAILS, f.panel[0][0])
+        self.close(0)
+        for i in (0, 1):
+            self.put(i, mt.LOBBY, 5+i, 11)
+        f.cross(0, GATES[mt.LOBBY][0])
+        f.act(0, 'resolve', [f.actions(0)['ticket'], 'no'])
+        self.assertEqual(['no', 'no'], [f.flags.get(mt.band_flag(i)) for i in (0, 1)])
+        self.assertEqual([mt.TOWN]*2, [p['region'] for p in f.players])
+
+
+del Town, Story  # only their children are run here
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -266,7 +266,7 @@ function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
     const who=[]
     for(const p of PASSENGERS[n]||[]) {
       if((town.rides||[]).some((r,i)=>r?.car===n && Math.abs((n?SEAT[i]:0)-p.u)<8)) continue
-      const awake=p.id==='grandpa' && town.says?.some(q=>q[0]==='grandpa')
+      const awake=p.id==='grandpa' && (town.awake || town.says?.some(q=>q[0]==='grandpa'))
       who.push({u:p.u,draw:(u,v)=>{
         art.hero(art.dressed(p.look,p.outfit),u,v,0,null,.82)
         if(p.id==='grandpa' && !awake) { g.fillStyle='#fff8cc'; g.font='bold 8px system-ui'; g.fillText('Z z',u+10,v-26-Math.sin(t*2)*2) }
