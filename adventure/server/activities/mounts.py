@@ -22,6 +22,7 @@ from activities.mount_rules import (AHEAD, BAY, CHUNK, GROUNDED, LAND_REACH, LEA
                                     TURN_BACK, _spots, facing, flood, no_further, ready, wrap)
 from activities.sea_life import SeaLife, _dry
 from i18n import say
+from stories import scenes
 from stories.episode import Episode
 from world import seas
 from world.regions import MAPS, OUTDOORS, TILE, WIDTH, cell, center, sign_landing
@@ -921,6 +922,8 @@ class Mounts(SeaLife):
                 do.append(['on', 'land', steed[1]['form']])
             if pet:
                 do.append(['pet', '', moor['form']])
+        # The key shows only what a press would do: no getting on in the middle of a scene (stories/scenes.py).
+        do = [d for d in do if d[0] not in ('on', 'join') or not scenes.refuses(self, i, 'interact', {'ride': d[0]})]
         if z not in SHORE:
             return dict(mount=dict(do=do, finds=[], out=False), **extra)
         # out: Lapras is being ridden or waits at the shore, so the lake does not draw a second
