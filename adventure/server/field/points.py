@@ -88,12 +88,22 @@ class Points:
         p = self.players[i]
         return next((s for s in self.spots_for(i, p['region']) if s['id'] == key), None)
 
+    def stands_at(self, i, s, less=0):
+        """Whether this trainer is near enough to the place. body: the box of a picture much larger than its cell;
+        right at its edge is near enough (BODY_REACH in web/field/nearby.js, and a little)."""
+        x, y = self.players[i]['pos']
+        if s.get('body'):
+            left, top, right, bottom = s['body']
+            if dist((x, y), (min(max(x, left), right), min(max(y, top), bottom))) < 34:
+                return True
+        return dist((x, y), center(s['x'], s['y'])) <= s.get('reach', 46)-less
+
     def beside(self, i, key):
         """The place when this trainer stands next to it and it stands still, or None. A place that opens
         from further away (reach, see visit) can be answered from there too."""
         s = self.nearest(i, key)
         if (not s or s.get('roadMoving')
-            or dist(center(s['x'], s['y']), self.players[i]['pos']) > max(46, s.get('reach', 46))):
+            or not self.stands_at(i, dict(s, reach=max(46, s.get('reach', 46))))):
             return None
         return s
 
@@ -112,7 +122,7 @@ class Points:
         self.stop(i)
         # reach: a partner in the water can be reached from more than two cells away (see
         # bay_point).
-        if dist(p['pos'], dest) <= s.get('reach', 46)-4:
+        if self.stands_at(i, s, 4):
             self.inspect(i, key)
             return self.make_room(i, dest)
         # Stand beside the discovery, leaving its sprite and the trainer visible.
@@ -140,7 +150,7 @@ class Points:
     def inspect(self, i, key):
         self.end_way(i)  # they are there
         s = self.nearest(i, key)
-        if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
+        if not s or not self.stands_at(i, s):
             return self.notice(i, '这里已经没有动静了。')
         if 'trainer' in s:
             self.seen[i].setdefault('spoke:'+key, 1)

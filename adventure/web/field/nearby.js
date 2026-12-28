@@ -140,6 +140,15 @@ export function playReach(open, x, y, face, p, held=0) {
   if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36,exact:near<14}
   return d<limit[front?0:1] && near<ROUND ? {at:[i,p.y],d,front} : null
 }
+// Whether one stands right in front of something painted much larger than its cell and looks at it. body: the
+// box of its picture in pixels, [left, top, right, bottom], bottom at its feet. Measured to its nearest edge:
+// from its middle one would be told only at some of its sides.
+export const BODY_REACH=26
+export function besideBody(open, x, y, face, [a,b,c,d]) {
+  const u=clamp(x,a,c), v=clamp(y,b,d), gap=Math.hypot(u-x,v-y)
+  if(gap>=BODY_REACH || !facingTarget(face,...(gap>2 ? [u-x,v-y] : [(a+c)/2-x,(b+d)/2-y]))) return false
+  return straight(open,x,y,[Math.floor(u/24),Math.floor(v/24)])
+}
 // Whether this trainer works at one of the small things just now; whoever only looks (eye) does not.
 export const busyHands=(play,me)=>!!play?.some(p=>!p.eye && p.by?.some(q=>q[0]===me))
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
@@ -207,14 +216,16 @@ export function promptNear(x,y) {
   }
   const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
     const held=JSON.stringify(id)===prevKey
+    const beside=!!extra?.body && besideBody(open,x,y,face,extra.body)
     const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y,held?FRONT_KEEP:undefined) || !!extra?.home&&d<20
     if(!actions.PLAIN.includes(kind)) notice(d,front,extra?.live,a*24+12,b*24+12)
     // (standing on the mark of a thing in a house counts as facing it, not the furniture behind)
     // a number is the spot's own range (large scenes with several people), regardless of facing
-    if(Array.isArray(limit) && d>=limit[0]+24+held*slack) return
+    if(!beside && Array.isArray(limit) && d>=limit[0]+24+held*slack) return
     const most=(Array.isArray(limit) ? limit[front?0:1]+standOff(open,a,b) : limit)+held*slack
     const made=()=>({d,id,kind,talk,at:extra?.mark||[a,b],front,...actions.offerText(detail,extra)})
     if(d<most) offers.push(made())
+    else if(beside) far.push({...made(),front:true,far:true,beside})
     else if((extra?.live && limit===near && withinInteraction(d-held*slack,'somebody',indoor,front) || extra?.box && withinInteraction(d,'ahead',indoor,front) && !(friend && between(friend,x,y,a*24+12,b*24+12))) && straight(open,x,y,[a,b])) far.push({...made(),far:true})
   }
   // Riders can talk, read signs and enter doors (the steed stops and lets them off), but trees,
@@ -249,7 +260,7 @@ export function promptNear(x,y) {
     return
   }
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!s.wonNow&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:gyms.leaderReach(state.scene,s.id)||near,
-    {home:s.home,mark:s.mark,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer,
+    {home:s.home,mark:s.mark,body:s.body,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer,
     ...(s.strokes?{detail:actions.withStrokes(actions.spotPrompt(s.label||s.name).detail,s.strokes)}:{})})
   // Whoever watches Snorlax wake up (stories/meadow.py: road_gather) has only their part in that to do.
   if(state.scene.trip?.mead?.crowd?.includes(seat)) { interactPick=offers.find(o=>o.id.site==='mead_hand')||null; interact=interactPick?.id??null; return }
@@ -298,7 +309,7 @@ export function promptNear(x,y) {
   // creatures nearby come first, and while one is close by no fishing is offered, even facing
   // water: step away to cast.
   // Nor while an easter egg plays: one press too many would cast a line and end the scene.
-  if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !offers.some(o=>o.live && o.d<30)) {
+  if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !offers.some(o=>o.live && o.d<30) && !far.some(o=>o.beside)) {
     // What has just been pulled ashore lies at the water: first that, then the next cast.
     const ashore=(state.scene.wild||[]).some(m=>m[17]===1 && Math.hypot(m[2]-x,m[3]-y)<72)
     const things=offers.length>0, otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
