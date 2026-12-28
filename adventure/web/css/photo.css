@@ -25,6 +25,15 @@
   opacity:0; border-radius:3px; outline:1px solid #1427284d; pointer-events:none; will-change:transform,opacity;
 }
 @media (max-height:500px) { #photoButton, #photoNote { top:46% } }
+/* One arena for both: the hands grow upward along both sides, so the button stands above 1P's hand, at the end of the
+   line with the "split" button (couch.html). The note opens below it. */
+body.shared-battle #photoButton { top:76px; left:calc(var(--seatWidth) - 56px); transform:none }
+/* In a narrower window the bar may take two lines, and the split button is elsewhere. */
+@media (max-aspect-ratio:3/2) { body.shared-battle #photoButton { top:84px } }
+/* Larger panels: below the taller bar, and on a low window there is no free place left. The key still takes pictures. */
+html.big-battle body.shared-battle #photoButton { top:112px }
+@media (max-height:800px) { html.big-battle body.shared-battle #photoButton { visibility:hidden } }
+body.shared-battle #photoNote { top:130px; left:10px; max-width:calc(var(--seatWidth) - 20px); box-sizing:border-box; transform:none }
 
 /* The album on the title page (game/album.js). */
 dialog#album { color:#fff6dc; width:min(96*var(--vw),1040px); height:min(94*var(--vh),760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }

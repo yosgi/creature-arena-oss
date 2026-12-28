@@ -62,5 +62,39 @@ class PhotoView(unittest.TestCase):
         self.assertEqual([200, 400], r['arena'][2:])
 
 
+class ButtonInASharedBattle(unittest.TestCase):
+    """With one arena for both, the hands grow upward from the bottom: the button stays above them."""
+    # Measured in the browser: right end of the "split" box in English, and the top of the tallest hand (choosing
+    # whom to send in) with the bottom of the bar above it.
+    SPLIT_RIGHT = 202
+    NORMAL = {(1280, 720): (64, 262), (1440, 900): (64, 442), (1920, 1080): (64, 622)}
+    LARGEST = {(1440, 900): (103, 305), (1920, 1080): (83, 485)}
+
+    def test_it_stands_between_the_bar_and_the_hand(self):
+        css = (WEB / 'css/photo.css').read_text('utf-8')
+        rule = re.search(r'\nbody\.shared-battle #photoButton \{ top:(\d+)px; left:calc\(var\(--seatWidth\) - (\d+)px\); transform:none \}', css)
+        self.assertTrue(rule, 'the button has no place of its own in a shared battle')
+        normal, back = map(int, rule.groups())
+        large = int(re.search(r'\nhtml\.big-battle body\.shared-battle #photoButton \{ top:(\d+)px \}', css)[1])
+        low = int(re.search(r'max-height:(\d+)px\) \{ html\.big-battle body\.shared-battle #photoButton \{ visibility:hidden', css)[1])
+        self.assertTrue(720 <= low < 900)
+        self.assertIn('--arenaWidth: min(50vw, calc((100dvh - 16px) * 720 / 878))', (WEB / 'couch.html').read_text('utf-8'))
+        for top, places in ((normal, self.NORMAL), (large, self.LARGEST)):
+            for (w, h), (bar, hand) in places.items():
+                for size in (42, 46):  # mouse, finger
+                    with self.subTest(window=(w, h), size=size, top=top):
+                        seat = (w - min(w / 2, (h - 16) * 720 / 878)) / 2
+                        self.assertGreater(seat - back, self.SPLIT_RIGHT)
+                        self.assertLess(seat - back + size, seat)
+                        self.assertGreater(top, bar)
+                        self.assertLess(top + size, hand)
+
+    def test_no_later_rule_moves_it_back(self):
+        sizes = (WEB / 'css/ui_size.css').read_text('utf-8')
+        for selector, body in re.findall(r'([^{}]*#photoButton[^{}]*)\{([^}]*)\}', sizes):
+            if 'shared-battle' in selector:
+                self.assertNotIn('top', body)
+
+
 if __name__ == '__main__':
     unittest.main()
