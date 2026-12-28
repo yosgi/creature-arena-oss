@@ -10,10 +10,10 @@ import test_bay_story as bay_story
 import test_fog_story as fog_story
 import test_together as together
 from field.both import THROW_NEAR
-from field.staging import from_exits, union
+from field.staging import HIGH, OPEN, fits, from_exits, union
 from stories.bay_data import AGAIN_LINES, BAY, DOWN, GYARADOS, READY_LINES
 from stories.fog_data import BRIDGE, STRAIGHT
-from world.places import GYM_STAFF
+from world.places import GYM_STAFF, TRACKS, TRACK_ENDS
 from stories import school as S, valley as V
 from world import north_map as nm
 from world.regions import TILE, TOWN, Z, center, clear
@@ -309,6 +309,66 @@ class Speaking(unittest.TestCase):
                 f.players[0].update(region=TOWN if change == 'far' else 0, pos=center(12, 30))
             self.assertEqual((('B', '自己'), ('A', '好友')), f.cast_lines(1, rows, alone), change)
             self.assertEqual((('B', '一'), ('B', '二')), f.cast_lines(1, rows), change)
+
+
+
+class Shared(unittest.TestCase):
+    """What the maps of the third batch need."""
+
+    def setUp(self):
+        self.f = north.make(solo=False)
+
+    def test_each_end_of_the_old_road_has_its_own_place(self):
+        f = self.f
+        f.open_track = lambda key: True
+        k = next(n for n, row in enumerate(TRACKS) if row[0] == 'village')
+        for z, to, at in (('mist_pines', 'red_rock_valley', (6, 32)), ('red_rock_valley', 'mist_pines', (32, 24))):
+            f.players[0].update(region=Z(z), pos=center(32, 24))
+            f.travel_track(0, k)
+            self.assertEqual((Z(to), center(*at)), (f.players[0]['region'], f.players[0]['pos']))
+
+    def test_every_landing_is_ground(self):
+        for (key, zone), at in TRACK_ENDS.items():
+            self.assertIn(Z(zone), next(row for row in TRACKS if row[0] == key))
+            self.assertTrue(clear(center(*at), Z(zone)))
+
+    def test_words_where_it_snows(self):
+        from field.panels import sky_turned
+        self.assertTrue(self.f.snows(0))
+        self.f.players[0]['region'] = TOWN
+        self.assertFalse(self.f.snows(0))
+        self.assertIn('下雪了', sky_turned('晴', '雷雨', True))
+        self.assertIn('雪停了', sky_turned('小雨', '薄雾', True))
+        self.assertIn('下雨了', sky_turned('晴', '小雨'))
+        self.f.sky = '小雨'
+        self.assertEqual('雪', self.f.play_line(dict(day='晴', rain='雨', snow='雪')))
+        self.assertEqual('雨', self.f.play_line(dict(day='晴', rain='雨')))
+
+    def test_a_scene_without_a_dialogue_holds_two_banks(self):
+        f, wind = self.f, Z('north_wind')
+        banks = [(32*TILE, 7*TILE, 33*TILE, 8*TILE), (32*TILE, 15*TILE, 33*TILE, 16*TILE)]
+        for high, moved in ((HIGH, False), (OPEN, True)):
+            for i in (0, 1):
+                f.players[i].update(region=wind, pos=center(32+i, 30))
+            f.is_ready = lambda i: True
+            self.assertEqual((0, 1), f.gather_scene(f'banks{high}', wind, banks, high))
+            self.assertEqual(moved, f.players[0]['pos'] != center(32, 30))
+        self.assertTrue(fits([*banks, *map(f.hero_box, (0, 1))], OPEN))
+
+    def test_an_empty_line_is_not_said(self):
+        self.f.speak_up(0, '')
+        self.assertIsNone(self.f.speech[0])
+
+    def test_nothing_cheers_when_the_fox_was_stopped(self):
+        v = valley.Village()
+        v.setUp()
+        v.to_choice()
+        self.assertFalse(v.f.quiet_day(0))
+        v.vote('stop')
+        self.assertTrue(v.f.quiet_day(0))
+        v.pick(0, 'fight')
+        v.f.finish_trial(v.f.fights[0], 'A')
+        self.assertTrue(v.f.quiet_day(0))  # the page of the victory
 
 
 if __name__ == '__main__':

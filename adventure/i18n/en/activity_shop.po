@@ -44,6 +44,14 @@ msgid "外焦里嫩，还烫手。步速 +50%，持续 150 秒。"
 msgstr "Crisp outside, tender inside, still hot. Walking speed +50% for 150 seconds."
 
 #: server/activities/shop.py
+msgid "双人便当"
+msgstr "Lunch for Two"
+
+#: server/activities/shop.py
+msgid "两份一模一样的枫叶便当，身边的好友也有一份。步速 +50%，持续 240 秒。"
+msgstr "Two maple leaf lunches, exactly alike, one of them for a friend nearby. Walking speed +50% for 240 seconds."
+
+#: server/activities/shop.py
 msgid "成长果干"
 msgstr "Dried Growth Fruit"
 
@@ -86,6 +94,22 @@ msgstr "Dawnbud Salve"
 #: server/activities/shop.py
 msgid "10 分钟内的下一场野外对战，出场伙伴生命 +20%。"
 msgstr "In your next wild battle within 10 minutes, partners have +20% HP."
+
+#: server/activities/shop.py
+msgid "吃得嘴角都是酱，跑起来都带着香。"
+msgstr "Sauce all over your chin, and a tasty smell wherever you run."
+
+#: server/activities/shop.py
+msgid "{name}把海风烤串分你一半，烫得你直蹦。"
+msgstr "{name} shares a Sea Breeze Skewer with you. So hot it makes you hop!"
+
+#: server/activities/shop.py
+msgid "打开盒盖，胡萝卜切成了枫叶。吃得一粒不剩。"
+msgstr "Under the lid the carrots are cut into maple leaves. Not a grain of rice is left."
+
+#: server/activities/shop.py
+msgid "{name}递来另一份便当，和自己那份一模一样。"
+msgstr "{name} hands you the other lunch, exactly the same as their own."
 
 #: server/activities/shop.py
 msgid "月光香冷却"
@@ -682,14 +706,6 @@ msgstr "grew to Lv. {level}"
 #: server/activities/shop.py
 msgid "还不饿，脚步正快着呢。"
 msgstr "Not hungry yet, and your feet are still quick."
-
-#: server/activities/shop.py
-msgid "吃得嘴角都是酱，跑起来都带着香。"
-msgstr "Sauce all over your chin, and a tasty smell wherever you run."
-
-#: server/activities/shop.py
-msgid "{name}把海风烤串分你一半，烫得你直蹦。"
-msgstr "{name} shares a Sea Breeze Skewer with you. So hot it makes you hop!"
 
 #: server/activities/shop.py
 msgid "月光香的味道还没散。"

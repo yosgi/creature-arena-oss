@@ -119,6 +119,8 @@ class Episode:
     hush: Hook = None
     # (field, z) -> True while something grave goes on in this zone: the two make no small talk.
     tense: Hook = None
+    # (field, i) -> True while nothing cheers on this trainer's page, also not a victory (Bond.quiet_day).
+    soft: Hook = None
     # (field, z) -> True while nobody can fish in this zone.
     dry: Hook = None
     # (field, z) -> boxes (x0, y0, x1, y1) in pixels in which no float may land now: something of the story is there.

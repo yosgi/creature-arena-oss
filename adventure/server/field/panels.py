@@ -18,10 +18,14 @@ from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
 from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_ASKED, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
+from world.looks import LOOKS
+from world.regions import OUTDOORS, REGION_IDS, ROOMS
 from world.sky import RAIN
 
 
-def sky_turned(old, new):
+def sky_turned(old, new, snow=False):
+    if snow and (new in RAIN) != (old in RAIN):  # where it snows instead (weather.js: skyName)
+        return '下雪了，等雪停了再来吧。' if new in RAIN else '雪停了，下次下雪再来吧。'
     if new in RAIN and old not in RAIN:
         return '下雨了，等雨停了再来吧。' if new != '雷雨' else '打雷了，等雷走了再来吧。'
     if new == '雷雨':
@@ -108,10 +112,15 @@ class Panels:
         if offered(clock, new):
             return ''
         if sky != new and not offered(then, new):
-            return sky_turned(sky, new)
+            return sky_turned(sky, new, self.snows(i))
         night = self.life.night(self.now)
         return ('时间过了，下次早一点来吧。' if self.life.night(then-self.life.offset) == night else
                 '天黑了，等天亮了再来吧。' if night else '天亮了，等天黑了再来吧。')
+
+    def snows(self, i):
+        z = self.players[i]['region']
+        z = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+        return LOOKS[REGION_IDS[z]].get('particles') == 'snow'
 
     def panel_now(self, i):
         key, ticket = self.panel[i]

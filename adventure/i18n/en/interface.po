@@ -1804,6 +1804,10 @@ msgid "击退！"
 msgstr "Driven off!"
 
 #: web/game/result_screen.js
+msgid "打赢了"
+msgstr "You won"
+
+#: web/game/result_screen.js
 msgid "补给 +1 球"
 msgstr "+1 ball"
 
