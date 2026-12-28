@@ -993,10 +993,9 @@ class PlayedOnce(Helpers):
         f.results[0] = dict(outcome='victory', text='', title='')
         f.pressed_at[0] = f.now
         self.go_up_to_her(1)
-        self.assertEqual('help_friend', self.panel(1))
+        self.assertIsNone(self.panel(1))
+        self.assertIn('忙完', str(f.notices[1]))
         f.results[0] = None
-        self.shut(1)
-        self.go_up_to_her(1)
         self.tick(1)
         self.together_with_her()
 
@@ -1024,7 +1023,8 @@ class PlayedOnce(Helpers):
         self.assertTrue(fog.UNDER_IT <= f.fog_walls(WOODS))
         self.at(0, LEAD)
         f.act(0, 'site', LEAD)
-        self.assertEqual('help_friend', self.panel(0))  # and whoever asks is answered
+        self.assertIsNone(self.panel(0))  # its place is not empty yet, and whoever asks is answered
+        self.assertIn('看完战果', str(f.notices[0]))
         f.act(1, 'ok', None)
         self.tick()
         self.assertEqual([FADE]*2, [self.panel(i) for i in (0, 1)])
