@@ -28,6 +28,7 @@ def ready(s, x, y, hour=18, sky='晴', done=None, known=KNOWN, second=None, days
     if done and V.FOX in done:
         f.flags[DAY] = str(f.life.day(f.now)-days)
     f.grace = [f.now+1e6]*2
+    f.pressed_at = [f.now]*2  # nobody has put a controller down
     f.init_valley()
     if done and V.FOX in done and done.get(FADE) != 'wait':
         f.valley_fox = V.Walker(V.FOX_GRAVE)
@@ -69,9 +70,22 @@ def farewell(s):
 
 
 def asleep(s):
-    """The same with the second controller put down for a minute."""
+    """She begins to say goodbye while the second controller has lain down for a long time."""
+    farewell(s)
+    s.f.panel = [None, None]
+    s.f.pressed_at[1] = -1000
+
+
+def memory(s):
     choice(s)
-    s.f.flags[CHOICE] = 'stop'
+    for i in (0, 1):
+        s.f.seen[i].pop(V.MEMORY, None)
+
+
+def kept(s):
+    """The day may stay: she walks them to the old road."""
+    f = ready(s, 10, 33, done={**TRUTH, V.FOX: LEAVE}, second=(10, 32))
+    f.valley_granny, f.valley_fox = V.Walker((12, 33)), V.Walker((13, 33))
 
 
 def grave(s):
@@ -99,7 +113,7 @@ SCENES = {
     'valley-street-night': at(26, 33, 22, done=LIVE), 'valley-street-west': at(13, 32, 18, done=LIVE),
     'valley-enter': enter, 'valley-supper': supper,
     'valley-guest-small': guest('gastly'), 'valley-guest-hands': guest('haunter'), 'valley-guest-big': guest('gengar'),
-    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-choice': choice, 'valley-farewell': farewell, 'valley-asleep': asleep,
+    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-memory': memory, 'valley-choice': choice, 'valley-kept': kept, 'valley-farewell': farewell, 'valley-asleep': asleep,
     'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(18, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
     'valley-ruin-grave': at(18, 27, 8, done=AFTER, days=3),
     'valley-rest': at(18, 27, 10, done={**TRUTH, V.FOX: LEAVE, REST: '1'}, days=2),
