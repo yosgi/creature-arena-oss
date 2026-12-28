@@ -234,10 +234,13 @@ function fixed(p, seed) {
   })
 }
 function pots(p, seed) { for (const s of [-1, 1]) { p.fill(s * 19 - 4, -6, 9, 7, RUST, 3); p.fill(s * 19 - 5, -7, 11, 2, RUST, 4); for (let k = 0; k < 6; k++) p.ball(s * 19 + (k % 3 - 1) * 3, -9 - (k >> 1) * 2, 2, 2, k % 2 ? '#6f9a4f' : ['#e9b84a', '#e8857a', '#f3e7cf', '#8fb0d8', '#e58fae'][seed]) } }
+// The houses that have fallen in by the end of the fire (DAMAGE in server/stories/bay_data.py): once it is out
+// they stay ruins. The others keep their walls.
+const FELL = [0, 1, 3]
 export function paintHut(n, state) {
   const p = new House(), h = HOUSES[n]
   h.paint(p); p.part = EXTRA
-  if (state === 'collapsed' || state === 'out' && n % 2) { ruin(p, n + 3, state === 'collapsed'); return p.edge().shadow(1, 1, 56, 7) }
+  if (state === 'collapsed' || state === 'out' && FELL.includes(n)) { ruin(p, n + 3, state === 'collapsed'); return p.edge().shadow(1, 1, 56, 7) }
   if (state === 'tent') { tent(p, n); return p.edge().shadow(1, 1, 58, 6) }
   if (state === 'frame') { frame(p, n); return p.edge().shadow(1, 1, 54, 6) }
   if (state === 'mend') mend(p, n)
