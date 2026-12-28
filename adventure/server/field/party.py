@@ -110,11 +110,12 @@ class Party(Release):
         self.gain_serial += 1
         book = self.books[i]
         m = book[n]
-        # [serial, time, form, level, shiny, new species, sent to the box, book size, source, rare]
+        # [serial, time, form, level, shiny, new species, sent to the box, book size then, source, rare,
+        # rarity, number of this partner]
         self.gains[i] = [self.gain_serial, self.now, m['form'], m['level'], bool(m.get('shiny')),
                          sum(b['key'] == m['key'] for b in book) == 1, n not in self.party[i],
                          len(book), source, bool(rare),
-                         partner_rarity(m['form'], 5 if rare else None)]
+                         partner_rarity(m['form'], 5 if rare else None), n]
 
     # How many partner indexes each operation takes: [op, n], or [op, a, b] for a swap or a
     # replacement.
