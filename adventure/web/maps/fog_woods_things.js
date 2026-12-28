@@ -30,15 +30,16 @@ export default {
     p.edge().shadow(9, 0, 46, 6); tuft(p, -44, 1, 2); tuft(p, 44, 1, 3)
   }],
   // Where the fox crept in: an old stump, roots spread wide, with a dry hole under them.
-  fw_foxstump: [84, 58, 42, 44, p => {
-    for (const [x, y, w] of [[-31, 5, 6], [-19, 9, 5], [21, 9, 5], [32, 4, 6]]) for (let k = 0; k <= 18; k++) { const q = k / 18; p.ball(x * q, -14 * (1 - q) ** 2 + y * q, w * (1 - q * .6), 4.6 * (1 - q * .5), WET, { noise: .7 }) }
-    for (let y = -30; y < 6; y++) { const k = -y / 30, half = 15 + 6 * Math.max(0, 1 - k) ** 3, ragged = y < -23; for (let x = -half; x <= half; x++) { if (ragged && y < -24 - hash3(Math.round(x + 60) >> 2, 4, 5) * 7) continue; const u = x / half, bark = hash3(Math.round(x + 60) >> 1, (y + 200) >> 3, 9) < .32 ? 1 : 0; p.set(x, y, (u < -.4 && hash3(Math.round(x + 60) >> 1, (y + 200) >> 1, 8) < .55 ? K(MOSS) : K(WET))[clamp(Math.round(3 - u * 1.6) - bark, 0, 5)]) } }
-    p.ball(0, -26, 11, 3.6, PALE, { flat: .6, noise: .7 }); p.ball(1, -26, 5.5, 1.8, '#4a3b36', { flat: 1, lo: 1 })
+  fw_foxstump: [84, 52, 42, 30, p => {
+    const D = 5 // low, and a little down in its cell: the road runs behind it, and nobody there may seem to stand on the rim
+    for (const [x, y, w] of [[-31, 5, 6], [-19, 9, 5], [21, 9, 5], [32, 4, 6]]) for (let k = 0; k <= 18; k++) { const q = k / 18; p.ball(x * q, D - 14 * (1 - q) ** 2 + y * q, w * (1 - q * .6), 4.6 * (1 - q * .5), WET, { noise: .7 }) }
+    for (let y = -24; y < 6; y++) { const k = -y / 24, half = 15 + 6 * Math.max(0, 1 - k) ** 3, ragged = y < -17; for (let x = -half; x <= half; x++) { if (ragged && y < -18 - hash3(Math.round(x + 60) >> 2, 4, 5) * 7) continue; const u = x / half, bark = hash3(Math.round(x + 60) >> 1, (y + 200) >> 3, 9) < .32 ? 1 : 0; p.set(x, y + D, (u < -.4 && hash3(Math.round(x + 60) >> 1, (y + 200) >> 1, 8) < .55 ? K(MOSS) : K(WET))[clamp(Math.round(3 - u * 1.6) - bark, 0, 5)]) } }
+    p.ball(0, D - 20, 11, 3.4, PALE, { flat: .6, noise: .7 }); p.ball(1, D - 20, 5.5, 1.7, '#4a3b36', { flat: 1, lo: 1 })
     // The hole: an arch between two roots, leaves and dry grass spilling out of it.
-    for (let y = -14; y < 7; y++) { const half = y < -6 ? Math.sqrt(1 - ((y + 6) / 8.5) ** 2) * 9.5 : 9.5; for (let x = -half; x <= half; x++) p.set(x, y, K('#33292c')[y < -4 ? 0 : 1]) }
-    for (let k = 0; k < 26; k++) { const x = -10 + hash3(k, 1, 7) * 21, y = 3 + hash3(k, 2, 7) * 6; p.fill(x, y, 3, 1, ['#b08a4e', '#9a7048', '#c9a96a', '#84803f'][k % 4], 3 + k % 2) }
-    moss(p, -15, -29, 14, 3); moss(p, 6, -20, 8, 6); for (const [x, y] of [[14, -14], [17, -9]]) p.ball(x, y, 3.6, 2, '#d9c39c', { half: true })
-    p.edge().shadow(0, 6, 36, 7); tuft(p, -27, 8, 2); tuft(p, 26, 9, 2)
+    for (let y = -14; y < 7; y++) { const half = y < -6 ? Math.sqrt(1 - ((y + 6) / 8.5) ** 2) * 9.5 : 9.5; for (let x = -half; x <= half; x++) p.set(x, y + D, K('#33292c')[y < -4 ? 0 : 1]) }
+    for (let k = 0; k < 26; k++) { const x = -10 + hash3(k, 1, 7) * 21, y = D + 3 + hash3(k, 2, 7) * 6; p.fill(x, y, 3, 1, ['#b08a4e', '#9a7048', '#c9a96a', '#84803f'][k % 4], 3 + k % 2) }
+    moss(p, -15, D - 23, 14, 3); moss(p, 6, D - 15, 8, 6); for (const [x, y] of [[14, D - 11], [17, D - 7]]) p.ball(x, y, 3.6, 2, '#d9c39c', { half: true })
+    p.edge().shadow(0, D + 6, 36, 7); tuft(p, -27, D + 8, 2); tuft(p, 26, D + 9, 2)
   }],
   // The home in the hollow: one long trunk that fell across the northern side, soft with moss, glowing caps on it ...
   fw_nestlog: [128, 62, 16, 50, p => {

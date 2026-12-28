@@ -94,7 +94,8 @@ class Cards(Helpers):
         self.put(0, (30, 30), Z('ranch'))
         self.f.flags['ranch_fraud'] = 'done'
         self.tick()
-        self.assertFalse(self.f.title_view(0)[1])
+        self.assertEqual([False, True], self.f.title_view(0)[1:])  # nor its title on the plate
+        self.assertEqual(2, len(self.f.title_view(1)))
 
     def test_bad_reports(self):
         f = self.f

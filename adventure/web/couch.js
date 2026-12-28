@@ -649,7 +649,7 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk],
-      ...merged && { talkers: both('talk', null), oneTalk, targets: [ss[0].target, ss[1].target] } }
+      ...merged && { talkers: both('talk', null), oneTalk, stages: both('stage', null), targets: [ss[0].target, ss[1].target] } }
     if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), windows: windowsOf, right: ss[right]?.me, split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }

@@ -171,7 +171,7 @@ window.couchApi = {
   seatState() {
     if (!state || !ws) return null
     const shown = pictured()
-    return { state: shown, me, code, at: stateAt, world: fieldWorld(), ...(shown === state ? field.drawInfo() : { act: '', focus: null, target: null, talk: null }) }
+    return { state: shown, me, code, at: stateAt, world: fieldWorld(), stage: shown?.scene?.trip?.stage || null, ...(shown === state ? field.drawInfo() : { act: '', focus: null, target: null, talk: null }) }
   },
   view: cam => acceptCamera(cam, fieldWorld()),
   // side: left or right, where this seat is; merged: both pages lie over the same picture, each with its

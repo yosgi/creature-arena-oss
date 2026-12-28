@@ -223,7 +223,7 @@ class Trial:
             parties.extend(opposing_teams(spot, power, self.coop))
         self.game = Match([], field.solo or not team, opponents=['coop'] if self.coop else [],
                           gates=[])
-        self.game.look = scenery.of(field.players[host]['region'], spot)
+        self.game.look = scenery.at(field, host, spot)
         set_parties(self.game, parties)
         if self.coop:
             # Two trainers already support each other: no partner cards, one active partner each,
@@ -284,7 +284,7 @@ class Trial:
     def scene(self, i):
         foe = self.challenger if self.duel and i != self.host else self.foe
         return dict(kind='wildFight', trial=rival_name(self.site), site=self.site.get('id'),
-                    key=foe['form'], duel=self.duel, met=self.met(),
+                    key=foe['form'], duel=self.duel, met=self.met(), **scenery.opening(self.game.look),
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
                     canRetreat=self.may_leave())
 

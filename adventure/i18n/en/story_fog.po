@@ -20,8 +20,8 @@ msgid "湖东雾桥的桥头"
 msgstr "End of the Lake East Mist Bridge"
 
 #: server/stories/fog.py
-msgid "树根下的雾面狐"
-msgstr "Hazefox under the roots"
+msgid "往南的树根那边"
+msgstr "The roots on the way south"
 
 #: server/stories/fog.py
 msgid "水边的脚印"
@@ -32,8 +32,8 @@ msgid "下游的脚印"
 msgstr "Footprints downstream"
 
 #: server/stories/fog.py
-msgid "陷在浅沟里的雾面狐"
-msgstr "Hazefox stuck in the ditch"
+msgid "南边的浅沟"
+msgstr "The shallow ditch in the south"
 
 #: server/stories/fog.py
 msgid "新挖的沟"
@@ -92,6 +92,10 @@ msgid "海边，车辙去的方向。先过桥回湖边，再往南走"
 msgstr "The sea, where the wheel tracks lead. Back over the bridge to the lake, then south"
 
 #: server/stories/fog.py
+msgid "走散的同伴在敲铃，循着铃声去找"
+msgstr "Your friend is ringing a bell somewhere. Follow the sound"
+
+#: server/stories/fog.py
 msgid "路边的雾铃，敲给走散的同伴听"
 msgstr "Mist bells by the road: ring one for your lost friend"
 
@@ -120,8 +124,8 @@ msgid "树枝上的一撮毛，它从这儿走过"
 msgstr "A tuft of fur on a twig. It came through here"
 
 #: server/stories/fog.py
-msgid "树根下的雾面狐，敲两下梳背"
-msgstr "Hazefox under the roots: tap twice on the comb"
+msgid "往南的路露出来了，沿着它找雾面狐"
+msgstr "The way south has come out. Follow it to find the fox"
 
 #: server/stories/fog.py
 msgid "水边的脚印，沿着它找雾面狐"
@@ -132,8 +136,8 @@ msgid "下游的脚印，沿着它找雾面狐"
 msgstr "Footprints downstream: follow them to find Hazefox"
 
 #: server/stories/fog.py
-msgid "陷在浅沟里的雾面狐，把它救出来"
-msgstr "Hazefox, stuck in the ditch: get it out"
+msgid "脚印往南去了，沿着它找雾面狐"
+msgstr "The footprints go south. Follow them to find the fox"
 
 #: server/stories/fog.py
 msgid "守在林子中央的双弹瓦斯，向它挑战"
@@ -175,6 +179,11 @@ msgstr "Weezing moves in front of the young Koffing."
 #: server/stories/fog.py
 msgid "冲我们来。——后面的，不许碰。"
 msgstr "You want a fight? Fight us. ...But don't touch the ones behind."
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "赢了它，就不能再改走别的路了。"
+msgstr "Once it is beaten, there is no taking the other way."
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
@@ -386,6 +395,14 @@ msgid "找到你了。我一直听着铃走。"
 msgstr "There you are. I kept following the bells."
 
 #: server/stories/fog_data.py
+msgid "你在这儿！刚才一转身，就看不见你了。"
+msgstr "There you are! I turned round, and you were gone."
+
+#: server/stories/fog_data.py
+msgid "我也在找你。走，这回挨着走。"
+msgstr "I was looking for you too. Come on, side by side this time."
+
+#: server/stories/fog_data.py
 msgid "她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。"
 msgstr "She couldn't even hold the comb any more. If Weezing would only let us through, we could go straight to Hazefox from here."
 
@@ -498,6 +515,11 @@ msgstr "There's a line of little footprints in the soft mud by the water. It goe
 #: server/stories/fog_data.py
 msgid "它下水了，多半在下游上的岸。得从桥的另一头绕过去。"
 msgstr "It went in. It must have come out further downstream. We'll have to go round by the other side of the bridge."
+
+#. said by 旁白
+#: server/stories/fog_data.py
+msgid "沿着脚印追下去，就不能再回头改走林子中间了。"
+msgstr "Once you follow the footprints, there is no going back to the way through the middle."
 
 #. said by 旁白
 #: server/stories/fog_data.py
@@ -661,6 +683,14 @@ msgstr "Weezing nudged the smallest Koffing over to the others and was gone, tog
 #: server/stories/fog_data.py
 msgid "找到了雾面狐，带它回湖东雾桥。"
 msgstr "We found Hazefox. Now to take it back to the Lake East Mist Bridge."
+
+#: server/stories/fog_data.py
+msgid "挑战赢了之前，想改主意，还能去桥边说。"
+msgstr " Until that battle is won, you can still change your mind at the bridge."
+
+#: server/stories/fog_data.py
+msgid "追上第一处脚印之前，想改主意，还能去桥边说。"
+msgstr " Until you follow the first footprints, you can still change your mind at the bridge."
 
 #: server/stories/fog_data.py
 msgid "雾面狐回到了栖婆婆身边。她靠着桥栏睡着了，手搭在它背上。林子中央，领头的双弹瓦斯不在了。"

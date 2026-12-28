@@ -3,6 +3,7 @@ from bisect import bisect_right
 import math
 from secrets import randbelow
 
+from battle import scenery
 from battle.bridge import Match
 from creatures.growth import CURVES, MAX_LEVEL, REQUIREMENTS, SPECIES, scaled_xp, requirements
 
@@ -160,7 +161,7 @@ class Encounter:
     def scene(self):
         # The AI companion is there from the start and has nothing to load, so it is a two-trainer
         # battle at once and no text says "waiting for your friend".
-        return dict(kind='wildFight', key=self.target['key'], level=self.target['level'],
+        return dict(kind='wildFight', **scenery.opening(self.game.look), key=self.target['key'], level=self.target['level'],
                     hp=math.ceil(self.health()*100), ending=self.outcome,
                     coop=self.game.joined or self.ai_ally,
                     joining=len(self.seats) > 1 and not self.ai_ally

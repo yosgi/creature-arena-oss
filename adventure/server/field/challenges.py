@@ -341,6 +341,7 @@ class Challenges:
             self.players[i]['battling'] = False
             self.changes[i] += 1
             self.fights[i] = None
+            self.pressed_at[i] = self.now  # as in encounters.finish
             if site['kind'] == 'gym_staff' and outcome != 'A':
                 self.staff_retry[i][k] = self.now+10
             if outcome == 'retreat':
