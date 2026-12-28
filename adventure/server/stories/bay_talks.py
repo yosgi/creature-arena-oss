@@ -305,10 +305,10 @@ class BayTalks:
         self.bay_left = self.now
         self.join_team(i, GYARADOS, wait=LEAVE)
         self.bay_note(self.flags[JOINED])
-        # Both have decided: whoever still has this page open, or was to read it, is not told it again.
+        # Whoever has the page open is not told it again. A friend who was away hears it once they are back.
         for n in range(2):
-            self.note_read(n, HOMECOMING)
-            if self.panel[n] and self.panel[n][0] in (HOMECOMING, GYARADOS):
+            if n == i or self.panel[n] and self.panel[n][0] in (HOMECOMING, GYARADOS):
+                self.note_read(n, HOMECOMING)
                 self.panel[n] = None
             self.changes[n] += 1
 

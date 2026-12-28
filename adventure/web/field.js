@@ -474,8 +474,8 @@ export function update(s,me) {
   const gain=a.gain || keptGain
   keptGain=null
   if(gain && lastGain!==null && gain[0]!==lastGain) {
-    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=gain
-    joinCard({key,level,shiny,fresh,boxed,count,rare,source,rarity})
+    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity,n]=gain
+    joinCard({key,level,shiny,fresh,boxed,count,rare,source,rarity,n})
   } else lateCard()
   if(gain || lastGain===null) lastGain=gain?gain[0]:0
   a.events.forEach((event,i)=>{

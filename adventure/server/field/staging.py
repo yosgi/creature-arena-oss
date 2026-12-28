@@ -62,13 +62,13 @@ class Staging:
         return x-HERO[0], y-HERO[1], x+HERO[2], y+HERO[3]
 
     def cast_of(self, i):
-        """(whom it is for: a ticket or a name, the boxes) of the scene trainer i reads or watches, or None."""
+        """(which one: the talk or a name, the boxes) of the scene trainer i reads or watches, or None."""
         panel = self.panel[i]
         once = once_talks().get(panel[0]) if panel else None
         if once and once.cast:
             boxes = asked(once.cast, self, i if self.listen[i] is None else self.listen[i])
             if boxes:
-                return panel[1], [tuple(b) for b in boxes]
+                return panel[0], [tuple(b) for b in boxes]  # each may have a page of their own of it
         for stage in hooks('stage'):
             boxes = asked(stage, self, i)
             if boxes:
@@ -77,20 +77,22 @@ class Staging:
 
     def tick_staging(self):
         """A talk with a cast has opened: whoever reads it stands beside it."""
-        fresh = {}  # ticket -> who has just opened that page
+        fresh, readers = {}, {}  # talk -> who has just opened a page of it; who reads it
         for i in range(1 if self.solo else 2):
             panel = self.panel[i]
             once = once_talks().get(panel[0]) if panel and not self.offline[i] else None
-            if once and once.cast and i not in self.placed_for.get(panel[1], ()):
-                fresh.setdefault(panel[1], []).append(i)
-        for ticket, seats in fresh.items():
-            for old in sorted(self.placed_for)[:-7]:
-                del self.placed_for[old]
-            there = self.placed_for.setdefault(ticket, set())
+            if once and once.cast:
+                new = i not in self.placed_for.get(panel[1], ())
+                (fresh if new else readers).setdefault(panel[0], []).append(i)
+        for key, seats in fresh.items():
             found = self.cast_of(seats[0])
             if found:
-                self.bring_all(seats, found[1], there)
-            there.update(seats)
+                z = self.players[seats[0]]['region']
+                self.bring_all(seats, found[1], [j for j in readers.get(key, ()) if self.players[j]['region'] == z])
+            for i in seats:
+                self.placed_for.setdefault(self.panel[i][1], set()).add(i)
+            for old in sorted(self.placed_for)[:-7]:
+                del self.placed_for[old]
 
     def bring_all(self, seats, boxes, there=()):
         """The nearest one first: the others come to them, over ground on which one can walk on."""

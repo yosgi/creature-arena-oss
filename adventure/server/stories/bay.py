@@ -562,7 +562,7 @@ EPISODE = Episode(
         RAINED: Once(still=lambda f, i: BYE not in f.flags and f.bay_step in (None, 1), cast=lambda f, i: f.bay_cast(RAINED)),
         PARTING: Once(still=lambda f, i: BYE not in f.flags, cast=lambda f, i: f.bay_cast(PARTING)),
         FAREWELL: Once(cast=lambda f, i: f.bay_cast(FAREWELL)),
-        HOMECOMING: Once(still=lambda f, i: f.bay_offer()),
+        HOMECOMING: Once(still=lambda f, i: f.bay_offer() or JOINED in f.flags),
         LAMP: Once(),
         NORTH: Once(),
     },
