@@ -220,7 +220,7 @@ class MapleStory:
             return
         if HEARD not in self.flags or LAPPED in self.flags or self.now-self.town_seen_at < SPEAKS:
             return
-        x, y, _ = town_train.car(self.now, HIS_CAR)
+        x, y, _ = town_train.car(self.rail_time(), HIS_CAR)
         for name, (at, words, night) in SIGHTS.items():
             flag = 'maple_saw:'+name
             if flag in self.flags or dist((x, y), center(*at)) > NEAR:

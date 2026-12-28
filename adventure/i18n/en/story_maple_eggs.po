@@ -1,0 +1,135 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/maple_eggs.py
+msgid "这条街归我们管。……大概吧。"
+msgstr "This street is ours. ...Probably."
+
+#: server/stories/maple_eggs.py
+msgid "看什么看，没见过人买糖饼啊？"
+msgstr "What are you looking at? Never seen anyone buy sugar cakes?"
+
+#: server/stories/maple_eggs.py
+msgid "记账！都记账！"
+msgstr "Put it on our tab! All of it!"
+
+#. said by 记账！都记账！
+#: server/stories/maple_eggs.py
+msgid "……其实我们没有账本。"
+msgstr "...We don’t actually have a tab."
+
+#: server/stories/maple_eggs.py
+msgid "扛面粉？顺路。真的是顺路。"
+msgstr "The flour? It was on our way. Really, it was."
+
+#: server/stories/maple_eggs.py
+msgid "婆婆说，扛一袋，给一块。"
+msgstr "Granny says it’s one cake for every sack."
+
+#: server/stories/maple_eggs.py
+msgid "别告诉别人，我们现在归婆婆管。"
+msgstr "Don’t tell anyone, but Granny is our boss now."
+
+#: server/stories/maple_eggs.py
+msgid "糖饼两块五一个。我背得可熟了。"
+msgstr "A sugar cake is two and a half coins. I know it by heart."
+
+#: server/stories/maple_eggs.py
+msgid "老太太，这条街归我们管。懂不懂规矩？"
+msgstr "Listen, old lady, this street is ours. You know the rules, don’t you?"
+
+#: server/stories/maple_eggs.py
+msgid "它掰了掰手指头。咔，咔。"
+msgstr "It cracks its knuckles. Crack. Crack."
+
+#: server/stories/maple_eggs.py
+msgid "……我、我们就是想问问多少钱。"
+msgstr "...W-we only wanted to ask how much they are."
+
+#: server/stories/maple_eggs.py
+msgid "两块五。昨天的也没给，一共十块。"
+msgstr "Two and a half. You didn’t pay yesterday either, so that’s ten altogether."
+
+#: server/stories/maple_eggs.py
+msgid "两个人鞠了一躬，倒退着走了。"
+msgstr "The two of them bow and walk away backwards."
+
+#: server/stories/maple_eggs.py
+msgid "广播"
+msgstr "Announcement"
+
+#. said by 广播
+#: server/stories/maple_eggs.py
+msgid "电路故障，请稍等。"
+msgstr "Electrical fault. Please wait a moment."
+
+#: server/stories/maple_eggs.py
+msgid "它把脸贴在车头上，脸颊噼啪响。"
+msgstr "It presses its face against the engine. Its cheeks crackle."
+
+#: server/stories/maple_eggs.py
+msgid "灯没有全亮，只亮了车顶那一盏，很小，暖黄色的。"
+msgstr "Not all the lights come on, only the one on the roof. It is small and warm yellow."
+
+#: server/stories/maple_eggs.py
+msgid "外面的星星，一下子全看得见了。"
+msgstr "All at once you can see every star outside."
+
+#: server/stories/maple_eggs.py
+msgid "开了三十年车，头一回在桥上停下来。"
+msgstr "Thirty years of driving, and this is the first time I’ve stopped on the bridge."
+
+#: server/stories/maple_eggs.py
+msgid "……不急着修。"
+msgstr "...No hurry to fix it."
+
+#. said by 旁白
+#: server/stories/maple_eggs.py
+msgid "它使劲瞪着那两个人。"
+msgstr "It glares at the two of them as hard as it can."
+
+#: server/stories/maple_eggs.py
+msgid "流氓"
+msgstr "Rowdy"
+
+#. said by 流氓
+#: server/stories/maple_eggs.py
+msgid "好可爱啊。"
+msgstr "Aww, it’s so cute."
+
+#. said by 旁白
+#: server/stories/maple_eggs.py
+msgid "两个人掏钱买了两块糖饼，都给了它。"
+msgstr "They take out their money, buy two sugar cakes and give it both."
+
+#. said by 旁白
+#: server/stories/maple_eggs.py
+msgid "它也瞪着那两个人。"
+msgstr "It glares at the two of them as well."
+
+#. said by 流氓
+#: server/stories/maple_eggs.py
+msgid "看、看什么看！我们……我们待会儿就给钱！"
+msgstr "W-what are you looking at! We... we’ll pay in a minute!"
+
+#: server/stories/maple_eggs.py
+msgid "赶走流氓"
+msgstr "The Rowdies Pay Up"
+
+#: server/stories/maple_eggs.py
+msgid "让它去说说"
+msgstr "Let it have a word"
+
+#: server/stories/maple_eggs.py
+msgid "它什么也没说，只掰了掰手指头。"
+msgstr "It didn’t say a word. It only cracked its knuckles."
+
+#: server/stories/maple_eggs.py
+msgid "桥上的五分钟"
+msgstr "Five Minutes on the Bridge"
+
+#: server/stories/maple_eggs.py
+msgid "灯灭了，它只点亮了最小的那一盏。"
+msgstr "The lights went out, and it lit only the smallest one."

@@ -18,7 +18,9 @@ from math import dist, hypot
 from activities.town_games import GAMES
 from creatures.field_data import FORMS
 from i18n import listing, say
+from stories import maple_eggs
 from stories.episode import Episode
+from stories.maple_eggs import LINES_OF, MapleEggs
 from stories.maple_story import ASKED, BOARD, GYM, HINT, HIS_CAR, LOST, ONCE, RAILING, RAILS, ROOF, TALKS, VIEW, MapleStory
 from world import town_map
 from world import town_train
@@ -138,7 +140,7 @@ place(VIEW, ROOF, *RAILING, '北边的栏杆', '看看铁轨')
 place('town_drawings', STATION, 5, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
-TOWN_SPOTS = {row[0] for row, _ in ROWS}
+TOWN_SPOTS = {*(row[0] for row, _ in ROWS), *LINES_OF}
 TALKERS = {**{k: v[4] for k, v in TALK.items()}, **{k: v[4] for k, v in STAFF.items()}}
 
 # Deliveries: receiver, cell at the door, line when receiving.
@@ -170,6 +172,7 @@ CARDS = {
 def register(places):
     for row, extra in ROWS:
         places.spot(*row, **extra)
+    maple_eggs.register(places)
 
 
 def street_people(field, z):
@@ -192,9 +195,10 @@ def public():
                 leaves=[k for k, *_ in LEAVES], lifts=list(LIFTS))
 
 
-class MapleTown(MapleStory):
+class MapleTown(MapleStory, MapleEggs):
     def init_town(self):
         self.init_maple_story()
+        self.init_maple_eggs()
         self.town_ride = [None, None]  # dict(car=number of the car)
         self.town_wait = [None, None]  # the stop where one waits for the train
         self.town_off = [False, False]  # get off at the next stop
@@ -244,6 +248,8 @@ class MapleTown(MapleStory):
         if key in EVENTS:
             n, on = self.town_event()
             return on and EVENTS[n] == key
+        if key in LINES_OF:
+            return self.maple_pair_there(key)
         return True
 
     def town_drawing(self, i):
@@ -271,6 +277,8 @@ class MapleTown(MapleStory):
             return self.town_party(i, key)
         if key.startswith('leaf'):
             return self.town_jump(i, key)
+        if key in LINES_OF:
+            return self.maple_pair_talk(i, key)
         if key in TALKERS:
             n = self.town_turn.get((i, key), 0)
             self.town_turn[i, key] = n+1
@@ -625,7 +633,7 @@ class MapleTown(MapleStory):
         if not job:
             return
         if job['path'] and self.now-job['start'] > 1.2:
-            cars = [town_train.car(self.now, n) for n in range(self.town_cars())]
+            cars = [town_train.car(self.rail_time(), n) for n in range(self.town_cars())]
             u, v = job['path'][-1]
             px, py = job['robot']
             far = hypot(u-px, v-py)
@@ -694,13 +702,13 @@ class MapleTown(MapleStory):
         return town_train.CARS+(CARRIAGE in self.flags)
 
     def town_board(self, i, n):
-        _, stop, _, left = town_train.state(self.now)
+        _, stop, _, left = town_train.state(self.rail_time())
         self.stop(i)
         if stop == n and left > .5:
             return self.town_hop(i)
         self.town_wait[i] = n
         self.notice(i,
-                    say('小火车还有 {eta} 秒到{name}，在这儿等一等。', eta=round(town_train.eta(self.now, n)),
+                    say('小火车还有 {eta} 秒到{name}，在这儿等一等。', eta=round(town_train.eta(self.rail_time(), n)),
                         name=STATIONS[n]['name']))
 
     def town_hop(self, i):
@@ -716,7 +724,7 @@ class MapleTown(MapleStory):
 
     def town_station(self, i):
         """Where to stand when getting off now: this stop, or the nearest one on the way."""
-        d, stop, _, _ = town_train.state(self.now)
+        d, stop, _, _ = town_train.state(self.rail_time())
         if stop is None:
             gap = lambda n: min((d-town_map.STOPS[n]) % town_map.LENGTH,
                                 (town_map.STOPS[n]-d) % town_map.LENGTH)
@@ -749,7 +757,7 @@ class MapleTown(MapleStory):
 
     def town_ride_key(self, i, k):
         ride = self.town_ride[i]
-        _, stop, following, left = town_train.state(self.now)
+        _, stop, following, left = town_train.state(self.rail_time())
         if k == 'a':
             if ride['car'] == 0:
                 if self.now-self.town_toot > 1.2:
@@ -770,7 +778,7 @@ class MapleTown(MapleStory):
                         else '不下了，再坐一会儿。')
 
     def tick_ride(self):
-        _, stop, _, left = town_train.state(self.now)
+        _, stop, _, left = town_train.state(self.rail_time())
         for i, p in enumerate(self.players):
             if self.solo and i:
                 break
@@ -793,13 +801,13 @@ class MapleTown(MapleStory):
                 self.town_hop(i)
         for i, ride in enumerate(self.town_ride):
             if ride:
-                x, y, _ = town_train.car(self.now, ride['car'])
+                x, y, _ = town_train.car(self.rail_time(), ride['car'])
                 self.players[i].update(pos=[x, y], moving=False)
 
     def tick_nudge(self, dt):
         """People and partners on the rails are pushed gently aside by the engine."""
         for z in {p['region'] for p in self.players} & {TOWN, WOOD}:
-            cars = ([town_train.car(self.now, n) for n in range(self.town_cars())] if z == TOWN
+            cars = ([town_train.car(self.rail_time(), n) for n in range(self.town_cars())] if z == TOWN
                     else town_train.wood_cars(self.now))
             if not cars:
                 continue
@@ -843,6 +851,7 @@ class MapleTown(MapleStory):
             self.tick_nudge(dt)
         elif any(self.town_ride):
             self.town_ride = [None, None]
+        self.tick_dark_train()
         self.tick_maple_ride()
         self.tick_maple_talks()
         self.tick_band()
@@ -907,7 +916,7 @@ class MapleTown(MapleStory):
         n, on = self.town_event()
         play = self.town_play[i]
         other = self.town_play[1-i]
-        out = dict(t=round(self.now, 3), cars=self.town_cars(), event=EVENTS[n][6:], eventOn=on,
+        out = dict(t=round(self.now, 3), rail=[round(self.rail_lag, 3), self.rail_halt and round(self.rail_halt['at'], 3)], cars=self.town_cars(), event=EVENTS[n][6:], eventOn=on,
                    eventName=EVENT_NAMES[n],
                    rides=[None if not r else dict(car=r['car'], wave=round(self.town_wave[k], 2))
                           for k, r in enumerate(self.town_ride)], off=self.town_off[i],
@@ -921,7 +930,7 @@ class MapleTown(MapleStory):
         if CARRIAGE in self.flags:
             out['names'] = [p.get('name') or '' for p in self.players]
         if self.town_wait[i] is not None:
-            out['wait'] = [self.town_wait[i], round(town_train.eta(self.now, self.town_wait[i]), 1)]
+            out['wait'] = [self.town_wait[i], round(town_train.eta(self.rail_time(), self.town_wait[i]), 1)]
         if GRANNY in self.flags:
             out['granny'] = True
         if play:
@@ -987,4 +996,5 @@ EPISODE = Episode(
     bars=lambda f, i, gate: f.town_leaving(i, gate),
     crossed=lambda f, i, origin, z: f.town_upstairs(i, z),
     view=lambda f, i, z: dict(town=f.town_view(i)),
+    eggs=maple_eggs.EGGS,
     cards=CARDS)

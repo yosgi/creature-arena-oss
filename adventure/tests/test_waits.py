@@ -40,7 +40,9 @@ NO_WAIT = {
     'lake_stage.lake_audience': 'those it waits for were chosen by the rule before',
     'meadow.close_road_result': 'ends after 10 seconds (tick_road_move)', 'meadow.hands_wait': 'ends after PAGE_TIME',
     'meadow_flour.tick_cart': 'ends after READING', 'meadow.crowd_watches': 'who still looks at it',
-    'meadow.tick_crowd': 'ends after CROWD_TIME'}
+    'meadow.tick_crowd': 'ends after CROWD_TIME',
+    'maple_story.tick_maple_talks': 'both look north while a page about it is open',
+    'maple_story.tick_band': 'when the lady goes back to her desk'}
 
 
 def names(node):

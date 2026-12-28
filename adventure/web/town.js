@@ -4,6 +4,7 @@
 // Trains, people and fountains depend only on the server time (trip.town.t), so both halves of a
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
+import { lampOn, starsOut } from './maps/maple_bridge_eggs.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
 import { onTop } from './world/on_top.js'
@@ -40,7 +41,10 @@ export function sync(trip,t) {
   const want=now-t
   offset=offset==null || Math.abs(want-offset)>.6 ? want : offset+(want-offset)*(want>offset?.25:.03)
 }
-export const clock=(trip,t)=>offset==null ? trip?.town?.t||0 : t+offset
+// How many seconds the little train is behind its timetable, and since when it stands without light, or null
+// (stories/maple_eggs.py). Every caller asks clock() first, which brings the newest numbers.
+let rail=[0,null]
+export const clock=(trip,t)=>{ if(trip?.town?.rail) rail=trip.town.rail; return offset==null ? trip?.town?.t||0 : t+offset }
 
 // ---- Loop train ----
 function travelled(t,gap) {
@@ -52,7 +56,7 @@ function travelled(t,gap) {
   return v*(t-e/2)
 }
 export function trainAt(now) {
-  const {lap,legs}=T.train, t=mod(now,lap)
+  const {lap,legs}=T.train, t=mod((rail[1]??now)-rail[0],lap)
   for(let n=0;n<legs.length;n++) {
     const [go,arrive,start,gap]=legs[n]
     if(t<go) return {d:start,stop:n,next:n,left:go-t}
@@ -257,6 +261,7 @@ export {bubble}
 const PASSENGERS={2:[{look:0,outfit:'grandpa',u:-1,id:'grandpa'}],3:[{look:5,outfit:'rose_dress',u:0},{look:6,outfit:'trainer',u:-13}],1:[]}
 // Passengers look out (south), in the engine ahead.
 function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
+  if(rail[1]!=null) night=0  // the lamps are out
   const town=trip.town, at=n=>carAt(now,n), on=(x,y)=>x>view.x-70&&x<view.x+view.w+70&&y>view.y-40&&y<view.y+view.h+90
   const st=trainAt(now), roll=st.d/4
   const toot=now-town.toot<1.4, leaving=st.stop!=null && st.left<1.6
@@ -449,10 +454,10 @@ export function ground(art,c,R,view) {
 // No route crosses the rails: [polyline in tiles, number of people, speed, with creature]. Position
 // depends only on time.
 const WALKS=[
-  [[[10,24],[54,24]],9,30],[[[54,23.2],[18,23.2]],5,26],[[[18,25],[43,25],[43,26.4],[54,26.4]],5,28],
-  [[[28,18.2],[36.5,18.2],[36.5,22.3],[28,22.3],[28,18.2]],6,22],[[[18,14.4],[59,14.4]],6,30],[[[59,15],[27,15]],3,24],
-  [[[3.5,14.6],[12.5,14.6]],2,20],[[[13,18],[13,31]],3,22],[[[9.6,18],[9.6,31]],2,20],[[[21,21.5],[21,30.5]],3,22],[[[17.4,22],[17.4,30.6]],2,18],
-  [[[18,33.6],[54,33.6]],6,28],[[[20,36],[20,44],[31,44.2],[32.6,41],[32.6,35]],4,24],[[[8,35],[19,35]],3,18],
+  [[[10,24],[54,24]],5,30],[[[54,23.2],[18,23.2]],3,26],[[[18,25],[43,25],[43,26.4],[54,26.4]],3,28],
+  [[[28,18.2],[36.5,18.2],[36.5,22.3],[28,22.3],[28,18.2]],3,22],[[[18,14],[59,14]],4,30],[[[59,14.6],[38,14.6]],2,24],
+  [[[3.5,14.6],[12.5,14.6]],1,20],[[[13,18],[13,31]],2,22],[[[9.6,18],[9.6,31]],1,20],[[[23.6,24],[23.6,30.5]],1,22],[[[17.4,22],[17.4,27]],1,18],
+  [[[21,33.8],[54,33.8]],4,28],[[[20,36],[20,44],[31,44.2],[32.6,41],[32.6,35]],3,24],[[[8,35],[19,35]],2,18],
   [[[46.5,21.6],[53,21.6]],2,20],[[[57.4,22],[60,22]],1,12],[[[5.6,22],[5.6,40]],2,20],[[[58,33.6],[58.6,37.2],[55.4,37.2]],2,16],
 ]
 const PETS=['sentret','eevee','marill','pichu','mapleling','vulpix','growlithe','togepi','psyduck','chikorita']
@@ -481,7 +486,7 @@ function walkerAt(p,now) {
   const dx=(b[0]-a[0])/leg[1], dy=(b[1]-a[1])/leg[1], s=back?-1:1
   return {x:a[0]+(b[0]-a[0])*q-dy*p.lane,y:a[1]+(b[1]-a[1])*q+dx*p.lane,dx:dx*s,dy:dy*s,moving:r<beat-2.4}
 }
-function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
+function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot) {
   const [ex,ey]=carAt(now,0)
   // Fewer people late at night, most in the evening.
   const share=hour>=22||hour<6 ? .3 : hour>=17 ? 1 : .8
@@ -489,8 +494,9 @@ function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
     if(n%10/10>=share) return
     const w=walkerAt(p,now)
     if(w.x<view.x-30||w.x>view.x+view.w+30||w.y<view.y-6||w.y>view.y+view.h+44) return
-    // Step aside for a player who comes close.
+    // Step aside for a player who comes close, and walk behind those who can be spoken to.
     for(const [a,b] of pos) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<17) { w.x+=(d>1?dx/d:1)*(17-d); w.y+=(d>1?dy/d:0)*(17-d)*.6 } }
+    for(const [a,b] of posts) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<26) { w.x+=(d>1?dx/d:1)*(26-d)*.5; w.y-=(26-d)*.9 } }
     const face=w.moving?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
     objects.push([w.y,()=>{
       art.hero(art.dressed(p.look,p.outfit),w.x,w.y,face,w.moving?now*p.pace/4.4:null,.95)
@@ -799,7 +805,8 @@ export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
   furniture(art,c,objects,view,now,night,town,ids,t)
   const play=town.play, other=town.other, race=[play,other].find(q=>q?.kind==='race'), stage=[play,other].find(q=>q?.kind==='contest'), drum=[play,other].find(q=>q?.kind==='drums')
   drawSitters(art,c,objects,view,now,ids,!!race)
-  drawCrowd(art,c,objects,view,now,t,pos,hour,ids,town.toot)
+  const posts=(trip.spots||[]).filter(q=>q.trainer!=null).map(q=>[q.x*TILE+12,q.y*TILE+12])
+  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot)
   drawTrain(art,c,objects,s,trip,view,now,t,ids,night)
   if(race) raceScene(art,c,objects,race,s,now,t,ids)
   if(stage) stageScene(art,c,objects,stage,s,now,t,ids)
@@ -852,6 +859,7 @@ export function above(art,g,R,s,trip,view,pos,t) {
     if(town.event==='fireworks') for(let n=0;n<2;n++) { const every=5.2, k=Math.floor(now/every+n*.5), age=mod(now+n*every*.5,every); firework(art,g,(9+noise(k,n)*14)*TILE,(41+noise(n,k)*3)*TILE,age,k,k+n) }
     if(town.event==='lantern') for(let n=0;n<14;n++) { const y=mod(now*7+n*88,48*TILE), x=15.5*TILE+Math.sin(now*.4+n*2)*22; if(near(view,x,y)&&!(y>22*TILE&&y<26.4*TILE)&&!(y>33.6*TILE&&y<36.4*TILE)) lantern(art,g,x,y,.7,n,now) }
   }
+  if(rail[1]!=null && lampOn(trip)) starsOut(art,g,...carAt(now,0),now)
   const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
   for(const [k,text] of town.says||[]) {
     const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.x*TILE+12,q.y*TILE+12-(k==='sprout_desk'?84:38)])
@@ -886,7 +894,7 @@ export function lights(R,trip,view,t) {
     for(const s of T.train.stops) out.push({post:true,x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
     for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
     for(const [i,j,k] of R.map.buildings) if(ours(k)) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
-    for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
+    for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); if(rail[1]==null || !n&&lampOn(trip)) out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
   }
   for(const [id,kind,x,y,at] of trip.town.fx||[]) {
     const age=now-at

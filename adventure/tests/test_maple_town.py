@@ -129,7 +129,7 @@ class Train(Town):
         self.assertEqual(1, f.town_ride[0]['car'])
         self.tap(0, 'x')
         self.tap(0, 'y')
-        self.tap(0, 'y')
+        self.run_for(4)
         self.assertIn(mt.GRANDPA, f.flags)
         for _ in range(2):
             self.tap(0, 'x')
