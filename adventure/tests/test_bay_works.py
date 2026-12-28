@@ -1,5 +1,6 @@
 """Shipwreck Bay after the fire: the village is built up again step by step, never before anybody's eyes, and
 Gyarados comes along with everybody at the pier, told once."""
+import json
 import re
 import unittest
 from math import dist
@@ -9,7 +10,7 @@ import test_bay_story
 from stories import bay_data
 from stories.bay_data import (AUNT, BAY, ELDER, GYARADOS, HOLD, HOMECOMING, JOINED)
 from world import regions
-from world.regions import TOWN, Z, center
+from world.regions import MAPS, TOWN, Z, center
 
 
 
@@ -220,6 +221,15 @@ class WorksTest(test_bay_story.BayStoryTest):
         for path in (Path(test_bay_story.__file__).parents[1]/'server').rglob('*.py'):
             for name in re.findall('潮.镇|枫.镇', path.read_text(encoding='utf-8')):
                 self.assertIn(name, known, path)
+
+    def test_no_magikarp_leaps_over_dry_sand(self):
+        text = (Path(test_bay_story.__file__).parents[1]/'web/bay.js').read_text(encoding='utf-8')
+        spots = json.loads(re.search(r'^const CROWD = (.*)$', text, re.M)[1])
+        spots.append(json.loads(re.search(r'^const WAIT = (\[.*?\])', text, re.M)[1]))
+        self.assertEqual(6, len(spots))
+        for x, y in spots:
+            for up in (0, 32/24):  # as high as they leap; px() in bay.js adds half a cell
+                self.assertIn(MAPS[BAY]['rows'][int(y+.5-up)][int(x+.5)], '~+', (x, y, up))
 
     def test_villagers_go_round_whoever_stands_there(self):
         f = self.f

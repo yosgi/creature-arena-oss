@@ -448,8 +448,8 @@ msgstr "We can look after the village ourselves. A father ought to go and see ho
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "暴鲤龙靠到栈桥边，慢慢伏低身子，背正好和木板一样高。"
-msgstr "Gyarados comes up to the pier and slowly lowers its body, until its back is level with the planks."
+msgid "暴鲤龙靠到栈桥边，慢慢伏低身子，把背靠到木板边上。"
+msgstr "Gyarados comes up to the pier, slowly lowers its body and rests its back against the planks."
 
 #. said by 海生婶
 #: server/stories/bay_data.py
@@ -586,8 +586,8 @@ msgid "你们离开的时候，它在栈桥外抬头看了很久。"
 msgstr "When you left, it raised its head beyond the pier and watched you for a long time."
 
 #: server/stories/bay_data.py
-msgid "它把背低到和栈桥一样高，跟你们出海去了。"
-msgstr "It lowered its back to the height of the pier and went to sea with you."
+msgid "它把背靠到栈桥边，跟你们出海去了。"
+msgstr "It laid its back against the pier and went out to sea with you."
 
 #: server/stories/bay_data.py
 msgid "六只里最小的一只，走到哪都要回头看看。"

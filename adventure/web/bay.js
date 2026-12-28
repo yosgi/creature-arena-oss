@@ -219,6 +219,7 @@ function house(art, c, b, now, t, n, x, y) {
 // Mouth position relative to the feet at 2x, for the raised head and the forward sweep, facing
 // left; mirrored for right.
 const MOUTH = { up: [-28, -58], out: [-74, -40] }
+const LOW = 46 // how deep it lies when it lowers its back beside the pier
 const HOME = [51.4, 38], SHALLOW = [51.6, 36.3]
 // Once the rain has fallen it is calm for good: seen half from behind, looking towards the village or out to sea.
 // In all other pictures its eyes are red and its mouth is open; those are left to its anger and its long calls.
@@ -228,7 +229,7 @@ export function pose(b, now, people, t) {
   const calm = b.phase === 'calm' || b.phase === 'rain' && (b.step >= 1 || s?.kind === 'rain' && now - s.at > 4.4)
   if (!calm || p.roar || p.anim === 'Attack' && !p.hail) return p
   const touched = p.pet !== undefined && p.pet < 1.6, east = p.anim === 'Walk' && p.face > 4
-  return { ...p, anim: p.anim === 'Walk' ? 'Walk' : 'Idle', frame: t * 5, face: east ? TO_SEA : TO_VILLAGE, sink: b.wait ? 26 : 14, lift: touched ? -9 : 0 }
+  return { ...p, anim: p.anim === 'Walk' ? 'Walk' : 'Idle', frame: t * 5, face: east ? TO_SEA : TO_VILLAGE, sink: b.wait ? LOW : 14, lift: touched ? -9 : 0 }
 }
 function posed(b, now, people, t) {
   const p = { x: px(HOME[0]), y: px(HOME[1]), face: 0, anim: 'Idle', frame: t * 5, lift: 0, sink: 12, mood: 'calm' }
@@ -331,7 +332,7 @@ function posed(b, now, people, t) {
 function dragon(art, c, p, t) {
   if (p.leave !== undefined) {
     const k = clamp(p.leave / 1.5), size = 2 * (1 - ease((k - .25) / .75)), x = mix(p.x, px(47), ease((k - .4) / .6)), y = p.y - Math.sin(k * Math.PI) * 26
-    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: TO_VILLAGE, frame: t * 5, scale: size, sink: 26 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
+    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: TO_VILLAGE, frame: t * 5, scale: size, sink: LOW * (1 - k) * size / 2 }); c.globalAlpha = 1 }
     c.globalCompositeOperation = 'lighter'; shine(c, '#bfeaff', x, y - 20 * size, 26 + 60 * Math.sin(k * Math.PI), Math.sin(k * Math.PI)); c.globalCompositeOperation = 'source-over'
     for (let n = 0; n < 3; n++) ripple(c, p.x, p.y, 20 + n * 16 + k * 40, .7 * (1 - k), 1.5)
     return splash(art, c, p.x, p.y, p.leave, 1.6, 5)
@@ -525,6 +526,8 @@ function eastBarrel(art, c, objects, site, now, t) {
 }
 
 // ---- The six Magikarp: 0-2 west beach, 3-4 broken mast, 5 the smallest, east shore ----
+// Where the others gather beside the pier: so far from the shore that nobody leaps over dry sand.
+const CROWD = [[45.4, 39.1], [44.3, 39.5], [45.9, 40.2], [43.6, 39], [44.8, 40.6]]
 function carps(art, c, objects, b, now, t, D, people) {
   const calm = b.phase === 'calm', fed = b.feed !== undefined ? now - b.feed : 99
   const near = people.some(([x, y]) => Math.hypot(x - px(46.4), y - px(36.6)) < (b.gone ? 190 : 100)), group = b.carp || b.gone
@@ -567,7 +570,7 @@ function carps(art, c, objects, b, now, t, D, people) {
       let goal = home, speed = 70, hop = 0, wave = 0, tag = 0
       if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(SHALLOW[0] - 1.6), px(SHALLOW[1] + .5)]        // tucked under its chin
       else if (small && (calm || b.phase === 'rain' && b.step >= 2)) goal = [px(WAIT[0]) + Math.cos(t * 1.3) * 15, px(WAIT[1]) + Math.sin(t * 1.3) * 5]
-      else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = [px([45.3, 44.3, 45.9, 43.6, 44.8][k]), px([38.6, 39.1, 39.5, 38.6, 39.9][k])]
+      else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = CROWD[k].map(px)
       const at = glide('carp' + k, ...goal, fed < 5 ? 130 : speed, t, 420)
       if (calm && (small || group)) {
         // They hop when you come near, and leap one after another when fed.

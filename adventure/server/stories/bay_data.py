@@ -49,7 +49,7 @@ LIVED_IN = {'whole', 'saved', 'fixed'}  # looks of a house that has a roof and a
 SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
 # In which order Auntie Pearl runs ahead to those that are left, and where she calls from.
 NEXT_HOUSE = (3, 1, 4)
-CALLS_FROM = {3: (41, 37), 1: (49, 30), 4: (57, 36)}
+CALLS_FROM = {3: (41, 37), 1: (53, 30), 4: (57, 36)}
 # The walls of each of them in cells: left, top, right, bottom. Water reaches the house from every side.
 WALLS = {3: (41, 32, 46, 36), 1: (49, 26, 54, 29), 4: (57, 32, 62, 35)}
 WATERED = 'bay_watered'  # flag: the day somebody last watered the patch
@@ -216,7 +216,7 @@ FAREWELL_LINES = (
 HOME_LINES = (
     ('海生婶', '你们可算来了！它天天往你们走的那边望，鱼都不好好吃。'),
     ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
-    ('旁白', '暴鲤龙靠到栈桥边，慢慢伏低身子，背正好和木板一样高。'),
+    ('旁白', '暴鲤龙靠到栈桥边，慢慢伏低身子，把背靠到木板边上。'),
 )
 # The same after less than two mornings.
 SOON_LINES = (('海生婶', '这么快就回来啦？你们前脚走，它后脚就守到栈桥边来了。'), *HOME_LINES[1:])
@@ -273,7 +273,7 @@ CARDS = {
         (GYARADOS, '陪它打了一场，它终于安静下来。'),
         (RAIN, '它仰头长啸，叫来一场大雨，把火都浇灭了。'),
         (SENT, '你们离开的时候，它在栈桥外抬头看了很久。'),
-        (JOINED, '它把背低到和栈桥一样高，跟你们出海去了。')]),
+        (JOINED, '它把背靠到栈桥边，跟你们出海去了。')]),
     CARP: dict(name='小鲤鱼王', look='magikarp', zone=BAY, line='六只里最小的一只，走到哪都要回头看看。', moments=[
         (EAST, '它被关在木桶里，你们搬开了桶口的石头。'),
         (FED, '在栈桥边喂它吃东西，它高兴得跳出水面。'),
