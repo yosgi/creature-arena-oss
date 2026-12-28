@@ -371,7 +371,10 @@ class Mounts(SeaLife):
             if isinstance(value, list) and any(value[:2]):
                 self.sea_goal[i] = []
             return False
-        return action in GROUNDED or action == 'interact'
+        if action in ('site', 'sign', 'interact'):  # a place chosen in the journal
+            self.notice(i, '还在水上呢。先靠岸，再走过去。')
+            return True
+        return action in GROUNDED
 
     def steer_to(self, i, goal):
         """Swim to a clicked point, or to the water nearest to it."""

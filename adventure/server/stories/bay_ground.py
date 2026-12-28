@@ -57,7 +57,7 @@ class BayGround:
         if up-old:
             for i, p in enumerate(self.players):  # whoever is on the way somewhere goes around it
                 if self.paths[i] and p['region'] == BAY:
-                    self.paths[i] = route(p['pos'], self.paths[i][0], BAY, travel=True, blocked=self.walls(i, BAY))
+                    self.paths[i] = self.guide(i, self.paths[i][0], BAY)
                     if not self.paths[i]:
                         self.stop(i)
 

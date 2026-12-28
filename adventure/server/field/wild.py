@@ -150,6 +150,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             told = self.notices[i]
             self.carry_out(i, action, value)
             if action == 'goal':
+                if self.paths[i]:
+                    self.paths[i] = self.guide(i, self.paths[i][0], self.players[i]['region']) or self.paths[i]
                 self.why_not(i, told)
                 self.set_off(i)
         finally:
