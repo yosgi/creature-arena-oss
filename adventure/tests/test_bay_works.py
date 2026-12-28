@@ -198,6 +198,26 @@ class WorksTest(test_bay_story.BayStoryTest):
             self.f.bay_after_result(0, key+bay_data.LOST)
             self.assertIn(bay_data.LOST_LINES[key][1], str(self.f.words[0]))
 
+    def test_villagers_go_round_whoever_stands_there(self):
+        f = self.f
+        f.flags[bay_data.BUILT] = '1'
+        self.run_for(.2)
+        pearl = f.bay_pair[AUNT]
+        self.put(1, 57, 24)
+        for where in ('goal', 'way'):
+            home = pearl.goal
+            pearl.pos = list(center(46, 31))
+            pearl.waypoints = [center(*home), center(44, 30)]
+            self.put(0, *(home if where == 'goal' else (44, 30)))
+            for _ in range(300):
+                f.tick(.05)
+                self.assertGreater(dist(pearl.pos, f.players[0]['pos']), 17, where)
+            if where == 'way':
+                self.assertLess(dist(pearl.pos, center(*home)), 2)
+            self.put(0, 38, 27)
+            self.run_for(12)
+            self.assertLess(dist(pearl.pos, center(*home)), 2, where)
+
 
 if __name__ == '__main__':
     unittest.main()

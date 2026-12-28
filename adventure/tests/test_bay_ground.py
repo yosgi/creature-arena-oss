@@ -212,7 +212,7 @@ class GroundTest(BayStoryTest):
                     walls = f.bay_walls(BAY)
                     for who in everybody:
                         self.assertTrue(clear(who.pos, BAY, walls), (days, hour, who.n, cell(who.pos)))
-                    if not any(who.path for who in everybody):
+                    if not any(who.waypoints for who in everybody):
                         break
                 for who in everybody:
                     if who.load or who.fetch or f.bay_state(who.n) in ('tent', 'frame') if who in f.bay_folk else False:

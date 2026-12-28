@@ -224,14 +224,15 @@ function house(art, c, b, now, t, n, x, y, people) {
 // left; mirrored for right.
 const MOUTH = { up: [-28, -58], out: [-74, -40] }
 const HOME = [51.4, 38], SHALLOW = [51.6, 36.3]
-// Once the rain has fallen it is calm for good: the picture with closed eyes, down to its chin in the water, also
-// when it swims. Only its long calls lift the open mouth out of the sea.
+// Once the rain has fallen it is calm for good: seen half from behind, looking towards the village or out to sea.
+// In all other pictures its eyes are red and its mouth is open; those are left to its anger and its long calls.
+const TO_VILLAGE = 3, TO_SEA = 5
 export function pose(b, now, people, t) {
   const p = posed(b, now, people, t), s = b.scene
   const calm = b.phase === 'calm' || b.phase === 'rain' && (b.step >= 1 || s?.kind === 'rain' && now - s.at > 4.4)
   if (!calm || p.roar || p.anim === 'Attack' && !p.hail) return p
-  const touched = p.pet !== undefined && p.pet < 1.6
-  return { ...p, anim: 'Sleep', frame: t * 1.5, sink: 46, lift: touched ? 3 : 0 }
+  const touched = p.pet !== undefined && p.pet < 1.6, east = p.anim === 'Walk' && p.face > 4
+  return { ...p, anim: p.anim === 'Walk' ? 'Walk' : 'Idle', frame: t * 5, face: east ? TO_SEA : TO_VILLAGE, sink: b.wait ? 26 : 14, lift: touched ? -9 : 0 }
 }
 function posed(b, now, people, t) {
   const p = { x: px(HOME[0]), y: px(HOME[1]), face: 0, anim: 'Idle', frame: t * 5, lift: 0, sink: 12, mood: 'calm' }
@@ -334,7 +335,7 @@ function posed(b, now, people, t) {
 function dragon(art, c, p, t) {
   if (p.leave !== undefined) {
     const k = clamp(p.leave / 1.5), size = 2 * (1 - ease((k - .25) / .75)), x = mix(p.x, px(47), ease((k - .4) / .6)), y = p.y - Math.sin(k * Math.PI) * 26
-    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Sleep', x, y, { face: 2, frame: t * 1.5, scale: size, sink: 46 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
+    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: TO_VILLAGE, frame: t * 5, scale: size, sink: 26 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
     c.globalCompositeOperation = 'lighter'; shine(c, '#bfeaff', x, y - 20 * size, 26 + 60 * Math.sin(k * Math.PI), Math.sin(k * Math.PI)); c.globalCompositeOperation = 'source-over'
     for (let n = 0; n < 3; n++) ripple(c, p.x, p.y, 20 + n * 16 + k * 40, .7 * (1 - k), 1.5)
     return splash(art, c, p.x, p.y, p.leave, 1.6, 5)
@@ -352,9 +353,9 @@ function dragon(art, c, p, t) {
   }
   if (p.vent !== undefined) smoke(c, 'white', p.mouth[0], p.mouth[1], t * 2, 3, .5 * (1 - p.vent), 3, 26)
   if (p.mood === 'spent') { const a = t * .8 % 1; for (const d of [0, .5]) { const q = (a + d) % 1; ripple(c, p.x - 34 - q * 14, y - 8, 4 + q * 7, .5 * (1 - q)) } }
-  if (p.soft && p.pet > 1.4) drawEmote(c, EMOTES.note, p.x - 34, y - 66, t, 0)
-  if (p.pet < 3) drawEmote(c, EMOTES.heart, p.x - 40, y - 64 - p.pet * 5, t, 0)
-  if (p.hail) { drawEmote(c, EMOTES.heart, p.x - 34, y - 62, t, 0); const a = t * .8 % 1; ripple(c, p.x, y, 34 + a * 44, .8 * (1 - a), 2) }
+  if (p.soft && p.pet > 1.4) drawEmote(c, EMOTES.note, p.x - 44, y - 116 + sink, t, 0)
+  if (p.pet < 3) drawEmote(c, EMOTES.heart, p.x - 44, y - 116 + sink - p.pet * 5, t, 0)
+  if (p.hail) { drawEmote(c, EMOTES.heart, p.x - 44, y - 116 + sink, t, 0); const a = t * .8 % 1; ripple(c, p.x, y, 34 + a * 44, .8 * (1 - a), 2) }
 }
 function roar(c, x, y, t) {
   for (let k = 0; k < 4; k++) {
@@ -456,7 +457,8 @@ function westNet(art, c, objects, site, now, t) {
   objects.push([y - 3, () => stake(posts[0], tied && cut < 1)])
   objects.push([y + 1, () => stake(posts[1], tied && cut < 2)])
   function stake([u, v], loop) { A.stake(art, u, v, true); if (!loop) { art.line(u, v - 9, u + 4, v - 1, '#e0bd83', 1.5); art.line(u + 4, v - 1, u + 11, v + 1, '#e0bd83', 1.5) } }
-  objects.push([y, () => {
+  // Whoever cuts the ropes stands in front of the net, the man who guards it behind.
+  objects.push([y - 10, () => {
     art.oval(x, y + 1, 44, 9, '#6f4d2f55')
     if (!tied) {
       c.drawImage(A.flatNet(), x - 44, y - 13, 84, 24)
@@ -509,9 +511,10 @@ function eastBarrel(art, c, objects, site, now, t) {
   objects.push([y, () => {
     art.oval(x + 2, y, 21, 6, '#00000038')
     if (!tied) {
-      // The emptied barrel lies on its side, its stones on the sand.
+      // The emptied barrel lies on its side, its stone behind it: beside it is where one stands to help.
+      c.drawImage(A.stone(), x + 12, y - 33, 34, 22)
       c.save(); c.translate(x + 4, y - 6); c.rotate(1.2); c.drawImage(A.barrel(), -19, -26, 38, 40); c.restore()
-      art.oval(x - 12, y + 4, 15, 4, '#5a8aa066'); c.drawImage(A.stone(), x - 42, y - 15, 34, 22)
+      art.oval(x - 12, y + 4, 15, 4, '#5a8aa066')
       return
     }
     c.drawImage(A.barrelBack(), x - 19 + jolt, y - 40, 38, 40)

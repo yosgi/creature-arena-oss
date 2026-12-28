@@ -7,6 +7,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 """
 from math import dist
 
+from field.give_way import give_way, in_the_way
 from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOMECOMING, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
@@ -79,7 +80,8 @@ EVENING_WORDS = {
 
 class Neighbour:
     def __init__(self, n, at):
-        self.n, self.pos, self.goal, self.path, self.turn, self.part = n, center(*at), None, [], [0, 0], ''
+        self.n, self.pos, self.goal, self.waypoints, self.turn, self.part = n, center(*at), None, [], [0, 0], ''
+        self.z, self.direction, self.aside = BAY, 0, None  # as field/give_way.py wants it
         self.closed = frozenset()  # what this way leads around
         self.load, self.fetch, self.rest = False, False, None  # a beam on the shoulder; on the way to the wreck; stood since
 
@@ -133,7 +135,7 @@ class BayFolk:
     def bay_folk_goal(self, n, part):
         if n in EVENING:
             if (self.bay_scene or {}).get('kind') == 'home' or any(p and p[0] == HOMECOMING for p in self.panel):
-                return self.bay_come(n)
+                return COME[n][0]
             if self.bay_phase() == 'rain' and (RAIN in self.flags or (self.bay_scene or {}).get('kind') == 'rain'):
                 return self.bay_come(n)
             at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
@@ -160,13 +162,19 @@ class BayFolk:
         at = center(*self.bay_pair[AUNT].goal)
         return at if dist(at, self.players[i]['pos']) < 6*TILE else None
 
+    def bay_step_back(self, who):
+        """Whoever stopped beside their place, because somebody stood on it, goes there once it is free."""
+        back = who.aside['back']
+        if all(dist(back, pos) >= room for pos, room, *_ in in_the_way(self, BAY)):
+            who.waypoints, who.aside = route(who.pos, back, BAY, travel=True, blocked=who.closed), None
+
     def bay_haul(self, who):
         """While a hut is only a tent or a frame, its owner fetches old timber from the wreck, beam by beam."""
         if who.n in EVENING:
             return
         if who.part != 'mend' or self.bay_state(who.n) not in ('tent', 'frame'):
             who.load, who.fetch, who.rest = False, False, None
-        elif who.path:
+        elif who.waypoints or who.aside:
             who.rest = None
         elif who.rest is None:
             who.rest = self.now
@@ -178,7 +186,7 @@ class BayFolk:
         who.load, who.fetch, who.rest = False, False, None
         who.part = self.bay_folk_part(who.n)
         who.goal = self.bay_folk_goal(who.n, who.part)
-        who.pos, who.path = center(*who.goal), []
+        who.pos, who.waypoints, who.aside = center(*who.goal), [], None
 
     def tick_bay_folk(self, dt):
         here, closed = self.bay_here() if self.bay_settled else (), cells_of(self.bay_due())
@@ -196,14 +204,18 @@ class BayFolk:
                 who.part, who.turn = part, [0, 0]
             if goal != who.goal or who.closed != closed:
                 who.goal, who.closed = goal, closed
-                who.path = route(who.pos, center(*goal), BAY, travel=True, blocked=closed)
+                who.waypoints, who.aside = route(who.pos, center(*goal), BAY, travel=True, blocked=closed), None
+            if who.aside and not who.waypoints:
+                self.bay_step_back(who)
+            if give_way(self, who, closed):
+                continue
             left = PACE*dt
-            while who.path and left > 0:
-                q = who.path[-1]
+            while who.waypoints and left > 0:
+                q = who.waypoints[-1]
                 gap = dist(who.pos, q)
                 if gap <= left:
                     who.pos, left = list(q), left-gap
-                    who.path.pop()
+                    who.waypoints.pop()
                 else:
                     who.pos = [a+(b-a)*left/gap for a, b in zip(who.pos, q)]
                     left = 0
@@ -211,7 +223,7 @@ class BayFolk:
     def bay_indoors(self, n):
         """Whether the owner of hut n is at home. On the way there they are still out."""
         who = self.bay_folk[n]
-        return not who.part and not who.path
+        return not who.part and not who.waypoints and not who.aside
 
     def bay_folk_words(self, i, n):
         who = self.bay_folk[n]

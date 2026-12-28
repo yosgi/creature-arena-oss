@@ -111,7 +111,7 @@ WAIT = 25
 # Hours indoors across a sunrise that count as a night, and the least absence in which any work is done.
 NIGHT_IN = 3
 # The trainers walk to the pier for the talk with Gyarados: where they stand, how fast, and at most how long.
-PIER_PLACES, TO_PIER, WALK_MOST = VILLAGE_PIER[2:0:-1], 170, 7
+PIER_PLACES, TO_PIER, WALK_MOST = VILLAGE_PIER[2::-2], 170, 7
 GATHER = 60  # so long the first one there waits for a friend elsewhere in the bay
 # Work by hand.
 # Cutting ropes, opening the cage, moving stones and spraying water take this many presses; two
@@ -211,7 +211,7 @@ FAREWELL_LINES = (
 HOME_LINES = (
     ('海生婶', '你们可算来了！它天天往你们走的那边望，鱼都不好好吃。'),
     ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
-    ('旁白', '暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。'),
+    ('旁白', '暴鲤龙靠到栈桥边，慢慢伏低身子，背正好和木板一样高。'),
 )
 # The same after less than two mornings.
 SOON_LINES = (('海生婶', '这么快就回来啦？你们前脚走，它后脚就守到栈桥边来了。'), *HOME_LINES[1:])

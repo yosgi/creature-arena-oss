@@ -456,8 +456,8 @@ msgstr "We can look after the village ourselves. A father ought to go and see ho
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。"
-msgstr "Gyarados lowers its head, lower and lower, all the way to the pier, until its back is level with the planks."
+msgid "暴鲤龙靠到栈桥边，慢慢伏低身子，背正好和木板一样高。"
+msgstr "Gyarados comes up to the pier and slowly lowers its body, until its back is level with the planks."
 
 #. said by 海生婶
 #: server/stories/bay_data.py
