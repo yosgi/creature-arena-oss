@@ -180,6 +180,15 @@ class Lifecycle(unittest.TestCase):
                    "const gone=nodes.every(n=>n.gone);begin(it,{id:'f2'});return [gone,it.busy,it.id]")
         self.assertEqual(got, [True, True, 'f2'])
 
+    def test_the_bar_takes_its_place_while_the_ball_is_closed(self):
+        """It lay on the field until the ball had gone, and jumped to the side a second into the countdown."""
+        got = node(FAKE_PAGE + "globalThis.getComputedStyle=()=>({});const it=make();begin(it);run(2000);it.ready(3);"
+                   "const before='opening' in nodes[0].dataset;run(500);it.open(null);return [before,'opening' in nodes[0].dataset,!!nodes[0].gone]")
+        self.assertEqual([False, True, False], got)
+        for name in ('battle', 'ui_size'):
+            for rule in re.findall(r'#game:has\(\.battleIntro.*', (WEB / f'css/{name}.css').read_text()):
+                self.assertIn('.battleIntro:not([data-opening])', rule)
+
     def test_every_scene_is_built(self):
         looks = [dict(), dict(particles='snow', detail='snow'), dict(roof=1), dict(crystal=1)]
         got = node(FAKE_PAGE + "let n=0;const it=make();for(const look of %s)for(const indoor of [false,true])for(const weather of ['','薄雾','雷雨'])for(const minutes of [undefined,0,414,1080]){"

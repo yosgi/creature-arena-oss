@@ -465,6 +465,9 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     open(arena, button = true) {
       if (!el || phase !== 'done') return
       const node = el, old = loops
+      // The ball still covers everything: what lies above the field takes its place for the battle now, not when
+      // the ball is gone (css/battle.css).
+      node.dataset.opening = ''
       el = null; loops = []
       clear()
       const gone = () => { old.forEach(a => a.cancel()); node.remove() }
