@@ -23,6 +23,7 @@ def ready(s, *at, hour=10, sky='晴', step=None, flags=(), apart=None):
     s.clock(hour)
     f.start_weather()
     f.sky = sky
+    f.order_told = f.order_stage()  # no news about roads in between
     s.quiet()
     return f
 
@@ -73,8 +74,10 @@ DONE = {'bridge': '1', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0}
 
 def egg(form, *at, **more):
     def play(s):
-        ready(s, *at, **more)
+        f = ready(s, *at, **more)
         s.lead(form)
+        f.gains, f.cards_due = [None, None], [[], []]
+        s.quiet()
     return play
 
 
@@ -127,7 +130,7 @@ SCENES = {
     'nw-ice': play_at(50, 37), 'nw-man': play_at(41, 15), 'nw-hut': play_at(22, 5), 'nw-fall': play_at(13, 5), 'nw-cellar': play_at(22, 38), 'nw-flower': play_at(31, 38),
     'nw-pass': lambda s: ready(s, 32, 7, flags={'north_met': 1}),
     'nw-cliff': lambda s: ready(s, 4, 12),
-    'nw-egg-fire': egg('charmander', 44, 6, flags={'north_met': 1}), 'nw-egg-ice': egg('sneasel', 44, 6, flags={'north_met': 1}),
+    'nw-egg-fire': egg('charmander', 46, 6, apart=(49, 6), flags={'north_met': 1}), 'nw-egg-ice': egg('sneasel', 46, 6, apart=(49, 6), flags={'north_met': 1}),
     **{'nw-egg-'+form: egg(form, 27, 19, step='done', flags=DONE, hour=15) for form in ('machop', 'machoke', 'machamp')},
     'nw-room-shed': room('shed', 5, 7), 'nw-room-home': room('home', 6, 7),
 }

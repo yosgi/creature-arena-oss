@@ -24,6 +24,7 @@ class NorthEggs(EggCase):
         self.f.sky = '晴'
         self.f.life.offset += (hour-self.f.life.hour(self.f.now)) % 24*HOUR
         self.f.n_folk.clear()
+        self.f.order_told = self.f.order_stage()  # the news about the road came before
 
     def stand(self, key):
         x, y = SPOTS[key]['x'], SPOTS[key]['y']
