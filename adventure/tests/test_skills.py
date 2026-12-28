@@ -187,6 +187,27 @@ class Rules(unittest.TestCase):
         return next(o for o in OBSTACLES if o['kind'] == kind
                     and (purpose is None or o['purpose'] == purpose))
 
+    def test_nobody_is_sent_through_a_hedge(self):
+        """The nearest cell beside the bush was one behind the next row: the walk never began."""
+        f, asked = self.f, 0
+        for o in OBSTACLES:
+            p, z = f.players[0], o['z']
+            p['region'] = z
+            x, y = f.boulder(o)
+            walls = f.walls(0, z)
+            for a in range(x-2, x+3):
+                for b in range(y-2, y+3):
+                    if not clear(center(a, b), z, walls):
+                        continue
+                    p['pos'], f.notices[0] = center(a, b), None
+                    found = f.skill_target(0, o['id'])
+                    if found:
+                        self.assertTrue(route(p['pos'], found[0], z, True, walls), (o['id'], a, b))
+                    else:
+                        asked += 1
+                        self.assertIn('够不着', f.notices[0][1])
+        self.assertTrue(asked)
+
     def test_eligibility(self):
         self.assertTrue(able('charmander', 'cut'))  # claws
         self.assertTrue(able('bulbasaur', 'cut'))  # grass
