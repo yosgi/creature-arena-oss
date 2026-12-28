@@ -16,12 +16,14 @@ AHEAD = 58     # pixels they look ahead
 STOP = 12      # pixels before that at which they stop, if there is no way round
 MEET = 34      # so close, somebody who comes towards them makes them stop
 PATIENCE = 2.5  # seconds they wait where there is no way round
+NEARLY = 2.5*TILE  # so close to where they want to be, they also can stop here
 SLACK = 1.5    # pixels they may come closer on the way to the middle of their own cell
 AGAIN = .5     # seconds until they look for another way
 
 
 def in_the_way(f, z):
-    """[position, room it needs, whether it walks, the step it just made] of trainers and partners."""
+    """[position, room it needs, whether it walks, the step it just made] of trainers, partners and
+    whoever stands there for a story."""
     out = []
     for i, p in enumerate(f.players):
         if p['region'] != z or f.offline[i] and not f.solo:
@@ -32,7 +34,7 @@ def in_the_way(f, z):
         out.append((pos, MOUNTED if p.get('ride') else ROOM, moves, step))
         if trail and not p.get('ride') and dist(trail[0], pos) > ROOM:
             out.append((trail[0], ROOM, moves, step))
-    return out
+    return out+[(pos, ROOM, False, (0, 0)) for pos in f.story_people(z)]
 
 
 def follow(f):
@@ -125,7 +127,16 @@ def give_way(f, person, kept=frozenset()):
         if way:
             person.waypoints, person.waits = way, None
             return False
-    return far <= STOP and waits(f, person)
+    if far > STOP:
+        return False
+    if not waits(f, person):
+        goal = person.waypoints[0]
+        if dist(goal, person.pos) > NEARLY or all(dist(goal, pos) >= room for pos, room, *_ in others):
+            return False  # through a narrow way, and on
+        # Somebody stands where they want to be: they stay here until it is free (elbow_room.py).
+        person.aside = dict(back=list(goal), face=person.direction, to=list(person.pos))
+        person.waypoints = []
+    return True
 
 
 def waits(f, person):

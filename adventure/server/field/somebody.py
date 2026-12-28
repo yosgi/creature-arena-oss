@@ -6,14 +6,15 @@ person came to them, and for the students in gyms, where the floor is part of th
 """
 import math
 
-from stories.registry import hooks
+from stories.registry import hooks, place_hook
 from world.map_detail import PLAY
 from world.places import SPOTS
 from world.regions import (GATES, GYM_ROOMS, MAPS, OUTDOORS, SIGNS, TILE, Z, cell, center, clear,
                            counter_cell, neighbours, sign_landing)
 
-# People of the stories among the places. Those with a look of their own (`trainer`) are known without
-# this list, and a map names the ones it draws itself with the hook `people`.
+# People of the stories among the places. Whoever has the look of a person (`trainer`), in the list of
+# places or in what the page is told now, is known without this list, and a map names the ones it draws
+# itself with the hook `people`.
 PEOPLE_AT = {'bay_aunt', 'bay_man', 'bay_elder', 'hall_keeper', 'ashore', 'fog_granny', 'school_keeper',
              'north_mubo', 'north_tang', 'north_rope', 'stone', 'timber', 'valley_granny', 'valley_alu',
              'valley_gu', 'valley_guest', 'ahe_mother', 'farm_weaver', 'farm_shepherd', 'farm_dairy',
@@ -21,6 +22,7 @@ PEOPLE_AT = {'bay_aunt', 'bay_man', 'bay_elder', 'hall_keeper', 'ashore', 'fog_g
 HALLS = {Z(room) for room in GYM_ROOMS}
 LARGE = 14  # pixels by which a large creature is wider than a person, to each side
 WIDE, DEEP = 19, 21  # pixels from somebody within which one of the two hides the other's face
+SETTLED = .4  # seconds without a step until somebody of a story counts as standing
 RING = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
 
 
@@ -40,7 +42,7 @@ def kept_free(z):
 
 KEPT, SOMEBODY = {}, {}  # by region, worked out once
 for _s in SPOTS.values():  # `stays`: a large creature of a story that never leaves its place
-    if 'trainer' in _s or _s.get('stays') or _s['id'] in PEOPLE_AT:
+    if 'trainer' in _s or _s.get('stays') or _s['id'] in PEOPLE_AT or place_hook(_s['id'], 'point'):
         SOMEBODY.setdefault(_s['z'], []).append(_s)
 
 
@@ -64,14 +66,21 @@ class Somebody:
 
     def init_somebody(self):
         self.standing = {}  # region -> (what it was worked out from, cells)
+        self.went = {}  # person of a story -> (where they are, since when)
 
     def people(self, z, walking=False):
         """Pixels of everybody who stands, sits or sleeps on this map, trainers not included. walking:
         with those who are on their way."""
-        out = [r.pos for r in self.life.residents if r.z == z and (walking or r.met or not r.moving)]
+        return [r.pos for r in self.life.residents
+                if r.z == z and (walking or r.met or not r.moving)]+self.story_people(z, walking)
+
+    def story_people(self, z, walking=False):
+        out = []
         for s in SOMEBODY.get(z, ()):
             here = self.place_now(s, z)
-            if here:
+            if here and ('trainer' in here or s.get('stays') or s['id'] in PEOPLE_AT):
+                if not walking and self.on_their_way(s['id'], center(here['x'], here['y'])):
+                    continue
                 out.append(center(here['x'], here['y']))
                 if s.get('stays'):  # so large that it hides whoever stands behind it
                     out.append(center(here['x'], here['y']-1))
@@ -79,6 +88,13 @@ class Somebody:
         for people in hooks('people'):
             out += people(self, z) or ()
         return out
+
+    def on_their_way(self, key, pos):
+        at, since = self.went.get(key, (pos, self.now-SETTLED))
+        if math.dist(at, pos) > .1:
+            since = self.now
+        self.went[key] = pos, since
+        return self.now-since < SETTLED
 
     def leader_cells(self, z):
         room = self.gym_rooms.get(z) if z in HALLS else None
