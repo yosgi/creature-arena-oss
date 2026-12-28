@@ -310,6 +310,8 @@ export function promptNear(x,y) {
   // Nor while an easter egg plays: one press too many would cast a line and end the scene.
   if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !offers.some(o=>o.live && o.d<30) && !far.some(o=>o.beside)) {
     // What has just been pulled ashore lies at the water: first that, then the next cast.
+    // Nobody casts at somebody of the story who swims there (swims) and is within reach.
+    const swimmer=(state.scene.trip?.spots||[]).some(s=>s.swims && offers.some(o=>o.id?.site===s.id) && facingTarget(face,s.x*tile+tile/2-x,s.y*tile+tile/2-y))
     const ashore=(state.scene.wild||[]).some(m=>m[17]===1 && Math.hypot(m[2]-x,m[3]-y)<72)
     const things=offers.length>0, otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
     // In front of a bench, bird table or the like, trees and rocks beside it do not take the
@@ -320,7 +322,7 @@ export function promptNear(x,y) {
         const kind=map.rows[j]?.[i]
         const fishing=kind==='~' && !look(region).lava
         // The host says whether one can fish from here and where the float lands (activities/casting.py).
-        if(kind==='~' && (somebodyNear || ashore || boat()) || fishing && !state.scene.cast) continue
+        if(kind==='~' && (somebodyNear || ashore || swimmer || boat()) || fishing && !state.scene.cast) continue
         if(!fishing && (things || state.scene.spent?.some(([a,b])=>a===i && b===j))) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,fishing?'cast':[i,j],kind==='T'?'tree':kind==='R'?'rock':fishing?'fish':'lava',
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)

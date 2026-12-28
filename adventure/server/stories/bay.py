@@ -307,7 +307,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             point.update(kind='story', label='暴鲤龙', verb='邀请' if self.bay_offer() else '摸摸',
                          reach=WATER_REACH)
         elif k == CARP:
-            point.update(label='小鲤鱼王', verb='邀请', x=WAIT_AT[0], y=WAIT_AT[1], reach=CARP_REACH)
+            point.update(label='小鲤鱼王', verb='邀请', x=WAIT_AT[0], y=WAIT_AT[1], reach=CARP_REACH,
+                         swims=True)
             if self.shared_story_claimed(CARP):
                 point['verb'] = '喂'
         if k in QUIET:

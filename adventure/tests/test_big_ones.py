@@ -55,6 +55,10 @@ def stage(name):
     return s.f
 
 
+# Swims off the shore on purpose, so nobody stands close to it: how far away its button still has to be there.
+AFLOAT = {'bay_carp': 72}
+
+
 def box(s):
     """Where it is painted, on the ground."""
     if s.get('body'):
@@ -70,7 +74,7 @@ def looks(at, face, target):
     return d > 2 and (-math.sin(a)*dx+math.cos(a)*dy)/d >= .64
 
 
-def before(f, z, body):
+def before(f, z, body, near=None):
     """(place, face, whether it is right in front) all around it, wherever one can walk to."""
     start, reached = f.players[0]['pos'], {}
     walls, (a, b, c, d) = f.walls(0, z), body
@@ -89,7 +93,7 @@ def before(f, z, body):
                 gap = math.dist(at, edge)
                 for face in (0, 2, 4, 6):
                     # Both the edge before the feet and its middle: at a corner one may look past it.
-                    yield at, face, 2 < gap < NEAR and looks(at, face, edge) and looks(at, face, [(a+c)/2, (b+d)/2])
+                    yield at, face, 2 < gap < (near or NEAR) and looks(at, face, edge) and looks(at, face, [(a+c)/2, (b+d)/2])
 
 
 @unittest.skipUnless(shutil.which('node'), 'runs the code of the page, which needs node')
@@ -112,7 +116,7 @@ class BigOnes(unittest.TestCase):
             for key in keys:
                 spot = next((s for s in f.spots_for(0, z) if s['id'] == key), None)
                 self.assertIsNotNone(spot, (name, key))
-                for at, face, right in list(before(f, z, box(spot))):
+                for at, face, right in list(before(f, z, box(spot), AFLOAT.get(key))):
                     n_case += 1
                     if not FULL and not right and n_case % 5:
                         continue
