@@ -133,10 +133,25 @@ for(const [w,h] of [[450,253],[360,270],[640,360]]) for(const y of [1044,1092]) 
 out(res)"""
 
 
+# The picture parts while both are in a talk or a scene, and they stand the other way round than their halves.
+SCENE = """
+const {createSides}=await import(url+'world/couch_sides.js'), side=createSides(), a=[900,640], b=[1000,640], right=[]
+let t=0
+const go=(n,step,o)=>{ let v; for(;n>0;n--) { a[0]+=step; v=side(t+=16,true,a,b,o) } right.push(v) }
+go(30,0,{}); go(60,4,{open:true}) // led past the friend by the scene
+go(60,0,{open:true,apart:true}); go(60,0,{apart:true}); go(1,1,{apart:true}); go(200,0,{apart:true})
+out(right)"""
+
+
 class OnePicture(unittest.TestCase):
     def test_coming_back_from_a_house_or_a_battle_keeps_the_sides(self):
         got = draw(game('ranch', ((40, 26), (41, 26))), BACK)
         self.assertEqual([[False, True, True], [False, False, True]]*2, got)
+
+    def test_halves_that_opened_during_a_scene_turn_with_the_first_step_after_it(self):
+        """They stayed the wrong way round for two seconds of walking, and Gyarados between them was cut by both."""
+        # Nothing changes places while they share it, nor while both still stand there afterwards.
+        self.assertEqual([False, False, False, False, True, True], draw(game('ranch', ((40, 26), (41, 26))), SCENE))
 
     def test_whoever_is_called_still_looks_there_after_the_friend_came_by(self):
         first, parted, again = draw(game('ranch', ((40, 26), (41, 26))), CALLED)
