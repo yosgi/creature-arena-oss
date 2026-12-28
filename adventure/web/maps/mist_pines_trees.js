@@ -66,6 +66,14 @@ const V = [
   [2, [-5, 3], { pine: { h: 101, bare: .48, w: 22, hex: GREENS[2], s: 4 } }],
   [2, [4, 0], { pine: { h: 114, bare: .54, w: 24, hex: GREENS[1], s: 5, thick: 7 } }],
   [2, [-1, -1], { pine: { h: 97, bare: .5, w: 20, hex: GREENS[0], s: 6 } }],
+  // Old ones with a broad, dark crown, slim ones that stretch for the light, and pale ones on poor ground.
+  [2, [3, -3], { pine: { h: 121, bare: .46, w: 32, hex: '#4c7a4a', s: 23, thick: 9 } }],
+  [2, [-6, 1], { pine: { h: 111, bare: .5, w: 29, hex: '#56834a', s: 24, thick: 8 } }],
+  [2, [1, 3], { pine: { h: 86, bare: .46, w: 14, hex: '#a3b45c', s: 25, thick: 4, stubs: 2 } }],
+  [2, [-2, -4], { pine: { h: 102, bare: .64, w: 13, hex: '#7f9f50', s: 26, thick: 4, stubs: 4 } }],
+  [2, [5, 2], { pine: { h: 82, bare: .4, w: 25, hex: '#96aa4e', s: 27, thick: 7 } }],
+  [1, [2, 0], { pine: { h: 49, bare: .3, w: 11, hex: '#a0b35a', s: 28, thick: 4, stubs: 1 } }],
+  [1, [-5, 1], { pine: { h: 62, bare: .34, w: 20, hex: '#527f4c', s: 29, thick: 6, stubs: 1 } }],
   [1, [-3, 2], { pine: { h: 66, bare: .38, w: 16, hex: GREENS[2], s: 7, thick: 5, stubs: 1 } }],
   [1, [4, -1], { pine: { h: 58, bare: .32, w: 15, hex: GREENS[3], s: 8, thick: 5, stubs: 1 } }],
   [1, [0, 1], { pine: { h: 72, bare: .42, w: 15, hex: GREENS[0], s: 9, thick: 5, stubs: 2 } }],
@@ -93,8 +101,26 @@ export function paint(n) {
 }
 // Which tree stands where: grove.js, except in the planted rows, where trees stand free on all sides.
 const kinds = Object.fromEntries(['low', 'middle', 'tall', 'gap', 'rare', 'planted'].map((name, q) => [name, V.flatMap(([size], n) => size === q ? [n] : [])]))
-const wood = grove({ ...kinds, thin: .24, close: true })
+const wood = grove({ ...kinds, thin: .3, close: true })
 const PLANTED = [4, 5, 16, 21]
 const alone = (rows, i, j) => i >= PLANTED[0] && j >= PLANTED[1] && i <= PLANTED[2] && j <= PLANTED[3] && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => rows[j + b]?.[i + a] !== 'T').length > 2
-export const pick = (rows, i, j) => alone(rows, i, j) ? kinds.planted[Math.floor(h2(i, j, 9) * kinds.planted.length)] : wood(rows, i, j)
+// The brook has to be seen as one: what stands right below the water stays low. And at the rim of the open ground
+// the wood is thin here and there, with young trees and stumps instead of the next trunk.
+const maps = new WeakMap()
+export function pick(rows, i, j) {
+  if (!maps.has(rows)) maps.set(rows, new Map())
+  const kept = maps.get(rows), key = j * 64 + i
+  if (!kept.has(key)) kept.set(key, choose(rows, i, j))
+  return kept.get(key)
+}
+function choose(rows, i, j) {
+  const n = h2(i, j, 9), from = list => list[Math.floor(n * list.length)], is = (x, y, what) => what.includes(rows[y]?.[x] || 'T')
+  if (alone(rows, i, j)) return from(kinds.planted)
+  const water = d => [-1, 0, 1].some(a => is(i + a, j - d, '~+'))
+  if (water(1) || water(2)) return from(kinds.low)
+  if (water(3) || water(4)) return from(kinds.middle)
+  const rim = [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1]].some(([a, b]) => is(i + a, j + b, '.,='))
+  if (rim && h2(i, j, 10) < .22) return from(kinds.gap)
+  return wood(rows, i, j)
+}
 export default { count, paint, pick }
