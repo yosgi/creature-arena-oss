@@ -38,7 +38,7 @@ from world.boxes import creature, person
 from world.places import SPOTS
 from world.regions import TILE, cell, center
 
-JOINT[CHANGE] = (STRAIGHT, DETOUR)
+JOINT[CHANGE] = ('keep', 'switch')  # in this order on the page of two: the usual key keeps the way
 JOINT[BRIDGE] = ((STRAIGHT, DETOUR), (AGAIN, STAY))
 ALONE.update((BRIDGE, CHANGE))
 STILL = {STRAIGHT: 6, DETOUR: 9}  # seconds the last words of an ending stay before the box goes by itself
@@ -558,9 +558,9 @@ class FogStory(FogApart, FogDream):
             rows = (('旁白', '已经说好从林子中间过去。现在要改主意吗？' if route == STRAIGHT
                      else '已经说好沿脚印绕过去。现在要改主意吗？'),)
             if route and self.fog_switch(i):
-                buttons = [[STRAIGHT, '不改，从中间过去'], [DETOUR, '改成沿脚印绕过去']]
+                buttons = [['keep', '不改，从中间过去'], ['switch', '改成沿脚印绕过去']]
                 if route == DETOUR:
-                    buttons = [[DETOUR, '不改，沿脚印绕过去'], [STRAIGHT, '改成从中间过去']]
+                    buttons = [['keep', '不改，沿脚印绕过去'], ['switch', '改成从中间过去']]
         elif key == FADE:
             title, rows = '双弹瓦斯', FADE_LINES
         elif key == HOLLOW:
@@ -624,8 +624,8 @@ class FogStory(FogApart, FogDream):
             return self.tide_open(i, key)
         if key == GROOM and cmd == 'comb':
             return self.fog_groom(i)
-        if key == CHANGE and cmd in (STRAIGHT, DETOUR):
-            return self.fog_choose(cmd)
+        if key == CHANGE:
+            return self.fog_choose(STRAIGHT if self.fog_route() == DETOUR else DETOUR) if cmd == 'switch' else None
         if key not in SPOT_KEYS:
             return
         s = SPOTS[key]

@@ -84,7 +84,7 @@ class Helpers(unittest.TestCase):
     def pick(self, i, cmd):
         a = self.f.actions(i)
         self.assertIn(cmd, dict(a['buttons']), a['text'])
-        if cmd in (STRAIGHT, DETOUR) and self.f.joint(i):
+        if cmd in (STRAIGHT, DETOUR, 'keep', 'switch') and self.f.joint(i):
             return self.hold(cmd)
         self.f.act(i, 'resolve', [a['ticket'], cmd])
 
@@ -695,7 +695,7 @@ class Routes(Helpers):
         logs = [len(log) for log in f.log]
         self.look(0, BRIDGE)
         self.pick(0, 'change')
-        self.hold(STRAIGHT)
+        self.hold('keep')
         self.assertEqual((STRAIGHT, [None, None]), (f.flags[ROUTE], f.panel))
         self.assertEqual(logs, [len(log) for log in f.log])
 
@@ -706,7 +706,7 @@ class Routes(Helpers):
         self.choose(DETOUR)
         self.look(0, BRIDGE)
         self.pick(0, 'change')
-        self.pick(0, STRAIGHT)
+        self.pick(0, 'switch')
         self.assertEqual(STRAIGHT, f.flags[ROUTE])
 
     def test_route_can_change_until_it_is_locked(self):
@@ -715,11 +715,11 @@ class Routes(Helpers):
         self.choose(DETOUR)
         self.look(1, BRIDGE)
         self.pick(1, 'change')
-        self.pick(1, STRAIGHT)
+        self.pick(1, 'switch')
         self.assertEqual(STRAIGHT, f.flags[ROUTE])
         self.look(0, LEAD)
         self.pick(0, 'change')
-        self.pick(0, DETOUR)
+        self.pick(0, 'switch')
         self.look(0, PRINTS[0])
         self.pick(0, 'follow')
         self.assertEqual([], f.actions(0)['buttons'] if f.panel[0] else [])
@@ -742,7 +742,7 @@ class Routes(Helpers):
         f.finish_trial(f.fights[0], 'B')
         f.act(0, 'ok', None)
         self.pick(0, 'change')
-        self.pick(0, DETOUR)
+        self.pick(0, 'switch')
         self.assertNotIn(WON, f.flags)
         self.assertEqual(PRINTS[0], f.goal(0)['id'])
 
@@ -1060,6 +1060,7 @@ class PlayedOnce(Helpers):
                         self.g = self.game(solo)
                         f = self.f = self.g.field
                         f.flags.update({START: '1', THIN: '1', HEARD[LEAD]: '0', HEARD[GRANNY]: '1', ROUTE: way})
+                        self.put(1, (10, 24) if key == BRIDGE else (28, 20))
                         for row in f.seen:
                             row[ENTER] = 1
                         self.look(0, key)
@@ -1073,8 +1074,14 @@ class PlayedOnce(Helpers):
                         self.look(0, key)
                         self.pick(0, 'change')
                         first, other = [c for c, _ in f.actions(0)['buttons']]
-                        self.assertEqual(way, first)
-                        self.assertNotEqual(way, other)
+                        if not solo:  # the page of two shows them in this order, whatever the buttons say
+                            self.assertEqual([first, other], f.joint_view(0)['cmds'])
+                        self.hold(first) if not solo else self.pick(0, first)
+                        self.assertEqual((way, None), (f.flags[ROUTE], f.panel[0]))
+                        self.look(0, key)
+                        self.pick(0, 'change')
+                        self.pick(0, other)
+                        self.assertEqual({STRAIGHT: DETOUR, DETOUR: STRAIGHT}[way], f.flags[ROUTE])
 
 
 class WhereThingsAre(Helpers):
