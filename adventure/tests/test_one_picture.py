@@ -142,8 +142,26 @@ go(30,0,{}); go(60,4,{open:true}) // led past the friend by the scene
 go(60,0,{open:true,apart:true}); go(60,0,{apart:true}); go(1,1,{apart:true}); go(200,0,{apart:true})
 out(right)"""
 
+# The same in one picture, a step apart: set down by the scene; afterwards nobody walks far.
+MOVED = """
+const {createSides}=await import(url+'world/couch_sides.js'), res=[]
+for(const [open,x] of [[true,870],[false,820],[true,895]]) {
+  const side=createSides(), a=[900,640], b=[930,640], right=[]
+  let t=0
+  const go=(n,step,o)=>{ let v; for(;n>0;n--) { a[0]+=step; v=side(t+=16,true,a,b,o) } right.push(v) }
+  go(30,0,{}); go(9,0,{open}); [a[0],b[0]]=[900,x]; go(9,0,{open}); go(60,0,{}); go(2,1,{}); go(300,0,{})
+  res.push(right)
+}
+out(res)"""
+
 
 class OnePicture(unittest.TestCase):
+    def test_who_was_moved_by_a_scene_finds_the_buttons_on_their_side_with_the_first_step(self):
+        """At the lake they stood crossed after a talk until they walked far away, for they were in one picture."""
+        moved, put, near = draw(game('ranch', ((40, 26), (41, 26))), MOVED)
+        self.assertEqual([[False]*4+[True]*2]*2, [moved, put])
+        self.assertEqual([False]*6, near)  # one above the other is neither way round
+
     def test_coming_back_from_a_house_or_a_battle_keeps_the_sides(self):
         got = draw(game('ranch', ((40, 26), (41, 26))), BACK)
         self.assertEqual([[False, True, True], [False, False, True]]*2, got)

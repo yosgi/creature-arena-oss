@@ -1,12 +1,14 @@
 // On which side of the screen each player's half, buttons and boxes are. Players look for them where they
 // were, so they stay: the sides change only when the two have walked past each other and go on walking the
 // other way round for a while, or at the moment when one picture parts into two halves, which then open the
-// right way round; those that opened during a talk or a scene are put right with the first step after it.
+// right way round. Whoever a talk or a scene has moved, and halves that opened during one, are put right with
+// the first step after it, in one picture as well.
 // Never while both stand still, and never while one of them has a menu, a talk, a scene, a line in the water
 // or a creature to throw at. A battle or another room keeps the sides.
 // While the sides and the places differ, the halves stand upright on the sides (split_view.js).
 const APART = 40 // world pixels to the wrong side that count
 const LEVEL = .4 // above one another is neither way round
+const BESIDE = 12 // world pixels after a scene that moved them: they stand close together then
 const TILT = .2 // the same when the picture parts: less than turns the halves upright (CROSSED in split_view.js)
 export const CHANGE = 2000 // ms walked the other way round
 const STEP = 60 // world pixels in one frame: put somewhere else, not walked
@@ -14,7 +16,7 @@ const REST = 150 // ms without a step that still count as walking
 
 export function createSides() {
   let right = false, first = true, walked = 0, stepped = -1e9, last = null, parted = null
-  let owed = false // the halves opened while one was busy
+  let owed = false // the halves opened, or somebody was moved, while one was busy
   // a, b: where 1P and 2P are; apart: they have a half each; open: one of them is busy as above; fresh: no game yet; fight: a battle is on.
   // Returns whether 1P is on the right.
   return (now, together, a, b, { apart = false, open = false, fresh = false, fight = false } = {}) => {
@@ -30,11 +32,11 @@ export function createSides() {
     const opens = apart && parted === false
     parted = apart
     if (opens) walked = 0
-    if (!apart) owed = false
-    else if (opens && open) owed = true
+    if (open && (opens || moved > .05) || moved >= STEP) owed = true
     if ((opens || owed && now - stepped < REST) && !open) {
-      owed = false
-      if (Math.abs(dx) >= TILT * Math.abs(b[1] - a[1])) { right = dx < 0; return right }
+      const clear = Math.abs(dx) >= Math.max(apart ? 0 : BESIDE, TILT * Math.abs(b[1] - a[1]))
+      owed &&= !apart && !clear // in one picture as soon as they stand beside one another
+      if (clear) { right = dx < 0; return right }
     }
     const wrong = (right ? dx > APART : dx < -APART) && Math.abs(dx) >= LEVEL * Math.abs(b[1] - a[1])
     if (!wrong || open) walked = 0
