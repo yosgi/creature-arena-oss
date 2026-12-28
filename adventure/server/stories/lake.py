@@ -76,7 +76,7 @@ class LakeStory(LakeStage, LittleOne):
 
     def lake_greets(self):
         """They read how she comes along: until then she lies where they asked her."""
-        return any(panel and panel[0] == WELCOME for panel in self.panel)
+        return any(panel and panel[0] == WELCOME and waits_for(self, i) for i, panel in enumerate(self.panel))
 
     def lake_island_open(self):
         """Whether riders can land on Suicune's island."""

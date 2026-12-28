@@ -33,6 +33,7 @@ NO_WAIT = {
     'bay_scenes.tick_bay_after': 'whether both have read the farewell; the waits ask the rule',
     'fog.fog_settle': 'whether the last page has come; the wait asks the rule',
     'fog_apart.fog_part': 'whether they arrive together; SLOWER and STUCK end every wait',
+    'lake_stage.tick_lake_side': 'only remembers who stood on the left before the battle',
     'lake_stage.lake_audience': 'those it waits for were chosen by the rule before',
     'meadow.close_road_result': 'ends after 10 seconds (tick_road_move)', 'meadow.hands_wait': 'ends after PAGE_TIME',
     'meadow_flour.tick_cart': 'ends after READING', 'meadow.crowd_watches': 'who still looks at it',
