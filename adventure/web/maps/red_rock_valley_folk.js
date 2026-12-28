@@ -49,7 +49,7 @@ const THINGS = {
 }
 const DIRECTION = { side: 0, back: 1, front: 3 }
 // One picture: view 'front', 'side' (looking right) or 'back'. pose: '' standing or walking (step 0-3), 'sit', 'hold' (the bread
-// before the chest), 'fork0', 'fork1', 'fall'.
+// at his side), 'fork0', 'fork1', 'fall'.
 export function paintFolk(g, kind, view, pose = '', step = 0) {
   const spec = specOf(kind), direction = DIRECTION[view], r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.floor(x), Math.floor(y), w, h) }
   const frame = step % 4 ? [0, 1, 3, 4][step % 4] : null, [fx, fy] = FEET
@@ -58,11 +58,11 @@ export function paintFolk(g, kind, view, pose = '', step = 0) {
   if (pose === 'fall') { g.translate(fx + 14, fy - 7); g.rotate(1.35); g.translate(-fx, -fy + 8) }
   if (carry && view === 'back') carry(r, fx + 5, fy, 1)
   g.save(); g.translate(fx - CELL / 2, fy - 31)
-  const hands = pose === 'hold' ? [[-4, -7], [3, -7]] : pose.startsWith('fork') ? [[-8, pose === 'fork1' ? -9 : -7], null] : null
+  const hands = pose === 'hold' ? [null, [6, -6]] : pose.startsWith('fork') ? [[-8, pose === 'fork1' ? -9 : -7], null] : null
   paintReach(g, spec, direction, hands, frame, pose === 'sit' ? 'sit' : null)
   g.restore()
   if (carry && view !== 'back') carry(r, view === 'side' ? fx + 1 : fx - 15, fy, 1)
-  if (pose === 'hold') THINGS.bread(r, view === 'side' ? fx + 6 : fx, fy - 8)
+  if (pose === 'hold') THINGS.bread(r, view === 'side' ? fx + 8 : fx + 11, fy - 6)
   if (pose.startsWith('fork')) THINGS.fork(r, fx, fy, pose === 'fork1' ? 5 : 0)
   g.restore()
 }

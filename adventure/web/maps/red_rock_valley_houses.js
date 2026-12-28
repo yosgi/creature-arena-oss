@@ -140,7 +140,9 @@ const PAINT = [
     const R = K(DOME)
     for (let y = -84; y <= -36; y++) { const v = (y + 38) / 47, q = 56 * Math.sqrt(Math.max(0, 1 - v * v * .98)); for (let x = -Math.floor(q); x <= q; x++) { const u = x / q, row = (y + 90) / 7 | 0, f = (y + 90) % 7, e = (x + 300 + (row % 2) * 5) % 10; let l = 3.4 - u * 1.3 - (v + .5) * 1.1; if (f === 6 || e === 0) l -= 1.3; else if (f === 0) l += .7; if (hash3((x + 300 + (row % 2) * 5) / 10 | 0, row, 4) < .2) l -= .7; p.set(x, y, R[clamp(Math.round(l), 0, 5)]) } }
     p.fill(-57, -38, 114, 3, PALE, 4); p.fill(-57, -36, 114, 1, PALE, 1); p.fill(-48, -35, 96, 3, DEEP, 1)
-    p.ball(0, -86, 6, 4, PALE); p.fill(-1, -94, 2, 6, GOLD, 4); p.ball(0, -95, 2, 2, GOLD)
+    p.ball(0, -86, 7, 3, PALE)
+    // A small clay bird looks out over the valley.
+    p.ball(0, -91, 6, 4, CREAM); p.ball(-5, -95, 3.4, 3.2, CREAM); p.fill(-10, -95, 2, 2, GOLD, 4); p.fill(-6, -96, 1, 1, DARK, 0); p.poly([[4, -92], [12, -96], [11, -91], [5, -89]], CREAM, 3); p.fill(-1, -92, 5, 2, CLAY, 4)
     lit(p, -38, -31, 14, 14, WOOD); lit(p, 24, -31, 14, 14, WOOD)
     ajar(p, 0, '#b0533f')
     for (const x of [-42, 20]) { p.plank(x, -13, 22, 5, WOOD, 3); range(7, k => { p.fill(x + 1 + k * 3, -16 - (k % 2), 3, 4, LEAF, 2 + k % 2); bloom(p, x + 2 + k * 3, -17 - (k % 3) * 1.5, k) }) }
@@ -153,41 +155,95 @@ const PAINT = [
 ]
 
 // ---- What is really there ----
-// A ring of low walls, open at the door; the two rear corners stand higher (they still block). Each keeps one
-// thing of the house it was.
-const KEPT = [
-  p => { range(4, k => { p.ball(14 + k * 12, 0, 5, 3.4, CLAY, { half: k % 2 === 0 }); p.fill(12 + k * 12, -3, 4, 1, DARK, 1) }); p.line(-56, -4, -38, -1, WOOD, 3, 2) },
-  // The other half of this millstone is still in the quarry.
-  p => { const q = new Pix(p.w, p.h, p.ax, p.ay); mill(q, -40, 3, 11); for (let y = -20; y < 4; y++) for (let x = -52; x < -39 + (y & 2) - (y >> 3); x++) { const n = (y + p.ay) * p.w + x + p.ax; if (q.body[n]) p.set(x, y, q.data.subarray(n * 4, n * 4 + 3)) } },
-  p => { p.post(-70, -20, 3, 22, '#a08a62', .3); p.post(-46, -9, 3, 11, '#a08a62', .3); p.line(-68, 1, -48, 3, '#a08a62', 2, 2); p.fill(-69, -14, 5, 9, '#7d8a98', 3); p.fill(-68, -6, 3, 3, '#7d8a98', 2) },
-  p => { p.line(-34, 0, -26, -9, WOOD, 3, 2); for (let a = .5; a < 2.7; a += .06) p.set(-30 + Math.cos(a) * 9, -6 + Math.sin(a) * 7, K(WOOD)[3]) },
-  p => { p.post(40, -26, 3, 28, WOOD, .4); p.line(41, -25, 53, -25, IRON, 2, 2); p.line(52, -24, 52, -19, IRON, 3); p.line(48, -18, 52, -18, IRON, 3); masonry(p, -46, -20, 24, 20, CLAY, 4, 5); p.fill(-40, -11, 12, 11, '#2f2226', 1); range(12, k => p.cut(-46 + k * 2, -20 + (hash3(k, 2, 2) * 3 | 0))) },
-  p => stool(p, 27, 4),
+// Low walls, open at the door. Each foundation is told by its floor, by how it fell, and by the thing that was at
+// its door; all of it stands where it stands on the house above.
+function low(p, x0, x1, y, h, seed, hex = '#a4614c', gaps = .14) {
+  for (let x = x0; x < x1; x++) {
+    const top = Math.round(h * (.5 + .5 * hash3((x + 200) >> 3, seed, 1)) - (hash3(x >> 1, seed, 4) < .25 ? 1 : 0))
+    if (hash3((x + 200) >> 3, seed, 7) < gaps) continue
+    range(top, j => { const row = j >> 2, e = (x + 200 + (row % 2) * 5) % 10; p.set(x, y - j, K(j === top - 1 ? '#d79a78' : hex)[j === top - 1 ? 4 : e === 0 || j % 4 === 3 ? 1 : hash3((x + 200 + (row % 2) * 5) / 10 | 0, row, seed) < .3 ? 2 : 3]) })
+  }
+}
+const FLOOR = [
+  (x, y) => K('#b07a55')[hash3(x >> 2, y >> 1, 3) < .2 ? 2 : 3],                                                                     // trodden clay
+  (x, y) => { const r = Math.floor(y / 9), u = x + 90 + (r & 1) * 8; return K('#9c948c')[(y % 9 === 0) || u % 16 === 0 ? 1 : hash3(u >> 4, r, 5) < .4 ? 3 : 4] },  // flagstones
+  (x, y) => { const d = Math.hypot(x - 34, (y + 14) * 1.5), e = Math.hypot(x - 8, (y + 22) * 1.6); return d < 17 + hash3(x >> 2, y >> 2, 1) * 5 ? K('#8a5a72')[3] : e < 15 + hash3(x >> 2, y >> 2, 2) * 5 ? K('#5d6f92')[3] : K('#a8664e')[hash3(x >> 2, y >> 1, 6) < .2 ? 2 : 3] },  // where the vats ran out
+  (x, y) => K('#9a6a48')[(y + 60) % 7 === 0 ? 1 : hash3(x >> 4, (y + 60) / 7 | 0, 8) < .3 ? 2 : (y + 60) % 7 === 1 ? 4 : 3],         // boards
+  (x, y) => { const r = Math.floor((y + 60) / 5), u = x + 90 + (r & 1) * 5; return K('#b5583c')[(y + 60) % 5 === 0 || u % 10 === 0 ? 1 : hash3(u / 10 | 0, r, 9) < .3 ? 2 : 3] },  // bricks
+  (x, y) => { const r = Math.hypot(x, (y + 19) * 1.9) / 8 | 0; return K(['#c98a6a', '#b87058', '#c98a6a', '#d8a583', '#b87058', '#c98a6a', '#b87058'][r % 7])[hash3(x >> 2, y >> 1, 7) < .2 ? 2 : 3] },  // rings around the hearth
 ]
-function low(p, x0, x1, y, h, seed) {
-  for (let x = x0; x < x1; x++) { const top = Math.round(h * (.55 + .45 * hash3(x >> 3, seed, 1)) - (hash3(x >> 1, seed, 4) < .25 ? 1 : 0)); if (hash3(x >> 3, seed, 7) < .14) continue; range(top, j => { const row = j >> 2, e = (x + 200 + (row % 2) * 5) % 10; p.set(x, y - j, K(j === top - 1 ? '#d79a78' : '#a4614c')[j === top - 1 ? 4 : e === 0 || j % 4 === 3 ? 1 : hash3((x + 200 + (row % 2) * 5) / 10 | 0, row, seed) < .3 ? 2 : 3]) }) }
-}
+const shard = (p, x, y, r, hex) => { p.ball(x, y - r * .7, r, r * .8, hex, { half: true }); p.fill(x - r, y - r * .7, Math.round(r * 2) + 1, Math.ceil(r * .6), hex, 2); for (let i = -r; i <= r; i++) if (hash3(x + i | 0, y | 0, 3) < .55) p.set(x + i, y - r * .7 - 1, K(hex)[5]); p.ball(x, y - r * .7, r * .7, r * .3, DARK, { flat: 1, lo: 0 }) }
+const tiles = (p, n, seed, hex, x0, x1, y0, y1) => range(n, k => { const x = x0 + hash3(k, seed, 1) * (x1 - x0), y = y0 + hash3(k, seed, 2) * (y1 - y0); p.fill(x, y, 6, 4, hex, 3); p.fill(x, y, 6, 1, hex, 5); p.fill(x + 1, y + 4, 4, 1, hex, 1) })
+const straw = (p, cx, cy, rx, ry, seed) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / rx) ** 2 + (y / ry) ** 2 < .75 + hash3(x + 80 >> 1, seed, 1) * .4) p.set(cx + x, cy + y, K('#b08c48')[clamp(Math.round(3.4 - y / ry * 1.2 + (hash3(x + 90 + y >> 1, y >> 2, seed) - .5) * 2.2), 1, 5)]) }
+const pole = (p, x, y, u, v, hex = '#a08a62', t = 3) => { p.line(x, y + 1, u, v + 1, hex, 1, t); p.line(x, y, u, v, hex, 3, t); p.line(x, y - 1, u, v - 1, hex, 5) }
+const LEFT = [
+  // The row of jars, all broken but one, and the kneading board on the ground.
+  p => { straw(p, -18, -25, 24, 7, 3); shard(p, 13, 4, 6, CLAY); shard(p, 27, 5, 7, '#8f5a4a'); jar(p, 41, 4, 7, CLAY, STONE); shard(p, 54, 5, 5, '#6d7a62'); pole(p, -60, -2, -36, 1, WOOD, 4) },
+  // One whole millstone, and one half: the other half is still in the quarry. The ladder fell inwards.
+  p => {
+    pole(p, -14, -30, 40, -22, TAN, 2); pole(p, -12, -21, 42, -13, TAN, 2); range(8, k => p.line(-8 + k * 6.6, -29 + k, -7 + k * 6.6, -20 + k, TAN, 3, 2))
+    mill(p, -50, 5, 13); const q = new Pix(p.w, p.h, p.ax, p.ay); mill(q, -24, 5, 12)
+    for (let y = -22; y < 6; y++) for (let x = -38; x < -23 + (y & 2) - (y >> 3); x++) { const n = (y + p.ay) * p.w + x + p.ax; if (q.body[n]) p.set(x, y, q.data.subarray(n * 4, n * 4 + 3)) }
+  },
+  // The posts of the drying pole with a rag of blue, red tiles everywhere, the hoops of the vats.
+  p => {
+    tiles(p, 26, 4, '#b04a34', -44, 42, -32, -6)
+    p.post(-70, -31, 4, 34, '#a08a62', .3); p.post(-46, -14, 4, 17, '#a08a62', .3); pole(p, -67, -29, -42, 3)
+    for (let y = 0; y < 21; y++) for (let x = 0; x < 11 - (y > 12 ? (y - 12) * .7 : 0); x++) p.set(-68 + x + (y >> 3), -27 + y, K('#5a83ab')[clamp(3 + Math.round(Math.sin((x + y * .2) * .9)), 1, 5)])
+    for (const [x, c] of [[38, '#3d6f9e'], [54, '#c8485a']]) { p.ball(x, -1, 8, 4, IRON, { flat: 1 }); p.ball(x, -1, 6, 2.6, c, { flat: 1, lo: 2 }) }
+  },
+  // The cradle has lost one rocker and still stands among the straw.
+  p => {
+    straw(p, 26, -24, 19, 7, 5)
+    const x = -24, y = -8; p.plank(x - 15, y - 11, 30, 9, WOOD, 4); range(5, k => p.fill(x - 12 + k * 6, y - 10, 1, 8, WOOD, 1)); p.fill(x - 16, y - 18, 4, 17, WOOD, 4); p.fill(x + 13, y - 14, 4, 13, WOOD, 3); p.ball(x - 14, y - 18, 3, 3, WOOD); p.fill(x - 11, y - 13, 23, 3, CREAM, 3)
+    for (let a = .35; a < 2.8; a += .05) range(2, k => p.set(x + Math.cos(a) * 16, y - 6 + Math.sin(a) * 9 + k, K(WOOD)[k ? 1 : 3]))
+    shard(p, -47, 4, 6, CLAY); p.ball(37, 1, 4.4, 4, RED); p.line(33, 1, 41, 1, CREAM, 4)
+  },
+  // The hearth of the baker is still black; his shelf lies on its side, with the iron hook.
+  p => {
+    masonry(p, -48, -24, 30, 25, CLAY, 4, 5); p.fill(-49, -26, 32, 3, PALE, 4); for (let y = -15; y < 1; y++) for (let x = -10; x < 10; x++) if (Math.hypot(x, Math.min(0, y + 7)) < 9) p.set(-33 + x, y, K('#33262a')[y > -4 ? 2 : 1]); p.ball(-33, -2, 7, 2, GREY, { flat: 1 })
+    pole(p, 34, -26, 62, -20, WOOD, 3); pole(p, 33, -13, 63, -8, WOOD, 3); pole(p, 34, 0, 62, 4, WOOD, 3); pole(p, 35, -26, 35, 1, WOOD, 3); pole(p, 62, -20, 62, 4, WOOD, 3)
+    p.line(14, -14, 26, -14, IRON, 1, 2); for (let a = -1.4; a < 2.4; a += .1) p.fill(26 + Math.cos(a) * 5, -9 + Math.sin(a) * 5, 2, 2, IRON, 2)
+  },
+  // Her stool, and her flowers: they came up by themselves under both windows and by the door.
+  p => {
+    for (const [a, b] of [[-46, -14], [16, 40]]) range(9, k => { const x = a + (b - a) * k / 8, y = -3 - hash3(k, a, 2) * 5; p.fill(x, y, 1, 7, LEAF, 2); p.fill(x - 2, y + 3, 5, 2, LEAF, 3); bloom(p, x, y - 1, k) })
+    p.fill(17, -9, 22, 4, WOOD, 4); p.fill(17, -9, 22, 1, WOOD, 5); for (const u of [18, 34]) { p.fill(u, -5, 3, 9, WOOD, 2); p.fill(u, -5, 1, 9, WOOD, 4) }
+    range(12, k => { const a = Math.PI * k / 11; p.fill(Math.cos(a) * 34 - 2, -14 - Math.sin(a) * 19, 6, 4, DOME, 3); p.fill(Math.cos(a) * 34 - 2, -14 - Math.sin(a) * 19, 6, 1, DOME, 5) })
+  },
+]
+// How high the walls still are: rear, sides, front, and how much of them is gone.
+const FELL = [[10, 6, 6, .1], [13, 11, 9, .04], [7, 5, 6, .35], [6, 4, 5, .25], [9, 8, 7, .15], [8, 0, 5, .1]]
 function ruin(p, n) {
-  const { half, door } = HOMES[n], w = half - 8
-  // The floor: trodden clay with sand blown over it.
-  for (let y = -40; y < 0; y++) for (let x = -w; x < w; x++) { const d = hash3(x >> 2, y >> 1, n + 3), rim = Math.min(x + w, w - x, y + 40) ; if (rim < 3 && hash3(x, y, 2) < .5) continue; p.set(x, y, K('#a8664e')[d < .16 ? 2 : d > .9 ? 4 : 3], 205) }
-  range(16, k => { const x = -w + 6 + hash3(k, n, 5) * (w * 2 - 12), y = -36 + hash3(k, n, 6) * 32; p.fill(x, y, 3 + k % 3, 2, '#c98f70', 3 + k % 2); p.fill(x, y + 2, 3 + k % 3, 1, '#7a4a3c', 2) })
-  low(p, -w, w, -34, 9, n * 5 + 2)
-  for (const x of [-w, w - 7]) for (let y = -30; y < -8; y += 4) low(p, x, x + 7, y, 7, n * 3 + (x > 0) + (y & 12))
-  // A roof beam fell in, and grass grows by it.
-  p.line(-20 + n * 3, -12 - n % 3 * 4, 22 - n * 2, -24 + n % 2 * 8, '#6b4a40', 3, 4); p.line(-20 + n * 3, -14 - n % 3 * 4, 22 - n * 2, -26 + n % 2 * 8, '#8f6a55', 4, 1)
+  const { half, door } = HOMES[n], w = half - 8, [rear, side, front, gaps] = FELL[n], round = n === 5
+  for (let y = -40; y < 0; y++) for (let x = -w; x < w; x++) {
+    if (round && (x / w) ** 4 + ((y + 20) / 21) ** 4 > 1) continue
+    const rim = Math.min(x + w, w - x, y + 40, -y), sandy = hash3(x >> 3, y >> 2, n + 40) < .16
+    if (rim < 3 && hash3(x, y, 2) < .5 || sandy && hash3(x, y, 3) < .75) continue
+    p.set(x, y, FLOOR[n](x, y), 225)
+  }
+  range(12, k => { const x = -w + 6 + hash3(k, n, 5) * (w * 2 - 12), y = -36 + hash3(k, n, 6) * 32; p.fill(x, y, 3 + k % 3, 2, '#c98f70', 3 + k % 2); p.fill(x, y + 2, 3 + k % 3, 1, '#7a4a3c', 2) })
+  low(p, -w, w, -34, rear, n * 5 + 2, undefined, gaps)
+  if (side) for (const x of [-w, w - 7]) for (let y = -30; y < -8; y += 4) low(p, x, x + 7, y, side, n * 3 + (x > 0) + (y & 12), undefined, gaps)
   range(9, k => { const x = -w + 4 + hash3(k, n, 9) * (w * 2 - 8), y = -30 + hash3(k, n, 8) * 28; for (const [i, j] of [[-2, 4], [0, 6], [2, 4]]) p.line(x, y, x + i, y - j, '#c9a457', 3 + (i < 0 ? 1 : 0)) })
-  low(p, -w, door - 12, 0, 8, n + 20); low(p, door + 12, w, 0, 8, n + 31)
+  low(p, -w, door - 12, 0, front, n + 20, undefined, gaps); low(p, door + 12, w, 0, front, n + 31, undefined, gaps)
   p.fill(door - 14, -2, 28, 3, PALE, 3); p.fill(door - 14, 1, 28, 1, PALE, 1); p.fill(door - 9, -2, 13, 1, PALE, 5)
-  KEPT[n](p)
+  LEFT[n](p)
 }
+// The two rear corners stand higher and still block the way. v: twice the house, plus one on the right.
 function corner(p, v) {
-  const s = v % 2 ? -1 : 1, n = v >> 1, high = 25 + hash3(n, v, 3) * 9
-  range(3, k => { const tall = Math.max(7, Math.round(high - k * (6 + n % 3))), x = s > 0 ? -12 + k * 8 : 4 - k * 8; masonry(p, x, -tall, 8, tall, '#a4614c', n + k, 6); p.fill(x, -tall, 8, 1, '#d79a78', 5) })
+  const s = v % 2 ? 1 : -1, n = v >> 1, wall = (x, h, w = 8, hex = '#a4614c') => { masonry(p, x, -h, w, h, hex, n + (x & 7), 6); p.fill(x, -h, w, 1, '#d79a78', 5) }
+  const steps = (...h) => h.forEach((q, k) => wall(s < 0 ? -14 + k * 8 : 6 - k * 8, q))
+  if (n === 0) s > 0 ? (wall(-7, 46, 15, CLAY), p.fill(-8, -47, 9, 2, CLAY, 5), steps(24)) : steps(27, 22, 9)          // its chimney
+  if (n === 1) { steps(34, 34, 26); p.fill(s < 0 ? -17 : -11, -38, 28, 5, PALE, 3); p.fill(s < 0 ? -17 : -11, -38, 28, 1, PALE, 5); p.fill(s < 0 ? 4 : -10, -31, 5, 5, WOOD, 3) }  // the flat roof's edge
+  if (n === 2) s < 0 ? (steps(30, 18, 11), range(4, k => { p.fill(-15 + k * 3, -34 + k * 4, 8, 4, TILE, 3); p.fill(-15 + k * 3, -34 + k * 4, 8, 1, TILE, 5) })) : steps(12, 9)
+  if (n === 3) s < 0 ? steps(15, 10) : (steps(18, 13, 8), straw(p, 4, -17, 13, 5, 8))
+  if (n === 4) s < 0 ? (wall(-14, 57, 22, CLAY), p.fill(-14, -57, 8, 3, '#c98058', 2), wall(-16, 24, 26, CLAY), p.fill(-17, -26, 28, 3, PALE, 4)) : steps(22, 12)   // the great chimney
+  if (n === 5) for (let y = -40; y <= 0; y++) { const lean = y < -20 ? (y + 20) ** 2 / 42 : 0, x = s < 0 ? -14 + lean : 5 - lean; for (let i = 0; i < 10; i++) p.set(x + i, y, K(y < -18 ? DOME : '#a4614c')[(y + 42) % 6 === 0 || (i + (y + 42) / 6 * 5 | 0) % 9 === 0 ? 1 : i < 3 ? 4 : i > 7 ? 2 : 3]) }  // where the round roof began
   p.edge().shadow(0, 0, 15, 4)
 }
 export const HOUSE_PROPS = {
   rv_home: [156, 134, 78, 122, (p, n) => { PAINT[n](p); p.edge() }],
   rv_ruin: [156, 60, 78, 50, (p, n) => ruin(p, n)],
-  rv_corner: [40, 50, 20, 42, corner],
+  rv_corner: [44, 68, 22, 60, corner],
 }
