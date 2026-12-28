@@ -34,9 +34,10 @@ class Tables(unittest.TestCase):
             points = [(s['x'], s['y']) for s in SPOTS.values() if s['z'] == z] + [SIGNS[z][1:3]] + [(o['x'], o['y']) for o in BY_ZONE[z]]
             points += [(g['x'], g['y']) for g in GATES[z]] + [p[3][1:] for p in PEOPLE if p[3][0] == z] + [q for w, q in PIERS.items() if w == z]
             for a, b in points:
-                # Whoever works at a thing stands beside it, and the fox lies under its stump: this one thing may be near, others not.
+                # Whoever works at a thing stands beside it, the fox lies under its stump and the girl counts at her pine: this one thing may be near, others not.
                 own = {('tide_town', 30, 34): D.footprint('tt_grill', 31, 34),
-                       ('fog_woods', 32, 27): D.footprint('fw_foxstump', 32, 26)}.get((name, a, b), ())
+                       ('fog_woods', 32, 27): D.footprint('fw_foxstump', 32, 26),
+                       ('mist_pines', 25, 14): D.footprint('mp_count', 25, 13)}.get((name, a, b), ())
                 self.assertNotIn((a, b), solid)
                 self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid - set(own)), 1, (name, a, b))
 

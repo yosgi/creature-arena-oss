@@ -128,7 +128,7 @@ function facade(A) {
     o(-3.5,-11,1.4,1.4,'#f0cf77');o(3.5,-11,1.4,1.4,'#f0cf77')
     for(const x of [-26,22]) { r(x,-38,5,44,INK);r(x+1,-37,3,42,'#8c6d5a') }
     for(let j=0;j<9;j++) { r(-32-j*.6,-46+j,64+j*1.2,1,j>7?INK:j%3?'#48657a':'#7f9cae') }
-    c.save();c.translate(0,-51);c.rotate(-.05);r(-27,-6,54,12,INK);r(-26,-5,52,10,'#d9bf8f');c.fillStyle='#4a3340';c.font='bold 8px "PingFang SC",system-ui';c.textAlign='center';c.fillText(tr('松针小学'),0,3);c.restore()
+    c.save();c.translate(0,-64);c.rotate(-.05);r(-27,-6,54,12,INK);r(-26,-5,52,10,'#d9bf8f');c.fillStyle='#4a3340';c.font='bold 8px "PingFang SC",system-ui';c.textAlign='center';c.fillText(tr('松针小学'),0,3);c.restore()
     r(-22,4,44,5,'#8d8794');r(-22,4,44,1,'#c3bdc6')
     // Ivy and grass along the wall.
     for(let k=0;k<46;k++) { const y=2-rnd(k)*76, x=-105+rnd(k+90)*22*(1-(-y)/110);o(x,y,3.4,2.8,['#4d7a45','#639452','#3f6a42'][k%3]) }
@@ -179,14 +179,6 @@ function swing(A,c,ids,u,v,a,rider,t) {
   if(rider==='kid') A.hero(19,u,y+3,0,null,.8*k)
   c.save();c.translate(u,y);c.rotate(.13);rect(-11*k,-1,22*k,4,INK);rect(-10*k,-.5,20*k,2.4,'#b47c4c');c.restore()
 }
-function oldTree(A,c,u,v) {
-  const {rect,oval}=A
-  oval(u,v+1,24,6,'#1d30384a')
-  rect(u-11,v-52,22,54,INK);rect(u-9,v-52,18,53,'#7d5a41');rect(u-9,v-52,5,53,'#97704f')
-  for(const [x,y,a,b,color] of [[-24,-66,22,16,'#38664a'],[22,-68,23,17,'#38664a'],[0,-82,30,21,'#41744f'],[-13,-74,21,14,'#52895a'],[14,-88,17,11,'#66a066']]) oval(u+x,v+y,a,b,color)
-  // Height marks, one per year; the topmost is purple.
-  for(const [n,y] of [-9,-13,-18,-22,-27,-33].entries()) { rect(u-5,v+y,n===5?12:7+n%2*2,1.4,n===5?'#d6a4ff':'#ffe9bd');rect(u+(n===5?8:5),v+y-1,1.5,3,n===5?'#d6a4ff':'#ffe9bd') }
-}
 function yard(A,c,objects,S,view,pos,t,ids) {
   const near=(u,v)=>u>view.x-70&&u<view.x+view.w+70&&v>view.y-20&&v<view.y+view.h+110
   const [bx,by]=at(...BELL),[sx,sy]=at(...SWING),[tx,ty]=at(...TREE),[kx,ky]=at(28,17)
@@ -203,11 +195,8 @@ function yard(A,c,objects,S,view,pos,t,ids) {
     const alone=S.kids?Math.sin(t*2.6):a<7?Math.sin(a*3.4)*(Math.exp(-a*.75)+.75*Math.exp(-((a-3.6)**2))):Math.sin(t*.9)*.06
     swing(A,c,ids,sx,sy,alone,S.kids?'kid':a<7&&S.marks?.swing?.[1]?'ghost':'',t)
   }])
-  if(near(tx,ty)) objects.push([ty-3,()=>{
-    c.save();if(pos.some(([a,b])=>Math.abs(a-tx)<34&&b<ty-3&&ty-b<98)) c.globalAlpha=.45
-    oldTree(A,c,tx,ty-3);c.restore()
-    if(S.kids) A.hero(18,tx,ty+7,4,null,.82)
-  }])
+  // The old pine itself is a thing of the map (maps/mist_pines_things.js).
+  if(S.kids && near(tx,ty)) objects.push([ty+7,()=>A.hero(18,tx,ty+7,4,null,.82)])
   if(S.stage==='stay'&&!S.busy&&near(kx,ky)) objects.push([ky,()=>{
     const pat=scene?.kind==='pat'
     if(pat) { ghost(A,c,ids,kx,ky,'laugh',t*.6,{sy:.9+Math.sin(s*9)*.05,sx:1.06});hearts(c,kx,ky-30,s,t) }
@@ -263,7 +252,8 @@ export function room(A) {
     for(const [n,w] of WINDOWS.entries()) {
       const x=w*T-6
       r(x-3,8,42,42,INK);r(x-1,10,38,38,'#8a6a52');r(x+1,12,34,34,'#a9cfd8');r(x+1,12,34,12,'#dff1ec')
-      for(let k=0;k<3;k++) o(x+7+k*11,40-(k%2)*4,8,9,'#6d9a86')
+      // Straight trunks outside, and needles on the ground.
+      r(x+1,38,34,8,'#cfa261');for(let k=0;k<4;k++) r(x+3+k*9,14+(k%2)*2,k%2?3:4,28,k%2?'#b87f5a':'#a06a4a');for(let k=0;k<4;k++) o(x+5+k*9,14,6,3.4,k%2?'#7f9f5a':'#6d8f50')
       if(n===1||n===4) { c.fillStyle='#24324a';c.beginPath();for(const [i,[u,v]] of [[20,13],[33,13],[34,30],[27,24],[24,33],[21,22],[15,19]].entries()) c[i?'lineTo':'moveTo'](x+u,v);c.closePath();c.fill();l(x+15,19,x+7,30,'#f4fbff',.8);l(x+24,33,x+20,43,'#f4fbff',.8) }
       r(x+17,12,2,34,'#8a6a52');r(x+1,28,34,2,'#8a6a52');r(x-5,48,46,3,'#e0c99a')
       c.fillStyle='#fff0b04d';c.beginPath();c.moveTo(x+2,72);c.lineTo(x+34,72);c.lineTo(x+10,144);c.lineTo(x-32,144);c.closePath();c.fill()
@@ -316,14 +306,28 @@ function portrait(A,c,x,y,n,live,look,t) {
   if(live) { r(x-4,y-3,3.4,2.6,'#fff');r(x+.8,y-3,3.4,2.6,'#fff');r(x-3+look,y-2.6,1.6,1.8,'#d2342f');r(x+1.7+look,y-2.6,1.6,1.8,'#d2342f');if(t%4>3.2) r(x-3,y+3,6,1.5,'#6b2a4a') }
   else { r(x-3,y-2,1.6,1.2,INK);r(x+1.6,y-2,1.6,1.2,INK);r(x-4,y-4,2.6,.9,INK);r(x+1.2,y-4,2.6,.9,INK);r(x-1.6,y+2.4,3.4,.9,'#8f4d45') }
 }
-function chalk(A,c,S,t,leaving) {
+// Somebody with a pack, an arrow, a pointed mountain: k is how much of it is there.
+function traveller(c,x,y,k) {
+  const lines=[[[5,7],[5,15]],[[5,15],[2,22]],[[5,15],[8,22]],[[5,10],[9,13]],[[2,9],[1,14]],[[1,14],[4,14]],[[10,16],[15,16]],[[15,16],[13,14]],[[15,16],[13,18]],[[14,23],[21,4]],[[21,4],[28,23]],[[14,23],[28,23]],[[18.4,11],[20,13]],[[20,13],[21.5,10.5]],[[21.5,10.5],[23.6,12]]]
+  c.save();c.lineWidth=1.2;c.lineCap='round';c.strokeStyle='#eef5e8'
+  if(k>0) { c.beginPath();c.arc(x+5,y+5,2.4,0,6.3*clamp(k*8));c.stroke() }
+  lines.forEach(([[a,b],[d,e]],n)=>{ const q=clamp(k*(lines.length+1)-1-n);if(q<=0) return;c.strokeStyle=n>8?'#a8dcf0':n>5?'#f3e7a8':'#eef5e8';c.beginPath();c.moveTo(x+a,y+b);c.lineTo(x+a+(d-a)*q,y+b+(e-b)*q);c.stroke() })
+  c.restore()
+}
+function chalk(A,c,S,t,leaving,drawn) {
   const [x,y]=BOARD
   const text=(s,u,v,size=7,align='left',color='#eef5e8')=>{ c.fillStyle=color;c.font=size+'px "PingFang SC","Microsoft YaHei",system-ui';c.textAlign=align;c.fillText(s,u,v) }
   c.save();c.beginPath();c.rect(x,y,101,26);c.clip()
+  // The traveller keeps the right end of the board; what is written every day stays beside it.
+  if(S.north&&['together','stay'].includes(S.stage)) traveller(c,x+70,y,drawn==null?1:clamp(drawn))
+  if(S.stage==='stay') { c.translate(x,y+4);c.scale(.68,.68);c.translate(-x,-y-1) }
   if(S.stage==='together') {
+    // Two short lines, so that the drawing has room beside them.
     const full=tr('出去玩了，明天回来'), n=leaving==null?full.length:Math.floor(clamp((leaving-.5)/1.9)*full.length)
-    text(full.slice(0,n),x+5,y+16,8)
-    if(n===full.length) { c.strokeStyle='#d6a4ff';c.lineWidth=1.2;c.beginPath();c.arc(x+88,y+13,7,0,7);c.stroke();A.rect(x+85,y+10,1.5,2,'#d6a4ff');A.rect(x+90,y+10,1.5,2,'#d6a4ff');A.rect(x+86,y+15,5,1,'#d6a4ff');A.rect(x+89,y+15,2,4,'#ff8fa0') }
+    const at=full.search(/[，,]/)+1, half=at>0&&at<full.length?at:Math.ceil(full.length/2), rows=[full.slice(0,half),full.slice(half).trim()]
+    const size=Math.min(8,8*50/Math.max(...rows.map(row=>(c.font='8px "PingFang SC",system-ui',c.measureText(row).width))))
+    text(rows[0].slice(0,n),x+4,y+11,size);text(rows[1].slice(0,Math.max(0,n-half)),x+4,y+22,size)
+    if(n===full.length) { c.strokeStyle='#d6a4ff';c.lineWidth=1.2;c.beginPath();c.arc(x+60,y+13,6,0,7);c.stroke();A.rect(x+57,y+10,1.5,2,'#d6a4ff');A.rect(x+62,y+10,1.5,2,'#d6a4ff');A.rect(x+58,y+15,5,1,'#d6a4ff') }
   } else if(S.stage==='stay') {
     const n=S.doodle||0
     const kid=(u,k,color,legs=true)=>{ c.strokeStyle=color;c.lineWidth=1.1;c.beginPath();c.arc(u,y+9,3*k,0,7);c.moveTo(u,y+9+3*k);c.lineTo(u,y+17);if(legs) { c.moveTo(u-3,y+22);c.lineTo(u,y+17);c.lineTo(u+3,y+22) } c.moveTo(u-4,y+14);c.lineTo(u+4,y+13);c.stroke() }
@@ -393,7 +397,7 @@ function inside(A,c,objects,S,view,pos,t,ids) {
       A.rect(x-4,y+7,3,4,'#d2342f');A.rect(x+1,y+7,3,4,'#d2342f');A.rect(x-1,y+8,2,2,'#ffd36b')
     }
   }])
-  objects.push([8*T-3,()=>chalk(A,c,S,t,kind==='leave'?s:null)])
+  objects.push([8*T-3,()=>chalk(A,c,S,t,kind==='leave'?s:null,kind==='leave'?(s-2.7)/2.2:kind==='sit'?(s-.8)/2.6:null)])
   // Sliding door of the last classroom.
   if(!S.open) objects.push([8*T,()=>{
     const x=37*T
@@ -403,11 +407,16 @@ function inside(A,c,objects,S,view,pos,t,ids) {
   else objects.push([6*T+1,()=>{ A.rect(38*T+2,6*T+7,5,40,INK);A.rect(38*T+3,6*T+8,3,38,'#8c6a4d') }])
   // The small chair and the shadow sitting on it.
   const [u,v]=CHAIR
-  const away=kind==='hug'&&s>3.3||kind==='leave'||S.stage==='together'||S.stage==='stay'
+  const away=kind==='hug'&&s>3.3||kind==='leave'||kind!=='sit'&&(S.stage==='together'||S.stage==='stay')
   objects.push([v,()=>{
     A.rect(u-8,v-19,16,3,INK);A.rect(u-7,v-18,14,1,'#e0b57c');for(const x of [-7,5]) A.rect(u+x,v-17,2,18,'#7a5a42');A.rect(u-9,v-8,18,5,INK);A.rect(u-8,v-7,16,3,'#c79a63')
     if(!S.open||away) return
     if(kind==='hug') return ghost(A,c,ids,u,v-6,s<1.2?'curl':'shock',t,{book:true,lift:s>1.3&&s<2.1?Math.abs(Math.sin((s-1.3)*7.8))*15:0,sy:s>1.3&&s<1.6?1.2:1})
+    if(kind==='sit') { // it watches, laughs, and slips off into its own shadow
+      const k=between(s,4.3,4.8)
+      if(k>0) blob(A,c,u,v-2,t,(1-k)*1.1)
+      return k<1&&ghost(A,c,ids,u,v-6,s<3.4?'grin':'laugh',t,{lift:s>3.4&&!k?Math.abs(Math.sin(s*7))*4:0,face:s<3.4?4:0,sy:1-k*.9,sx:1+k*.4})
+    }
     if(S.stage==='last') ghost(A,c,ids,u,v-6,t%7<5?'grin':'tongue',t,{book:true})
     else if(S.stage==='play') ghost(A,c,ids,u,v-6,t%7<2.4?(S.won?'laugh':'tongue'):'curl',t,{book:true})
     else if(S.stage==='choice') ghost(A,c,ids,u,v-6,t%5<1.2?'laugh':'grin',t,{sy:1+Math.sin(t*3)*.02})
@@ -481,7 +490,8 @@ function scenes(A,c,objects,S,pos,t,ids) {
     // Writes the line on the blackboard, runs back and slips into your partner's shadow.
     const bx=BOARD[0]+30, by=8*T+14
     if(s<2.6) objects.push([by,()=>ghost(A,c,ids,bx+clamp((s-.5)/1.9)*50,by,'walk',t*.7,{face:4,lift:Math.abs(Math.sin(s*9))*3})])
-    else { const k=ease(between(s,2.6,3.6)),e=between(s,3.6,4.3);objects.push([mix(by,p[1]+3,k),()=>{ if(e<1) ghost(A,c,ids,mix(bx+50,p[0]+4,k),mix(by,p[1]+4,k),'laugh',t,{sy:1-e*.9,sx:1+e*.4,alpha:1-e*.3});if(s>3.6) hearts(c,p[0],p[1]-34,s,t) }]) }
+    else if(s<5) objects.push([by,()=>ghost(A,c,ids,bx+50,by,'grin',t,{face:4})])
+    else { const k=ease(between(s,5,6)),e=between(s,6,6.7);objects.push([mix(by,p[1]+3,k),()=>{ if(e<1) ghost(A,c,ids,mix(bx+50,p[0]+4,k),mix(by,p[1]+4,k),'laugh',t,{sy:1-e*.9,sx:1+e*.4,alpha:1-e*.3});if(s>6) hearts(c,p[0],p[1]-34,s,t) }]) }
   }
   if(q.kind==='ring') {
     const [bx,by]=at(...BELL), k=s<1.5?ease(s/1.5):s<3?1:1-ease(between(s,3,4.8))
@@ -514,7 +524,7 @@ const glooms=new Map()
 function gloom(A,lamps) {
   if(glooms.has(lamps)) return glooms.get(lamps)
   const img=A.bake(45*T/2,16*T/2,c=>{
-    c.scale(.5,.5);c.fillStyle='#191233';c.globalAlpha=.44-lamps*.09;c.fillRect(0,0,45*T,16*T);c.globalAlpha=1
+    c.scale(.5,.5);c.fillStyle='#191233';c.globalAlpha=.36-lamps*.08;c.fillRect(0,0,45*T,16*T);c.globalAlpha=1
     c.globalCompositeOperation='destination-out'
     const hole=(x,y,r,k)=>{ const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(0,0,0,'+k+')');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2) }
     for(const x of WINDOWS) { hole(x*T+12,44,46,.8);hole(x*T,104,62,.75) }
@@ -578,7 +588,7 @@ const SOUNDS={
   theft:[['rustle',0],['wobble',1.7],['itemGet',2.1],['jump',2.6],['jump',3.2],['door',5.4]], again:[['rustle',0],['wobble',.7]],
   pop:[['jump',0],['wobble',.8],['wobble',1.3],['rustle',2.6]], fall:[['bump',.45],['wobble',.9],['wobble',1.5]],
   peel:[['rustle',.1],['jump',.9],['wobble',1.5]], hug:[['ui',0],['ui',.35],['questComplete',.7],['shopBell',1.3],['shopBell',2],['heal',4]],
-  leave:[['pageTurn',.5],['pageTurn',1.4],['heal',3.7]], pat:[['heal',0]], ring:[['jump',1.4],['shopBell',1.8],['shopBell',2.4]],
+  leave:[['pageTurn',.5],['pageTurn',1.4],['pageTurn',2.8],['heal',6.1]], sit:[['pageTurn',.8],['pageTurn',2],['jump',3.5]], pat:[['heal',0]], ring:[['jump',1.4],['shopBell',1.8],['shopBell',2.4]],
 }
 let heard=null
 export function sfx(S,beep) {

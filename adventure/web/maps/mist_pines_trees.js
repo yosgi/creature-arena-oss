@@ -32,7 +32,7 @@ function cushion(p, cx, cy, rx, ry, hex, s) {
 }
 // h: height, bare: share of the trunk without branches, w: half width of the crown, which is widest near its top
 // like an umbrella; a few loose cushions hang below it on orange branches.
-function pine(p, { h, bare, w, hex, s, thick = 6, stubs = 3 }) {
+export function pine(p, { h, bare, w, hex, s, thick = 6, stubs = 3 }) {
   trunk(p, h * .92, thick, s)
   for (let k = 0; k < stubs; k++) { const y = -h * bare * (.45 + k * .17), d = (k + s) % 2 ? 1 : -1; p.line(d * 2, y, d * (5 + h2(k, s, 4) * 5), y - 2, FOOT, 2) }
   const low = -h * bare, high = h * (1 - bare), side = s % 2 ? 1 : -1
@@ -116,6 +116,9 @@ export function pick(rows, i, j) {
 function choose(rows, i, j) {
   const n = h2(i, j, 9), from = list => list[Math.floor(n * list.length)], is = (x, y, what) => what.includes(rows[y]?.[x] || 'T')
   if (alone(rows, i, j)) return from(kinds.planted)
+  // Nothing tall stands right before a thing, or one would not see it.
+  const thing = d => [-1, 0, 1].some(a => is(i + a, j - d, '#'))
+  if (thing(1) || thing(2)) return from(kinds.low)
   const water = d => [-1, 0, 1].some(a => is(i + a, j - d, '~+'))
   if (water(1) || water(2)) return from(kinds.low)
   if (water(3) || water(4)) return from(kinds.middle)

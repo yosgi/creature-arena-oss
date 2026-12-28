@@ -56,11 +56,13 @@ GLADES = [
 # Where the children planted: every third cell of these columns and rows carries a pine.
 PLANTED = (range(5, 16, 3), range(6, 21, 3))
 CUT_OFF = [(15, 6), (4, 9)]  # single cells nobody can get to
-LANE = {(11, 15), (11, 18), (5, 6), (14, 21), (5, 18)}  # left out: the path, and the corners
+LANE = {(11, 15), (11, 18), (5, 6), (14, 21), (5, 18), (11, 12)}  # left out: the path, the corners, the broad pine
+# The nine numbers, from the southern way in up to the blue door. The tenth is on the old pine beside the yard.
+POSTS = [(34, 39), (29, 37), (33, 35), (28, 34), (35, 31), (36, 28), (29, 23), (35, 23), (30, 19)]
 # Cells that stories, posts and things stand on; these and their neighbours stay open.
 KEEP = [(34, 21), (28, 17), (36, 18), (25, 17), (25, 14), (29, 27), (13, 27), (13, 29), (32, 30), (34, 25), (30, 24),
-        (30, 22), (43, 20), (54, 22), (56, 10), (33, 9), (45, 13), (59, 9)]
-WATER = [(26, 29), (27, 29), (26, 30), (27, 30), (26, 31), (27, 31)]  # the washing place beside (28, 30)
+        (30, 22), (43, 20), (54, 22), (56, 10), (33, 9), (45, 13), (59, 9)]  # and wherever one stands to do something
+WATER = [(26, 29), (27, 29), (26, 30), (27, 30), (28, 30), (26, 31), (27, 31)]  # the washing place, where one can fish as well
 STONES = [(x, 17) for x in range(18, 24)]
 DECK = (19, 22, 24, 26)  # first and last column, first and last row of the bridge
 # Closed up: the tree of the windy path, what stands beside both young trees that can be cut, and the rows
@@ -93,7 +95,7 @@ def shape(rows, pave):
             rows[y][x] = 'T' if not free else ',' if sin(x*.8+y*.5)+sin(y*.9-x*.4) > 1.2 else '.'
             if min(hypot(x-u, y-v) for u, v in water) < 1.25:
                 rows[y][x] = '~'
-    for x, y in KEEP:
+    for x, y in [*KEEP, *(p['at'] for p in PLAY), (52, 30), (54, 30), (45, 30)]:
         for v in range(y-1, y+2):
             for u in range(x-1, x+2):
                 if rows[v][u] in 'T~':
@@ -124,12 +126,75 @@ def quiet(x, y):
     return 24 <= x <= 39 and 11 <= y <= 22
 
 
-PROPS = [('fallen', 42, 32)]
+SOLID = {
+    'mp_post': [(0, 0)], 'mp_count': [(0, 0)], 'mp_hide': [(0, 0)], 'mp_weather': [(0, 0), (1, 0)], 'mp_shed': [(0, 0), (1, 0)],
+    'mp_cart': [(0, 0), (1, 0)], 'mp_jump': [(0, 0)], 'mp_firewood': [(0, 0), (1, 0)], 'mp_barrow': [(0, 0)], 'mp_tub': [(0, 0)],
+    'mp_home': [(0, 0)], 'mp_pots': [(0, 0)], 'mp_shop': [(0, 0), (1, 0)], 'mp_basket': [(0, 0)], 'mp_sapling': [(0, 0)],
+    'mp_can': [(0, 0)], 'mp_nest': [(0, 0)],
+}
+PROPS = [
+    ('fallen', 42, 32), *(('mp_post', x, y, n+1) for n, (x, y) in enumerate(POSTS)),
+    ('mp_count', 25, 13), ('mp_nest', 38, 13),                                                    # the yard
+    ('mp_firewood', 29, 8), ('mp_barrow', 35, 9),                                                 # behind the school
+    ('mp_hide', 11, 12), ('mp_nest', 8, 8),                                                       # the planted rows
+    ('mp_weather', 42, 16), ('mp_shed', 41, 19), ('mp_cart', 40, 13),                             # the garden
+    ('bench', 9, 33), ('mp_jump', 17, 28), ('mp_basket', 18, 31),                                 # the running track
+    ('mp_shop', 36, 36),                                                                          # the counting road
+    *(('mp_sapling', x, 29, 4 if x == 45 else 0) for x in (45, 46, 47)),                          # the nursery
+    *(('mp_sapling', x, 34, 5 if x == 46 else 1) for x in (46, 48, 50)),
+    *(('mp_sapling', x, 31, 6 if x == 53 else 2) for x in (53, 55)), ('mp_can', 50, 32), ('logstack', 53, 29),
+    ('bench', 54, 21), ('mp_nest', 51, 23),                                                       # the snow view
+    ('mp_tub', 54, 8), ('mp_home', 14, 38), ('mp_pots', 52, 39),
+]
 
 # Where the ground is grass instead of needles: middle and half sizes.
-LAWNS = [(32, 18.6, 8.4, 4.8), (13, 30, 6.6, 4.4), (42, 17.6, 3.4, 4), (54, 24, 3.8, 3.4), (50, 32.6, 5.4, 3.6), (53.6, 38, 3, 2.4)]
+LAWNS = [(32, 18.6, 8.4, 4.8), (13, 30, 6.6, 4.4), (42, 17.6, 3.4, 4), (54, 21.8, 3.6, 2.3), (50, 32.6, 5.4, 3.6), (53.6, 38, 3, 2.4)]
+# Drawn on the ground by the children: the lanes of the track, and a hopscotch before the yard.
+TRACK = (8, 28, 18, 32)
 DECALS = [
+    ('mp_ford', 20, 17, 21, 18),
     ('mp_needles', 2, 2, 61, 45), ('mp_lawn', 2, 2, 61, 45, LAWNS),
     *(('mp_path', 2, 2, 61, 45, curve(p)[::2]) for p in PATHS),
     ('mp_road', 2, 2, 61, 45, [curve(p)[::2] for p, _ in ROADS]),
+    ('mp_track', *TRACK), ('mp_hop', 35, 18, 35, 21), ('mp_slabs', 52, 35, 56, 38),
+]
+
+
+def post(n, x, y):
+    return dict(id=f'mp_post{n}', at=(x, y+1), do='count', n=n, verb='拍一下', name='数字木牌')
+
+
+PLAY = [
+    *(post(n+1, x, y) for n, (x, y) in enumerate(POSTS)),
+    dict(id='mp_hide', at=(11, 13), wide=(-1, 1), do='seat', verb='躲起来', leave='出来', name='最粗的那棵松树',
+         seats=[(-13, -31, 'sit', 0, -26), (13, -31, 'sit', 0, -26)],
+         lines=dict(day='藏好了！……帽子露出来一点。没关系，没人看见。', night='树后面黑黑的，正好藏人。别出声。', rain='树又粗又高，雨也找不到你。')),
+    dict(id='mp_rake', at=(7, 19), wide=(-1, 1), do='heap', verb='耙一下', name='松针堆', seats=[(-11, -27, 'sit', 0, 4), (13, -27, 'sit', 0, 4)],
+         words=lambda minute: '哗啦！整个人陷进去了。松针扎扎的，香香的。'),
+    dict(id='mp_line', at=(11, 30), do='try', face=6, verb='蹲下看看', name='起跑线',
+         turns=('白线描过好多遍，最底下那层是蓝色的。', '线后面有两排小脚印，都把脚尖踩在线上。', '「各就各位——」谁也没喊，可你的脚自己站好了。'),
+         pair='你们一起看着对面那条线。谁先笑，谁就输了。'),
+    dict(id='mp_cones', at=(17, 32), wide=(-1, 1), do='try', face=5, verb='投一个', name='松果筐',
+         turns=('松果画了一个弯，进了！', '又进了。筐子晃了一下。', '三个全进！筐子自己清空了，再来。'), pair='你一个，我一个，两颗松果在半空中碰了一下。'),
+    dict(id='mp_track', at=(9, 34), wide=(0, 1), do='seat', verb='坐下', name='跑道边的长凳',
+         seats=[(0, -42, 'sit', 0, -14), (24, -42, 'sit', 0, -14)],
+         lines=dict(day='凳子上刻着一排名次。第一名，第一名，第一名……全是第一名。', night='跑道上只剩月亮在慢慢地走。', rain='雨点在跑道上赛跑，谁也没停。')),
+    dict(id='mp_weather', at=(42, 17), wide=(0, 1), do='weather', verb='看看', name='百叶箱'),
+    dict(id='mp_water', at=(48, 33), wide=(-1, 1), aim=(0, 1), do='sprinkle', face=0, verb='浇一浇', name='二年级种的小松树'),
+    dict(id='mp_snow', at=(54, 22), wide=(0, 1), do='seat', verb='坐下', name='望雪坡的长凳',
+         seats=[(0, -42, 'sit', 0, -14), (24, -42, 'sit', 0, -14)],
+         lines=dict(day='树在这儿让开了一条缝。风从东边来，凉凉的，有雪的味道。', night='东边的天比别处亮一点。是雪在发光。', rain='这边下雨，那边的山上，大概正在下雪。')),
+    dict(id='mp_home', at=(14, 39), do='look', verb='看看', name='放学木牌',
+         lines=dict(day='一排矮矮的箭头，都指着草原。最低的那个，要蹲下来才看得见。', night='摸一摸，箭头还在。天黑了也不会走错。', rain='雨水顺着箭头，一滴一滴往家的方向流。')),
+    dict(id='mp_leaf', at=(54, 9), wide=(-1, 1), do='try', verb='抓一把', name='枫叶桶',
+         turns=('哗——红的黄的，落了一头。', '里面有一片大得能当帽子。', '最底下那片，还是绿的。它不着急。'), pair='你抓一把，我抓一把，两个人站在一小场雨里。'),
+    dict(id='mp_listen', at=(33, 11), wide=(-1, 1), do='listen', verb='听一听', name='校舍的后窗'),
+    dict(id='mp_shop', at=(36, 37), wide=(0, 1), do='try', verb='买一个', name='松果小卖部',
+         turns=('松果，一片叶子一个。你放下一片叶子。', '橡子买三送一。那「一」是一颗小石头。', '罐子上写着「不要偷看」。里面写着「叫你别看」。'), pair='你当老板，我当客人。……换我当老板。'),
+    dict(id='mp_firewood', at=(29, 9), wide=(0, 1), do='look', verb='看看', name='柴堆',
+         lines=dict(day='劈得整整齐齐的。最上面那根画着一张笑脸。', night='柴堆里有谁翻了个身，又睡了。', rain='棚子底下，一根都没湿。')),
+    dict(id='mp_cart', at=(40, 14), wide=(0, 1), do='look', verb='看看', name='旧矿车',
+         lines=dict(day='最后一车没装石头，装了土。花是自己来的。', night='花都合上了。车轮在月亮底下亮了一点点。', rain='车底有个洞，雨水漏得慢慢的，花正好喝。')),
+    dict(id='mp_pots', at=(52, 40), do='look', verb='看看', name='旧花盆',
+         lines=dict(day='古道的石板到这儿就断了。不知道是谁留了两盆花，等人回来。', night='白花在夜里比灯还好找。', rain='花盆底下躲着一只小虫子。你们假装没看见它。')),
 ]
