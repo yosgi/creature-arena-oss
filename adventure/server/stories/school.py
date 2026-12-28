@@ -1004,6 +1004,8 @@ EPISODE = Episode(
     results={'schoolStory': lambda f, i, value: f.school_result_closed(i)},
     playing=lambda f: f.school_scene and (f.school_scene['z'],),
     hush=school_hush,
+    # No button for the door or a sign while the scene holds them.
+    hands=lambda f, i: bool(f.school_scene and i in f.school_scene['hold']),
     stage=school_stage_of,
     walls=lambda f, z: f.school_walls(z),
     bars=bars,
