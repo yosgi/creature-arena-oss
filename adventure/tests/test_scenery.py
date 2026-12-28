@@ -74,6 +74,25 @@ class Scenery(unittest.TestCase):
                 new['state']['terrain'] = old['state']['terrain']
                 self.assertEqual(old, new)
 
+    def test_a_flood_is_seen_where_there_is_water_already(self):
+        """The second stage of a boss that stands in the water: the tide draws back, then comes in."""
+        def grounds(rows, ground):
+            match = Match([['magikarp']], True, opponents=[], gates=[])
+            match.process, match.look = Engine([]), dict(ground=ground, boss=None, size=1)
+            out = []
+            for terrain, phase in rows:
+                match.take(dict(packets=[packet(terrain), packet(terrain)], winner='', phase=phase))
+                pair = [f['state']['terrain'] for f in match.frames]
+                self.assertEqual(pair[0], pair[1])
+                out.append(pair[0])
+            return out
+        rows = [('neutral', False)]*3+[('water', True)]*40+[('neutral', True)]*3
+        n = scenery.EBB
+        self.assertEqual(['water']*3+['sand']*n+['water']*(40-n)+['water']*3, grounds(rows, 'water'))
+        self.assertEqual(['grass']*3+['water']*40+['grass']*3, grounds(rows, 'grass'), 'seen anyway')
+        self.assertEqual(['water']*9, grounds([('water', False)]*9, 'water'), 'a move of a partner')
+        self.assertGreater(n*.075, .55, 'the ground of the engine takes so long to change')
+
     def test_every_place_has_a_ground_that_can_be_drawn(self):
         self.assertLessEqual(set(scenery.GROUND), set(REGION_IDS))
         self.assertLessEqual({*scenery.GROUND.values(), *scenery.AT.values()}, RENDERED)

@@ -332,6 +332,7 @@ class Match:
         self.evolved = reply.get('evolved', [])
         self.timed = reply.get('timed', [])
         self.frames = reply['packets']
+        scenery.step(self.look, self.phase)
         for frame in self.frames:
             frame['id'] = self.id
             scenery.paint(frame, self.look)

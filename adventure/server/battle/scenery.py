@@ -19,6 +19,7 @@ AT = {'bay': 'water', 'lake_first': 'water', 'suicune': 'water'}
 # Form of a boss -> how many times as large as a partner of the same form. Its ring, its bar and what it hits stay
 # as they are, so nothing is drawn much larger than its ring can carry.
 SIZE = {'gyarados': 1.5, 'weezing': 1.35}
+EBB = 12  # steps of .075 s for which the tide draws back before a boss in the water calls the flood
 
 
 def ground(z, site=None):
@@ -37,6 +38,13 @@ def of(z, site=None):
 OURS = ('player', 'a1', 'a2')
 
 
+def step(look, phase):
+    """One step of the battle. The second stage of a boss makes its ground, and where that lies there already nobody
+    would see it: first the sea bed shows, then the water comes in with the wave of the engine."""
+    if look and phase:
+        look['since'] = look.get('since', -1)+1
+
+
 def paint(frame, look):
     """Write the look into one packet."""
     state = frame.get('state')
@@ -44,6 +52,8 @@ def paint(frame, look):
         return
     if state.get('terrain') == 'neutral':
         state['terrain'] = look['ground']
+    elif state.get('terrain') == look['ground'] == 'water' and 0 <= look.get('since', -1) < EBB:
+        state['terrain'] = 'sand'
     if look['size'] != 1:
         units = state.get('units') or []
         for unit in units.values() if isinstance(units, dict) else units:
