@@ -125,10 +125,11 @@ class Stage:
     def lead(self, form, level=12, seat=0):
         """Give this trainer a partner and let it walk in front. Returns its slot."""
         from battle.encounter import member
-        from creatures.field_data import FORMS
+        from creatures.field_data import FORMS, ROOT
         f = self.f
         key = form if form in FORMS else None
-        mon = member(form, level, f.players[seat]['region'])
+        # Its family is that of the first form: a grown one alone could not go into a battle.
+        mon = member(ROOT.get(form, form), level, f.players[seat]['region'])
         if key and mon.get('form') != form:
             mon['form'] = form
         f.add_mon(seat, mon)

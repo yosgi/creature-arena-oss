@@ -48,6 +48,10 @@ def stage(name):
     run(s.f, 9 if name.startswith('tide') else .5)  # they write their letters first
     s.quiet()
     s.f.title_until = [0, 0]
+    for z, near in enumerate(s.f.local):  # a wild one that happens to be there would take the key
+        for k in list(near):
+            s.f.wild.pop(k, None)
+        s.f.local[z].clear()
     return s.f
 
 

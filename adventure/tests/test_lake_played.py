@@ -130,7 +130,7 @@ class PassingBy(unittest.TestCase):
     def test_a_few_steps_past_the_other_change_no_sides(self):
         """As in the picture: only two seconds of walking the other way round do."""
         f = field((20, 38), **SAFE)
-        f.lake_side = 0
+        f.lake_side, f.lake_first = 0, False
         a, b = f.players
         a['pos'], b['pos'] = center(24, 38), center(20, 38)
         for moving, seconds, side in ((False, 5, 0), (True, 1.5, 0), (True, .7, 1)):
@@ -138,6 +138,34 @@ class PassingBy(unittest.TestCase):
                 a['moving'] = moving
                 f.tick_lake_side(STEP)
             self.assertEqual(side, f.lake_side, (moving, seconds))
+
+    def test_the_first_look_decides_at_once(self):
+        """A game continued at the lake, or a page opened again: the picture takes the sides as they stand."""
+        f = field((20, 38), **SAFE)
+        a, b = f.players
+        a['pos'], b['pos'] = center(24, 38), center(20, 38)
+        a['moving'] = b['moving'] = False
+        f.lake_first = True
+        f.tick_lake_side(STEP)
+        self.assertEqual(1, f.lake_side)
+        a['pos'], b['pos'] = center(18, 38), center(22, 38)
+        f.tick_lake_side(STEP)
+        self.assertEqual(1, f.lake_side, 'nobody walked')
+        f.set_presence([True, True])
+        f.tick_lake_side(STEP)
+        f.set_presence([False, False])
+        f.tick_lake_side(STEP)
+        self.assertEqual(0, f.lake_side)
+        # A page opened in the middle of a battle starts with 1P on the left.
+        a['pos'], b['pos'] = center(22, 38), center(18, 38)
+        f.set_presence([True, True])
+        f.tick_lake_side(STEP)
+        f.set_presence([False, False])
+        f.fights[0] = f.fights[1] = object()
+        f.tick_lake_side(STEP)
+        f.fights[:] = [None, None]
+        f.tick_lake_side(STEP)
+        self.assertEqual(0, f.lake_side)
 
 
 class Island(unittest.TestCase):

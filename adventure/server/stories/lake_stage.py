@@ -68,6 +68,7 @@ class LakeStage(LakeWalks):
         self.lake_ties = [None, None]  # who unties each knot: dict(seat, at)
         self.lake_off = None  # the two in black on their way out of sight: dict(at, paths)
         self.lake_side = 0  # who of the two is on the left
+        self.lake_first = True  # the page has just been opened: its first picture takes the sides as they stand
         self.lake_past = 0  # seconds they have walked the other way round
         self.lake_hears = 0  # when they notice the noise
         self.init_lake_walks()
@@ -155,12 +156,18 @@ class LakeStage(LakeWalks):
         whoever walks past the other changes sides only after a while of walking, and at once when they are so
         far apart that the picture parts. A battle and its result keep the sides, for the friend is set down
         beside the other one meanwhile."""
+        if any(self.offline) and not self.solo:
+            self.lake_first = True
+        elif any(self.fights) and self.lake_first:
+            self.lake_side, self.lake_first = 0, False
         if (FIRST in self.flags and LEFT not in self.flags  # until they stand there and watch
                 or any(self.fights) or any(self.results) or self.lake_scene):
             return
         a, b = self.players
         wide, high = b['pos'][0]-a['pos'][0], abs(b['pos'][1]-a['pos'][1])
         left = int(wide < 0)
+        if self.lake_first and a['region'] == b['region'] and not any(self.panel):
+            self.lake_side, self.lake_first = left, any(self.offline) and not self.solo
         if a['region'] != b['region'] or left == self.lake_side or abs(wide) <= SIDE or abs(wide) < .4*high:
             self.lake_past = 0
         elif abs(wide) > PARTS:
