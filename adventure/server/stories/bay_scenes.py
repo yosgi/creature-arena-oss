@@ -8,12 +8,13 @@ from collections import deque
 from math import dist
 
 from field.awake import awake, waits_for
-from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL, GATHER,
+from stories.bay_data import (AUNT, ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL, GATHER,
                               GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PIER_PLACES, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP, TO_PIER,
-                              WAIT, WALK_MOST, WITHIN)
+                              WAIT_AT, WALK_MOST, WITHIN)
 from field.movement import direction
+from world.boxes import creature, person
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, route, visible
 
 def off_lane(p, a, b):
@@ -21,6 +22,14 @@ def off_lane(p, a, b):
     dx, dy = b[0]-a[0], b[1]-a[1]
     t = max(0, min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)))
     return dist(p, (a[0]+dx*t, a[1]+dy*t))
+
+
+# Where Gyarados is while somebody reads one of these pages or a scene begins (pose() in web/bay.js),
+# how high it is drawn there (it raises its head in the shallows), and whether the smallest Magikarp beside the pier belongs to it.
+STANDS = {GYARADOS: ((51.4, 38), 110, False), DOWN: ((51.6, 36.3), 100, False), 'rain': ((51.6, 36.3), 100, False),
+          RAINED: ((51.6, 38.4), 110, False),
+          'plank': ((50.1, 38.4), 110, False), PARTING: ((50.1, 38.4), 110, True), 'part': ((50.1, 38.4), 110, True),
+          FAREWELL: ((51.7, 38.4), 110, True)}
 
 
 def bay_hush(f, i):
@@ -55,6 +64,19 @@ class BayScenes:
             self.bay_shower = self.now+1e9
         elif kind == 'guard':
             self.bay_beam_start('pier', self.now+GUARD_BEAM, guard=True)
+
+    def bay_cast(self, key):
+        """The boxes of all who have to be seen in this talk or scene, for field/staging.py."""
+        at, high, little = STANDS[key]
+        boxes = [creature(*at, 110, high), *([creature(*WAIT_AT, 30, 30)] if little else [])]
+        aunt = self.bay_pair[AUNT].goal if key == RAINED else None
+        if aunt and aunt[1] >= 34:  # who speaks first; further up she does not fit in with those on the pier
+            boxes.append(person(*aunt))
+        return boxes
+
+    def bay_stage(self, i):
+        scene = self.bay_scene
+        return self.bay_cast(scene['kind']) if scene and scene['kind'] in ('plank', 'part') and i in scene['seats'] else None
 
     def bay_tell(self, key):
         """Open this page for everyone here with free hands who has not read it."""
@@ -259,8 +281,10 @@ class BayScenes:
         page, scene = ((DOWN, 'rain'), (RAINED, 'plank'), (PARTING, 'part'))[self.bay_step]
         if any(page not in self.seen[i] for i in idle):
             return self.bay_tell(page)
-        if self.now-self.bay_since > WAIT or not any(waits_for(self, i) for i in here if i not in idle):
-            self.bay_start(scene, idle)
+        # A friend who is far off or still reads a result is waited for and comes along: everybody sees it.
+        seats = self.gather_scene('bay_'+scene, BAY, self.bay_cast(scene))
+        if seats:
+            self.bay_start(scene, list(seats))
 
     def tick_bay_sendoff(self, here):
         """Leaving the village for the first time: Gyarados watches from beyond the pier."""

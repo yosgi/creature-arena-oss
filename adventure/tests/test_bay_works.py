@@ -9,7 +9,9 @@ from math import dist
 from pathlib import Path
 
 import test_bay_story
+from field.staging import fits, main_part
 from stories import bay_data
+from stories.bay_scenes import STANDS
 from stories.bay_data import (AUNT, BAY, ELDER, GYARADOS, HOLD, HOMECOMING, JOINED)
 from world import regions
 from world.regions import MAPS, TOWN, VILLAGE_PIER, Z, center
@@ -224,6 +226,70 @@ class WorksTest(test_bay_story.BayStoryTest):
         for path in (Path(test_bay_story.__file__).parents[1]/'server').rglob('*.py'):
             for name in re.findall('潮.镇|枫.镇', path.read_text(encoding='utf-8')):
                 self.assertIn(name, known, path)
+
+    def forget(self):
+        """Nobody has heard anything of this evening yet."""
+        for i in (0, 1):
+            self.f.panel[i], self.f.unread[i] = None, []
+            for key in [k for k in self.f.seen[i] if k.removeprefix('once:') in STANDS or k == 'bay_tried']:
+                del self.f.seen[i][key]
+
+    def assertTogether(self, key):
+        for i in (0, 1):
+            self.assertTrue(fits([*map(main_part, self.f.bay_cast(key)), self.f.hero_box(0), self.f.hero_box(1)]), key)
+
+    def test_the_raging_one_waits_for_a_friend_in_a_menu(self):
+        f = self.f
+        self.forget()
+        for key in (GYARADOS, bay_data.RAIN, bay_data.BYE):
+            f.flags.pop(key, None)
+        f.flags.update({key: 'x' for key in bay_data.SITES}, **{bay_data.MET: 'x', bay_data.TALK: 'x'})
+        f.bay_scene = f.bay_houses = None
+        for i in (0, 1):
+            f.panel[i], f.seen[i][bay_data.ASK], f.seen[i][bay_data.INTRO] = None, 1, 1
+        self.assertEqual('ready', f.bay_phase())
+        self.put(0, 47, 38)
+        self.put(1, 20, 32)
+        f.pressed_at = [f.now, f.now]
+        f.menus[1] = 1e9
+        f.act(0, 'site', GYARADOS)
+        self.run_for(2)
+        self.assertIsNone(f.panel[0], 'it waits for the friend')
+        f.menus[1] = None
+        self.run_for(2)
+        self.assertEqual([GYARADOS]*2, [p and p[0] for p in f.panel])
+        self.assertTogether(GYARADOS)
+
+    def test_a_friend_at_the_other_end_sees_the_rain_and_the_plank(self):
+        f = self.f
+        self.forget()
+        for key in (bay_data.RAIN, bay_data.BYE):
+            f.flags.pop(key, None)
+        f.flags[GYARADOS] = 'x'
+        f.bay_step, f.bay_since, f.bay_scene = 0, f.now, None
+        self.put(0, 47, 38)
+        self.put(1, 20, 32)
+        met = []
+        for _ in range(4000):
+            f.pressed_at = [f.now, f.now]
+            f.tick(.05)
+            for key in {p[0] for p in f.panel if p} | {(f.bay_scene or {}).get('kind')} - {None}:
+                if key not in met:
+                    met.append(key)
+                    if key == bay_data.DOWN:
+                        self.assertEqual(list(center(47, 38)), list(f.players[0]['pos']), 'who is there stays there')
+                    if key in STANDS:
+                        self.run_for(.1)
+                        self.assertTogether(key)
+                        if f.bay_scene:
+                            self.assertEqual([0, 1], sorted(f.bay_scene['seats']))
+            for i in (0, 1):
+                if f.panel[i]:
+                    f.act(i, 'dismiss', f.panel[i][1])
+            if bay_data.BYE in f.flags:
+                break
+        self.assertEqual([bay_data.DOWN, 'rain', bay_data.RAINED, 'plank', bay_data.PARTING, 'part', bay_data.FAREWELL],
+                         [k for k in met if k in STANDS])
 
     @unittest.skipUnless(shutil.which('node'), 'needs node')
     def test_nobody_swims_over_the_planks_of_the_pier(self):
