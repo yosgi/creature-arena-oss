@@ -9,10 +9,9 @@ from field.awake import waits_for
 from field.together import WITNESS
 from stories.episode import COMMON, Episode, Once
 from stories.lake_carp import AT, DEEP, DEEP_WATER, HINT
-from stories.lake_data import (ABOVE, BACK, BOARDWALK, COVE, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
+from stories.lake_data import (ABOVE, AT_THE_NET, BACK, BOARDWALK, COVE, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
                                LAKE, LANDING, LATE, LATE_MEN, LATE_SUICUNE, LOOSE, MEN, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH,
-                               REMATCH_AGAIN, TIES,
-                               WATER, WHY_LIGHT, WHY_PHOTO)
+                               REMATCH_AGAIN, TIES, WATER, WAY_AFLOAT, WAY_NORTH, WAY_NOTE, WHY_LIGHT, WHY_PHOTO)
 from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GIVEN_UP, HEAR, HEARD, KNOT, LEFT, NEAR, NET,
                                 OFF, POCKET, RESCUE, SEEN, SWUM, WELCOME, WONDER, LakeStage)
 from stories.little_one import ASKS, LittleOne
@@ -257,6 +256,7 @@ class LakeStory(LakeStage, LittleOne):
             # The rain round Suicune only begins near the landing: say it falls only where it does.
             rows = (('A', '以后就是一家人啦，拉普拉斯！'), ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。')
                     if rainbow and not self.lake_cleared() else ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
+                    WAY_NORTH if not self.lake_cleared() and self.page(ticket, lambda: self.lake_south(i), 'south') else
                     ('B', '水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯，两个人一起过去。今天不去也没事，它又不会跑。',
                      '水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯就行。今天不去也没事，它又不会跑。') if not self.lake_cleared()
                     else ('B', '以后要过湖，走到水边叫它一声就行。'))
@@ -363,11 +363,14 @@ class LakeStory(LakeStage, LittleOne):
             all(min(dist(p, spot) for spot in scene) <= WITNESS for p in (a, b)) for scene in scenes)
 
     def lake_late(self, i, key, ticket):
-        """What somebody reads who hears of it only when it is over, or None for whoever is there."""
+        """What somebody reads who hears of it only when it is over, or who is further on already.
+        None for whoever is there."""
         return self.page(ticket, lambda: self.lake_late_rows(i, key), 'late')
 
     def lake_late_rows(self, i, key):
         flags, dragon = self.flags, self.lake_place_of('ampharos')
+        if key == HEAR and CAME not in flags and self.lake_at_net(i):
+            return AT_THE_NET
         beside = dragon and self.players[i]['region'] == LAKE and dist(self.players[i]['pos'], dragon) < NEAR
         over = {AFTERMATH: not beside, POCKET: not beside, HEAR: CAME in flags or not dragon,
                 GIVEN_UP: flags.get(CAME) == 'gone', FREED: SWUM in flags}
@@ -404,6 +407,8 @@ class LakeStory(LakeStage, LittleOne):
             if LAPRAS not in self.flags:
                 self.flags[LAPRAS] = '拉普拉斯愿意载两位训练家横渡星落湖。'
                 self.lake_record(self.flags[LAPRAS])
+                if not self.lake_cleared():
+                    self.lake_record(WAY_NOTE)
             self.want_save = True
             for seat in self.team(i):
                 if seat == i or self.panel[seat] and self.panel[seat][0] in (RESCUE, SHORE):
@@ -453,6 +458,13 @@ class LakeStory(LakeStage, LittleOne):
             u, v = center(*at)
             point.update(lake=key, px=u, py=v)  # drawn by web/maps/starfall_lake_story.js
         return point
+
+    def lake_buttons(self, i, spots):
+        """What a press does for this trainer: whoever has beaten Suicune is asked by nobody to fight again."""
+        self.lake_deep_button(i, spots)
+        for spot in spots:
+            if spot['id'] == LEGEND and self.seen[i].get(LEGEND) == '胜利':
+                spot['verb'] = '邀请'
 
     def lake_touch(self, i, key):
         """Standing beside it: the knots are for the hands, and at the net the men in black come first."""
@@ -553,6 +565,9 @@ class LakeStory(LakeStage, LittleOne):
         self.lake_landed()
         self.tick_lake_stage(dt)
         self.tick_little_one()
+        for i in range(1 if self.solo else 2):
+            if self.lake_first_crossing() and self.afloat(i) and self.lake_south(i) and not self.lake_cleared():
+                self.sea_say(i, 'lake_way', WAY_AFLOAT, 120)
         if self.lake_cove and (self.lake_unseen(center(*NET_CELL)) or self.lake_sails() and not self.lake_greets()):
             self.lake_cove = False  # nobody saw her swim over to the landing
         if self.tide_story['active']:
@@ -648,7 +663,7 @@ EPISODE = Episode(
     touch=lambda f, i, key: f.lake_touch(i, key),
     visible=lambda f, key: f.lake_place_visible(key),
     point=lambda f, point: f.lake_place(point),
-    decorate=lambda f, i, spots: f.lake_deep_button(i, spots),
+    decorate=lambda f, i, spots: f.lake_buttons(i, spots),
     extra_points=lambda f, z: f.lake_guests(z),
     panel=panel,
     resolve=resolve,

@@ -1,7 +1,7 @@
 import { tr, translatePage } from './i18n.js'
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
-import { createTalk, goOnFrom, partnerMove, sharedStage, waitsForCard } from './talk.js'
+import { createTalk, friendMove, goOnFrom, sharedStage, waitsForCard } from './talk.js'
 import { boxPlace } from './world/box_place.js'
 import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
@@ -427,7 +427,7 @@ function sharedLayout(a, b, one, two, now) {
 }
 
 // Both players in the same conversation: merge it (talk.js). Turning a page moves both; after a
-// choice, partnerMove decides whether the other follows.
+// choice, friendMove decides whether the other follows.
 const sharedBox = boxPlace(() => { const el = document.getElementById('sharedTalk'); return el?.hidden ? null : el })
 const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
 let oneTalk = false // both read the same lines now
@@ -450,10 +450,11 @@ function shareTalk(a, b, one, two) {
     for (const seat of [a, b]) if (seat.talk().stage > from) seat.talkGo(from)
     stage = from
   }
+  const cmds = a.talk()?.cmds || [] // now: the page of whoever picks is gone when they tell it
   const picked = other => (id, cmd) => {
     // A talk one started and the other listens to: a single answer counts for both.
     const heard = a.talk()?.mirror || b.talk()?.mirror
-    const move = heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
+    const move = heard && cmd !== 'dismiss' ? 'mirror' : friendMove(id, cmd, cmds, other.talk()?.holds)
     if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : move === 'mirror' ? move : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))
