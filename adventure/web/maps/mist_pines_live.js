@@ -117,6 +117,8 @@ function heap(E) {
   if (!inside(E, u, v)) return
   const pull = s < .9 && !row.in ? Math.sin(s / .9 * Math.PI) : 0
   if (n) objects.push([v, () => E.sprite('mp_heap', n, u, v)])
+  // Whoever has jumped in is up to the waist in it: the lower part of the heap once more, in front of them.
+  if (row?.in) objects.push([v + 22, () => { const { c } = E; c.save(); c.beginPath(); c.moveTo(u - 40, v - 14); for (let k = 0; k <= 16; k++) c.lineTo(u - 40 + k * 5, v - 14 - hash(k, 7) * 4); c.lineTo(u + 40, v + 6); c.lineTo(u - 40, v + 6); c.closePath(); c.clip(); E.sprite('mp_heap', n, u, v); c.restore() }])
   objects.push([v + 1, () => E.sprite('mp_rake', 0, u + 34 - pull * 18, v + 1 + pull * 2)])
   if (s < 1.6) objects.push([v + 40, () => { for (let k = 0; k < (row.in ? 34 : 9); k++) { const q = clamp(s / (.8 + hash(k, 5) * .8)), far = row.in ? 74 : 34; art.rect(u + (hash(k, 1) - .5) * far * 2 * q, v - 8 - Math.sin(q * 2.7) * (row.in ? 44 : 12) * (.5 + hash(k, 2)) + q * 12, 4, 1, ['#e0b268', '#cf9a52', '#a8713c'][k % 3] + alpha((1 - q) * 3)) } }])
 }

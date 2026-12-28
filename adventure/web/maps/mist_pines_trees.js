@@ -118,7 +118,8 @@ function choose(rows, i, j) {
   if (alone(rows, i, j)) return from(kinds.planted)
   // Nothing tall stands right before a thing, or one would not see it.
   const thing = d => [-1, 0, 1].some(a => is(i + a, j - d, '#'))
-  if (thing(1) || thing(2)) return from(kinds.low)
+  const sign = i > 31 && i < 38 && j > 39 && j < 44 // the way to the south
+  if (sign || thing(1) || thing(2)) return from(kinds.low)
   const water = d => [-1, 0, 1].some(a => is(i + a, j - d, '~+'))
   if (water(1) || water(2)) return from(kinds.low)
   if (water(3) || water(4)) return from(kinds.middle)

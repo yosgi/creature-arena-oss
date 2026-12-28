@@ -480,6 +480,20 @@ class Friends(Helpers):
         self.tick(1)
         self.assertIn(COUNTED, self.f.flags)
 
+    def test_the_page_of_one_who_sleeps_waits_for_the_last_scene(self):
+        self.finds()
+        self.duel()
+        self.count()
+        self.doze(1)
+        self.f.panel[1] = None
+        self.pick(0, STAY)
+        self.tick(1)
+        self.assertEqual('sit', self.f.school_scene['kind'])
+        self.assertFalse(self.f.words[1] or self.f.panel[1])
+        self.tick(6)
+        self.assertIsNone(self.f.school_scene)
+        self.assertTrue(self.f.words[1] or self.f.panel[1])
+
     def test_the_shadow_moves_to_somebody_inside(self):
         self.steal()
         self.find_desk()

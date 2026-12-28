@@ -342,6 +342,8 @@ class SchoolStory:
                 self.owe_talk(i, scene['then'])
             else:
                 self.tide_open(i, scene['then'])
+        for i, text in scene.get('news', ()):
+            self.big(i, text)
         if scene.get('note'):
             for i in self.school_here():
                 self.notice(i, scene['note'])
@@ -524,7 +526,7 @@ class SchoolStory:
         seen = self.school_goodbye('sit', i)
         for n in self.school_seats():
             if n not in seen:
-                self.big(n, '阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。')
+                self.school_news(n, '阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。')
 
     def school_goodbye(self, kind, seat):
         """The last scene in the classroom, for all who are in there: while it runs, the traveller appears on the
@@ -539,6 +541,15 @@ class SchoolStory:
             self.notices[n] = None  # what the friend would like is settled
         self.school_play(kind, seat, here, NORTH_TALK)
         return here
+
+    def school_news(self, i, text):
+        """How it ended, for one who is not in the last scene. Asleep in the same room, both look at one screen: the
+        page waits until the scene is over instead of telling its end over it."""
+        scene = self.school_scene
+        if scene and scene['z'] == self.players[i]['region']:
+            scene.setdefault('news', []).append((i, text))
+        else:
+            self.big(i, text)
 
     def school_finish(self, end):
         self.flags[END] = end
@@ -567,7 +578,7 @@ class SchoolStory:
         self.join_team(seat, GHOST, 'befriend', SCENES['leave'] if seen else 0)
         for i in self.school_seats():
             if i != seat and i not in seen:
-                self.big(i, '阿影在你们两个的影子里钻来钻去，一起放学了。')
+                self.school_news(i, '阿影在你们两个的影子里钻来钻去，一起放学了。')
 
     def school_after_trial(self, trial, outcome):
         """A playful battle: win, loss, draw, retreat and disconnect all count, so nobody gets
