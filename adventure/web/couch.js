@@ -454,7 +454,7 @@ function shareTalk(a, b, one, two) {
   const picked = other => (id, cmd) => {
     // A talk one started and the other listens to: a single answer counts for both.
     const heard = a.talk()?.mirror || b.talk()?.mirror
-    const move = heard && cmd !== 'dismiss' ? 'mirror' : friendMove(id, cmd, cmds, other.talk()?.holds)
+    const move = friendMove(id, cmd, cmds, other.talk()?.holds, heard)
     if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : move === 'mirror' ? move : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))

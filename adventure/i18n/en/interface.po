@@ -2672,6 +2672,10 @@ msgid "长按按键来选，各选各的"
 msgstr "Hold a button to choose, each for yourself"
 
 #: web/talk.js
+msgid "长按按键来选，一起上会先问好友"
+msgstr "Hold a button to choose; going together asks your friend first"
+
+#: web/talk.js
 msgid "长按按键来选，谁选都算两个人的"
 msgstr "Hold a button to choose; either choice counts for both"
 
