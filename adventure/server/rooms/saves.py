@@ -316,10 +316,7 @@ def restore(r, key):
         p.update(first[i])
     for k, x in v['data'].items():
         setattr(f, k, x)
-    f.clean_party()
-    # Keepsakes were added within v2; bad data counts as an empty book.
-    f.keepsakes = clean_keepsakes(v['data'].get('keepsakes'))
-    f.tries = clean_tries(v['data'].get('tries'))
+    # The clock first: stories correct old flags by the day (the hook `migrate` in clean_party).
     for k, x in v['life'].items():
         setattr(f.life, k, x)
     # A game hour took 20 seconds before saves said how long it is: the same day and hour go on.
@@ -327,6 +324,10 @@ def restore(r, key):
     if type(length) in (int, float) and length > 0 and length != HOUR:
         f.life.offset = (f.life.offset+f.now)*HOUR/length-f.now
         f.life.deals = [{}, {}]  # the days of the shops have other numbers now
+    f.clean_party()
+    # Keepsakes were added within v2; bad data counts as an empty book.
+    f.keepsakes = clean_keepsakes(v['data'].get('keepsakes'))
+    f.tries = clean_tries(v['data'].get('tries'))
     f.life.found = set(v['found'])
     f.finds = list(map(set, v['finds']))
     f.harvest = {tuple(k): t for k, t in v['harvest']}
