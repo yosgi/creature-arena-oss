@@ -139,8 +139,12 @@ class Challenges:
         if site['kind'] not in ('boss', 'gym_staff', 'legend') or site.get('stand') or site.get('starter_only'):
             return None
         team = [self.books[i][n] for n in active_slots(self, i)]
+        # Those at home; one that is away on an errand cannot come along.
+        home = len(self.books[i])-len({*active_slots(self, i), *self.away(i)})
+        if len(team) < BATTLE_SIZE <= len(team)+home:
+            return '能带三只上场呢。电脑箱里还有伙伴，在「队伍」里带上它们，一起来。'
         if len(team) < BATTLE_SIZE:
-            return say('能带三只上场呢。去草丛里再抓 {n} 只，一起来。', n=BATTLE_SIZE-len(team))
+            return say('能带三只上场呢。去草丛里再抓 {n} 只，一起来。', n=BATTLE_SIZE-len(team)-home)
         if min(mon['level'] for mon in team) < site['level']:
             return say('先去草丛里练一练，三只都到 {level} 级再来。', level=site['level'])
         return say('换几只不怕它的伙伴，再来试试。')

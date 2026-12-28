@@ -143,6 +143,17 @@ class Together(unittest.TestCase):
         self.press(f, 0, 'coop')
         self.assertIn('黑衣人', str(f.invite['name']))
 
+    def test_too_few_along_with_others_at_home(self):
+        """With five in the box "catch two more" was wrong."""
+        f = self.f
+        site = dict(SPOTS[NET], level=1)
+        f.books[0][:] = [dict(f.books[0][0]) for _ in range(6)]
+        f.party[0] = [0]
+        self.assertIn('队伍', str(f.after_loss(0, site)))
+        self.assertNotIn('抓', str(f.after_loss(0, site)))
+        f.books[0][1:] = []
+        self.assertIn('再抓', str(f.after_loss(0, site)))
+
     def test_a_busy_or_distant_friend_is_invited(self):
         for setup in (lambda f: f.players[1].update(region=Z('tide_town')),
                       lambda f: f.tide_open(1, 'tide_departure')):

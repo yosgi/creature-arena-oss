@@ -199,6 +199,10 @@ msgid "自己上"
 msgstr "Go in alone"
 
 #: server/field/challenges.py
+msgid "能带三只上场呢。电脑箱里还有伙伴，在「队伍」里带上它们，一起来。"
+msgstr "You can bring three. There are more partners in your box: add them under “Team” and come back."
+
+#: server/field/challenges.py
 msgid "能带三只上场呢。去草丛里再抓 {n} 只，一起来。"
 msgstr "You can bring three. Catch {n} more in the tall grass and come back."
 
