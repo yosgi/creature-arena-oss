@@ -826,6 +826,14 @@ msgstr "Arrived at {sign}"
 msgid "{name}喊你，你跑了过来。"
 msgstr "{name} calls you, and you come running."
 
+#: server/field/staging.py
+msgid "你们一起赶了过来。"
+msgstr "You both hurried over."
+
+#: server/field/staging.py
+msgid "你赶了过来。"
+msgstr "You hurried over."
+
 #: server/field/together.py
 msgid "{name}在钓鱼呢，等收了竿再一起走吧。"
 msgstr "{name} is fishing. Leave together once the line is in."
