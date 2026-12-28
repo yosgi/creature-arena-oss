@@ -5,6 +5,7 @@ in the wood: the school is empty on purpose. Nothing here is needed for the main
 from math import dist
 
 from stories.episode import Episode
+from stories.pines_seek import EGGS
 from stories.school import FOREST, FOUND, NORTH, STAY, TOGETHER
 from world.regions import TILE, center
 from world.sky import RAIN
@@ -13,7 +14,7 @@ SHAN, NAME = 'pines_shan', '杉姐'
 LOOK = (7, 'explorer')
 SIGHT = 15*TILE  # she never moves on while a trainer is nearer than this to where she is or goes
 # (from this hour, cell, what she does), the last one also before the first hour. No cell: at home.
-DAY = ((7, (51, 33), 'water'), (9, (13, 14), 'count'), (12, (43, 20), 'lunch'), (14, (27, 10), 'wood'),
+DAY = ((7, (49, 30), 'water'), (9, (13, 14), 'count'), (12, (43, 20), 'lunch'), (14, (27, 10), 'wood'),
        (17, (43, 20), 'sky'), (19, None, ''))
 WET = ((43, 20), 'wet')
 
@@ -104,4 +105,4 @@ EPISODE = Episode(
     opened=lambda f, i, key: f.pines_met(i, key),
     start=lambda f: f.init_pines_folk(),
     tick=lambda f, dt: f.tick_pines_folk(),
-    cards=CARDS)
+    cards=CARDS, eggs=EGGS)

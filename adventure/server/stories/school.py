@@ -655,6 +655,8 @@ class SchoolStory:
         """
         z = self.players[i]['region']
         out = dict(stolen=self.school_stolen(i), page=COUNTED in self.flags or self.school_over())
+        if self.egg_seen('fourth_figure'):
+            out['four'] = True
         if z not in AREA:
             return dict(school=out)
         stage, hide = self.school_stage(), self.school_hide()

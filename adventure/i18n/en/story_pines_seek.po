@@ -1,0 +1,68 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/pines_seek.py
+msgid "一……二……三……"
+msgstr "One... two... three..."
+
+#: server/stories/pines_seek.py
+msgid "四……五……六……"
+msgstr "Four... five... six..."
+
+#: server/stories/pines_seek.py
+msgid "快藏起来！数字木牌、最粗的松树、柴堆、工具棚，后面都能藏。"
+msgstr "Quick, hide! Behind a number board, the thickest pine, the woodpile or the shed."
+
+#: server/stories/pines_seek.py
+msgid "它们来找了。别出声！"
+msgstr "Here they come. Not a sound!"
+
+#: server/stories/pines_seek.py
+msgid "时间到，谁也没找着。你们赢了！两只鬼急得原地打转。"
+msgstr "Time is up, and nobody was found. You win! The two ghosts spin round in despair."
+
+#: server/stories/pines_seek.py
+msgid "找到{name}啦！两只鬼笑得比谁都大声。"
+msgstr "They found {name}! Nobody laughs louder than the two ghosts."
+
+#: server/stories/pines_seek.py
+msgid "再来一回吧。这次你们藏，它们找！"
+msgstr "Once more! This time you hide, and they seek."
+
+#: server/stories/pines_seek.py
+msgid "阿影从树影里探出头，愣住了。它从来没见过跟自己一样的。"
+msgstr "Shade peeks out of the shadow of the tree and freezes. It has never met anybody like itself."
+
+#: server/stories/pines_seek.py
+msgid "它们笑得在地上打滚。"
+msgstr "They roll on the ground laughing."
+
+#: server/stories/pines_seek.py
+msgid "手记里的那张画上，多了第四个小人。"
+msgstr "There is a fourth little figure on the drawing in your journal."
+
+#: server/stories/pines_seek.py
+msgid "阿影画的那一页上，三个小人变成了四个。"
+msgstr "On the page that Shade drew, the three little figures have become four."
+
+#: server/stories/pines_seek.py
+msgid "第四个小人"
+msgstr "The Fourth Figure"
+
+#: server/stories/pines_seek.py
+msgid "老松树的影子"
+msgstr "Shadow of the old pine"
+
+#: server/stories/pines_seek.py
+msgid "别出声，正捉迷藏呢。"
+msgstr "Hush, we are playing hide and seek."
+
+#: server/stories/pines_seek.py
+msgid "它凑过去，碰了碰对方的额头。两个额头都穿过去了。"
+msgstr "It leans over to touch the other one with its forehead. The two foreheads go right through."
+
+#: server/stories/pines_seek.py
+msgid "它伸出手，碰了碰对方的手。两只手都穿过去了。"
+msgstr "It holds out a hand to touch the other hand. The two hands go right through."

@@ -442,10 +442,6 @@ msgstr "One of the portraits is peeking at you. Stand next to it and stare right
 msgid "窗外的光斜斜地落在地板上，影子拉得老长。"
 msgstr "Light slants in through the window onto the floorboards and makes all the shadows long."
 
-#: server/stories/school.py
-msgid "七……八……九……"
-msgstr "Seven… eight… nine…"
-
 #. said by 旁白
 #: server/stories/school.py
 msgid "门关着。门后的声音数到九就停了。"
@@ -689,16 +685,16 @@ msgid "九……"
 msgstr "Nine..."
 
 #: web/school.js
-msgid "十！"
-msgstr "Ten!"
-
-#: web/school.js
 msgid "当……"
 msgstr "Dong..."
 
 #: web/school.js
 msgid "阿影画的一页"
 msgstr "A page by Shade"
+
+#: web/school.js
+msgid "四个歪歪扭扭的小人，手拉着手。"
+msgstr "Four wobbly little people, holding hands."
 
 #: web/school.js
 msgid "三个歪歪扭扭的小人，手拉着手。"

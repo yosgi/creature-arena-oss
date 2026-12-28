@@ -15,7 +15,7 @@ export const NUMBERS = {
   8: [[3, 1, 0, 8], [5, 0, 8, 8]], 9: [[1, 3, 6, 3], [3, 0, 3, 4], [3, 4, 0, 8], [6, 3, 6, 7], [6, 7, 8, 8]],
   10: [[0, 4, 8, 4], [4, 0, 4, 8]],
 }
-export function number(p, x, y, n, hex = INK, v = 2) { for (const [a, b, c, d] of NUMBERS[n]) p.line(x + a, y + b, x + c, y + d, hex, v) }
+export function number(p, x, y, n, hex = INK, v = 2) { for (const [a, b, c, d] of NUMBERS[n] || NUMBERS[1]) p.line(x + a, y + b, x + c, y + d, hex, v) }
 const SIZES = [[13, 7], [20, 9], [29, 12], [40, 15]]
 function sapling(p, x, y, size, s) {
   const [h, w] = SIZES[size]

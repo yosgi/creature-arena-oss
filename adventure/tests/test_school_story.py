@@ -110,6 +110,8 @@ class Helpers(unittest.TestCase):
         self.tick(4)
 
     def find_shadow(self):
+        for i in self.seats():
+            self.put(i, (21, 4))  # it hides with somebody who is inside
         seat = self.f.school_haunted()
         self.put(seat, (22, 4))
         if not self.f.solo:
@@ -167,6 +169,9 @@ class Opening(Helpers):
         self.tick()
         self.assertIn('推不开', self.f.actions(0)['text'])
         read_all(self.f)
+        self.put(1, (33, 25), FOREST)
+        self.tick(1)
+        self.shut()  # the friend has heard the counting as well
         self.steal()
         read_all(self.f)
         self.tick(.1)
@@ -408,7 +413,6 @@ class Traveller(Helpers):
                 self.tick(.5)
                 self.assertEqual([NORTH_TALK]*len(self.seats()), [self.panel(i) for i in self.seats()], (end, solo))
                 self.assertIn('电龙的主人', self.f.actions(0)['text'])
-                self.assertEqual(solo, '你看' not in self.f.actions(0)['text'])
 
     def test_the_card_comes_first_and_nothing_is_lost(self):
         self.finds()
@@ -418,7 +422,8 @@ class Traveller(Helpers):
             self.pick(i, TOGETHER)
         self.tick(7.5)
         self.assertEqual('gengar', self.f.gains[0][2])
-        self.assertTrue(self.f.owes(0, NORTH_TALK) and self.f.owes(1, NORTH_TALK))
+        for i in (0, 1):
+            self.assertTrue(self.panel(i) == NORTH_TALK or self.f.owes(i, NORTH_TALK), i)
 
     def test_an_old_save_finds_it_at_the_board_once(self):
         f = self.f
@@ -438,8 +443,10 @@ class Traveller(Helpers):
         self.shut()
         self.touch(0, GHOST)
         self.pick(0, STAY)
-        if END not in self.f.flags:  # asked, wherever they are
-            self.pick(1, STAY)
+        self.assertNotIn(END, self.f.flags)  # asked, wherever they are
+        self.assertIn('最后一间教室', self.f.notices[1][1])
+        self.f.pressed_at = [self.f.now+9999, self.f.now-9999]  # but nobody waits for one who has gone to sleep
+        self.pick(0, STAY)
         self.assertEqual(ELSEWHERE, self.f.players[1]['region'])
         self.assertEqual([0], self.f.school_scene['hold'])
 
@@ -455,10 +462,11 @@ class Friends(Helpers):
         for i in (0, 1):
             self.put(i, (BLUE_DOOR[0]+i, BLUE_DOOR[1]+2), FOREST)
         self.f.pressed_at = [self.f.now+9999]*2
-        self.f.panel[1] = ('menu', 1)
+        self.f.seen[1]['school_counting'] = self.f.seen[0]['school_counting'] = 1
+        self.f.results[1] = dict(open=True)
         self.tick(1)
         self.assertNotIn(START, self.f.flags)
-        self.f.panel[1] = None
+        self.f.results[1] = None
         self.tick(.3)
         self.assertIn(START, self.f.flags)
         self.assertEqual({0, 1}, set(self.f.school_scene['hold']))

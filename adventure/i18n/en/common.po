@@ -8,7 +8,7 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
-#: server/activities/bay_play.py server/activities/map_play.py server/stories/egg_scene.py server/stories/fog.py server/stories/meadow.py server/world/maps/fog_woods.py server/world/maps/mist_pines.py server/world/maps/ranch.py server/world/maps/shipwreck_bay.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
+#: server/activities/bay_play.py server/activities/map_play.py server/stories/egg_scene.py server/stories/fog.py server/stories/meadow.py server/stories/pines_seek.py server/world/maps/fog_woods.py server/world/maps/mist_pines.py server/world/maps/ranch.py server/world/maps/shipwreck_bay.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
 msgid "看看"
 msgstr "Look"
 
@@ -670,6 +670,14 @@ msgstr "Zzz... snoore..."
 #: server/stories/north_talks.py server/world/titles.py
 msgid "断桥"
 msgstr "Broken bridge"
+
+#: server/stories/pines_seek.py server/stories/school.py
+msgid "七……八……九……"
+msgstr "Seven… eight… nine…"
+
+#: server/stories/pines_seek.py web/school.js
+msgid "十！"
+msgstr "Ten!"
 
 #: server/stories/ranch.py web/field/speaker.js
 msgid "你"

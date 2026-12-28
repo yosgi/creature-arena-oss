@@ -63,7 +63,7 @@ export const critters = ({ still, flock, family }) => [
 const SHAFTS = [[7, 8, 118, 30], [10, 11, 130, 26], [13, 14, 120, 32], [7, 17, 110, 26], [14, 20, 90, 24], [27, 9, 120, 34], [36, 10, 100, 26], [28, 21, 120, 32], [38, 19, 130, 36], [43, 14, 100, 26], [30, 27, 90, 24], [36, 36, 130, 34], [29, 39, 110, 30],
   [11, 31, 140, 40], [16, 29, 120, 30], [11, 38, 110, 30], [48, 30, 130, 34], [53, 34, 110, 30], [52, 23, 130, 36], [55, 39, 90, 26], [55, 8, 110, 30], [45, 3, 80, 26], [35, 33, 90, 26], [9, 41, 80, 26]]
 function sun(E) {
-  const { c, objects, minutes, wet, view } = E, h = minutes / 60, up = clamp((h - 5.6) / 1.2) * clamp((18.9 - h) / 1.2) * clamp(1 - (wet || 0) * 5)
+  const { c, objects, minutes = 600, wet, view } = E, h = minutes / 60, up = clamp((h - 5.6) / 1.2) * clamp((18.9 - h) / 1.2) * clamp(1 - (wet || 0) * 5)
   if (up < .03) return
   // From the east in the morning, from the west in the evening; short and pale at noon.
   const lean = clamp((12.4 - h) / 6, -1, 1), low = Math.abs(lean), hue = low > .6 ? '255,206,120' : '255,236,170', much = up * (.15 + low * .13)
@@ -74,6 +74,7 @@ function sun(E) {
     const breath = .85 + Math.sin(E.t * .35 + x * 2) * .15, l = long * (.55 + low * .45), dx = -lean * l * .8, dy = l * .55
     objects.push([-1.5, () => {
       const g = c.createLinearGradient(u, v - dy / 2, u + dx, v + dy / 2)
+      if (!g) return
       g.addColorStop(0, `rgba(${hue},0)`); g.addColorStop(.25, `rgba(${hue},${much * breath})`); g.addColorStop(.75, `rgba(${hue},${much * breath * .8})`); g.addColorStop(1, `rgba(${hue},0)`)
       c.fillStyle = g
       for (const [k, w] of [[0, wide], [wide * .22, wide * .5]]) { c.beginPath(); c.moveTo(u + k, v - dy / 2); c.lineTo(u + k + w, v - dy / 2); c.lineTo(u + k + w + dx, v + dy / 2); c.lineTo(u + k + dx, v + dy / 2); c.closePath(); c.fill() }
@@ -89,7 +90,7 @@ function dust(E) {
 }
 // Up to the ankles, only at dawn and by night, never over a face.
 function mist(E) {
-  const { art, t, view, objects, minutes, wet } = E, h = minutes / 60, much = Math.max(clamp((8.4 - h) / 1.6) * clamp((h - 3.4) / 1), h > 20 || h < 4.4 ? .5 : 0) * (wet > .2 ? .4 : 1)
+  const { art, t, view, objects, minutes = 600, wet } = E, h = minutes / 60, much = Math.max(clamp((8.4 - h) / 1.6) * clamp((h - 3.4) / 1), h > 20 || h < 4.4 ? .5 : 0) * (wet > .2 ? .4 : 1)
   if (much < .03) return
   for (let k = 0; k < 9; k++) {
     const span = view.w + 300, x = view.x - 150 + ((k * 173 + t * (4 + k % 3)) % span + span) % span, y = view.y + 30 + (k * 83 + 20) % view.h
@@ -138,7 +139,7 @@ function falling(E) {
 }
 // The clock of the school stopped at ten long ago. Since somebody counted to ten, it goes.
 function clock(E) {
-  const u = U(32), v = V(16) - 96, { art, objects, minutes } = E, h = minutes / 60
+  const u = U(32), v = V(16) - 96, { art, objects, minutes = 600 } = E, h = minutes / 60
   if (!over(E) || !inside(E, u, v)) return
   objects.push([V(16) + .1, () => {
     art.oval(u, v, 9, 9, '#f0e6c8')

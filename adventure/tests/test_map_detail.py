@@ -167,6 +167,7 @@ class Playing(unittest.TestCase):
         for seat in (0, 1):
             self.f.panel[seat] = None
             self.f.stop(seat)
+            self.f.seen[seat]['school_counting'] = 1  # what they hear on their first way into the Mist Pines
         self.hour(12)
 
     def hour(self, h):

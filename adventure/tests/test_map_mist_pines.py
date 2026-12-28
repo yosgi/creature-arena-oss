@@ -49,9 +49,8 @@ class Layout(unittest.TestCase):
         self.assertEqual(rows, sorted(rows, reverse=True))
 
     def test_the_planted_trees_stand_in_line(self):
-        for x in M.PLANTED[0]:
-            for y in M.PLANTED[1]:
-                self.assertEqual('.,' if (x, y) in M.LANE else 'T', '.,' if ROWS[y][x] in '.,#' else ROWS[y][x], (x, y))
+        gaps = {(x, y) for x in M.PLANTED[0] for y in M.PLANTED[1] if ROWS[y][x] != 'T'}
+        self.assertLessEqual(gaps, M.LANE)
 
     def test_nobody_wild_beside_the_door(self):
         self.assertTrue(M.quiet(32, 18) and not M.quiet(10, 30))

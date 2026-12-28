@@ -609,7 +609,8 @@ export function sfx(S,beep) {
 // The cover once the journal has been stolen: a face and "come and find me". Goal and surroundings
 // stay visible.
 export const COVER='<div class="schoolCover"><canvas width="220" height="120"></canvas></div>'
-export const PAGE='<div class="keepsake schoolPage"><canvas width="220" height="120"></canvas><strong>' + tr('阿影画的一页') + '</strong><p>' + tr('三个歪歪扭扭的小人，手拉着手。') + '</p></div>'
+// four: after the evening on which it met somebody of its own kind (stories/pines_seek.py).
+export const page=four=>'<div class="keepsake schoolPage"><canvas width="220" height="120"'+(four?' data-four':'')+'></canvas><strong>' + tr('阿影画的一页') + '</strong><p>' + (four?tr('四个歪歪扭扭的小人，手拉着手。'):tr('三个歪歪扭扭的小人，手拉着手。')) + '</p></div>'
 export function paintPages(root) {
   for(const cv of root.querySelectorAll('.schoolCover canvas')) crayon(cv,g=>{
     g.fillStyle='#d9573f';g.fillRect(0,0,220,120);g.fillStyle='#8f2f34';g.fillRect(0,0,14,120)
@@ -621,9 +622,13 @@ export function paintPages(root) {
   for(const cv of root.querySelectorAll('.schoolPage canvas')) crayon(cv,g=>{
     g.fillStyle='#fff6df';g.fillRect(0,0,220,120)
     const kid=(x,k,color,head)=>{ g.strokeStyle=color;g.beginPath();g.arc(x,42,13*k,0,7);g.moveTo(x,42+13*k);g.lineTo(x+2,82);g.moveTo(x-10,104);g.lineTo(x+2,82);g.lineTo(x+13,103);g.moveTo(x-4,40);g.lineTo(x-4,42);g.moveTo(x+5,40);g.lineTo(x+5,42);g.moveTo(x-5,48);g.quadraticCurveTo(x+1,54,x+7,47);g.stroke();head?.(x) }
-    kid(46,1,'#e2653f');kid(174,1.1,'#3f86cf')
-    g.strokeStyle='#7d52bf';g.beginPath();g.moveTo(94,40);g.lineTo(86,14);g.lineTo(104,28);g.lineTo(120,27);g.lineTo(137,13);g.lineTo(130,42);g.quadraticCurveTo(140,90,111,92);g.quadraticCurveTo(82,90,94,40);g.moveTo(102,46);g.lineTo(103,50);g.moveTo(121,46);g.lineTo(120,50);g.moveTo(98,62);g.quadraticCurveTo(111,76,126,60);g.stroke()
+    const own=()=>{ g.strokeStyle='#7d52bf';g.beginPath();g.moveTo(94,40);g.lineTo(86,14);g.lineTo(104,28);g.lineTo(120,27);g.lineTo(137,13);g.lineTo(130,42);g.quadraticCurveTo(140,90,111,92);g.quadraticCurveTo(82,90,94,40);g.moveTo(102,46);g.lineTo(103,50);g.moveTo(121,46);g.lineTo(120,50);g.moveTo(98,62);g.quadraticCurveTo(111,76,126,60);g.stroke() }
+    const four='four' in cv.dataset
+    g.save();if(four) g.scale(.76,1)
+    kid(46,1,'#e2653f');kid(174,1.1,'#3f86cf');own()
     g.strokeStyle='#4a3340';g.beginPath();g.moveTo(48,68);g.lineTo(68,74);g.lineTo(89,68);g.moveTo(133,68);g.lineTo(153,75);g.lineTo(174,69);g.stroke()
+    g.restore()
+    if(four) { g.beginPath();g.moveTo(133,69);g.lineTo(146,76);g.lineTo(156,72);g.stroke();g.save();g.translate(88,28);g.scale(.8,.8);own();g.restore() }
     g.strokeStyle='#f0b53f';g.beginPath();g.arc(200,18,8,0,7);for(let k=0;k<7;k++) { const a=k*.9;g.moveTo(200+Math.cos(a)*11,18+Math.sin(a)*11);g.lineTo(200+Math.cos(a)*16,18+Math.sin(a)*16) } g.stroke()
     g.strokeStyle='#7fae54';g.beginPath();for(let x=6;x<214;x+=9) { g.moveTo(x,112);g.lineTo(x+3,105) } g.stroke()
   })
