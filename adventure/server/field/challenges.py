@@ -434,7 +434,8 @@ class Challenges:
                     joined, self.gains[i] = self.gains[i], None
                     captured = dict(level=trial.foe['level'],
                                     boxed=len(book)-1 not in self.party[i])
-            self.record(i, line)
+            if won or trial.duel:
+                self.record(i, line)
             after = self.books[i][n]  # a badge replaces the whole book (refresh_caps)
             if self.solo and i == 1:
                 continue

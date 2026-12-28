@@ -204,7 +204,7 @@ class Trip:
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),
-            log=self.log[i][-30:], marks=self.markers,
+            log=self.memories(i), marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
             people=people.met(self, i), invited=invitation, departing=self.departing_view(i),
