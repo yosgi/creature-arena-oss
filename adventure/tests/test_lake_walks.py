@@ -70,16 +70,18 @@ class Words(unittest.TestCase):
 class Walks(unittest.TestCase):
     def watch(self, f, done, step=.075, limit=40, read=True):
         """Let time pass and look at every step of everybody. Returns the points of each creature."""
-        ways, end = {}, f.now+limit
+        ways, end, fast = {}, f.now+limit, {}
         was = {who: f.lake_place_of(who) for who in (SUICUNE, DRAGON, LAPRAS)}
         while not done():
             self.assertLess(f.now, end, ('never happened', f.lake_scene, f.panel, sorted(f.flags)))
+            fast = {who: walk['speed'] for who, walk in f.lake_walks.items()}
             f.tick(step)
             f.sky = '晴'
             for who, old in was.items():
                 at = f.lake_place_of(who)
                 if at and old:
-                    speed = f.lake_walks.get(who, dict(speed=0))['speed']
+                    # The last step of a walk may be the one with which it is over.
+                    speed = f.lake_walks.get(who, dict(speed=fast.get(who, 0)))['speed']
                     self.assertLessEqual(dist(at, old), speed*step+1.5, (who, old, at))
                 elif at or old:
                     if who == SUICUNE and at:
@@ -134,7 +136,7 @@ class Walks(unittest.TestCase):
                         self.after(f, step)
                         self.assertTrue(f.lake_unseen(f.lake_dragon))
                         self.assertIsNone(f.lake_place_of(DRAGON))
-                        self.assertIsNone(f.lake_place_of(SUICUNE))
+                        self.assertEqual(center(*TRAIL[0]), f.lake_place_of(SUICUNE))  # seen on its island from afar
                         self.assertIn(HEARD, f.flags)
 
     def test_the_talks_come_in_the_order_of_the_script(self):

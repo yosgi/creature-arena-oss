@@ -39,10 +39,6 @@ msgstr "The small fire by the crossroads"
 msgid "菜地"
 msgstr "Vegetable patch"
 
-#: server/stories/bay.py server/stories/bay_data.py server/stories/bay_talks.py
-msgid "小鲤鱼王"
-msgstr "Little Magikarp"
-
 #: server/stories/bay.py
 msgid "暴鲤龙让开航道。小鱼跟在它身后。"
 msgstr "Gyarados clears the way out to sea. The little ones swim along behind it."

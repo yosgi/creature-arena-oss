@@ -20,7 +20,7 @@ TTT.....gggg.K....ddddddddddddddddddddddddd.......vv..TTTTTTT.TT
 TTT.....gggg.K..ddddddssssssssssddsssssssdddddddddBB...TTTTT..TT
 TTTT.ggggggg.Kddds.ssss~~~~~~~~~~~~~~~~~~~~~sssdddBBdd...T....TT
 TTTTgggggggg.Kddssss~~~~~~~~~~~~~~~~~~~~~~~~~~~ssdvv.........TTT
-TTT..ggggggg.Kddss~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~svvdd.......TTT
+TTT..ggggggg.Kddss~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~svvdd.....TTTTT
 TT.....gg....Kddss~~~~~~~~~~~~~iii~~~~~~~~~~~~~~~~vvsdd..TTTTTTT
 TTTKKKKSSKKK.dds~~~~~~~~~~~~~iiiiii~~~~~~~~~~~~~~~~~ssd.......TT
 TTTKKKKSSKKKdds~~~~~~~~~~~~~iiiiiiii~~~~~~~~~~~~~~~~~sdd..TTTTTT
@@ -46,7 +46,7 @@ TTTTT..ddd..ss~~~~~~sssss~~~~~sssrrsbb~~~wwssssssss.ddd...TTTTTT
 TTTT....ddd.s~~bbb~~s..ss~~~~~sssrr.bbsssvv.......dddd....TTTTTT
 TTT......ddds~~bbb~~s...s~~~~~sddddd.....vv..dddddddd...TTTTTTTT
 TTT.......ddd~~bbb~~sdddsKKKKKdddddddddddBBddddddddd.....TTTTTTT
-TTT........ddd~bbb~~.ddddddddddddddddddddBBddddd..TTTTTT...TTTTT
+TTT........dddsbbb~~.ddddddddddddddddddddBBddddd..TTTTTT...TTTTT
 TT..........dd.dddddd...dddddddddd...,,,.vv...dT........,,,.TTTT
 TTTT........dddddddddddddddddd..dd..TTT,.vv..~o~~......,,,,,TTTT
 TTTT.T..,,,,,dd.ddddddddd.......dd..TTTT.vv.~~o~~~......,,T..TTT

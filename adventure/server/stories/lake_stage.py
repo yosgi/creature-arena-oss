@@ -36,6 +36,7 @@ GIVEN_UP, FREED, RESCUE, WELCOME, WONDER = 'lake_give_up', 'lake_loose', 'lake_r
 
 GAIT = dict(men=52, off=74, suicune=100, run=180, closer=34, home=46, swim=62)  # pixels per second
 TIE = 2.2  # seconds a knot takes
+HEEDS = 6  # seconds Lapras looks from post to post when somebody looks at her
 LENGTH = dict(loose=3.2)
 WATCH_THEM = 2.4  # seconds they look after the two in black
 STARTS = 1.1  # seconds the rings run ahead of Suicune
@@ -64,6 +65,7 @@ class LakeStage(LakeWalks):
         self.lake_go = [None, None]  # on the way to one's place: dict(path, face, till)
         self.lake_ties = [None, None]  # who unties each knot: dict(seat, at)
         self.lake_off = None  # the two in black on their way out of sight: dict(at, paths)
+        self.lake_side = 0  # who of the two is on the left
         self.lake_hears = 0  # when they notice the noise
         self.init_lake_walks()
 
@@ -137,6 +139,24 @@ class LakeStage(LakeWalks):
             self.lake_go[i] = dict(path=path, face=face, till=self.now+LATE)
         else:
             p['face'] = face
+
+    def lake_line_up(self, seats, places):
+        """To their places, each on the side where they were. The halves of a shared picture keep their sides
+        while nobody walks far (web/world/couch_sides.js), so whoever is on the left stays there."""
+        left = self.lake_side
+        for i in seats:
+            self.lake_walk(i, places[i if left == 0 else 1-i], 4)
+
+    def tick_lake_side(self):
+        """Who of the two is on the left, 0 or 1. A battle and its result keep that, as the picture does, for the
+        friend is set down beside the other one meanwhile."""
+        if FIRST in self.flags and LEFT not in self.flags:
+            return  # from the end of the battle until they stand there and watch
+        if any(self.fights) or any(self.results) or self.lake_scene or any(p['region'] != LAKE for p in self.players):
+            return
+        a, b = (p['pos'][0] for p in self.players)
+        if abs(a-b) > TILE:
+            self.lake_side = int(b < a)
 
     def tick_lake_walk(self, dt):
         for i, go in enumerate(self.lake_go):
@@ -279,8 +299,7 @@ class LakeStage(LakeWalks):
         seats = [] if riders else self.lake_audience(FRONT)
         if not any(i in seats for i in here):
             return
-        for i in seats:
-            self.lake_walk(i, WATCH[i], 4)
+        self.lake_line_up(seats, WATCH)
         self.lake_play('come', seats, self.lake_suicune_comes(STARTS, GAIT['suicune'])+.7)
 
     def lake_came(self, seats):
@@ -323,8 +342,7 @@ class LakeStage(LakeWalks):
         seats = self.lake_audience(FRONT)
         if not seats:
             return
-        for i in seats:
-            self.lake_walk(i, WATCH[i], 4)
+        self.lake_line_up(seats, WATCH)
         there = self.lake_dragon_comes(.4, GAIT['run'], RUSH)
         self.lake_suicune_goes(there+TURNS, GAIT['suicune'])
         self.lake_play('part', seats, there+FAR, flash=self.now+there+STRIKE, bolt=center(*BOLT))
@@ -363,6 +381,8 @@ class LakeStage(LakeWalks):
                 self.lake_mark(HOME)
         if HOME in flags:
             walks.pop(DRAGON, None)
+        if 'lake_lapras' in flags:
+            walks.pop(SUICUNE, None)  # on its island it is a place of the map now, never two of them
         if SUICUNE in walks and not self.lake_scene and not self.lake_walking(SUICUNE) and (
                 LEFT not in flags or self.lake_unseen(self.lake_place_of(SUICUNE))):
             del walks[SUICUNE]
@@ -377,8 +397,7 @@ class LakeStage(LakeWalks):
         seats = self.lake_audience(NET_CELL)
         if not seats:
             return
-        for i in seats:
-            self.lake_walk(i, ASIDE[i], 4)
+        self.lake_line_up(seats, ASIDE)
         paths = [on_foot(a, b) for a, b in zip(REEDS, MEN)]
         self.lake_play('men', seats, max(2.4, max(map(long, paths))/GAIT['men']+.5), paths=paths)
 
@@ -479,6 +498,7 @@ class LakeStage(LakeWalks):
 
     # ---- Every step ----
     def tick_lake_stage(self, dt):
+        self.tick_lake_side()
         self.tick_lake_walk(dt)
         self.tick_lake_ties()
         self.tick_lake_figures()
@@ -539,6 +559,9 @@ class LakeStage(LakeWalks):
             out['ties'] = [tie and dict(seat=tie['seat'], at=tie['at'] and round(tie['at'], 2)) for tie in self.lake_ties]
             if flags.get(CAME) in ('out', 'beaten'):
                 out['men'] = 1
+            out['knots'] = self.lake_knots()  # what is to be done now is shown at the posts
+            if self.lake_heed is not None and self.now-self.lake_heed < HEEDS:
+                out['heed'] = round(self.lake_heed, 2)
         if self.lake_off:
             out['off'] = dict(self.lake_off, at=round(self.lake_off['at'], 2))
         if NET in flags:

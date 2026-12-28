@@ -9,7 +9,7 @@ LAKE = Z('starfall_lake')
 STAGE = (13, 23, 21, 25)
 FRONT = (15, 23)  # where one speaks to it, on the planks
 WATER = (15, 20)  # where it stands, on open water
-ISLE = (34, 13)  # where it lives, on the island
+ISLE = (33, 13)  # where it lives, on the island
 # The way it walks from the island to the boardwalk, open water only. Rings and a light run ahead of it.
 TRAIL = (ISLE, (27, 15), (20, 18), WATER)
 # Where the two stand when they see it, so that both are in the picture and nobody before it.
