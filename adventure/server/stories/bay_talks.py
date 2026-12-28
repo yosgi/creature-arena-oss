@@ -3,7 +3,7 @@ from math import dist
 
 from i18n import listing, say
 from stories.bay_folk import KEYS
-from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
+from stories.bay_data import (TABLE_DAY, AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
                               BELL, BOX, BOX_LINES, BYE, CARP, DOUSED, DOWN,
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
@@ -95,8 +95,10 @@ class BayTalks:
             title, rows = '烧起来的渔村', INTRO_LINES if key == INTRO else ASK_LINES
         elif key == AUNT:
             rows = self.bay_pair_words(i, key) or self.bay_aunt(i)
+            if self.bay_days() >= TABLE_DAY and self.bay_calm() and not self.bay_supper():
+                rows = (*rows, ('海生婶', '晚饭摆在东边的长桌上，天黑前后都有热汤。你们一定要来！'))
             if self.bay_next_house() is not None and TALK in self.flags and self.bay_mode[i] not in ('first', 'more'):
-                rows = (('海生婶', '就剩这儿了，趁它还立着！快，往屋顶上浇！'),)
+                rows = self.bay_calls()
             more = AUNT_MORE if rows is AUNT_LINES else ()
         elif key in KEYS:
             rows = self.bay_folk_words(i, KEYS.index(key))
@@ -143,6 +145,9 @@ class BayTalks:
                 buttons = [['join', '邀请小鲤鱼王同行'], ['later', '以后再说']]
                 if key == CARP:
                     buttons.insert(1, ['feed', '喂它吃点东西'])
+            elif key == CARP:  # the friend invited it while this page was open: whoever wants to feed it still can
+                rows = (('旁白', '最小的那只鲤鱼王要跟你们一起走了。它绕着栈桥转圈，张着嘴等吃的。'),)
+                buttons = [['feed', '喂它吃点东西'], ['later', '以后再说']]
         elif key == FIRE:
             rows = (('旁白', '路口的草垛烧着了。让水系的伙伴走在最前面，也许能把它浇灭。'),)
         elif key == PATCH:

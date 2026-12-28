@@ -68,17 +68,16 @@ CARP_LEVEL = 8
 # from more than two cells. The Magikarp's range is a little larger and includes the first plank
 # of the pier.
 WAIT_AT, WATER_REACH, CARP_REACH = (45, 39), 66, 94
-# How a burnt house comes back, one look after the other. The work goes on while no trainer is on the map
-# (bay_works); BUILT counts its steps, and each house is done after REPAIR of them.
+# How a burnt house comes back, one look after the other. Every night brings one step
+# (bay_works); BUILT counts them, and each house is done after REPAIR of them.
 BUILT = 'bay_built'  # flag: steps done so far
-LOOKED = 'bay_looked'  # flag: 'morning:hour' when somebody was last out of doors here
+LOOKED = 'bay_looked'  # flag: the last night that is counted (older saves: 'morning:hour')
+NIGHT_WORK, MORNING_WALK = (2, 5), 6  # hours in the dark when a night counts; until then people walk to their places
 WORKS = ('out', 'tent', 'frame', 'mend', 'fixed')
 REPAIR = (4, 5, 5, 4, 4)
 # Older saves counted the days after the rain; their houses stood after (2, 3, 4, 3, 2). By such a day, the step at which
 # every house that stood then still stands.
 WAS_BUILT = (0, 3, 4, 5)
-# So many steps are done during an absence of at least so many mornings: never the whole village at once.
-PROGRESS = ((6, 3), (3, 2), (1, 1))
 # Each rescue leaves the houses a little worse; the look changes the moment the beam passes.
 BEFORE = ('whole', 'burning', 'charred', 'burning', 'whole')
 DAMAGE = (('collapsed', 'burning', 'charred', 'burning', 'whole'),

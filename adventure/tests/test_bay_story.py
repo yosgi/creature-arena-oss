@@ -320,6 +320,28 @@ class StoryTest(BayStoryTest):
         self.assertTrue(f.shared_story_claimed(CARP))
         self.assertTrue(f.bonded(0, len(f.books[0])-1))
 
+    def test_one_feeds_the_carp_while_the_friend_invites_it(self):
+        """Each has a page of their own open; both answers count, whoever is first."""
+        for order in (('join', 'feed'), ('feed', 'join')):
+            with self.subTest(order=order):
+                self.setUp()
+                f = self.f
+                self.enter(0, 1)
+                self.calm()
+                self.finish()
+                self.run_for(.2)
+                f.panel[:], f.listen[:] = [None, None], [None, None]
+                f.flags.pop(bay_data.FED, None)
+                f.bay_feed = None
+                for i in (0, 1):
+                    self.at(i, CARP)
+                    f.panel[i] = (CARP, 900+i)
+                for i, cmd in enumerate(order):
+                    f.act(i, 'resolve', [900+i, cmd])
+                self.assertTrue(f.shared_story_claimed(CARP), order)
+                self.assertIn(bay_data.FED, f.flags, order)
+                self.assertIsNotNone(f.bay_feed, order)
+
     def test_carp_can_be_reached_from_the_shore_and_the_pier(self):
         """It can be used wherever it is drawn: in reach from the shore and the pier, and choosing
         it walks there.

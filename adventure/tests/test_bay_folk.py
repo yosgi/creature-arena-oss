@@ -163,6 +163,23 @@ class FolkTest(BayStoryTest):
         self.assertEqual({'supper'}, {w.part for w in self.stage(5, 18).bay_folk})
         self.assertEqual(set(), {w.part for w in self.stage(5, 18, '小雨').bay_folk} - {''})
 
+    def test_everybody_in_the_village_is_called_to_supper_once_an_evening(self):
+        f = self.stage(5, 16.5)
+        told = []
+        f.notice = lambda i, text, *a, **k: told.append((i, str(text)))
+        calls = lambda: [i for i, text in told if '开饭' in text]
+        self.assertIn('长桌', self.open(0, bay_data.AUNT)['text'] + ''.join(self.lines(0)))
+        self.assertEqual([], calls())
+        f.life.offset += life_hour()  # one of them is still talking
+        self.run_for(.2)
+        self.assertEqual([1], calls())
+        f.act(0, 'dismiss', None)
+        self.run_for(3)
+        self.assertEqual([1, 0], calls())
+        f.life.offset += 24*life_hour()
+        self.run_for(.2)
+        self.assertEqual(4, len(calls()))
+
     def test_they_walk_and_never_jump(self):
         f = self.stage(5, 16.9)
         f.life.offset += .2*life_hour()
@@ -204,7 +221,7 @@ class FolkTest(BayStoryTest):
     def test_pearl_and_manny_have_an_evening(self):
         rows = MAPS[BAY]['rows']
         parts = {(1, 10): ('', 'mend'), (1, 22): ('', 'night'), (5, 10): ('', ''), (5, 18): ('supper', 'supper'),
-                 (5, 22): ('', 'night')}
+                 (5, 21): ('supper', 'supper'), (5, 22.5): ('', 'night')}
         for (days, hour), want in parts.items():
             f = self.stage(days, hour)
             pair = [f.bay_pair[k] for k in (bay_data.AUNT, bay_data.MAN)]
