@@ -7,13 +7,13 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 
 # M rock of the mountain, K a low ledge, V the gorge, B the bridge (a wall until it stands, see north_walls), d trodden
 # road, c the path along the cliff, b the small log bridge, v the frozen brook, s the sledge run, i the frozen pond,
-# F the fold, # the row of snowmen, R a single boulder, T a tree, . snow.
+# F the fold, # the row of snowmen and the stump that the page draws, R a single boulder, T a tree, . snow.
 GROUND_PLAN = '''
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMdddMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
 MMMMMMMMMMMMMMvvvMMMMT.....TTMMdddMM............MM.......TMMMMMM
-MMM...........vvv...T........MMdddMM...........T............MMMM
+MMM...........vvv...T........MMdddMM........................MMMM
 MMMcccccccccccbbbccccccccccccMMdddMM.......................MMMMM
 MMMcccccccccccbbbccccccccccccccddddddddddd.............VVVVVVVVV
 MMMccMMMMVVVVVVVVVVVV.........ddddd...########....VVVVVVVVVVVVVV
@@ -26,7 +26,7 @@ MMMccMMVVVVVVVVVVVVVVVVVVVVVVVVBBBVVVVVVVVVVV..KKKKKKKKKKKKMMMMM
 MMMccMMMVVVVVVVVVVVVV.......dddddddddd.........KKK......KKKMMMMM
 MMMcc.................T....dddddddddddd....................MMMMM
 MMMcc......FFFFFFFF.........ddddddddd........................MMM
-MMMcc......F......F.........ddddddddd......T.T....ddddddd....MMM
+MMMcc......F......F........#ddddddddd......T.T....ddddddd....MMM
 MMMcc......F.................dddddddd............dddddddd....MMM
 MMMccddddd.F.................dddddddddddddd.....dddddddddd...MMM
 MMMcddddd..F......F..........dddddddddddddddd..ddddddddddd...MMM
@@ -71,7 +71,7 @@ def shape(rows, pave):
 def quiet(x, y):
     """No wild creature on the bridge heads, in the fold and on the snow where the sheep run, in the yard on the
     northern side, before the tea stall, where the iron pot is put down, on the sledge run and on the cliff path."""
-    return (11 <= x <= 30 and 15 <= y <= 22 or 26 <= x <= 44 and 13 <= y <= 20 or 26 <= x <= 47 and 2 <= y <= 8
+    return (11 <= x <= 30 and 15 <= y <= 22 or 26 <= x <= 44 and 13 <= y <= 20 or 26 <= x <= 50 and 2 <= y <= 8
             or 20 <= x <= 33 and 28 <= y <= 36 or 46 <= x <= 52 and 27 <= y <= 32 or 35 <= x <= 42 and 26 <= y <= 42
             or 47 <= x <= 58 and 14 <= y <= 20 or x <= 4)
 
@@ -87,7 +87,7 @@ def row_of(n):
 SIZE = dict.fromkeys(('north_shed', 'north_farm', 'north_forge', 'north_stall', 'north_home'), 2)
 SOLID = {
     'nw_break': row_of(3), 'nw_hay': row_of(1), 'nw_wool': row_of(3), 'nw_cans': row_of(1), 'nw_lamp': row_of(1), 'nw_saw': row_of(2),
-    'nw_planks': row_of(2), 'nw_echo': row_of(1), 'nw_stump': row_of(1), 'nw_bench': row_of(2), 'nw_wood': row_of(2), 'nw_sleds': row_of(1),
+    'nw_planks': row_of(2), 'nw_echo': row_of(1), 'nw_bench': row_of(2), 'nw_wood': row_of(2), 'nw_sleds': row_of(1),
     'nw_goal': row_of(3), 'nw_logs': row_of(3), 'nw_cellar': row_of(3), 'nw_harp': row_of(3), 'nw_vane': row_of(1), 'nw_hut': row_of(3),
     'nw_bellows': row_of(2), 'nw_anvil': row_of(1), 'nw_ore': row_of(1), 'nw_rail': [(0, k) for k in range(6)], 'nw_wash': row_of(3),
     'nw_rock': row_of(1), 'nw_barrel': row_of(1),
@@ -96,13 +96,13 @@ PROPS = [
     # Aunt Qiu's farm: hay for the winter, milk cans, wool hung up to dry.
     ('nw_hay', 10, 17), ('nw_cans', 10, 20), ('nw_wool', 9, 22), ('nw_hay', 20, 16, 1),
     # The bridge head and Mubo's yard: timber, the saw horse, the stump.
-    ('nw_saw', 42, 18), ('nw_planks', 43, 16), ('nw_stump', 27, 17), ('nw_barrel', 40, 15),
+    ('nw_saw', 42, 18), ('nw_planks', 43, 16), ('nw_barrel', 40, 15),
     # Uncle Tie's forge: bellows, anvil, ore, the rails of the mine.
     ('nw_bellows', 48, 16), ('nw_anvil', 57, 17), ('nw_ore', 57, 15), ('nw_rail', 59, 16), ('nw_ore', 58, 15, 1),
     # The stones that answer, one on each rim.
     ('nw_echo', 25, 14), ('nw_echo', 25, 8, 1),
     # The northern side: a shelter on the way, the washing line of the house, the ice harp and the vane at the wind gap.
-    ('nw_hut', 21, 4), ('nw_wash', 36, 3), ('nw_wood', 44, 4), ('nw_bench', 50, 4), ('nw_harp', 54, 3), ('nw_vane', 53, 6),
+    ('nw_hut', 21, 4), ('nw_wash', 36, 3), ('nw_bench', 50, 4), ('nw_harp', 54, 3), ('nw_vane', 53, 6),
     ('nw_rock', 57, 5), ('nw_rock', 28, 4, 1),
     # Hoppip's slope: woven hurdles that hold off the wind.
     ('nw_break', 11, 31), ('nw_break', 18, 29, 1), ('nw_break', 15, 37, 2),
@@ -114,7 +114,6 @@ PROPS = [
     ('nw_rock', 58, 26, 1), ('nw_rock', 46, 32), ('nw_rock', 43, 38, 1), ('nw_rock', 57, 42),
     # Lamps where the roads bend.
     ('nw_lamp', 14, 22), ('nw_lamp', 26, 25), ('nw_lamp', 36, 23), ('nw_lamp', 33, 30), ('nw_lamp', 29, 36), ('nw_lamp', 41, 21), ('nw_lamp', 53, 25),
-    ('nw_lamp', 35, 7),
 ]
 DECALS = [('north_ground', 0, 0, 63, 47, GROUND_PLAN)]
 PLAY = [
@@ -158,7 +157,11 @@ PLAY = [
     dict(id='north_fall', at=(12, 5), do='look', verb='看冰瀑', name='冻住的小瀑布', aim=(2, -1), eye=(15, 9),
          lines=dict(day='整条瀑布跳到一半，冻住了。冰里头夹着一片红叶，是从山那边漂来的。',
                     night='冰瀑青幽幽的，里面像点着灯。', rain='新雪盖在冰瀑上，毛茸茸的。红叶还在里头。')),
-    dict(id='north_man', at=(41, 15), do='build', top=5, verb='堆雪人', name='谷边的雪堆'),
+    dict(id='north_man', at=(41, 15), do='build', top=5, verb='堆雪人', name='谷边的雪堆',
+         steps=('先滚一个大雪球。越滚越大，差点推不动。', '再滚一个小的，摞上去，拍拍紧。', '两颗小石子当眼睛。它看见你了。', '一根胡萝卜！鼻子歪一点，更像样。',
+                '围上旧围巾，堆好啦！它朝着对岸，站得笔直。'),
+         full='它站得好好的，朝着对岸。明早太阳一晒，就没有了。'),
+    dict(id='north_door', at=(7, 19), do='knock', verb='敲敲门', name='秋嫂的羊舍'),
     dict(id='north_cellar', at=(22, 38), do='look', verb='掀开看看', name='雪窖',
          lines=dict(day='白菜一颗挨一颗，盖着稻草，像在睡觉。你把门轻轻关上了。', night='里头黑漆漆的，一股萝卜味。你把门轻轻关上了。')),
 ]

@@ -1,7 +1,7 @@
 // North Wind Mountain: measures, colours, clocks and the wind, shared by the other files of this map.
 export const TILE = 24, DEPTH = 5, WIDTH = 64 * TILE
 export const DECK = 780, DECK_TOP = 9 * TILE, DECK_BOTTOM = 14 * TILE
-export const PEN = [11, 15, 18, 20]
+export const PEN = [11, 16, 18, 21]
 export const INK = '#352536', WOOD = '#80503a', PLANK = '#b98452', PALE = '#d9ab74', ROPE = '#d8c49a', SNOW = '#f4f9fb'
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const lerp = (a, b, k) => a + (b - a) * k

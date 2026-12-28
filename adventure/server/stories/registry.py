@@ -5,7 +5,7 @@ mounts and bond) use the same record because they run between the stories in eve
 """
 from functools import lru_cache
 
-from activities import bay_play, bond, gyms, lake_play, map_play, mounts, tide_play  # noqa: F401, the plays add to map_play
+from activities import bay_play, bond, gyms, lake_play, map_play, mounts, north_play, tide_play  # noqa: F401, the plays add to map_play
 from stories import (bay, chapter1, chapter2, chapter3, chapter4, chapter5, egg_scene, eggs, elites, fog, fog_folk,
                      gym_practice, home_gyms, homeland, homes, lake, lake_folk, lake_hut, lamplight, maple_town, meadow, north, ranch, ranch_life,
                      reins, school, sprout, story_order, tide, tide_folk, tide_grill, valley)

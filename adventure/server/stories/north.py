@@ -29,6 +29,7 @@ from stories.north_data import (ACT, ARON, BIRD, CARDS, CARVE, CHOICE, DAY, DEN,
                                 MISSED, MOM, NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID,
                                 SNOW, SOUP, SPOT_KEYS, STAY, STEP, STORY, STUMP, TANG, TIE, TOLD, TRAIL,
                                 TUFTS, TUFT_START, WIND)
+from stories.north_eggs import EGGS, NorthEggs
 from stories.north_folk import FACES, INDOORS, PEOPLE, PLACES, NorthFolk
 from stories.north_games import NorthGames
 from stories.north_stage import NorthStage
@@ -56,7 +57,7 @@ def register(places):
                             (DEN, *NOOKS[0], '岩石堆里的动静'), (ARON, 52, 20, '可可多拉'),
                             *((k, *at, '毽子草') for k, at in zip(TUFTS, TUFT_START)),
                             (PETS, 20, 34, '茶棚的毽子草'), (NEST, 33, 15, '柱顶的窝'), (SNOW, 46, 7, '一排雪人'),
-                            (SOUP, 36, 8, '热汤'), (STUMP, 27, 18, '木桩'), (ACT, 36, 20, '')):
+                            (SOUP, 46, 6, '热汤'), (STUMP, 27, 18, '木桩'), (ACT, 36, 20, '')):
         spot(key, WIND, x, y, name, 'story', transient=True)
     for key, (who, room, (x, y), _) in INDOORS.items():
         look, outfit = FACES[who]
@@ -64,7 +65,7 @@ def register(places):
     places.STEPS[MACHAMP] = ['north_rope', 'stone', 'timber']
 
 
-class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks):
+class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
     @property
     def n_losses(self):
         """Losses against Skarmory, kept in tries with those of other bosses and saved."""
@@ -83,6 +84,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks):
         self.n_votes = {}
         self.init_north_stage()
         self.init_north_folk()
+        self.init_north_eggs()
         self.north_reset()
 
     def north_seats(self):
@@ -477,12 +479,15 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks):
                    snowmen=self.north_snowmen(), choice=self.flags.get(CHOICE) if at == 'done'
                    else None, gone=at == 'done' and self.north_gone(), nest='north_nest' in self.flags and self.north_past('beam'),
                    met='north_met' in self.flags, since=round(min(99, self.now-self.n_step_at), 2), show=self.north_showing(),
-                   cry=self.north_crying(), folk=self.north_folk_view(), machamp=list(self.north_machamp()),
+                   cry=self.north_crying(), folk=self.north_folk_view(), machamp=list(self.north_machamp()), minutes=round(self.life.hour(self.now)*60),
                    wind=[phase, round(dx, 3), round(dy, 3), force, round(since, 2)],
                    trail=self.north_trail(), homed=sorted(self.north_homed())
                    if NUAN not in self.flags else [0, 1, 2],
                    fx=[[n, k, x, y, round(self.now-t, 2)] for n, k, x, y, t in self.n_fx
                        if self.now-t < 3])
+        if self.play_built('north_man'):
+            out['man'] = self.play_built('north_man')
+        out.update(self.north_egg_view())
         near = lambda at, reach: dist(self.players[i]['pos'], at) < reach
         if QIU not in self.flags and near(FIELD_MID, 620):
             out['sheep'] = [[round(s['pos'][0]), round(s['pos'][1]), s['face'], int(s['moving']),
@@ -498,6 +503,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks):
             out['pot'] = self.n_pot and [round(v) for v in self.n_pot]
             out['nails'] = [[round(x), round(y), round(self.now-t, 2)] for x, y, t in self.n_loot]
             out['got'] = self.n_got
+        if self.n_show and self.n_show[0] == 'nest':
+            out['gives'] = True
         if at in ('rope', 'beam', 'nail'):
             out['ready'] = self.north_ready()
             out['side'] = self.north_side(i)
@@ -570,4 +577,5 @@ EPISODE = Episode(
     # Map old saves to the matching stage of the broken bridge, and move anyone standing in the
     # new gorge.
     settle=lambda f, save: f.north_load(),
+    eggs=EGGS,
     cards=CARDS)

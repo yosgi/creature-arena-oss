@@ -2,9 +2,9 @@
 import { tr } from '../i18n.js'
 import { joinedPicture } from '../world/watcher.js'
 import { gauge, swing } from './north_wind_bridge.js'
-import { DECK, DECK_BOTTOM, DECK_TOP, INK, TILE, at, clamp, clock, drift, ease, span, wind } from './north_wind_kit.js'
+import { DECK, DECK_BOTTOM, DECK_TOP, INK, TILE, clamp, clock, drift, ease, span, wind } from './north_wind_kit.js'
 import { bubble, heart } from './north_wind_people.js'
-import { TANG_CALL, WALK, sky, track } from './north_wind_story.js'
+import { WALK, sky, track } from './north_wind_story.js'
 
 const POP = {
   heart: (art, x, y, k) => { for (let n = 0; n < 3; n++) heart(art, x - 9 + n * 9 + Math.sin(k * 6 + n) * 2, y - 34 - k * 16 - n % 2 * 6, .9) },
@@ -27,32 +27,42 @@ const POP = {
   gift: (art, x, y, k) => POP.heart(art, x, y - 24, k),
   flex: (art, x, y, k) => { for (let n = 0; n < 4; n++) { const a = n * 1.57 + k * 2; art.rect(x + Math.cos(a) * 27, y - 26 + Math.sin(a) * 17, 3, 3, '#ffe27a') } },
 }
+// The narrator, in one line at the lower edge.
+function caption(c, u, v, text) {
+  c.font = 'bold 10px system-ui'; c.textAlign = 'center'
+  const w = c.measureText(text).width + 22
+  c.fillStyle = '#253342dd'; c.beginPath(); c.roundRect(u - w / 2, v - 14, w, 20, 10); c.fill(); c.fillStyle = '#fff6e2'; c.fillText(text, u, v)
+}
 const LASTS = { heart: 1.6, home: 1.6, baa: 1.6, spin: 1.6, gift: 2.6, flex: 1.6, bonk: 1.1, burp2: 2.4, snow: 1.1 }
 export function overlay(art, c, trip, view, t, ids) {
   const north = trip?.north
   if (!north) return
   const { x, y, w, h } = view
   if (!north.nest) sky(art, c, north, t, ids)
-  // Snow slants before a gust, then turns into white streaks.
+  // A gust: flakes in handfuls that fly with it, mist of snow low over the ground, and a few curls.
   if (wind.force > .4) {
-    const k = span(wind.force, .4, 1), n = Math.round(w * h / 3400 * (.5 + k)), wide = w + 80, tall = h + 80
+    const k = span(wind.force, .4, 1), n = Math.round(w * h / 5200 * (.4 + k)), wide = w + 80, tall = h + 80
     for (let i = 0; i < n; i++) {
-      const u = x - 40 + ((art.rnd(i + 5) * wide + drift[0] * 1.6 + t * 9) % wide + wide) % wide, v = y - 40 + ((art.rnd(i + 77) * tall + drift[1] * 1.6 + t * 30) % tall + tall) % tall
-      const long = 6 + k * 24 * (.5 + art.rnd(i + 9))
-      art.line(u, v + 1.5, u - wind.x * long, v + 1.5 - wind.y * long, '#6f9cb477', 1 + k)
-      art.line(u, v, u - wind.x * long, v - wind.y * long, '#ffffff', 1 + k * .5)
+      const u = x - 40 + ((art.rnd(i + 5) * wide + drift[0] * (1.2 + i % 3 * .3) + t * 9) % wide + wide) % wide, v = y - 40 + ((art.rnd(i + 77) * tall + drift[1] * (1.2 + i % 3 * .3) + t * 26 + Math.sin(t * 3 + i) * 7) % tall + tall) % tall, r = i % 5 ? 1.4 : 2.2
+      art.oval(u, v + 1, r, r, '#9db6cc88'); art.oval(u, v, r, r, '#ffffff')
+    }
+    for (let i = 0; i < 7; i++) {
+      const far = w + 320, u = x - 160 + ((art.rnd(i + 201) * far + drift[0] * .8) % far + far) % far, v = y + ((art.rnd(i + 222) * tall + drift[1] * .8) % tall + tall) % tall
+      c.save(); c.globalAlpha = k * .34; for (let q = 0; q < 4; q++) art.oval(u - q * 26 * Math.sign(wind.x || 1), v + Math.sin(t * 2 + q + i) * 3, 36 - q * 5, 4 - q * .6, '#ffffff'); c.restore()
     }
   }
-  if (wind.phase === 'gust') for (let i = 0; i < 4; i++) {
-    // Large curling gusts show the direction at a glance.
+  if (wind.phase === 'gust') for (let i = 0; i < 3; i++) {
     const wide = w + 200, tall = h + 160, u = x - 100 + ((art.rnd(i + 301) * wide + drift[0]) % wide + wide) % wide, v = y - 80 + ((art.rnd(i + 333) * tall + drift[1]) % tall + tall) % tall
-    c.save(); c.translate(u, v); c.rotate(Math.atan2(wind.y, wind.x)); c.globalAlpha = span(wind.force, .5, 1) * .85
-    for (const [dy, color, width] of [[1.5, '#6f9cb4', 3], [0, '#ffffff', 2]]) { c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-54, dy); c.quadraticCurveTo(-20, dy - 5, 10, dy); c.arc(12, dy - 8, 8, Math.PI / 2, -Math.PI, true); c.stroke(); c.beginPath(); c.moveTo(-40, dy + 9); c.quadraticCurveTo(-14, dy + 5, 22, dy + 8); c.stroke() }
+    c.save(); c.translate(u, v); c.rotate(Math.atan2(wind.y, wind.x)); c.globalAlpha = span(wind.force, .5, 1) * .7
+    for (const [dy, color, width] of [[1.5, '#7f9fb8', 2.6], [0, '#ffffff', 1.8]]) { c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-54, dy); c.quadraticCurveTo(-20, dy - 5, 10, dy); c.arc(12, dy - 8, 8, Math.PI / 2, -Math.PI, true); c.stroke(); c.beginPath(); c.moveTo(-40, dy + 9); c.quadraticCurveTo(-14, dy + 5, 22, dy + 8); c.stroke() }
     c.restore()
   }
+  // Words over their heads: called across the gorge, or said on the bridge.
+  const says = (u, v, text, k, from, to) => { if (k > from && k < to) bubble(c, clamp(u, x + 80, x + w - 80), clamp(v, y + 24, y + h - 14), text, Math.min(span(k, from, from + .25), 1 - span(k, to - .25, to))) }
+  const of = key => { const p = north.folk.find(q => q[0] === key); return p ? [p[1], p[2] - 34] : null }
   if (north.step === 'walk') {
     // The wind has dropped and the sun reaches the mountain.
-    const k = clock('walk', north.walk, t), glow = Math.min(span(k, 0, 3), 1) * .8
+    const k = clock('walk', north.walk, t), glow = Math.min(span(k, 0, 4), 1) * .8
     c.save()
     c.globalAlpha = glow * .13; art.rect(x, y, w, h, '#ffb469')
     for (let n = 0; n < 4; n++) {
@@ -61,12 +71,17 @@ export function overlay(art, c, trip, view, t, ids) {
       c.beginPath(); c.moveTo(a + 60, y); c.lineTo(a + 110, y); c.lineTo(a + 20, y + h); c.lineTo(a - 70, y + h); c.closePath(); c.fillStyle = '#fff0b8'; c.fill()
     }
     c.restore()
-    for (const [who, from, to, text] of [['mubo', .3, 2.8, tr('我自己走。')], ['tang', 8.3, 11, tr('爷爷！你看，十个了！')], ['mubo', 11.2, 14.2, tr('走，爷爷陪你堆第十一个。')]])
-      if (k > from && k < to) { const [u, v] = track(WALK[who], k); bubble(c, clamp(u, x + 70, x + w - 70), Math.max(y + 24, v - (who === 'tang' ? 32 : 34)), text, Math.min(span(k, from, from + .25), 1 - span(k, to - .25, to))) }
-    if (k > 9.2 && k < 12) for (let n = 0; n < 4; n++) heart(art, 760 + n * 13 + Math.sin(t * 3 + n) * 3, 226 - (k - 9.2) * 8 - n % 2 * 7, .9)
-  } else if (north.step === 'gather' && t % TANG_CALL < 2.2) {
-    const [u, v] = at(36, 8)
-    if (u > x && u < x + w && v > y - 30 && v < y + h) bubble(c, clamp(u, x + 50, x + w - 50), Math.max(y + 22, v - 32), tr('爷爷——！'), Math.min(1, (2.2 - t % TANG_CALL) * 4))
+    for (const [who, from, to, text] of [['mubo', 2.6, 5.2, tr('我自己走。')], ['tang', 12.1, 14.9, tr('爷爷！你看，十个了！')], ['mubo', 15, 17.9, tr('走，爷爷陪你堆第十一个。')]]) { const [u, v] = track(WALK[who], k); says(u, v - (who === 'tang' ? 32 : 34), text, k, from, to) }
+    if (k > 12 && k < 15.5) for (let n = 0; n < 4; n++) heart(art, 760 + n * 13 + Math.sin(t * 3 + n) * 3, 222 - (k - 12) * 8 - n % 2 * 7, .9)
+  } else if (north.show?.[0] === 'nest') {
+    const k = clock('nest', north.show[1], t), p = of('north_tang')
+    if (p) says(...p, tr('它也是在修自己的家呀。'), k, 2, 5)
+    c.save(); c.globalAlpha = Math.min(span(k, 5.4, 5.8), 1 - span(k, 8.6, 9)); if (c.globalAlpha > 0) caption(c, x + w / 2, y + h - 34, tr('怪力把剩下的绳子全捧了上去。')); c.restore()
+  } else if (north.step === 'bird' && north.since < 4) {
+    const p = of('north_mubo'); if (p) says(...p, tr('哎！我的绳子！'), clock('bird', north.since, t), .8, 3.8)
+  } else if (north.cry) {
+    const [what, age] = north.cry, k = clock('cry' + what, age, t), p = of('north_tang')
+    if (p) says(...p, { north_tang: tr('爷爷——！我今天又堆了一个雪人——！'), north_rope: tr('是绳子——！'), stone: tr('是钉子——！'), timber: tr('好大一根木头——！'), north_man: tr('那边也有一个——！') }[what] || '', k, 0, 3.3)
   }
   for (const [n, kind, u, v, age] of north.fx) {
     const k = clock('fx' + n, age, t)

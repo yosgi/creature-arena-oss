@@ -1,8 +1,8 @@
 // North Wind Mountain: the three households: sheep fold, smithy and tea stall.
-import { onTop } from '../world/on_top.js'
+import { picture } from '../map_detail.js'
 import { bearer, faceNear } from '../world/watcher.js'
 import { INK, PEN, SNOW, TILE, WOOD, at, clamp, clock, ease, lerp, span, spots, wind } from './north_wind_kit.js'
-import { call, flag, heart, mon, person } from './north_wind_people.js'
+import { flag, heart, mon } from './north_wind_people.js'
 
 export function fold(art, c, objects, north, t, ids, calls) {
   const [x0, y0, x1, y1] = PEN, open = north.gate, has = north.mats.includes('north_rope')
@@ -15,10 +15,10 @@ export function fold(art, c, objects, north, t, ids, calls) {
   }])
   for (let y = y0; y < y1; y++) {
     const a = y * TILE + 14, b = a + TILE
-    objects.push([a + 12, () => { rail(X0, a, X0, b); if (y !== 17 && y !== 16 && y !== 18) rail(X1, a, X1, b); if (y > y0) { post(X0, a); if (y !== 18) post(X1, a) } }])
+    objects.push([a + 12, () => { rail(X0, a, X0, b); if (y !== 17 && y !== 18 && y !== 19) rail(X1, a, X1, b); if (y > y0) { post(X0, a); if (y !== 19) post(X1, a) } }])
   }
   // The low gate for the sheep, two tiles wide with a low lintel; people wait outside.
-  const g0 = 17 * TILE + 2, g1 = 19 * TILE - 2
+  const g0 = 18 * TILE + 2, g1 = 20 * TILE - 2
   objects.push([g1, () => {
     post(X1, g0); post(X1, g1)
     for (const y of [g0, g1]) flag(art, c, X1, y - 12, 18, ['#d9584c', '#fff4e0'], t, y)
@@ -37,14 +37,12 @@ export function fold(art, c, objects, north, t, ids, calls) {
   })
   else if (has) for (let n = 0; n < 3; n++) {
     // Stays in the pen afterwards; everyone crowds to the fence when someone comes.
-    const close = faceNear(15 * TILE + 12, 21 * TILE, 80) !== null
-    const k = t * .16 + n * 2.3, dest = close ? [13.4 * TILE + n * 30, 19.4 * TILE] : [(14.5 + Math.sin(k) * 1.7) * TILE, (17.6 + Math.sin(k * 1.7 + n) * 1.3) * TILE]
+    const close = faceNear(15 * TILE + 12, 22 * TILE, 80) !== null
+    const k = t * .16 + n * 2.3, dest = close ? [13.4 * TILE + n * 30, 20.4 * TILE] : [(14.5 + Math.sin(k) * 1.7) * TILE, (18.6 + Math.sin(k * 1.7 + n) * 1.3) * TILE]
     const old = spots.get('fold' + n), [u, v] = ease('fold' + n, ...dest, t), walk = !!old && Math.hypot(dest[0] - u, dest[1] - v) > 6
     const baa = north.fx.some(e => e[1] === 'baa' && clock('fx' + e[0], e[4], t) < 2)
     objects.push([v, () => wool(u, v, close ? 0 : Math.cos(k) > 0 ? 6 : 2, walk, n, baa)])
   }
-  const [u, v] = at(20, 20)
-  if (north.step !== 'soup') objects.push([v, () => { person(art, c, 'qiu', u, v, faceNear(u, v, 70) ?? (has ? 0 : 6), { t, lift: !has && t % 3 < .8 ? Math.abs(Math.sin(t * 8)) * 2 : 0 }); if (calls.has('north_rope')) onTop(c, () => call(art, u, v, t)) }])
 }
 const TRAIL = [[46, 20], [49, 24], [45, 27], [49, 29], [51, 33]]
 function prints(art, a, b, k = 1) {
@@ -77,12 +75,8 @@ function pot(art, u, v) {
 }
 export function smith(art, c, objects, north, t, ids, calls) {
   const n = north.trail, home = n === 7
-  if (north.step !== 'soup') {
-    const [u, v] = at(55, 18)
-    objects.push([v, () => { person(art, c, 'tie', u, v, faceNear(u, v, 70) ?? 0, { t, hammer: home }); if (calls.has('stone')) onTop(c, () => call(art, u, v, t)) }])
-  }
   if (!home) {
-    prints(art, [51, 18], TRAIL[0])
+    prints(art, [52, 18], TRAIL[0])
     for (let k = 1; k <= Math.min(4, n - 1); k++) prints(art, TRAIL[k - 1], TRAIL[k])
     const shown = Math.max(1, Math.min(4, n))
     const [a, b] = at(...TRAIL[1]), [d, e] = at(...TRAIL[2]), [g, h] = at(...TRAIL[3])
@@ -117,7 +111,7 @@ export function smith(art, c, objects, north, t, ids, calls) {
     objects.push([y, () => { art.oval(x, y + 1, 5, 2, '#5c778566'); art.line(x - 3, y - 1 - up, x + 3, y - 6 - up, INK, 4.6); art.line(x - 3, y - 1 - up, x + 3, y - 6 - up, '#d5dde3', 2.4); art.line(x, y - 9 - up, x + 6, y - 4 - up, INK, 4.6); art.line(x + 1, y - 8 - up, x + 5, y - 4 - up, '#d5dde3', 2.4); if (Math.sin(t * 5 + x) > .7) art.rect(x + 1, y - 12, 2, 5, '#fff8c8') }])
   }
   if (home && north.step !== 'soup') {
-    const [u, v] = at(49, 18), munch = north.fx.find(e => e[1] === 'burp2'), k = munch ? clock('fx' + munch[0], munch[4], t) : 9
+    const [u, v] = at(52, 20), munch = north.fx.find(e => e[1] === 'burp2'), k = munch ? clock('fx' + munch[0], munch[4], t) : 9
     objects.push([v, () => {
       art.oval(u, v + 1, 9, 3, '#5c778566'); c.save(); c.translate(u, v); c.scale(k > 1.4 && k < 1.8 ? 1.15 : 1, k > 1.4 && k < 1.8 ? .9 : 1); mon(art, ids, 'aron', 0, 0, 0, 24, t); c.restore()
       if (k < 1.3) { art.rect(u - 8, v - 12 + Math.sin(t * 20), 9, 2, '#dfe6ec'); art.oval(u - 9, v - 11, 3, 2.4, '#dfe6ec') }
@@ -127,19 +121,20 @@ export function smith(art, c, objects, north, t, ids, calls) {
 }
 export function tea(art, c, objects, north, t, ids, calls) {
   const has = north.mats.includes('timber'), [u, v] = at(28, 31)
-  if (north.step !== 'soup') objects.push([v, () => { person(art, c, 'nuan', u, v, faceNear(u, v, 70) ?? 0, { t, ladle: true, lean: Math.sin(t * 1.4) * .03 }); if (calls.has('timber')) onTop(c, () => call(art, u, v, t)) }])
+  objects.push([34 * TILE + 6, () => picture(c, 'nw_cushions', 20 * TILE + 12, 34 * TILE + 20)])
+  if (has && !['soup', 'done'].includes(north.step)) objects.push([31 * TILE + 24, () => { art.rect(25.5 * TILE + 44, 31 * TILE - 26, 4, 48, INK); art.rect(25.5 * TILE + 45, 31 * TILE - 26, 2, 47, '#9fae62') }]) // a bamboo pole instead of the beam
   const puff = (x, y, n, tilt = 0, squash = 1, spin = null) => {
     c.save(); c.translate(x, y); if (tilt) c.rotate(tilt); c.scale(2 - squash, squash)
     mon(art, ids, 'hoppip', 0, 0, spin === null ? 0 : Math.floor(spin) % 8, 25, t + n); c.restore()
   }
   // Back home: once around the old lady's head, then down beside the kettle.
-  const rest = n => [22.2 * TILE + n * 17, 34.1 * TILE - Math.abs(Math.sin(t * 1.6 + n)) * 3]
+  const rest = n => [20.25 * TILE + n * 20, 34.45 * TILE - Math.abs(Math.sin(t * 1.6 + n)) * 3]
   const twirl = north.fx.some(e => e[1] === 'spin' && clock('fx' + e[0], e[4], t) < 2)
   for (const n of north.homed) {
     const live = north.tufts?.[n], k = live && live[2] === 'home' ? clock('home' + n, live[3], t) : 9, [a, b] = rest(n)
     const ring = span(k, 0, 2.2), angle = ring * Math.PI * 2 - Math.PI / 2
     const x = k < 2.2 ? u + Math.cos(angle) * 23 : lerp(u, a, span(k, 2.2, 3)), y = k < 2.2 ? v - 42 + Math.sin(angle) * 9 : lerp(v - 50, b, span(k, 2.2, 3))
-    if (north.step !== 'soup') objects.push([k < 3 ? v + 30 : 34.4 * TILE, () => puff(x, y - (twirl ? 16 * Math.abs(Math.sin(t * 3)) : 0), n, 0, 1, twirl || k < 3 ? t * 12 : null)])
+    if (north.step !== 'soup') objects.push([k < 3 ? v + 30 : 34 * TILE + 8, () => puff(x, y - (twirl ? 16 * Math.abs(Math.sin(t * 3)) : 0), n, 0, 1, twirl || k < 3 ? t * 12 : null)])
   }
   if (!has) north.tufts?.forEach(([tx, ty, mode], n) => {
     if (north.homed.includes(n)) return
@@ -157,5 +152,5 @@ export function tea(art, c, objects, north, t, ids, calls) {
       else puff(x + (mode === 'roam' ? Math.sin(t * 1.3 + n) * 7 : 0), y - Math.abs(Math.sin(t * (mode === 'follow' ? 9 : 2.2) + n)) * (mode === 'follow' ? 5 : 8), n, wind.x * wind.force * .3, 1, mode === 'roam' && !warn ? t * 2 + n : null)
     }])
   })
-  flag(art, c, 27.9 * TILE, 31.2 * TILE, 62, ['#cf4f43', '#fff4e0'], t, 1)
+  flag(art, c, 28.1 * TILE, 31.9 * TILE, 62, ['#cf4f43', '#fff4e0'], t, 1)
 }

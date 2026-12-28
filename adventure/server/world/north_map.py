@@ -24,7 +24,8 @@ FIELD = (19, 15, 30, 22)
 # The slope where Hoppip gets blown to, and the front of the tea stall.
 SLOPE = (5, 26, 29, 38)
 TEA = (25, 33)
-# The table with the soup, in front of the house on the northern side, while the evening lasts.
-TABLE = frozenset((x, 7) for x in (35, 36, 37))
+# The table with the soup, in the yard beside the house on the northern side, while the evening lasts. Everybody sits
+# round it above row 6, which stays free: it is the only way to the door, the snowmen and the wind gap.
+TABLE = frozenset((x, 5) for x in (45, 46, 47))
 # Beside the old post with the lighthouse: here Mubo waits after the soup.
 POST_MUBO = (30, 7)

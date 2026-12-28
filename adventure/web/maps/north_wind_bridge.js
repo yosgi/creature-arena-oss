@@ -212,7 +212,7 @@ const focus = new Map()
 // so sort by seat before clamping.
 export function camera(trip, me, pts, cx, cy, w, h, t) {
   const north = trip?.north, far = pts.map(([x, y]) => Math.hypot(x - DECK, y - 330)), least = Math.min(...far)
-  const reach = !north ? 0 : north.step === 'walk' ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
+  const reach = !north ? 0 : north.step === 'walk' || north.show ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
   const on = reach && least < reach && far[0] < reach + 250
   const old = focus.get(me) || [0, t], k = clamp(old[0] + (on ? 1 : -1) * clamp(t - old[1], 0, .1) / .9, 0, 1)
   focus.set(me, [k, t])

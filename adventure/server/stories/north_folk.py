@@ -21,8 +21,8 @@ PLACES = {MUBO: (36, 17), TANG: (35, 8), QIU: (20, 21), TIE: (55, 18), NUAN: (28
 SNOWS = (44, 5)  # where Tang rolls her snowmen, beside the way to the wind gap
 # While the last nails go in all of them watch, and in the evening they sit round one table.
 CROWD = {QIU: ((28, 18), 4), TIE: ((38, 20), 4), NUAN: ((27, 20), 4)}
-SUPPER = {MUBO: ((36, 5), 0), TANG: ((37, 5), 0), MOM: ((38, 5), 0), NUAN: ((34, 7), 6), QIU: ((33, 8), 6), TIE: ((38, 8), 2)}
-AFTER = {MUBO: (36, 5), TANG: (37, 5)}  # where they are when they have come over the bridge together
+SUPPER = {MUBO: ((45, 4), 0), TANG: ((46, 4), 0), MOM: ((47, 4), 0), NUAN: ((44, 5), 6), QIU: ((48, 5), 2), TIE: ((48, 4), 2)}
+AFTER = {MUBO: (38, 6), TANG: (39, 6)}  # where they are when they have come over the bridge together
 SPEED = {TANG: 66}
 WALK = 40
 # (from this hour, cell, what they do, which way they look). The last row also holds for the hours before the first.
@@ -188,7 +188,7 @@ class NorthFolk:
         """[who, x, y, face, whether they walk, what they do] of everybody outdoors."""
         out = []
         for key in PLACES:
-            if self.north_outside(key):
+            if self.north_outside(key) and key not in self.north_egg_cast():
                 who = self.north_folk_of(key)
                 face = who['face']
                 talks = next((p for i, p in enumerate(self.players) if self.panel[i] and self.panel[i][0] == key
@@ -200,6 +200,8 @@ class NorthFolk:
 
     def north_machamp(self):
         """The cell of Machamp: beside Mubo, on the side where he spends these hours, when it has stayed."""
+        if self.north_step() == 'soup':
+            return 49, 5
         if self.north_step() != 'done' or STEP not in self.flags:
             return 30, 15
         return (34, 8) if 8 <= self.life.hour(self.now) < 14 and self.sky not in RAIN else (30, 15)
