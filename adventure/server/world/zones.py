@@ -32,7 +32,7 @@ ZONES = [
          wild=(5, 8), sign=(34, 21), night_rare=True),
     dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges',
          layout='gorge', landmarks=north_map.HOUSES,
-         wild=(5, 8), sign=(32, 28)),
+         wild=(5, 8), sign=(30, 24)),
     dict(id='moonview_cave', name='月见洞', seed=2, density=1.95, stone=True, shape='bands',
          wild=(5, 8), sign=(30, 22), night_rare=True),
     dict(id='red_rock_valley', name='赤岩谷', seed=3, density=2.05, stone=True, shape='lava',
@@ -263,6 +263,11 @@ ROOM_TABLE = [
     # Auntie Sedge's hut (rooms/starfall_lake.py).
     ('room.reed_hut', 'starfall_lake', 4, 19, 'lake_hut', '芦苇屋', '窗台上的草鸭子',
      '苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。'),
+    # Old Mubo's workshop and the house of his daughter, one on each side of the gorge (rooms/north_wind.py).
+    ('room.north_shed', 'north_wind', 39, 18, 'north_shed', '木工棚', '一架子的小动物',
+     '一年一只，都是给小棠的。最早那只看不出是什么，底下刻着：「狗，或者羊」。'),
+    ('room.north_home', 'north_wind', 41, 5, 'north_home', '小棠家', '窗台上的纸爷爷',
+     '纸剪的，每个都拄着拐杖，手拉手站成一排。桥断几天，就剪了几个。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have

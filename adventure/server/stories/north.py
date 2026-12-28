@@ -20,19 +20,22 @@ wood.
 from math import dist
 from random import Random
 
+from field.awake import dozes
 from i18n import say
 from stories.episode import Episode, Once
 from stories.north_data import (ACT, ARON, BIRD, CARDS, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
-                                ENDING, FIELD_MID, FLOOR, FOUND, GATE, GIFT, GO, HOME, LEVEL,
+                                ENDING, FIELD_MID, FLOOR, FOUND, GATE, GO, HOME, LEVEL,
                                 LOGS, MACHAMP, MACHAMP_LEVEL, MATERIALS, MEET, MUBO, NEED, NEST,
-                                NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID, SNATCH,
-                                SNOW, SOUP, SPOT_KEYS, STAY, STEP, STORY, TANG, TIE, TRAIL,
+                                MISSED, MOM, NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID,
+                                SNOW, SOUP, SPOT_KEYS, STAY, STEP, STORY, STUMP, TANG, TIE, TOLD, TRAIL,
                                 TUFTS, TUFT_START, WIND)
+from stories.north_folk import FACES, INDOORS, PEOPLE, PLACES, NorthFolk
 from stories.north_games import NorthGames
+from stories.north_stage import NorthStage
 from stories.north_talks import NorthTalks
 from world import north_map as nm
 from world.places import SPOTS
-from world.regions import cell, center
+from world.regions import Z, cell, center
 
 
 def register(places):
@@ -42,26 +45,26 @@ def register(places):
     spot = places.spot
     spot(MACHAMP, WIND, 30, 15, '怪力', 'boss', 'machamp', MACHAMP_LEVEL, terrain='sand',
          ally='machoke', power=2.6)
-    spot(MUBO, WIND, 36, 16, '木伯', 'story')
-    spot(TANG, WIND, 36, 8, '小棠', 'story')
-    spot(QIU, WIND, 20, 20, '秋嫂', 'story')
-    spot(TIE, WIND, 55, 18, '铁叔', 'story')
-    spot(NUAN, WIND, 28, 31, '暖婆婆', 'story')
-    spot(CARVE, WIND, 30, 8, '桥柱上的刻痕', 'story')
+    for key, (x, y) in PLACES.items():
+        spot(key, WIND, x, y, PEOPLE[key], 'story')
+    spot(CARVE, WIND, 29, 8, '桥柱上的刻痕', 'story')
     spot(BIRD, WIND, 32, 19, '盔甲鸟', 'boss', 'skarmory', LEVEL, terrain='neutral', power=POWER,
          no_catch=True, rec=LEVEL, transient=True)
-    for key, x, y, name in ((GATE, 19, 16, '羊圈的门'), (SHEEP, 15, 21, '圈里的咩利羊'),
+    for key, x, y, name in ((GATE, 19, 17, '羊圈的门'), (SHEEP, 15, 22, '圈里的咩利羊'),
                             (TRAIL[0], 46, 20, '一排小脚印'), (TRAIL[1], 49, 24, '半个马蹄铁'),
                             (TRAIL[2], 45, 27, '缺了口的铁锅'), (TRAIL[3], 49, 29, '只剩柄的铲子'),
-                            (DEN, *NOOKS[0], '岩石堆里的动静'), (ARON, 49, 18, '可可多拉'),
+                            (DEN, *NOOKS[0], '岩石堆里的动静'), (ARON, 52, 20, '可可多拉'),
                             *((k, *at, '毽子草') for k, at in zip(TUFTS, TUFT_START)),
-                            (PETS, 22, 34, '茶棚的毽子草'), (NEST, 33, 15, '柱顶的窝'), (SNOW, 46, 8, '一排雪人'),
-                            (SOUP, 25, 35, '热汤'), (ACT, 36, 20, '')):
+                            (PETS, 20, 34, '茶棚的毽子草'), (NEST, 33, 15, '柱顶的窝'), (SNOW, 46, 7, '一排雪人'),
+                            (SOUP, 36, 8, '热汤'), (STUMP, 27, 18, '木桩'), (ACT, 36, 20, '')):
         spot(key, WIND, x, y, name, 'story', transient=True)
+    for key, (who, room, (x, y), _) in INDOORS.items():
+        look, outfit = FACES[who]
+        spot(key, room, x, y, PEOPLE[who], 'story', verb='对话', trainer=look, outfit=outfit)
     places.STEPS[MACHAMP] = ['north_rope', 'stone', 'timber']
 
 
-class NorthStory(NorthGames, NorthTalks):
+class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks):
     @property
     def n_losses(self):
         """Losses against Skarmory, kept in tries with those of other bosses and saved."""
@@ -76,9 +79,10 @@ class NorthStory(NorthGames, NorthTalks):
         self.n_rng = Random(20)
         self.n_fx = []  # brief effects: [number, kind, x, y, time]
         self.n_fx_id = 0
-        self.n_send = False  # with both trainers on this side, send the lead partner across
         self.n_away = 0
         self.n_votes = {}
+        self.init_north_stage()
+        self.init_north_folk()
         self.north_reset()
 
     def north_seats(self):
@@ -95,11 +99,11 @@ class NorthStory(NorthGames, NorthTalks):
         return [k for k in MATERIALS if k not in self.flags]
 
     def north_crew(self, at=None, reach=0):
-        """Connected trainers on the north mountain without a battle; with `at` only those near
-        it.
+        """The trainers who take part on the north mountain: connected, without a battle, and with the controller in
+        hand unless nobody has (field/awake.py). With `at` only those near it.
         """
         return [i for i in self.north_seats() if self.players[i]['region'] == WIND
-                and not self.offline[i] and not self.fights[i] and not self.results[i]
+                and not self.offline[i] and not dozes(self, i) and not self.fights[i] and not self.results[i]
                 and (at is None or dist(self.players[i]['pos'], at) <= reach)]
 
     def north_gone(self):
@@ -136,6 +140,7 @@ class NorthStory(NorthGames, NorthTalks):
 
     def north_go(self, name):
         self.flags[STEP] = name
+        self.n_step_at = self.now
         self.want_save = True
         for i in range(2):
             self.changes[i] += 1
@@ -173,7 +178,13 @@ class NorthStory(NorthGames, NorthTalks):
         self.build_at = 0
         if self.north_step() == 'done' and flags.get(CHOICE) not in (GO, STAY):
             flags[CHOICE] = GO if self.shared_story_claimed(MACHAMP) else STAY
+        if self.north_step() == 'done' and self.reached_zones() & {Z('maple_wood'), Z('maple_bridge')}:
+            flags.setdefault(TOLD, '1')  # they went on long ago: the post tells it only when they look at it
+        if self.north_past('nail'):
+            flags.setdefault('north_nest', 1)
         self.north_reset()
+        self.init_north_stage()
+        self.init_north_folk()
         blocked = self.north_walls(WIND)
         x0, y0, x1, y1 = nm.PEN
         for p in self.players:
@@ -181,12 +192,14 @@ class NorthStory(NorthGames, NorthTalks):
                 continue
             x, y = cell(p['pos'])
             if (x, y) in blocked or x0 <= x <= x1 and y0 <= y <= y1:
-                p['pos'] = center(32, 16) if (x, y) in nm.BRIDGE else center(19, 18)
+                p['pos'] = center(*(20, 19) if x0 <= x <= x1 and y0 <= y <= y1 else (36, 8) if (x, y) in nm.TABLE else (32, 16))
 
     def north_walls(self, z):
         if z != WIND:
             return ()
         gate = set(nm.PEN_GATE)  # the low gate for sheep; people cannot pass
+        if self.north_step() == 'soup':
+            return gate | nm.TABLE
         return gate if self.north_past('soup') else gate | nm.BRIDGE
 
     def north_visible(self, k):
@@ -197,14 +210,12 @@ class NorthStory(NorthGames, NorthTalks):
         if k == MACHAMP:
             return (at in ('gather', 'rope', 'bird', 'beam', 'nail') or done
                     and not self.north_gone())
-        if k in (MUBO, TANG):
-            return at not in ('walk', 'soup')
+        if k in PLACES:
+            return self.north_outside(k)
         if k == GATE:
             return QIU not in self.flags
         if k == SHEEP:
             return QIU in self.flags
-        if k in (QIU, TIE, NUAN):
-            return at != 'soup'
         if k in TRAIL:
             n = TRAIL.index(k)
             return n <= max(0, trail-1) if trail < 5 else False
@@ -221,19 +232,22 @@ class NorthStory(NorthGames, NorthTalks):
         if k == BIRD:
             return at == 'bird'
         if k == NEST:
-            return self.north_past('beam') and at != 'walk'
+            return 'north_nest' in self.flags and self.north_past('beam') and at != 'walk'
         if k == SOUP:
             return at == 'soup'
+        if k == STUMP:
+            return done
         return True
 
     def north_point(self, point):
         k = point['id']
         done = self.north_step() == 'done'
         point['north'] = True
-        if k == MACHAMP and not done:
-            point.update(kind='story')
-        elif k == MUBO and done:
-            point.update(x=39, y=8)
+        if k == MACHAMP:
+            x, y = self.north_machamp()
+            point.update(x=x, y=y, **({} if done else dict(kind='story')))
+        elif k in PLACES:
+            self.north_folk_point(point)
         elif k == DEN:
             x, y = self.n_aron['pos']
             point.update(x=(x-12)/24, y=(y-12)/24)
@@ -255,7 +269,7 @@ class NorthStory(NorthGames, NorthTalks):
 
     NORTH_LABELS = {MACHAMP: '看看怪力', MUBO: '和木伯说话', TANG: '和小棠说话', QIU: '和秋嫂说话', TIE: '和铁叔说话',
               NUAN: '和暖婆婆说话', SHEEP: '摸摸咩利羊', DEN: '抓住它', ARON: '看看可可多拉', PETS: '摸摸毽子草',
-              BIRD: '拿回绳子', NEST: '看看鸟窝', CARVE: '看看桥柱', SNOW: '看看雪人', SOUP: '坐下喝汤',
+              BIRD: '拿回绳子', NEST: '看看鸟窝', MOM: '和阿绒说话', STUMP: '看看木桩', CARVE: '看看桥柱', SNOW: '看看雪人', SOUP: '坐下喝汤',
               TRAIL[0]: '看看脚印', TRAIL[1]: '捡起来看看', TRAIL[2]: '拿起铁锅', TRAIL[3]: '看看铲子'}
 
     def north_decorate(self, i, spots):
@@ -277,13 +291,12 @@ class NorthStory(NorthGames, NorthTalks):
         if k == MUBO:
             return at == 'gather' and 'north_met' not in self.flags
         if k == MACHAMP:
-            return (at == 'gather' and not self.north_missing() or at in ('rope', 'beam', 'nail')
-                    and self.north_stuck())
+            return at == 'gather' and not self.north_missing()
         if k in (QIU, NUAN):
             return at == 'gather' and k not in self.flags and k+'_met' not in self.flags
         if k == TIE:
             return k not in self.flags and self.north_trail() in (0, 6)
-        return k in (BIRD, SOUP)
+        return k in (BIRD, SOUP) or k == CARVE and at == 'done' and TOLD not in self.flags
 
     def north_verb(self, i):
         """Text of the action button at this trainer's feet, or ''."""
@@ -306,7 +319,7 @@ class NorthStory(NorthGames, NorthTalks):
             mode = self.n_rope['mode']
             if side == 0:
                 return '抛绳' if mode == 'ready' else ''
-            return '接住' if mode in ('fly', 'catch') else ''
+            return '接住' if mode in ('fly', 'catch') and self.n_rope['good'] else ''
         if at == 'beam':
             return '扶一把'
         if at == 'nail':
@@ -361,6 +374,7 @@ class NorthStory(NorthGames, NorthTalks):
         if key in self.flags:
             return
         self.flags[key] = LOGS[key]
+        self.n_cries.append(key)
         self.north_record(LOGS[key])
         for i in self.north_seats():
             if i in self.north_crew(at, reach) and self.north_free(i):
@@ -383,25 +397,16 @@ class NorthStory(NorthGames, NorthTalks):
             return
         if self.north_step() == 'bird':
             self.n_beam = dict(tilt=.7, grow=0, t=self.now, help=0)
-            self.flags['north_nest'] = 1
-            self.north_go('beam')
+            self.north_go('beam')  # the nest is seen first, see north_next
             self.north_record(LOGS[BIRD])
-            self.north_pop('gift', center(33, 14))
-        for i in trial.seats:
-            if self.results[i]:
-                self.results[i]['northStory'] = GIFT
-        for i in self.north_seats():
-            if i not in trial.seats:
-                if self.north_free(i):
-                    self.north_tell(i, GIFT)
-                else:
-                    self.notice(i, LOGS[BIRD])
 
     def north_goal(self, i, home):
         """On the north mountain, point at the next step here first."""
         at = self.north_step()
-        if home != WIND or at == 'done' or MACHAMP in self.flags and at != 'soup':
+        if home != WIND or MACHAMP in self.flags and at not in ('soup', 'done'):
             return None
+        if at == 'done':
+            return None if TOLD in self.flags else CARVE
         if at == 'gather':
             if 'north_met' not in self.flags:
                 return MUBO
@@ -425,7 +430,6 @@ class NorthStory(NorthGames, NorthTalks):
             self.n_away += dt
             if self.n_away > 10:
                 self.n_away = -1e9  # everyone left: set the games up again, once
-                self.n_send = False
                 self.north_reset()
             return
         self.n_away = 0
@@ -435,15 +439,7 @@ class NorthStory(NorthGames, NorthTalks):
                 # While herding, escorting or building, aggressive wild partners do not attack;
                 # players can still start battles.
                 self.grace[i] = max(self.grace[i], self.now+1)
-        if at == 'gather':
-            for i in crew:
-                pos = self.players[i]['pos']
-                if (MEET not in self.seen[i] and dist(pos, center(32, 16)) < 150
-                    and self.north_free(i)):
-                    if 'north_met' not in self.flags:
-                        self.flags['north_met'] = 1
-                        self.north_record(LOGS[MEET])
-                    self.tell_team(i, MEET, self.north_free, self.north_tell)
+        self.north_next(crew)
         if QIU not in self.flags:
             self.tick_north_sheep(dt)
         self.tick_north_den(dt)
@@ -466,9 +462,9 @@ class NorthStory(NorthGames, NorthTalks):
         """
         shout = self.north_shouter()
         if shout is not None:
-            return shout, center(19, 19), 'gate'
+            return shout, center(19, 20), 'gate'
         south, north = self.north_hands()
-        if self.north_step() in ('rope', 'beam', 'nail') and self.north_ready() and not north:
+        if self.north_step() in ('rope', 'beam', 'nail') and south and not north:
             return south[0], center(33, 8), 'build'
         return None
 
@@ -479,8 +475,9 @@ class NorthStory(NorthGames, NorthTalks):
         phase, dx, dy, force, since = self.north_wind()
         out = dict(step=at, mats=[k for k in MATERIALS if k in self.flags], day=self.north_days(),
                    snowmen=self.north_snowmen(), choice=self.flags.get(CHOICE) if at == 'done'
-                   else None, gone=at == 'done' and self.north_gone(), nest=self.north_past('beam'),
-                   met='north_met' in self.flags,
+                   else None, gone=at == 'done' and self.north_gone(), nest='north_nest' in self.flags and self.north_past('beam'),
+                   met='north_met' in self.flags, since=round(min(99, self.now-self.n_step_at), 2), show=self.north_showing(),
+                   cry=self.north_crying(), folk=self.north_folk_view(), machamp=list(self.north_machamp()),
                    wind=[phase, round(dx, 3), round(dy, 3), force, round(since, 2)],
                    trail=self.north_trail(), homed=sorted(self.north_homed())
                    if NUAN not in self.flags else [0, 1, 2],
@@ -507,7 +504,7 @@ class NorthStory(NorthGames, NorthTalks):
         if at == 'rope':
             r = self.n_rope
             out['rope'] = [r['mode'], round(self.now-r['t'], 2), round(self.north_mark(), 2),
-                           int(r['good'])]
+                           int(r['good']), r['aside']]
         elif at == 'beam':
             out['beam'] = [round(self.n_beam['tilt'], 2), round(min(1, self.n_beam['grow']), 2)]
         elif at == 'nail':
@@ -533,12 +530,11 @@ def goal_location(field, i, key):
 EPISODE = Episode(
     'north', NorthStory,
     register=register,
-    places=frozenset(SPOT_KEYS),
-    talks=frozenset(STORY),
+    places=frozenset(SPOT_KEYS | set(INDOORS)),
+    talks=frozenset(STORY | set(INDOORS)),
     once={
-        MEET: Once(still=lambda f, i: f.north_step() == 'gather'),
-        SNATCH: Once(still=lambda f, i: f.north_step() == 'bird'),
-        GIFT: Once(still=lambda f, i: f.north_step() != 'done', mark='northStory'),
+        MEET: Once(still=lambda f, i: f.north_step() == 'gather', cast=lambda f, i: f.north_boxes()),
+        TOLD: Once(cast=lambda f, i: f.north_post_boxes()),
         ENDING: Once(),
     },
     again={
@@ -546,22 +542,24 @@ EPISODE = Episode(
         TIE: 'he says it again at the forge',
         NUAN: 'she says it again at the tea house',
     },
-    visible=lambda f, key: f.north_visible(key),
-    point=lambda f, point: f.north_point(point),
+    visible=lambda f, key: not f.north_outside(INDOORS[key][0]) if key in INDOORS else f.north_visible(key),
+    point=lambda f, point: dict(point, face=INDOORS[point['id']][3]) if point['id'] in INDOORS else f.north_point(point),
     actions_here=lambda f, i, z: f.north_acts(i, z),
     # The action button works underfoot and at once, without stopping the walk.
     visit=lambda f, i, key, s: key == ACT and (f.north_touch(i, key) or True),
     touch=lambda f, i, key: f.north_touch(i, key),
     opened=lambda f, i, key: f.north_inspected(i, key),
-    panel=lambda f, i, key, ticket: f.north_panel(i, key, ticket),
+    panel=lambda f, i, key, ticket: (f.north_indoor_panel if key in INDOORS else f.north_panel)(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.north_resolve(i, key, cmd),
     start=lambda f: f.init_north(),
-    tick=lambda f, dt: f.tick_north(dt),
+    tick=lambda f, dt: f.tick_north(dt) or f.tick_north_folk(dt),
     foes={BIRD: lambda f, site: f.north_site(site)},
     after_battle=lambda f, trial, outcome: f.north_after_trial(trial, outcome),
-    results={'northStory': lambda f, i, key: f.tide_open(i, key)},
     walls=lambda f, z: f.north_walls(z),
     wild_walls=lambda f, z: set(nm.PEN_GATE) | nm.BRIDGE if z == WIND else (),
+    playing=lambda f: f.north_playing(),
+    hush=lambda f, i: f.north_hush(i),
+    people=lambda f, z: f.north_people(z),
     view=lambda f, i, z: dict(f.north_view(i), north_scarf=f.north_scarf()),
     decorate=lambda f, i, spots: f.north_decorate(i, spots),
     escort=lambda f: None if f.north_follow() is None else ['aron', f.north_follow()],

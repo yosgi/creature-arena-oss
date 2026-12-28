@@ -1,19 +1,18 @@
-"""The games of the broken bridge: herding, following Aron, flying Hoppip home, building the bridge
-and the first walk across.
+"""The games of the broken bridge: herding, following Aron, flying Hoppip home, and building the bridge. What only
+runs by itself is in north_stage.py.
 
 Only walking and the action button are used. Nothing here is saved; finished steps go into flags
 through north_go and north_give.
 """
 from math import atan2, cos, dist, pi, sin
 
-from field.awake import waits_for
-from stories.north_data import (BLOW, DEN_MID, FIELD_MID, FOUND, GATE_POST, HATCH, HOME, LOGS,
-                                MACHAMP, NAILS, NEARBY, NOOKS, NORTH, NUAN, PEN_MID, QIU, QUIET,
-                                SCARE, SHEEP_START, SHIELD, SLIP, SLOPE_MID, SNATCH, SOUTH, STUDS,
-                                TEA, TUFT_START, WALK_TIME, WIND, WIND_EASE, WIND_GUST,
-                                WIND_PERIOD, WIND_WARN)
+from stories.north_data import (ASIDE, BLOW, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
+                                NAILS, NEARBY, NOOKS, NORTH, NUAN, PEN_MID, QIU, QUIET, SCARE, SHEEP_START, SHIELD, SLIP,
+                                SLOPE_MID, SOUTH, STUDS, TEA, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
+                                WIND_WARN)
 from world import north_map as nm
 from world.regions import MAPS, PASSABLE, cell, center, clear
+
 
 def step(pos, angle, length):
     return [pos[0]+cos(angle)*length, pos[1]+sin(angle)*length]
@@ -58,10 +57,14 @@ class NorthGames:
         self.north_den_reset()
         self.n_tufts = [dict(pos=center(*at), mode='roam', seat=None, t=0, turn=0, face=0,
                              home=center(*at)) for at in TUFT_START]
-        self.n_rope = dict(mode='ready', t=self.now, miss=0, good=False)
+        self.north_rope_reset()
         self.n_beam = dict(tilt=.7, grow=0, t=self.now, help=0)
         self.n_nail = dict(done=0, t=self.now, bonk=0)
         self.n_walk = 0
+
+    def north_rope_reset(self):
+        """aside: how far the wind carries the sandbag to the side, in pixels."""
+        self.n_rope = dict(mode='ready', t=self.now, miss=0, good=False, aside=0)
 
     def north_sheep_reset(self):
         self.n_gate = False
@@ -356,29 +359,36 @@ class NorthGames:
         return [[i for i in crew if self.north_side(i) == n] for n in (0, 1)]
 
     def north_ready(self):
-        """Whether both ends are staffed, so that building can go on."""
+        """Whether somebody is at the bridge to build it. The other end, when nobody stands there, is held by the
+        partner in front or by Machamp: nobody ever waits for a friend to walk round."""
         south, north = self.north_hands()
-        return bool(north or south and (len(self.north_crew()) < 2 or self.n_send))
-
-    def north_stuck(self):
-        south, north = self.north_hands()
-        return bool(south) and not north and not self.north_ready()
+        return bool(south or north) and not self.north_shows()
 
     def north_press(self, i):
         at, side = self.north_step(), self.north_side(i)
         if at == 'rope':
             r = self.n_rope
             if side == 0 and r['mode'] == 'ready':
-                mark = self.north_mark()
-                r.update(good=r['miss'] >= 2 or .28 <= mark <= .72, mode='fly', t=self.now)
-            elif (side == 1 and r['mode'] in ('fly', 'catch') and r['good']
-                  and self.now-r['t'] > .35):
-                self.north_caught()
+                self.north_throw(r['miss'] >= 2 or .28 <= self.north_mark() <= .72)
+            elif side == 1 and r['mode'] in ('fly', 'catch') and r['good'] and self.now-r['t'] > .35:
+                if dist(self.players[i]['pos'], self.north_landing()) <= CATCH:
+                    self.north_caught()
+                else:
+                    self.notice(i, '走进雪地上的圈里，再接。')
         elif at == 'beam':
             self.n_beam['tilt'] += .38 if side else -.38
             self.north_pop('push', NORTH if side else SOUTH)
         elif at == 'nail':
             self.north_hammer(side)
+
+    def north_throw(self, good):
+        _, dx, _, force, _ = self.north_wind()
+        # The third one always comes down at their feet.
+        aside = 0 if self.n_rope['miss'] >= 2 else round(max(-1, min(1, dx*2))*force*ASIDE)
+        self.n_rope.update(good=good, mode='fly', t=self.now, aside=aside)
+
+    def north_landing(self):
+        return [NORTH[0]+self.n_rope['aside'], NORTH[1]]
 
     def north_mark(self):
         """Strength of the throw: swings between 0 and 1, best in the middle."""
@@ -386,13 +396,16 @@ class NorthGames:
         return t if t < 1 else 2-t
 
     def north_caught(self):
+        """Caught: the rope winds itself round the post, and only then Skarmory comes."""
+        self.n_rope.update(mode='tie', t=self.now)
+        self.north_pop('catch', self.north_landing())
+
+    def north_tied(self):
         self.n_rope.update(mode='done', t=self.now)
-        self.north_pop('catch', NORTH)
         self.north_go('bird')
+        self.n_cry = ('bird', self.now)
         self.north_record(LOGS['rope'])
-        for i in self.north_crew(SOUTH, NEARBY):
-            if self.north_free(i):
-                self.north_tell(i, SNATCH)
+        self.north_missed('rope')
 
     def north_hammer(self, side):
         n = self.n_nail
@@ -409,6 +422,10 @@ class NorthGames:
 
     def tick_north_build(self, dt):
         at = self.north_step()
+        if at == 'rope' and self.n_rope['mode'] == 'tie':
+            if self.now-self.n_rope['t'] > TIED:
+                self.north_tied()  # whoever walks away now has caught it all the same
+            return
         if at not in ('rope', 'beam', 'nail') or not self.north_ready():
             if at == 'rope' and self.n_rope['mode'] != 'ready':
                 self.n_rope.update(mode='ready', t=self.now)
@@ -417,9 +434,8 @@ class NorthGames:
         if at == 'rope':
             r, t = self.n_rope, self.now-self.n_rope['t']
             if r['mode'] == 'ready' and not south and t > 1.8:
-                # nobody is in the south, so Machamp throws
-                r.update(good=True, mode='fly', t=self.now)
-            elif r['mode'] == 'fly' and t > 1:
+                self.north_throw(True)  # nobody is in the south, so Machamp throws
+            elif r['mode'] == 'fly' and t > FLIGHT:
                 r.update(mode='catch' if r['good'] else 'back', t=self.now)
                 if not r['good']:
                     r['miss'] += 1
@@ -427,7 +443,7 @@ class NorthGames:
             elif (r['mode'] == 'catch'
                   and (not north and t > .3 or north and r['miss'] >= 2 and t > 1)):
                 self.north_caught()
-            elif r['mode'] == 'catch' and t > 1.5:
+            elif r['mode'] == 'catch' and t > LIES:
                 r.update(mode='back', t=self.now, miss=r['miss']+1)
                 self.north_pop('plop', center(32, 11))
             elif r['mode'] == 'back' and t > 1:
@@ -462,27 +478,3 @@ class NorthGames:
                 self.n_walk = 0
                 self.north_go('walk')
                 self.north_record(LOGS['nail'])
-
-    def tick_north_walk(self, dt):
-        """Mubo crosses the bridge. It only plays while someone watches and restarts otherwise, so
-        nobody misses it.
-        """
-        if self.north_step() != 'walk':
-            return
-        crew = self.north_crew(center(*nm.SOUTH), NEARBY)
-        if not crew:
-            self.n_walk = 0
-            return
-        if self.n_walk == 0 and any(self.panel[i] and waits_for(self, i) for i in crew):
-            return
-        self.n_walk += dt
-        for i in crew:
-            self.grace[i] = max(self.grace[i], self.now+3)
-        if self.n_walk < WALK_TIME:
-            return
-        self.n_walk = 0
-        self.flags[MACHAMP] = '山脊石桥搭好了，往赤岩谷的路也通了。'
-        self.north_go('soup')
-        self.north_record(LOGS['walk'])
-        for i in self.north_seats():
-            self.big(i, '木伯自己走过来了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。')
