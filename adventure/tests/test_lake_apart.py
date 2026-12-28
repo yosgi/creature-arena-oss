@@ -51,8 +51,12 @@ class Player:
             if now and (now != 'join' or self.acts):
                 return f.act(i, 'resolve', [page['ticket'], now])
             return f.act(i, 'dismiss', None)
+        if f.invite and f.invite['host'] != i:  # asked to come along
+            return f.act(i, 'reply', [f.invite['ticket'], True])
         if f.held(i) or not self.acts:
             return
+        if SEEN in f.flags and FIRST not in f.flags and not f.invite and self.heard:
+            return f.act(i, 'site', FIRST)  # nobody answered: once more, alone
         if HEARD in f.flags and f.flags.get(CAME) is None:
             f.players[i]['pos'] = center(*NET_SPOT)
         for key in KNOT:

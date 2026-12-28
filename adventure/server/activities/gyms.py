@@ -215,6 +215,8 @@ class Gyms():
             team = value[1] == 'coop'
             if team and not (self.solo or self.offline[1-i] or self.side_by_side(i, key)):
                 return self.notice(i, '好友不在这间道馆里，或者正忙着。')
+            if team and not (self.solo or self.offline[1-i]):
+                return self.story_fight(i, key)
             self.begin_trial(i, key, team)
 
     # After a battle.

@@ -33,8 +33,11 @@ class GymStaff:
             return
         self.staff_approach[i] = None
         if key not in self.busy_sites and not self.busy(i, include_walk=False):
-            # A friend in the same room steps in as well.
-            self.begin_trial(i, key, self.side_by_side(i, key))
+            # A friend in the same room is asked to step in as well. After a no the next approach is for one alone.
+            if self.side_by_side(i, key) and not self.solo:
+                self.story_fight(i, key)
+            else:
+                self.begin_trial(i, key, self.solo and self.side_by_side(i, key))
 
     def gym_staff(self, i):
         z = self.players[i]['region']
@@ -60,7 +63,7 @@ class GymStaff:
             return
         for npc in self.gym_staff(i):
             key = npc['id']
-            if (npc['cleared'] or key in self.busy_sites
+            if (npc['cleared'] or key in self.busy_sites or self.invite and self.invite['id'] == key
                 or self.now < self.staff_retry[i].get(key, 0)):
                 continue
             s = GYM_STAFF[key]

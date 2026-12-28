@@ -6,6 +6,7 @@ from battle.readiness import BATTLE_SIZE
 from battle.trainers import player_names, rival_name
 from battle.trials import POWER, Trial, active_slots
 from creatures.field_data import FORMS, ROOT
+from field.awake import dozes
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
 from i18n import say
 from stories.chapter5 import PARTNER_WAIT
@@ -25,6 +26,8 @@ DUELS = {'duel': DUEL}
 DUEL_COOLDOWN = 30
 OPEN = 35  # seconds an invitation stays open
 AGAIN = 15  # at least this many are left when it shows again after a scene
+REFUSED = 30  # after a no, or no answer, one can go alone for so long although the friend stands there
+STEPPED = 8  # pixels the one who asked may have moved meanwhile
 HIDDEN = 120  # seconds that scenes can add to it in all
 
 
@@ -53,10 +56,13 @@ class Challenges:
         return key in self.flags or any(n in self.flags for n in HELP.get(key, ()))
 
     def side_by_side(self, i, key):
-        """Whether the friend is on the same map with free hands, so that a story battle can start
-        for both at once. Having the same talk open counts as free.
+        """Whether the friend is on the same map with free hands, so that they can be asked to come along.
+        Having the same talk open counts as free. Not for a while after they said no, or nothing: then one can go
+        alone. Nor when they put the controller down: nobody would answer.
         """
         j = 1-i
+        if self.refused and self.refused[0] == key and self.now < self.refused[1] or dozes(self, j):
+            return False
         if (self.solo or self.offline[j] or self.invite or any(self.fights) or any(self.results)
             or self.players[j]['region'] != self.players[i]['region']
             or self.players[j].get('ride') or scenes.cuts(self, i)):
@@ -70,13 +76,13 @@ class Challenges:
         return free
 
     def story_fight(self, i, key, team=True):
-        """A battle a story leads into. A friend nearby joins at once and one further away is
-        invited; in solo play the companion helps.
+        """A battle a story leads into. The friend is asked, also when they stand right there: what both do, both
+        decide. Whoever is nearby runs over then. In solo play the companion helps.
         """
-        at_once = team and self.side_by_side(i, key)
-        self.request(i, key, team, at_once=at_once)
-        if at_once and self.fights[1-i]:
-            self.come_over(i)
+        beside = team and self.side_by_side(i, key)
+        self.request(i, key, team)
+        if beside and self.invite and self.invite['before'] == i:
+            self.invite['over'] = True
 
     def come_over(self, i):
         """The friend runs over, so that both stand at the place when the battle is over."""
@@ -95,9 +101,8 @@ class Challenges:
         """
         cmds = [cmd for cmd, _ in point['buttons']]
         host = i if self.listen[i] is None else self.listen[i]
-        key = self.panel[host][0] if self.panel[host] else None
-        if host != i and 'fight' in cmds and (key in GYM_STAFF or SPOTS.get(key, {}).get('kind') == 'gym'):
-            # Nobody sends the friend alone into a gym battle.
+        if host != i and 'fight' in cmds:
+            # Nobody sends the friend alone into a battle.
             return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
         if 'fight' in cmds and 'coop' in cmds and scenes.cuts(self, host) and not self.joint(i):
             # The friend is in a scene of their own: only the way that goes now.
@@ -146,7 +151,7 @@ class Challenges:
             return say('{name}就在旁边', name=name)
         return say('{name}走不开', name=name) if cmd == 'coop' else say('现在不行')
 
-    def request(self, i, key, team=True, rival2=False, rival3=False, at_once=False):
+    def request(self, i, key, team=True, rival2=False, rival3=False):
         # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
         # The mark travels with the invitation into the Trial; only a marked duel counts as a
         # story duel.
@@ -186,21 +191,25 @@ class Challenges:
         # invited. When offline, begin_trial makes it a solo battle.
         if team and not self.offline[j] and self.ch5_partner_blocked(i, key):
             return self.notice(i, PARTNER_WAIT)
-        if not team or self.solo or self.offline[j] or at_once:
+        if not team or self.solo or self.offline[j]:
             if duel and self.offline[j] and not self.solo:
                 return self.notice(i, '等好友回来再约战吧。')
             return self.begin_trial(i, key, team, rival2, rival3)
         v = self.invite
+        # Whoever reads along can press it too: then they ask, and i, who began the talk, is the one to say yes.
+        who = i if self.pressing is None else self.pressing
+        j = 1-who
         if v and v['until'] > self.now:
             # Both want the same battle, so nobody has to wait for an answer.
-            if v['host'] != i and v['id'] == key:
-                return self.reply(i, [v['ticket'], True])
-            return self.notice(i, '还有邀请在等待回应。')
+            if v['host'] != who and v['id'] == key:
+                return self.reply(who, [v['ticket'], True])
+            return self.notice(who, '还有邀请在等待回应。')
         self.ticket += 1
-        self.invite = dict(host=i, id=key, ticket=self.ticket, until=self.now+OPEN, rival2=rival2,
+        site = SPOTS.get(key) or GYM_STAFF.get(key) or {}
+        self.invite = dict(host=who, before=i, id=key, ticket=self.ticket, until=self.now+OPEN, rival2=rival2,
                            rival3=rival3, name=DUELS[key]['name'] if duel
-                           else say('共同挑战 · {name}', name=SPOTS[key]['name']))
-        self.notice(i, '邀请已送到。')
+                           else say('共同挑战 · {name}', name=site.get('foe') or site['name']))
+        self.notice(who, '邀请已送到。')
         # An open dialogue hides the invitation bar. Close it when the friend is talking to the
         # same person; otherwise send a notice.
         if self.panel[j]:
@@ -244,6 +253,7 @@ class Challenges:
             if plain_duel(v):
                 self.duel_cool = self.now+DUEL_COOLDOWN
         self.invite = None
+        self.refused = v['id'], self.now+REFUSED
         self.notice(v['host'], text)
 
     def reply(self, i, value):
@@ -256,25 +266,32 @@ class Challenges:
         if value[1] and (any(self.fights) or any(self.results) or v['id'] in self.busy_sites):
             return self.notice(i, '现在还去不了，等这边忙完再接受吧。')
         self.invite = None
+        if not value[1] and v['host'] != i:
+            self.refused = v['id'], self.now+REFUSED
         if not value[1]:
             if plain_duel(v):
                 self.duel_cool = self.now+DUEL_COOLDOWN
             return self.announce('邀请已取消。')
-        if self.gym_staff_remaining(v['host'], v['id']):
-            return self.notice(v['host'], self.gym_staff_notice(v['host'], v['id']))
+        at = v.get('before', v['host'])  # who stands before the opponent and began the talk
+        if self.gym_staff_remaining(at, v['id']):
+            return self.notice(v['host'], self.gym_staff_notice(at, v['id']))
         # Check again on acceptance: the host's held day may be over, or the friend may not have
         # accepted the harbour rules.
-        if v['id'] not in DUELS and not self.ch4_team_ok(v['host'], v['id'], i):
+        if v['id'] not in DUELS and not self.ch4_team_ok(at, v['id'], 1-at):
             return self.announce('这次共同挑战已经开不了了。')
         # Check per trainer again: conditions may have changed since the invitation, or it came
         # from an older version.
-        if self.ch5_partner_blocked(v['host'], v['id']):
+        if self.ch5_partner_blocked(at, v['id']):
             return self.announce(PARTNER_WAIT)
         if v['id'] not in DUELS:
-            s = self.nearest(v['host'], v['id'])
-            if not s or dist(center(s['x'], s['y']), self.players[v['host']]['pos']) > 46:
+            # As far as one can ask from: a large opponent is spoken to from three cells away.
+            s = GYM_STAFF.get(v['id']) or self.nearest(at, v['id'])
+            if (not s or s.get('z', self.players[at]['region']) != self.players[at]['region']
+                    or not self.stands_at(at, dict(s, reach=max(46, s.get('reach', 46))), -STEPPED)):
                 return self.announce('发起人离开了挑战地点。')
-        self.begin_trial(v['host'], v['id'], True, v.get('rival2', False), v.get('rival3', False))
+        self.begin_trial(at, v['id'], True, v.get('rival2', False), v.get('rival3', False))
+        if v.get('over') and all(self.fights):
+            self.come_over(at)
 
     def begin_trial(self, i, key, team, rival2=False, rival3=False):
         if SPOTS.get(key, {}).get('kind') == 'elite' and self.elite_captured_this_week(key):

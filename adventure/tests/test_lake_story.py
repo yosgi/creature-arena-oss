@@ -150,6 +150,9 @@ class Starfall(unittest.TestCase):
         self.open(1,FIRST)
         self.open(0,FIRST)
         self.select(0,'accept')
+        # The friend beside is asked first, nobody is pulled into a battle.
+        self.assertEqual([None,None],f.fights)
+        f.act(1,'reply',[f.invite['ticket'],True])
         trial=f.fights[0]
         self.assertIs(trial,f.fights[1])
         self.assertEqual([0,1],sorted(trial.seats))

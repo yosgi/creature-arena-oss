@@ -393,8 +393,8 @@ class LakeStory(LakeStage, LittleOne):
         if p['region'] != LAKE or not s or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
         if cmd == 'accept':
-            # Suicune meets both trainers: a friend at the lake who is free joins at once,
-            # otherwise one trainer holds out alone.
+            # Suicune meets both trainers: a friend at the lake who is free is asked along, otherwise one
+            # trainer holds out alone.
             self.story_fight(i, key, self.solo or self.side_by_side(i, key))
         elif cmd in ('fight', 'coop'):
             self.story_fight(i, key, cmd == 'coop')

@@ -1006,6 +1006,7 @@ class PlayedOnce(Helpers):
         self.put(1, (28, 20))
         self.look(0, LEAD)
         self.pick(0, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], True])  # asked, also from right beside
         self.assertTrue(all(f.fights))
         f.finish_trial(f.fights[0], 'A')
 

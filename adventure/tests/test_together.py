@@ -1,10 +1,13 @@
-"""Story battles for two: the friend nearby joins at once, and whoever stays outside does not go
+"""Story battles for two: the friend is asked, also when they stand there, and whoever stays outside does not go
 on with the old talk.
 """
 import unittest
+from unittest import mock
 
+from activities.gym_puzzles import GYM_ZONES
 from field.trails import TRAILS
 from field.wild import Field
+from stories.fog import LEAD, LEAD_REACH, ROUTE, START, STRAIGHT
 from stories.lake import FIRST, NET
 from stories.lake_stage import GIVEN_UP
 from stories.ranch import CHOICE, EVIDENCE, FRAUD
@@ -33,12 +36,19 @@ class Together(unittest.TestCase):
         self.assertIn(cmd, [c for c, _ in panel['buttons']])
         f.act(i, 'resolve', [panel['ticket'], cmd])
 
-    def test_friend_on_the_same_map_joins_at_once_and_shares_what_follows(self):
+    def test_friend_on_the_same_map_is_asked_runs_over_and_shares_what_follows(self):
         f = self.f
         for i in (0, 1):
             self.stand(f, i, NET)
         f.players[1]['pos'] = center(40, 40)
         self.press(f, 0, 'coop')
+        # What both do, both decide: nothing begins before the friend said yes.
+        self.assertEqual([None, None], f.fights)
+        self.assertEqual((0, NET), (f.invite['host'], f.invite['id']))
+        f.now += 1
+        f.tick_invite()
+        self.assertEqual(center(40, 40), f.players[1]['pos'])
+        f.act(1, 'reply', [f.invite['ticket'], True])
         self.assertIsNotNone(f.fights[0])
         self.assertIs(f.fights[0], f.fights[1])
         self.assertLess(abs(f.players[1]['pos'][0]-f.players[0]['pos'][0]), 80)
@@ -50,6 +60,88 @@ class Together(unittest.TestCase):
         f.close_result(1)
         f.tick(.075)
         self.assertEqual([GIVEN_UP]*2, [f.point_of(i)['id'] for i in (0, 1)])
+
+    def test_both_pressing_it_is_a_yes(self):
+        f = self.f
+        for i in (0, 1):
+            self.stand(f, i, NET)
+        self.press(f, 0, 'coop')
+        self.stand(f, 1, NET)
+        self.press(f, 1, 'coop')
+        self.assertIsNotNone(f.fights[0])
+        self.assertIs(f.fights[0], f.fights[1])
+
+    def test_after_a_no_one_can_go_alone(self):
+        for how in ('no', 'nothing'):
+            with self.subTest(how):
+                f = self.start()
+                for i in (0, 1):
+                    self.stand(f, i, NET)
+                self.assertNotIn('fight', [c for c, _ in f.one_way(0, f.actions(0))['buttons']])
+                self.press(f, 0, 'coop')
+                if how == 'no':
+                    f.act(1, 'reply', [f.invite['ticket'], False])
+                else:
+                    f.now = f.invite['until']+.1
+                    f.tick_invite()
+                self.assertIsNone(f.invite)
+                self.stand(f, 0, NET)
+                self.assertEqual(['coop', 'fight'], sorted(
+                    c for c, _ in f.one_way(0, f.actions(0))['buttons'] if c in ('coop', 'fight')))
+                self.press(f, 0, 'fight')
+                self.assertIsNotNone(f.fights[0])
+                self.assertIsNone(f.fights[1])
+
+    def test_nobody_waits_for_a_friend_who_put_the_controller_down(self):
+        f = self.f
+        f.now = f.pressed_at[0] = 1000
+        for i in (0, 1):
+            self.stand(f, i, NET)
+        f.panel[1] = None
+        self.assertFalse(f.side_by_side(0, NET))
+        self.press(f, 0, 'fight')
+        self.assertIsNotNone(f.fights[0])
+        self.assertIsNone(f.fights[1])
+
+    def test_a_large_opponent_is_as_far_for_the_answer_as_for_the_question(self):
+        """Weezing is spoken to from three cells away; a yes was told that whoever asked had left."""
+        for away, fought in ((LEAD_REACH-2, True), (LEAD_REACH+60, False)):
+            with self.subTest(away):
+                f = self.start()
+                f.flags.update({START: '1', ROUTE: STRAIGHT})
+                s = SPOTS[LEAD]
+                x, y = center(s['x'], s['y'])
+                for i in (0, 1):
+                    f.players[i].update(region=s['z'], pos=[x, y+away])
+                with mock.patch.object(f, 'begin_trial') as begins:
+                    f.invite = dict(host=0, id=LEAD, ticket=9, until=f.now+30, name='x')
+                    f.reply(1, [9, True])
+                    self.assertEqual(fought, begins.called)
+
+    def test_staff_who_walk_up_to_one_pull_nobody_else_in(self):
+        f = self.f
+        key, s = next((k, s) for k, s in GYM_STAFF.items() if s['z'] not in GYM_ZONES)
+        for i in (0, 1):
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        self.assertTrue(f.side_by_side(0, key))
+        f.staff_approach[0] = (key, f.now)
+        f.start_gym_staff(0, key)
+        self.assertEqual([None, None], f.fights)
+        self.assertEqual((0, key), (f.invite['host'], f.invite['id']))
+        f.tick_gym_staff(0, f.players[0])
+        self.assertIsNone(f.staff_approach[0])  # waits for the answer
+        f.act(1, 'reply', [f.invite['ticket'], False])
+        f.staff_approach[0] = (key, f.now)
+        f.start_gym_staff(0, key)
+        self.assertIsNotNone(f.fights[0])
+        self.assertIsNone(f.fights[1])
+
+    def test_the_invitation_names_whom_one_fights(self):
+        f = self.f
+        for i in (0, 1):
+            self.stand(f, i, NET)
+        self.press(f, 0, 'coop')
+        self.assertIn('黑衣人', str(f.invite['name']))
 
     def test_a_busy_or_distant_friend_is_invited(self):
         for setup in (lambda f: f.players[1].update(region=Z('tide_town')),
@@ -132,6 +224,14 @@ class Together(unittest.TestCase):
         self.assertEqual(['coop', 'fight'], [cmd for cmd, _ in mine['buttons']])
         coins = f.life.coins[:]
         f.act(1, 'resolve', [other['ticket'], 'coop'])  # the friend may answer
+        # Whoever pressed it asks; nobody is pulled along, and nobody has to say yes to themselves.
+        self.assertEqual([None, None], f.fights)
+        self.assertEqual(1, f.invite['host'])
+        f.now += 1
+        f.tick_invite()
+        f.act(1, 'reply', [f.invite['ticket'], True])
+        self.assertEqual([None, None], f.fights)
+        f.act(0, 'reply', [f.invite['ticket'], True])
         self.assertIsNotNone(f.fights[0])
         self.assertIs(f.fights[0], f.fights[1])
         self.assertIsNone(f.invite)
