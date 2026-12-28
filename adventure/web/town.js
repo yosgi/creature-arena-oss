@@ -6,6 +6,8 @@
 // (public in town_train.py); trainAt / carAt are its translation.
 import { lampOn, starsOut } from './maps/maple_bridge_eggs.js'
 import { hall } from './maps/maple_state.js'
+import { houses } from './maps/maple_bridge_life.js'
+import { person, umbrella } from './maps/maple_bridge_people.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
 import { onTop } from './world/on_top.js'
@@ -488,10 +490,11 @@ function walkerAt(p,now) {
   const dx=(b[0]-a[0])/leg[1], dy=(b[1]-a[1])/leg[1], s=back?-1:1
   return {x:a[0]+(b[0]-a[0])*q-dy*p.lane,y:a[1]+(b[1]-a[1])*q+dx*p.lane,dx:dx*s,dy:dy*s,moving:r<beat-2.4}
 }
-function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot) {
+const BROLLIES=['#c9553f','#3f7f8f','#e0a83c','#7a5aa0','#6a9a58','#e58fa8']
+function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet) {
   const [ex,ey]=carAt(now,0)
   // Fewer people late at night, most in the evening.
-  const share=hour>=22||hour<6 ? .3 : hour>=17 ? 1 : .8
+  const share=hour>=22||hour<6 ? .3 : wet ? .5 : hour>=17 ? 1 : .8
   people().forEach((p,n)=>{
     if(n%10/10>=share) return
     const w=walkerAt(p,now)
@@ -502,6 +505,7 @@ function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot) {
     const face=w.moving?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
     objects.push([w.y,()=>{
       art.hero(art.dressed(p.look,p.outfit),w.x,w.y,face,w.moving?now*p.pace/4.4:null,.95)
+      if(wet) umbrella(art,w.x,w.y,BROLLIES[n%BROLLIES.length])
       if(p.bag) { art.rect(w.x+6,w.y-11,7,8,DARK); art.rect(w.x+7,w.y-10,5,6,n%2?'#e9b34f':'#7fb7a4') }
     }])
     if(p.pet && ids[p.pet]) {
@@ -638,19 +642,20 @@ export function spot(art,g,objects,s,trip,me,t,ids) {
     if(d) doodle(art,g,u+20,v-10,d,.34)
     else { art.oval(u+17,v-15,2,2,'#e2563f'); art.oval(u+22,v-18,2,2,'#3f9a94'); art.line(u+15,v-12,u+25,v-13,'#f2b03c',1.4) }
   })
-  if(k==='game_koi') return put(()=>keeper(art,1,'fisher',u-26,v-2))
-  if(k==='game_ring') return put(()=>keeper(art,2,'festival',u+26,v-2))
-  if(k==='game_contest') return put(()=>keeper(art,3,'gold_armor',u-22,v+2))
-  if(k==='game_ferris') return put(()=>keeper(art,4,'conductor',u+26,v-2))
-  if(k==='game_race') return put(()=>{ keeper(art,6,'trainer',u-20,v); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
-  if(k==='game_drums') return put(()=>keeper(art,5,'green_dress',u+24,v))
-  if(k==='game_photo') return put(()=>{ keeper(art,0,'explorer',u+24,v+2); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
-  if(k==='game_delivery') return put(()=>{ keeper(art,2,'explorer',u-20,v-2); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
+  if(k==='game_koi') return put(()=>keeper(art,1,'maple_koi',u-26,v-2))
+  if(k==='game_ring') return put(()=>keeper(art,2,'maple_ring',u+26,v-2))
+  if(k==='game_contest') return put(()=>keeper(art,3,'maple_judge',u-22,v+2))
+  if(k==='game_ferris') return put(()=>keeper(art,4,'maple_wheel',u+26,v-2))
+  if(k==='game_race') return put(()=>{ keeper(art,6,'maple_starter',u-20,v); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
+  if(k==='game_drums') return put(()=>keeper(art,5,'maple_drummer',u+24,v))
+  if(k==='game_photo') return put(()=>{ keeper(art,0,'maple_photo',u+24,v+2); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
+  if(k==='game_delivery') return put(()=>{ keeper(art,2,'maple_parcels',u-20,v-2); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
   if(k==='event_lantern') return put(()=>{ for(let n=0;n<3;n++) lantern(art,g,u-14+n*14,v-2,.8,n,now) })
   if(k==='event_fireworks') return put(()=>{ for(let n=0;n<3;n++) { art.rect(u-12+n*9,v-14+n%2*3,6,14,DARK); art.rect(u-11+n*9,v-13+n%2*3,4,12,['#e2563f','#f2c14e','#3f9a94'][n]) } })
   if(k==='event_concert') return put(()=>band(art,g,u,v,now,ids))
   if(k==='long_train'||k.startsWith('stop_')) return
   if(k==='sprout_desk'||k.startsWith('sprout_lift')||k==='sprout_photo'||k==='town_drawings'||k==='town_shelf'||k==='sprout_exam'||k==='sprout_sort') return
+  if(s.px!=null) return person(art,objects,s,t,trip.sky?.includes('雨'))
   if(s.trainer!=null) return put(()=>{
     keeper(art,s.trainer,s.outfit,u,v)
     if(k==='sprout_lin') {
@@ -807,8 +812,8 @@ export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
   furniture(art,c,objects,view,now,night,town,ids,t)
   const play=town.play, other=town.other, race=[play,other].find(q=>q?.kind==='race'), stage=[play,other].find(q=>q?.kind==='contest'), drum=[play,other].find(q=>q?.kind==='drums')
   drawSitters(art,c,objects,view,now,ids,!!race)
-  const posts=(trip.spots||[]).filter(q=>q.trainer!=null).map(q=>[q.x*TILE+12,q.y*TILE+12])
-  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot)
+  const posts=(trip.spots||[]).filter(q=>q.trainer!=null).map(q=>[q.px??q.x*TILE+12,q.py??q.y*TILE+12])
+  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot,trip.sky?.includes('雨'))
   drawTrain(art,c,objects,s,trip,view,now,t,ids,night)
   if(race) raceScene(art,c,objects,race,s,now,t,ids)
   if(stage) stageScene(art,c,objects,stage,s,now,t,ids)
@@ -864,7 +869,7 @@ export function above(art,g,R,s,trip,view,pos,t) {
   if(rail[1]!=null && lampOn(trip)) starsOut(art,g,...carAt(now,0),now)
   const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
   for(const [k,text] of town.says||[]) {
-    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.x*TILE+12,q.y*TILE+12-(k==='sprout_desk'?84:38)])
+    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.px??q.x*TILE+12,(q.py??q.y*TILE+12)-(k==='sprout_desk'?84:38)])
     if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60 && mine('town'+k,at[0],at[1]+34)) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
   }
 }
@@ -895,7 +900,7 @@ export function lights(R,trip,view,t) {
     out.push({post:true,x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
     for(const s of T.train.stops) out.push({post:true,x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
     for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
-    for(const [i,j,k] of R.map.buildings) if(ours(k)) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
+    for(const [i,j,k] of R.map.buildings) if(ours(k)&&!houses[k]) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
     for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); if(rail[1]==null || !n&&lampOn(trip)) out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
   }
   for(const [id,kind,x,y,at] of trip.town.fx||[]) {

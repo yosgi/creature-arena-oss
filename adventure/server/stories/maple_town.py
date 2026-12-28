@@ -21,6 +21,7 @@ from i18n import listing, say
 from stories import maple_eggs
 from stories.episode import Episode
 from stories.maple_eggs import LINES_OF, MapleEggs
+from stories.maple_folk import HOME, PEOPLE, MapleFolk
 from stories.maple_story import ASKED, BOARD, GYM, HINT, HIS_CAR, LOST, ONCE, RAILING, RAILS, ROOF, TALKS, VIEW, MapleStory
 from world import town_map
 from world import town_train
@@ -76,13 +77,13 @@ def place(key, z, x, y, name, label, form='', **extra):
 
 for n, s in enumerate(STATIONS):
     place('stop_'+s['id'], TOWN, *s['wait'], s['name'], '坐小火车', stop=n)
-place('stamp_desk', TOWN, 35, 15, '站长', '看集章卡', trainer=0, outfit='conductor')
+place('stamp_desk', TOWN, 35, 15, '站长', '看集章卡', trainer=0, outfit='maple_master')
 place(BOARD, TOWN, 28, 13, '时刻板', '看看时刻板')
-place('town_painter', TOWN, 39, 17, '小画家', '让小画家画一张', trainer=5, outfit='baker')
+place('town_painter', TOWN, 39, 17, '小画家', '让小画家画一张', trainer=5, outfit='maple_painter')
 place('long_train', TOWN, 33, 10, '远途列车', '去别的地方')
 place('game_koi', TOWN, 11, 21, '捞鲤鱼王', '捞鲤鱼王', 'magikarp', reach=GAME_REACH)
 place('game_ring', TOWN, 19, 21, '套圈', '玩套圈', reach=GAME_REACH)
-place('town_granny', TOWN, 19, 29, '糖饼婆婆', '看看糖饼', trainer=7, outfit='granny')
+place('town_granny', TOWN, 19, 29, '糖饼婆婆', '看看糖饼', trainer=7, outfit='maple_granny')
 # The photographer stands beside the bridge: both ends of the planks and the camera count.
 place('game_photo', TOWN, 17, 25, '红叶桥拍照点', '合影', reach=66)
 place('game_contest', TOWN, 37, 29, '最可爱伙伴大赛', '报名参加', reach=GAME_REACH)
@@ -98,19 +99,9 @@ EVENTS = ['event_lantern', 'event_fireworks', 'event_concert']
 EVENT_NAMES = ['灯笼夜', '烟花', '街头音乐会']
 EVENT_HOURS = (17, 22)
 
-# People in the town: look, outfit and the lines they take turns with.
-TALK = {
-    'town_v0': (22, 25, 2, 'trainer', ['我数过了，镇上一共有九十九只猫。', '不对，刚才那只数过两遍。']),
-    'town_v1': (36, 24, 4, 'rose_dress', ['我约了三个朋友，来了五个。', '多出来的两位正在吃我的冰淇淋。']),
-    'town_v2': (12, 25, 1, 'fisher', ['刚钓上来的靴子，左脚的。', '右脚那只昨天钓到的，正好一双！']),
-    'town_v3': (24, 34, 6, 'festival', ['我家伙伴坐摩天轮，会一直喊「哇」。', '其实喊的是我。']),
-    'town_v4': (48, 24, 3, 'explorer', ['送货机器人见人就点头。', '所以我也见它就点头，已经点了一早上了。']),
-    'town_v5': (53, 24, 0, 'blue_dress', ['新路灯晚上特别亮，我家窗台上天天有蛾子开会。', '它们比我们睡得还晚。']),
-    'town_v6': (33, 36, 5, 'green_dress', ['赛跑那天，我的伙伴拿了第三。', '一共三只。我们庆祝了一整晚！']),
-    'town_v7': (6, 30, 7, 'purple_dress', ['在这儿晾被子，会多出一股红叶味。', '小火车一过，被子还会朝你招手。']),
-}
-for key, (x, y, look, outfit, lines) in TALK.items():
-    place(key, TOWN, x, y, '镇民', '对话', trainer=look, outfit=outfit)
+# The people of the street move about (maple_folk.py); this is where they are first.
+for key, (name, look, outfit, *places) in PEOPLE.items():
+    place(key, TOWN, *next(p for p in places if p != HOME)[0], name, '对话', trainer=look, outfit=outfit)
 
 # Leaf piles in the maple wood.
 LEAVES = [('leaf0', 9, 38), ('leaf1', 14, 34), ('leaf2', 28, 34), ('leaf3', 33, 21),
@@ -141,7 +132,7 @@ place('town_drawings', STATION, 11, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
 TOWN_SPOTS = {*(row[0] for row, _ in ROWS), *LINES_OF}
-TALKERS = {**{k: v[4] for k, v in TALK.items()}, **{k: v[4] for k, v in STAFF.items()}}
+TALKERS = {k: v[4] for k, v in STAFF.items()}
 
 # Deliveries: receiver, cell at the door, line when receiving.
 PARCELS = [
@@ -178,7 +169,7 @@ def register(places):
 def street_people(field, z):
     if z != TOWN:
         return ()
-    out = [center(x, y) for x, y, *_ in town_map.SITTERS]
+    out = [*field.maple_folk_stand(), *(center(x, y) for x, y, *_ in town_map.SITTERS)]
     for key, (dx, dy) in town_map.KEEPERS.items():
         x, y = center(SPOTS[key]['x'], SPOTS[key]['y'])
         out.append([x+dx, y+dy])
@@ -195,10 +186,11 @@ def public():
                 leaves=[k for k, *_ in LEAVES], lifts=list(LIFTS))
 
 
-class MapleTown(MapleStory, MapleEggs):
+class MapleTown(MapleStory, MapleEggs, MapleFolk):
     def init_town(self):
         self.init_maple_story()
         self.init_maple_eggs()
+        self.init_maple_folk()
         self.town_ride = [None, None]  # dict(car=number of the car)
         self.town_wait = [None, None]  # the stop where one waits for the train
         self.town_off = [False, False]  # get off at the next stop
@@ -250,6 +242,8 @@ class MapleTown(MapleStory, MapleEggs):
             return on and EVENTS[n] == key
         if key in LINES_OF:
             return self.maple_pair_there(key)
+        if key in PEOPLE:
+            return self.maple_folk_there(key)
         return True
 
     def town_drawing(self, i):
@@ -264,7 +258,7 @@ class MapleTown(MapleStory, MapleEggs):
         # A place someone walked up to is no longer news for "look around"; no journal line.
         self.seen[i].setdefault(key, SPOTS[key]['name'])
         p = self.players[i]
-        x, y = center(SPOTS[key]['x'], SPOTS[key]['y'])
+        x, y = self.maple_folk_of(key)['pos'] if key in PEOPLE else center(SPOTS[key]['x'], SPOTS[key]['y'])
         if hypot(x-p['pos'][0], y-p['pos'][1]) > 6:
             dx, dy = x-p['pos'][0], y-p['pos'][1]
             p['face'] = (6 if dx > 0 else 2) if abs(dx) > abs(dy) else 0 if dy > 0 else 4
@@ -279,10 +273,10 @@ class MapleTown(MapleStory, MapleEggs):
             return self.town_jump(i, key)
         if key in LINES_OF:
             return self.maple_pair_talk(i, key)
-        if key in TALKERS:
+        if key in TALKERS or key in PEOPLE:
             n = self.town_turn.get((i, key), 0)
             self.town_turn[i, key] = n+1
-            lines = TALKERS[key]
+            lines = TALKERS.get(key) or self.maple_folk_lines(i, key)
             return self.town_say(key, lines[n % len(lines)])
         if key == BOARD:
             return self.town_say(key, '往北的货车那一行还空着，没写几点开。')
@@ -856,6 +850,8 @@ class MapleTown(MapleStory, MapleEggs):
         self.tick_maple_talks()
         self.tick_band()
         self.tick_job(dt)
+        if self.tick_maple_folk(dt):
+            self.refresh = min(self.refresh, self.last_refresh+.1)
         if self.town_fx and self.now-self.town_fx[0][4] > 9:
             self.town_fx.pop(0)
 
@@ -995,6 +991,7 @@ EPISODE = Episode(
     busy=lambda f, i: f.town_busy(i),
     bars=lambda f, i, gate: f.town_leaving(i, gate),
     crossed=lambda f, i, origin, z: f.town_upstairs(i, z),
+    point=lambda f, point: f.maple_folk_point(point),
     view=lambda f, i, z: dict(town=f.town_view(i)),
     eggs=maple_eggs.EGGS,
     cards=CARDS)

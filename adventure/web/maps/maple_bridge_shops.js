@@ -8,7 +8,7 @@ const at = (n, m) => ((n % m) + m) % m
 const PINK = '#e58fa8', MINT = '#8fc7b4'
 
 // The baker: a round oven of field stones leans on the house, with the thickest chimney in town. Loaves in the window.
-SHOPS.town_bread = { size: [160, 146, 80, 134], plate: [42, 'brown'], panes: [[-47, -31, 32, 20], [20, -31, 13, 15], [-7, -75, 14, 14]], paint: p => {
+SHOPS.town_bread = { size: [160, 146, 80, 134], plate: [42, 'red'], panes: [[-47, -31, 32, 20], [20, -31, 13, 15], [-7, -75, 14, 14]], paint: p => {
   const wall = plaster('#f2ddb4', 12), tile = tiles('#c4703c', 'scale', 9)
   // The oven, and the chimney over it.
   face(p, 37, -112, 17, 78, ashlar('#a58f80', 4), { eaves: 0, foot: false }); ledge(p, 35, -115, 21, 4, STONE); p.fill(39, -121, 5, 6, '#b8694c', 3); p.fill(47, -121, 5, 6, '#b8694c', 2)
@@ -41,7 +41,7 @@ SHOPS.town_bread = { size: [160, 146, 80, 134], plate: [42, 'brown'], panes: [[-
 } }
 
 // The sweet shop: a dome wrapped like a sweet, twisted at both ends, and two sticks of rock at the door.
-SHOPS.town_candy = { size: [160, 150, 80, 138], plate: [44, 'pink'], panes: [[-46, -32, 27, 19], [19, -32, 27, 19], [-8, -79, 16, 16, 'round']], paint: p => {
+SHOPS.town_candy = { size: [160, 150, 80, 138], plate: [44, 'red'], panes: [[-46, -32, 27, 19], [19, -32, 27, 19], [-8, -79, 16, 16, 'round']], paint: p => {
   const S = [K('#e8839f'), K('#fbeee0')]
   face(p, -52, -50, 104, 50, plaster('#fbe6dc', 9)); footing(p, -53, 53, 7, '#c79aa0'); range(13, k => dim(p, -48 + k * 8, -12, .96))
   // The wrapped roof: stripes that turn round the dome, and folds of paper left and right.
