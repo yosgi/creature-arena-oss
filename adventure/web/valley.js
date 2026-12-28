@@ -173,7 +173,7 @@ export function portrait(canvas, who) {
 }
 // The flower Granny Fei puts in a player's hair, worn throughout the village.
 export function wear(c, x, y, face, scale = 1) {
-  const im = sheet('worn', 11, 11, 1, (g, rect) => { rect(1, 1, 8, 7, '#38232f'); rect(2, 0, 6, 9, '#38232f'); rect(2, 6, 4, 2, '#5d8a4a'); petal(rect, 5, 4) })
+  const im = sheet('worn', 11, 11, 1, (g, rect) => { rect(1, 2, 8, 5, '#5a2734'); rect(2, 1, 6, 7, '#5a2734'); rect(3, 0, 4, 9, '#5a2734'); rect(2, 6, 4, 2, '#5d8a4a'); petal(rect, 5, 4) })
   const dx = [6, 3, -2, -5, -6, -4, 2, 6][face & 7]
   c.drawImage(im, Math.round(x + dx * scale) - 5, Math.round(y - 22 * scale) - 5)
 }
@@ -308,7 +308,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       put(c, 'rv_table', du, dv)
       for (let k = 0; k < 3; k++) { c.save(); c.translate(du + 16 + k * 8, dv - 21 - k % 2 * 2); c.scale(.8, .8); paintBread(c, 0, 0); c.restore() }
       for (let k = 0; k < 3; k++) { const q = (T2 * .3 + k / 3) % 1; art.oval(du + 18 + k * 6 + Math.sin(q * 5) * 2, dv - 27 - q * 15, 2 + q * 3, 1.5 + q * 2, `rgba(255,248,236,${(.4 * (1 - q)).toFixed(2)})`) }
-      if (v.cup) { put(c, 'rv_bowl', du + 40, dv - 13) }
+      if (v.cup) { put(c, 'rv_bowl', du + 24, dv - 10) }
     })
     if (v.bowl && supper < 1) layer(dv - 1, 1 - supper, () => put(c, 'rv_bowl', V.table[0] * T + 36, dv - 1))
   }
@@ -338,6 +338,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   if (standing && v.look && v.phase !== 'fading') {
     for (const [px, py] of players) if (px !== undefined) { const k = closeness(map, [px, py]); if (k > .02) objects.push([-1, () => longShadow(c, px, py, .4 * k)]) }
   }
+  const mark = (name, u, q, top = 32) => art.cast?.(name, u, q, q - top)
   // The two who live by the road, their pony, and the flowers the boy sows once the field is empty
   for (const [who, px, py, face, moving, pose] of v.folk || []) {
     const q = smooth(who, px, py, t), run = moving || Math.hypot(q.x - px, q.y - py) > 3
@@ -346,7 +347,6 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   }
   if (v.seeds) blossoms(c, 30 * T, 28 * T, 33 * T, 31 * T, v.seeds * 3, t, 31, false)
   // ---- Villagers ----
-  const mark = (name, u, q, top = 32) => art.cast?.(name, u, q, q - top)
   const near = (u, q, r = 90) => nearBy(players, u, q, r)
   if (standing) {
     // A-Lu tosses the flatbread every four seconds and catches it, exactly the same each time. It hangs in the
@@ -364,7 +364,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     // A-Gu turns the hay
     const hu = 23 * T + 22, hv = 39 * T + 8
     layer(hv + 4, folkA(6), () => person(c, 'gu', hu, hv + 4, 1, 'fork' + (T2 % 2.4 < 1.2 ? 0 : 1))); mark('阿谷', hu, hv) // i18n: skip
-    layer(bv + 8, folkA(7), () => person(c, 'guest', bu, bv + 3, 0, 'sit')); mark('旅人', bu, bv + 1) // i18n: skip
+    layer(bv + 8, folkA(7), () => person(c, 'guest', bu, bv - 5, 0, 'sit')); mark('旅人', bu, bv - 5) // i18n: skip
   }
   // ---- Granny Fei and Ninetales ----
   const G = walkers.granny, F = walkers.fox, give = events.give && t - events.give.start < 3.2 ? events.give : null, pet = events.pet && t - events.pet.start < 4 ? events.pet : null

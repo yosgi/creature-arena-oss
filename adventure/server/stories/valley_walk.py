@@ -1,6 +1,7 @@
 """Where Granny Fei and Ninetales walk in the village without shadows (valley.py)."""
 from math import dist
 
+from field.give_way import give_way
 from field.movement import direction
 from stories.valley_guest import SEAT, SERVES, called
 from stories.valley_words import (
@@ -16,18 +17,31 @@ class Walker:
 
     def __init__(self, at):
         self.pos, self.goal, self.path = list(center(*at)), at, []
-        self.face, self.moving, self.held = 0, False, 0
+        self.face, self.moving = 0, False
+        self.z, self.aside, self.short = VALLEY, None, False  # as field/give_way.py wants somebody who walks
+
+    @property
+    def waypoints(self):
+        return self.path
+
+    @waypoints.setter
+    def waypoints(self, path):
+        self.path = path
+
+    @property
+    def direction(self):
+        return self.face
 
     def go(self, at, walls):
         if at == self.goal and (self.path or self.there()):
             return
-        self.goal = at
+        self.goal, self.short = at, False
         self.path = route(self.pos, center(*at), VALLEY, True, walls)
         if not self.path:
             self.pos = list(center(*at))
 
     def there(self):
-        return dist(self.pos, center(*self.goal)) < 1.5
+        return self.short or dist(self.pos, center(*self.goal)) < 1.5
 
     def at(self, where):
         return self.goal == where and self.there()
@@ -54,7 +68,6 @@ class Walker:
 
 
 COMES = 12  # seconds after which she is at the grave, however far she had to go
-PATIENCE = 2.5  # seconds she waits for somebody who stands in her way
 
 
 class ValleyWalk:
@@ -64,18 +77,14 @@ class ValleyWalk:
         return direction(b[0]-a[0], b[1]-a[1])
 
     def valley_step(self, who, length):
-        """One step, unless a trainer stands right in front: then wait a little, and pass at last."""
-        if who.path:
-            u, v = who.path[-1]
-            gap = max(1, dist(who.pos, (u, v)))
-            ahead = [who.pos[0]+(u-who.pos[0])/gap*14, who.pos[1]+(v-who.pos[1])/gap*14]
-            if any(dist(self.players[i]['pos'], ahead) < 17 for i in self.valley_here()):
-                who.held = who.held or self.now
-                if self.now-who.held < PATIENCE:
-                    who.moving = False
-                    return
-            else:
-                who.held = 0
+        """One step round whoever is in the way (field/give_way.py). If she has to stop short of a place because
+        somebody stands on it, that is where she stays this time."""
+        if who.path and give_way(self, who, self.valley_walls()):
+            who.moving = False
+            if who.aside:
+                who.goal, who.pos, who.aside = cell(who.pos), list(who.pos), None
+                who.short = True
+            return
         who.step(length)
 
     def valley_talking(self, *keys):

@@ -19,12 +19,13 @@ matching stage, and there is never a second Ninetales.
 """
 from math import dist
 
-from field.awake import has_a_say, waits_for
+from field.awake import awake, has_a_say, waits_for
 from field.dialogue import ALONE, JOINT, VOTES
 from i18n import say
+from stories import eggs
 from stories.episode import Episode, Once
 from stories.valley_folk import HOME, PONY, ValleyFolk
-from stories.valley_guest import EGGS, called
+from stories.valley_guest import EGGS, RED_TABLE, called
 from stories.valley_walk import Walker, ValleyWalk
 from stories.valley_words import (
     AGAIN_LINES, ALONE_LINES, ALU, AUNTIE, BOWL, CARDS, CHOICE, DAWN, DAWN_HOUR, DAWN_LINES, DAY, DOORS,
@@ -36,7 +37,7 @@ from stories.valley_words import (
     STAY_LINES, STILL, STOP, STORY, TABLE, TALKS, TINDER, TRACK, TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES)
 from world.boxes import creature, person
 from world.places import SPOTS, TRACKS
-from world.regions import VILLAGE, cell, center
+from world.regions import TILE, VILLAGE, cell, center
 
 # First the wish of both, then whether they step up or think again.
 JOINT[FOX] = (('stop', 'stay'), ('coop', 'undo'))
@@ -128,6 +129,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_ask = None
         self.valley_fading = None
         self.valley_told = set()  # seats that heard the farewell this time
+        self.valley_slept = {}  # seat that had put the controller down when it began: its last press
         self.valley_come = 0  # since when she is on her way to someone who reached the grave first
         self.valley_meal = [None, None]  # the sitting at the long table that was told already
         self.valley_ground = -99  # when somebody last said to look at the ground
@@ -698,7 +700,10 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.tide_open(i, MEAL)
 
     def valley_table_laid(self):
-        return self.valley_phase() in ('live', 'odd', 'kept')
+        """Whether one can sit down there. With a guest at their heels nobody does it before the guest."""
+        egg = eggs.TABLE[RED_TABLE]
+        return self.valley_phase() in ('live', 'odd', 'kept') and not called(self) and not any(
+            self.egg_far(egg, i) < 4*TILE and self.egg_offer(egg, i) == 'on' for i in self.valley_here())
 
     def valley_say_goodbye(self, here):
         """She says goodbye to everybody who is awake here, in one picture; then the village goes."""
@@ -710,19 +715,27 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             for i in self.gather_scene('valley_farewell', VALLEY, boxes(self, 'granny', 'fox')):
                 self.valley_told.add(i)
                 self.open_talk(i, FAREWELL)
+            if self.valley_told:
+                self.valley_slept = {i: self.pressed_at[i] for i in self.valley_seats() if not awake(self, i)}
             return
         if any(self.attends(i, FAREWELL) and waits_for(self, i) for i in self.valley_told if i in here):
             return
         self.valley_fading = self.now
         for i in self.valley_seats():
-            if i in self.valley_told and self.panel[i] and self.panel[i][0] == FAREWELL:
-                self.panel[i] = None  # put the controller down in the middle of it: they are told later
-                self.owe_talk(i, FAREWELL)
-            elif i not in self.valley_told and not self.has_read(i, FAREWELL) and not self.owes(i, FAREWELL):
-                self.owe_talk(i, FAREWELL)
+            pressed, page = self.valley_slept.get(i), self.panel[i] and self.panel[i][0] == FAREWELL
+            if page:
+                self.panel[i] = None
+                self.changes[i] += 1
+            # The page of the friend was open before a sleeper as well, but nobody was there to read it.
+            slept = pressed == self.pressed_at[i] and any(awake(self, j) for j in self.valley_told-{i})
+            if slept:
+                self.seen[i].pop('once:'+FAREWELL, None)
+            if slept or page or not self.has_read(i, FAREWELL):
+                self.owe_talk(i, FAREWELL)  # they are told later, wherever they are now
                 for row in self.unread[i]:
                     if row[0] == FAREWELL:
-                        row[1] = VALLEY  # wherever they are now
+                        row[1] = VALLEY
+        self.valley_told |= set(here)  # whoever wakes up now watches with the friend
         for i in self.valley_told:
             self.stop(i)
 

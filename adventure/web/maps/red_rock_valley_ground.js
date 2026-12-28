@@ -110,7 +110,7 @@ function slab(X, Y) {
 }
 const AROUND = [[0, 1], [1, 0], [-1, 0], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]
 function material(X, Y, map, own) {
-  const u = X + (noise(451, X / 27, Y / 24) - .5) * 44 + (noise(452, X / 5, Y / 5) - .5) * 6, v = Y + (noise(453, X / 27, Y / 24) - .5) * 36 + (noise(454, X / 5, Y / 5) - .5) * 6
+  const u = X + (noise(451, X / 27, Y / 24) - .5) * 44 + (noise(455, X / 12, Y / 13) - .5) * 20 + (noise(452, X / 5, Y / 5) - .5) * 6, v = Y + (noise(453, X / 27, Y / 24) - .5) * 36 + (noise(454, X / 5, Y / 5) - .5) * 6
   const k = at(map, Math.floor(u / T), Math.floor(v / T))
   if (LOOSE.includes(k)) return k
   if (LOOSE.includes(own)) return own
@@ -217,8 +217,8 @@ function spring(X, Y) {
 // ---- What people built ----
 // The street: flat red stones, laid long ago and worn round; the sand comes in from the sides.
 function paving(X, Y, map, cx, cy) {
-  const x = X - cx * T, y = Y - cy * T, off = (i, j) => !'vsd'.includes(at(map, cx + i, cy + j))
-  const d = Math.min(off(-1, 0) ? x : 99, off(1, 0) ? 23 - x : 99, off(0, -1) ? y : 99, off(0, 1) ? 23 - y : 99) + (noise(521, X / 9, Y / 9) - .5) * 9
+  const x = X - cx * T, y = Y - cy * T, off = (i, j) => !'vs'.includes(at(map, cx + i, cy + j))
+  const d = Math.min(off(-1, 0) ? x : 99, off(1, 0) ? 23 - x : 99, off(0, -1) ? y : 99, off(0, 1) ? 23 - y : 99) + (noise(521, X / 9, Y / 9) - .5) * 9 - noise(525, X / 21, Y / 15) * 5
   if (d < 1) return null
   const { gap, u, v, tone } = plates(X, Y, 17, 13, 522), R = PAVE[Math.floor(tone * 4)]
   if (gap < 1.5) return d < 5 || noise(523, X / 10, Y / 10) > .6 ? sand(X, Y) : JOINT[2]

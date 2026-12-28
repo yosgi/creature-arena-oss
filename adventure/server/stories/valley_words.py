@@ -34,7 +34,8 @@ NEAR = 330
 MOUTH, FOX_MOUTH = (29, 34), (30, 34)
 FIELD, GRAVE_STAND, FOX_GRAVE = (28, 32), (18, 25), (15, 25)
 TRACK_STAND, FOX_TRACK = (7, 33), (8, 33)
-STROLL = ((28, 32), (22, 33), (16, 33), (10, 33), (16, 33), (22, 33))
+# Along the houses on the far side: the roofs on the near side would hide her and Ninetales.
+STROLL = ((28, 32), (22, 32), (16, 32), (10, 32), (16, 32), (22, 32))
 # Timetable of the fading in seconds, also used by web/valley.js. People can walk on once the
 # houses are gone.
 HOUSE_GAP, HOUSE_TIME = .95, 1.5

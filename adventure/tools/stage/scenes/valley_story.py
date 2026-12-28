@@ -47,24 +47,31 @@ def at(x, y, hour=18, **more):
 
 
 def enter(s):
-    ready(s, 33, 33, known=(), second=(34, 33))
+    ready(s, 30, 33, known=(), second=(31, 33))
 
 
 def supper(s):
-    ready(s, 20, 34, done=LIVE, second=(21, 33))
+    ready(s, 19, 33, done=LIVE, second=(21, 33))
 
 
 def guest(form):
     def play(s):
-        f = ready(s, 20, 36, done=LIVE, second=(23, 33))
+        f = ready(s, 19, 33, done=LIVE, second=(21, 33))
         f.add_mon(0, member(form, 12, VALLEY))
         f.players[0].update(slot=len(f.books[0])-1, lead=form)
+        f.gains = [None, None]
     return play
 
 
 def farewell(s):
     f = ready(s, 28, 35, done={**TRUTH, V.FOX: STOP, FADE: 'wait'}, second=(31, 35))
     f.valley_granny, f.valley_fox = V.Walker(V.MOUTH), V.Walker(V.FOX_MOUTH)
+
+
+def asleep(s):
+    """The same with the second controller put down for a minute."""
+    farewell(s)
+    s.f.pressed_at[1] = s.f.now-1000
 
 
 def grave(s):
@@ -92,7 +99,7 @@ SCENES = {
     'valley-street-night': at(26, 33, 22, done=LIVE), 'valley-street-west': at(13, 32, 18, done=LIVE),
     'valley-enter': enter, 'valley-supper': supper,
     'valley-guest-small': guest('gastly'), 'valley-guest-hands': guest('haunter'), 'valley-guest-big': guest('gengar'),
-    'valley-well': at(26, 30, 18, done=CLUES), 'valley-grave': grave, 'valley-choice': choice, 'valley-farewell': farewell,
+    'valley-well': at(26, 30, 18, done=CLUES), 'valley-grave': grave, 'valley-choice': choice, 'valley-farewell': farewell, 'valley-asleep': asleep,
     'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(20, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
     'valley-ruin-grave': at(18, 27, 8, done=AFTER, days=3),
     'valley-rest': at(18, 27, 10, done={**TRUTH, V.FOX: LEAVE, REST: '1'}, days=2),

@@ -104,10 +104,10 @@ class ValleyFolk:
                     who.pos = list(center(*goal))
             if who.aside and not who.waypoints and give_back(self, who):
                 who.waypoints, who.aside = [list(who.aside['back'])], None
-            if give_way(self, who):
+            if give_way(self, who, self.valley_walls()):
                 continue
             left = PACE*dt
-            while who.waypoints and left > 0:
+            while who.waypoints and left > .01:
                 q = who.waypoints[-1]
                 gap = max(.001, ((q[0]-who.pos[0])**2+(q[1]-who.pos[1])**2)**.5)
                 who.direction = self.valley_facing(who.pos, q) if gap > 1 else who.direction

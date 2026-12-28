@@ -8,7 +8,7 @@ from stories.eggs import Egg, Picture, Take
 from stories.valley_words import BOWL, GRAVE_STAND, MET
 
 RED_TABLE = 'red_table'
-SEAT, SERVES = (20, 33), (22, 34)  # where the guest sits; where she stands and lays the table
+SEAT, SERVES = (20, 33), (18, 34)  # where the guest sits; where she stands and lays the table
 WALK = 9  # seconds the scene waits for her at most
 
 
@@ -53,7 +53,7 @@ def take(sits, last, note, at=(80, 60, 'south')):
 P = eggs.PARTNER
 FORMS = {**eggs.of_type('ghost', 'other'), 'gastly': 'small', 'haunter': 'hands', 'gengar': 'big'}
 EGGS = (Egg(
-    RED_TABLE, '没有影子的客人', 'red_rock_valley', at=(20, 34), who=FORMS, when=ready, label='长桌', verb='请它入座',
+    RED_TABLE, '没有影子的客人', 'red_rock_valley', at=SEAT, who=FORMS, when=ready, label='长桌', verb='请它入座',
     local=('阿禄', '桌上今天多摆了一副碗筷，也不知道是给谁的。', '绯姨说，来的都是客，坐下就是自家人。'), local_at=(23, 34),
     takes={
         'small': take((eggs.pose(P, 'hop', .7), eggs.pose(P, 'hop', .7), eggs.pose(P, 'hop', .7), eggs.pose(P, 'sit', 1.4)),

@@ -1,3 +1,4 @@
+import random
 import tempfile
 import unittest
 from collections import deque
@@ -477,6 +478,20 @@ class Locals(Village):
         self.run_for(45)
         self.assertFalse(f.valley_visible(V.AUNTIE))
         self.assertEqual([], f.trip_view(0)['valley']['folk'])
+
+    def test_a_step_of_any_length_ends(self):
+        """What was left of a step once shrank for ever without reaching 0, and the whole room stood still."""
+        f = self.f
+        f.valley_settled, f.valley_local_part = True, lambda key: 'sort'
+        for i in (0, 1):
+            self.put(i, 5, 41)
+        who = f.valley_locals[V.AUNTIE]
+        chance = random.Random(1)
+        for _ in range(3000):
+            who.part, who.goal = 'sort', VF.PLACES[V.AUNTIE]['sort']
+            who.pos = [center(38, 36)[0]+chance.uniform(1, 24), center(38, 36)[1]]
+            who.waypoints = [list(center(38, 36))]
+            f.tick_valley_folk(chance.uniform(.002, .1))
 
     def test_every_word_comes_once_in_its_turn(self):
         f = self.f
