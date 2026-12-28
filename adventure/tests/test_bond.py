@@ -5,6 +5,7 @@ import itertools
 import re
 import unittest
 from dataclasses import replace
+from math import dist
 from types import SimpleNamespace
 from unittest import mock
 
@@ -15,7 +16,7 @@ from field.wild import Field
 from rooms import rewind
 from rooms.session import Adventure
 from stories import registry
-from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center, route
+from world.regions import OUTDOORS, REGION_IDS, TILE, Z, cell, center, route
 from world.sky import RAIN_TURN, SKY
 
 OPEN = Z('white_sand')
@@ -643,6 +644,58 @@ class Playful(unittest.TestCase):
             self.assertIn('先到终点', str(note))
         self.assertIsNone(f.race)
         self.assertEqual([30, 30], f.life.coins)
+
+    def solo_race(self):
+        """She has just stepped aside for the player, and he asks for a race."""
+        f = field(True)
+        f.players[1]['pos'] = [f.players[0]['pos'][0]+20, f.players[0]['pos'][1]]
+        f.yielded[1] = list(f.players[0]['pos'])
+        act(f, 0, 'race')
+        while not f.race:
+            run(f, .05)
+        self.to_the_word(f)
+        f.yielded[1] = list(f.players[0]['pos'])  # as after a step aside on the line itself
+        return f
+
+    def test_the_companion_runs_even_when_she_has_just_stepped_aside(self):
+        """Every step of her way was cleared, as for somebody who stands aside, until the time was up."""
+        f = self.solo_race()
+        run(f, 10)
+        self.assertIsNone(f.race)
+        self.assertIn('先到终点', str(f.notices[0]))
+        self.assertGreater(dist(f.players[1]['pos'], f.players[0]['pos']), 5*TILE)
+
+    def test_somebody_on_the_finish_does_not_stop_the_race(self):
+        """The way ends one step before whoever stands there; that is there, too."""
+        for when in ('before', 'on the way'):
+            with self.subTest(when):
+                f = self.solo_race()
+                f.yielded[1] = None
+                run(f, .1 if when == 'before' else 1.2)
+                goal, z = f.race['goal'], f.race['z']
+                if when == 'before':
+                    f.paths[1] = []
+                there = cell(goal)
+                real = f.walls
+                with mock.patch.object(f, 'walls', lambda i, r: real(i, r) | ({there} if r == z else set())):
+                    run(f, 12)
+                self.assertIsNone(f.race)
+                self.assertIn('先到终点', str(f.notices[0]))
+
+    def test_a_race_that_breaks_off_says_so(self):
+        for how in ('battle', 'map', 'offline'):
+            with self.subTest(how):
+                f = self.race()
+                run(f, 1)
+                if how == 'battle':
+                    f.fights[1] = mock.Mock()
+                elif how == 'map':
+                    f.players[1]['region'] = Z('tide_town')
+                else:
+                    f.offline[1] = True
+                f.tick_race()
+                self.assertIsNone(f.race)
+                self.assertIn('赛跑先停', str(f.notices[0]))
 
     def test_wherever_they_stand_both_run_equally_far(self):
         for z in (OPEN, Z('tide_town'), Z('ranch')):

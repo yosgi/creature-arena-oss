@@ -84,7 +84,7 @@ class Walking:
             path = self.paths[i]
             if self.turn[i] or self.egg_aside(i):
                 pass  # one step to the side, field/placing.py, or room for a scene, stories/egg_scene.py
-            elif self.follows(i) and self.waiting(i):
+            elif self.follows(i) and self.waiting(i) and not self.bond_goal():
                 path.clear()  # they stepped aside and wait there
             elif self.solo and i and (self.bond_goal() or self.mate_seat):
                 pass  # comes closer or races (activities/bond.py), or walks to a seat (map_play.py)

@@ -22,7 +22,7 @@ from i18n import say
 from stories import scenes
 from stories.episode import Episode
 from world.regions import (OUTDOORS, REGION_IDS, ROOMS, TILE, Z, ZONES, cell, center, clear, near_gate,
-                           route, visible)
+                           neighbours, route, visible)
 from world.sky import RAIN
 
 # ---- Speech ----
@@ -835,6 +835,8 @@ class Bond:
         a, b = self.players
         if any(self.fights) or any(p['region'] != race['z'] for p in (a, b)) or any(self.offline):
             self.race = None
+            for seat in range(2):
+                self.notice(seat, '赛跑先停在这儿，这次不算。')
             return
         if self.now < race['go']:
             return self.line_up(race)
@@ -846,8 +848,14 @@ class Bond:
                 self.speak_up(n, self.bond_rng.choice(RACE_EARLY))
             race['early'] = []
         if self.solo and self.now >= race['free'][1] and not self.paths[1]:
-            self.paths[1] = route(b['pos'], race['goal'], race['z'], True, self.walls(1, race['z']))
-        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) < FINISH]
+            from field.placing import way_to  # which imports the hooks of this file
+            z, walls = race['z'], self.walls(1, race['z'])
+            # Beside the flag when somebody stands there: that counts for both of them.
+            ends = [race['goal'], *(center(*q) for q in neighbours(*cell(race['goal'])))]
+            end = min((q for q in ends if clear(q, z, walls)), key=lambda q: (dist(q, race['goal']), dist(q, b['pos'])),
+                      default=None)
+            self.paths[1] = way_to(b['pos'], end, z, walls) if end else []
+        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) <= FINISH]
         late = self.now-race['go'] > RACE_TIME
         if not there and not late:
             return
