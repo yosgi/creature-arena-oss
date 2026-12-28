@@ -8,6 +8,7 @@ const BS := preload("res://scripts/battle/battle_sim.gd")
 const TimedPress := preload("res://scripts/battle/timed_press.gd")
 const Comeback := preload("res://scripts/battle/comeback.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
+const JourneyHud := preload("res://adventure/battle/battle_client.gd").JourneyHud
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const DamageRules := preload("res://scripts/battle/damage_rules.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -37,6 +38,7 @@ func _run() -> void:
 	_test_whole_battles()
 	await _test_view()
 	await _test_touch()
+	await _test_card_first()
 	for f in failures:
 		printerr("FAIL ", f)
 	if failures.is_empty():
@@ -450,3 +452,33 @@ func _all_tapped(ring, box: Rect2) -> bool:
 			if not ring.tapped(box.position + box.size * Vector2(x, y)):
 				return false
 	return true
+
+
+# With a card in hand that waits for its target, a tap belongs to the card, even on the ring. The prompt just runs on.
+func _test_card_first() -> void:
+	var sim = _guard(0.8)
+	sim.rules.sides["player"]["pokeballs"] = 5
+	var hud := JourneyHud.new()
+	hud.size = Vector2(720, 1280)
+	root.add_child(hud)
+	hud.setup(sim, "player")
+	await process_frame
+	var taps := [0]
+	var played: Array = []
+	hud.ring_at = func(_point): return true   # the prompt is wherever the finger lands
+	hud.ring_tap = func(): taps[0] += 1
+	hud.card_play_requested.connect(func(_id, target): played.append(target))
+	var card: Dictionary = hud._hand().filter(func(c): return c["kind"] == "swap")[0]
+	var spot: Vector2 = (hud._strip_chips(card)[0]["rect"] as Rect2).get_center()
+	hud._armed_card = card
+	_check(hud._has_point(spot), "a card that waits for its target hears the tap")
+	hud._on_pointer_down("touch", 0, spot)
+	_check(taps[0] == 0 and played.size() == 1 and hud._armed_card.is_empty(), "a target on the ring is a target: taps %d, cards %d" % [taps[0], played.size()])
+	_check(String(sim.timed._open["player"]["grade"]) == "", "the prompt runs on and is not answered")
+	hud._armed_card = card
+	hud._on_pointer_down("touch", 0, hud._field_rect.get_center())
+	_check(taps[0] == 0, "nor does a tap beside the targets answer the prompt")
+	hud._armed_card = {}
+	hud._on_pointer_down("touch", 0, hud._field_rect.get_center())
+	_check(taps[0] == 1, "without a card it does, as before")
+	hud.queue_free()

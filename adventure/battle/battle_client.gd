@@ -36,12 +36,16 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		charge_color = Color("3fc4f2")
 		side_cards = false
 
-	# A tap on the closing ring is only that: it never reaches the cards.
+	# A tap on the closing ring is only that: it never reaches the cards. But a chosen card waits for its target, and then
+	# the tap is the card's.
+	func _for_ring(point: Vector2) -> bool:
+		return _armed_card.is_empty() and ring_at.is_valid() and ring_at.call(point)
+
 	func _has_point(point: Vector2) -> bool:
-		return super._has_point(point) or (ring_at.is_valid() and ring_at.call(point))
+		return super._has_point(point) or _for_ring(point)
 
 	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
-		if _press.is_empty() and ring_at.is_valid() and _accept_press(kind, pos) and ring_at.call(pos):
+		if _press.is_empty() and _accept_press(kind, pos) and _for_ring(pos):
 			ring_tap.call()
 			_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
 			return
