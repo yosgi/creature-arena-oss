@@ -55,6 +55,22 @@ class Pure(unittest.TestCase):
         self.assertEqual(['sand', 'indoor', 'grass'],
                          node('return [m.sceneryFor({},false,true),m.sceneryFor({},true,true),m.sceneryFor({},false,false)]'))
 
+    def test_the_ground_of_the_battle_lies_there_from_the_first_picture(self):
+        """A sunny beach before a fight in the water, and before one between burning houses."""
+        ask = 'm.sceneryFor({detail:"shells"},%s,true,%s)'
+        self.assertEqual(['water', 'grass', 'sand', 'sand', 'indoor', 'snow'], node('return [%s]' % ','.join((
+            ask % ('false', '"water"'), ask % ('false', '"grass"'), ask % ('false', '"sand"'),
+            ask % ('false', '"neutral"'), ask % ('true', '"water"'), 'm.sceneryFor({frost:1},false,false,"neutral")'))))
+
+    def test_smoke_hangs_over_burning_houses_day_and_night(self):
+        for minute in (12*60, 23*60):
+            over, clear = node(f'const o=m.skyOver({minute});return [m.smoky(o),o]')
+            top, low = (tuple(int(over['bands'][n][k:k+2], 16) for k in (1, 3, 5)) for n in (0, 4))
+            self.assertTrue(low[0] > low[1] > low[2] and sum(low) > sum(top), over['bands'])
+            self.assertLess(sum(top), 200)
+            self.assertEqual((0, False), (over['stars'], over['clouds']))
+            self.assertLess(sum(over['tint']), sum(clear['tint']))
+
     def sky(self, *asked):
         return node('return %s.map(a=>m.skyOver(...a))' % json.dumps(asked))
 

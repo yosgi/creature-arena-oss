@@ -36,11 +36,13 @@ export function nextExpected(previous, measured) {
   const v = Number.isFinite(previous) && previous > 0 ? (previous + measured) / 2 : measured
   return Math.round(Math.max(600, Math.min(12000, v)))
 }
-// Region look to scenery set.
-export function sceneryFor(look = {}, indoor = false, beach = false) {
+// Region look to scenery set. floor: the ground the battle will stand on (battle/scenery.py): the same one lies here.
+export function sceneryFor(look = {}, indoor = false, beach = false, floor = '') {
   if (indoor) return 'indoor'
+  if (floor === 'water') return 'water'
   if (look.frost || look.detail === 'snow') return 'snow'
   if (look.music?.family === 'cave' || look.crystal) return 'cave'
+  if (floor === 'sand' || floor === 'grass') return floor
   if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles' || beach) return 'sand'
   return 'grass'
 }
@@ -99,6 +101,12 @@ export function skyOver(minutes = 720, weather = '', look = {}) {
   })
   return { bands, tint: moodAt(minutes, undefined, { clear: 1 - grey, rain: wet ? 1 : 0, look }).land.slice(),
     stars: grey ? 0 : Math.max(0, night * 2 - 1), clouds: !grey && night < .5, fall: wet ? snow ? 'snow' : 'rain' : '' }
+}
+// Houses burn: smoke hangs over everything, red from below. By night it stays dark.
+export function smoky(over) {
+  const glow = [[52, 34, 40], [72, 42, 42], [104, 56, 44], [146, 76, 46], [186, 104, 54]], dark = .55 + .45 * Math.min(1, over.tint[1])
+  return { ...over, stars: 0, clouds: false, tint: over.tint.map((v, i) => v * [.86, .66, .6][i]),
+    bands: over.bands.map((hex, i) => toHex(blend(parseHex(hex).map(v => v * .4), glow[i].map(v => v * dark), .8))) }
 }
 export const tinted = (hex, tint) => toHex(parseHex(hex).map((v, i) => v * tint[i]))
 function sky(w, h, bands, stars, unit) {
@@ -169,16 +177,17 @@ function ground(w, h, unit, kind, r) {
     }
     // track: a pale path under the partners
     g.fillStyle = r[4]
-    for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
+    if (kind !== 'water') for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
     for (let i = 0; i < Math.ceil(h / 2); i++) {
       const x = Math.floor(noise(i + 3) * (tile - 4)), y = 4 + Math.floor(noise(i + 47) * (h - 6)), lit = i % 3
       g.fillStyle = lit ? r[2] : r[5]
       if (kind === 'grass') { g.fillRect(x, y - 2, 1, 3); g.fillRect(x + 2, y - 1, 1, 2) }
       else if (kind === 'snow') g.fillRect(x, y, 3, 1)
+      else if (kind === 'water') g.fillRect(x, y, 5 + i % 4, 1)
       else if (kind === 'cave') { g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y - 1, 1, 1) }
       else g.fillRect(x, y, 2, 1)
     }
-    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'] }[kind]
+    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], water: ['#e9fbff', '#bfeaf5'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'] }[kind]
     for (let i = 0; i < 9; i++) {
       g.fillStyle = specks[i % specks.length]
       g.fillRect(Math.floor(noise(i + 200) * (tile - 2)), 20 + Math.floor(noise(i + 260) * Math.max(1, h - 24)), 2, 1)
@@ -187,7 +196,7 @@ function ground(w, h, unit, kind, r) {
 }
 // Cover the opponent hides behind: bush, snow, rocks, or a curtain box in gyms.
 function bush(unit, kind, r, tint = [1, 1, 1]) {
-  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
+  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', water: '#8fd0e0', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
   const el = canvas(46, 26, unit, 'biBush'), g = el.getContext('2d')
   for (const [cx, cy, rr] of [[10, 17, 9], [22, 13, 12], [36, 17, 9]]) for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) {
     if (x * x + y * y > rr * rr || cy + y > 25) continue
@@ -234,13 +243,13 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
     built = w + 'x' + h
-    const { look, indoor, beach, minutes, weather, team, foe, side } = opts
-    const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach)
+    const { look, indoor, beach, floor: under, smoke, minutes, weather, team, foe, side } = opts
+    const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach, under)
     const unit = Math.max(2, Math.min(5, Math.round(h / 210)))
     const uw = Math.ceil(W / unit), uh = Math.ceil(h / unit), horizon = Math.round(uh * .56)
-    const open = !indoor && kind !== 'cave' && !look.roof, over = open ? skyOver(minutes, weather, look) : null
+    const open = !indoor && kind !== 'cave' && !look.roof, clear = open ? skyOver(minutes, weather, look) : null, over = clear && smoke ? smoky(clear) : clear
     const lit = hex => ramp(over ? tinted(hex, over.tint) : hex)
-    const land = lit(indoor ? '#a9774f' : beach ? '#e6cd92' : look.land || '#9cc76e')
+    const land = lit(indoor ? '#a9774f' : kind === 'water' ? '#5fa9c9' : kind === 'sand' && (beach || under) ? '#e6cd92' : look.land || '#9cc76e')
     const far = lit(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : '#86bfa0')
     const scene = parts.scene = box('biScene')
     parts.stage.prepend(scene) // text and footprints stay on top

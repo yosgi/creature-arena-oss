@@ -57,7 +57,7 @@ class Encounters:
                   else unit(m, wild_health(len(slots), partner['level']))]
         fight = self.fights[i] = Encounter(partner, m, lineup)
         fight.host = i
-        fight.game.look = scenery.of(m['region'])
+        fight.game.look = scenery.at(self, i, water=bool(m.get('water')))
         fight.seats = [i]
         fight.slots = slots
         fight.used = {p['slot']}

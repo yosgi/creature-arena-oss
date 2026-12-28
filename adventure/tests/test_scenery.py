@@ -3,12 +3,13 @@ import asyncio
 import copy
 import json
 import unittest
+from types import SimpleNamespace
 
 from battle import scenery
 from battle.bridge import Match
 from field.wild import Field
 from world.places import SPOTS
-from world.regions import OUTDOORS, REGION_IDS, Z, center
+from world.regions import MAPS, OUTDOORS, REGION_IDS, TOWN, Z, center
 
 RENDERED = {'neutral', 'grass', 'water', 'electric', 'sand', 'ice', 'lava'}
 
@@ -47,6 +48,8 @@ def packet(terrain):
 class Scenery(unittest.TestCase):
     def fight(self, look):
         replies = [dict(packets=[packet(t), packet(t)], winner=w) for t, w in (('neutral', ''), ('water', ''), ('neutral', ''), ('neutral', 'A'))]
+        for one in replies[1]['packets']:
+            one['events'] = self.made('water', 'a10')
         match = Match([['magikarp']], True, opponents=[], gates=[])
         match.process, match.look, seen = Engine(replies), look, []
         told = match.process.stdin.lines
@@ -74,30 +77,66 @@ class Scenery(unittest.TestCase):
                 new['state']['terrain'] = old['state']['terrain']
                 self.assertEqual(old, new)
 
-    def test_a_flood_is_seen_where_there_is_water_already(self):
-        """The second stage of a boss that stands in the water: the tide draws back, then comes in."""
-        def grounds(rows, ground):
-            match = Match([['magikarp']], True, opponents=[], gates=[])
-            match.process, match.look = Engine([]), dict(ground=ground, boss=None, size=1)
-            out = []
-            for terrain, phase in rows:
-                match.take(dict(packets=[packet(terrain), packet(terrain)], winner='', phase=phase))
-                pair = [f['state']['terrain'] for f in match.frames]
-                self.assertEqual(pair[0], pair[1])
-                out.append(pair[0])
-            return out
-        rows = [('neutral', False)]*3+[('water', True)]*40+[('neutral', True)]*3
-        n = scenery.EBB
-        self.assertEqual(['water']*3+['sand']*n+['water']*(40-n)+['water']*3, grounds(rows, 'water'))
-        self.assertEqual(['grass']*3+['water']*40+['grass']*3, grounds(rows, 'grass'), 'seen anyway')
-        self.assertEqual(['water']*9, grounds([('water', False)]*9, 'water'), 'a move of a partner')
-        self.assertGreater(n*.075, .55, 'the ground of the engine takes so long to change')
+    def grounds(self, rows, ground):
+        """What is drawn while the engine tells rows of (its ground, its news about it, second stage)."""
+        match = Match([['magikarp']], True, opponents=[], gates=[])
+        match.process, match.look = Engine([]), dict(ground=ground, boss=None, size=1)
+        out, news = [], []
+        for terrain, events, phase in rows:
+            packets = [dict(packet(terrain), side=side, events=copy.deepcopy(events)) for side in ('a1', 'a2')]
+            match.take(dict(packets=packets, winner='', phase=phase))
+            one, two = match.frames
+            self.assertEqual((one['state']['terrain'], one['events']), (two['state']['terrain'], two['events']))
+            out.append(one['state']['terrain'])
+            news.append([e['type'] for e in one['events']])
+        return out, news
+
+    @staticmethod
+    def made(terrain, by=''):
+        return [dict(type='terrain_changed', terrain=terrain, by_unit=by, by_side='b1')]
+
+    OVER = [dict(type='terrain_expired', terrain='water')]
+
+    def test_what_a_battle_begins_with_is_not_drawn(self):
+        """Rain and thunder make the first seconds wet or electric: the floor stays that of the map."""
+        for first in ('water', 'electric'):
+            rows = [(first, self.made(first), False)]+[(first, [], False)]*30+[('neutral', self.OVER, False)]+[('neutral', [], False)]*3
+            drawn, news = self.grounds(rows, 'grass')
+            self.assertEqual({'grass'}, set(drawn))
+            self.assertEqual([], sum(news, []))
+
+    def test_a_move_makes_a_ground_and_it_goes_back(self):
+        rows = [('water', self.made('water'), False), ('ice', self.made('ice', 'a10'), False), ('ice', [], False),
+                ('neutral', self.OVER, False), ('neutral', [], False)]
+        drawn, news = self.grounds(rows, 'grass')
+        self.assertEqual(['grass', 'ice', 'ice', 'grass', 'grass'], drawn)
+        self.assertEqual(['terrain_changed', 'terrain_expired'], sum(news, []))
+
+    def test_the_second_stage_of_a_boss(self):
+        """On land its ground comes in; in the water the water stays, without a moment of sand."""
+        rows = [('neutral', [], False)]*3+[('water', self.made('water'), True)]+[('water', [], True)]*40+[('neutral', self.OVER, True)]*3
+        self.assertEqual({'water'}, set(self.grounds(rows, 'water')[0]))
+        self.assertEqual(['grass']*3+['water']*41+['grass']*3, self.grounds(rows, 'grass')[0])
 
     def test_every_place_has_a_ground_that_can_be_drawn(self):
         self.assertLessEqual(set(scenery.GROUND), set(REGION_IDS))
         self.assertLessEqual({*scenery.GROUND.values(), *scenery.AT.values()}, RENDERED)
         self.assertLessEqual(set(scenery.AT), set(SPOTS))
         self.assertEqual('neutral', scenery.ground(OUTDOORS))
+
+    def test_the_opening_picture_shows_the_ground_of_the_battle(self):
+        f = SimpleNamespace(players=[dict(region=TOWN, pos=center(24, 24))], bay_burning=lambda: True)
+        self.assertEqual(dict(floor='grass', smoke=False), scenery.opening(scenery.at(f, 0)))
+        rows = MAPS[TOWN]['rows']
+        x, y = next((x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == '~')
+        f.players[0]['pos'] = center(x, y)
+        self.assertEqual('sand', scenery.opening(scenery.at(f, 0))['floor'])
+        self.assertEqual('water', scenery.opening(scenery.at(f, 0, water=True))['floor'])
+        f.players[0].update(region=Z('shipwreck_bay'), pos=center(20, 20))
+        for burning in (True, False):
+            f.bay_burning = lambda: burning
+            self.assertEqual(burning, scenery.opening(scenery.at(f, 0, SPOTS['bay']))['smoke'])
+        self.assertEqual({}, scenery.opening(None))
 
     def test_a_battle_knows_where_it_is(self):
         f = Field([dict(partner=0, name='a'), dict(partner=1, name='b')], False, seed=1)
@@ -109,6 +148,7 @@ class Scenery(unittest.TestCase):
         self.assertEqual(('water', 'magikarp', scenery.SIZE['gyarados']), (look['ground'], look['boss'], look['size']))
         self.assertNotIn('look', f.fights[0].game.spec)
         self.assertEqual('sand', scenery.of(Z('shipwreck_bay'))['ground'])
+        self.assertEqual('water', scenery.of(Z('shipwreck_bay'), water=True)['ground'], 'a wild one that swims')
 
 
 if __name__ == '__main__':
