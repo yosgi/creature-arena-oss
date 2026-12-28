@@ -66,7 +66,7 @@ SOLID = {
     **{k: [(0, 0)] for k in ('rv_rock', 'rv_cactus', 'rv_snag', 'rv_thorn', 'rv_basket', 'rv_toy', 'rv_vent', 'rv_half',
                              'rv_iron', 'rv_scarepost', 'rv_tree', 'rv_mound', 'rv_fire', 'rv_pony')},
     'rv_mill': [(-1, 0), (0, 0), (1, 0)], 'rv_shelf': [(-1, 0), (0, 0), (1, 0)], 'rv_lith': [(n, 0) for n in range(5)],
-    'rv_scaffold': ACROSS, 'rv_blocks': [(0, 0), (1, 0)], 'rv_ties': ACROSS, 'rv_wagon': [(n, 0) for n in range(4)],
+    'rv_scaffold': ACROSS, 'rv_blocks': [(0, 0), (1, 0)], 'rv_wagon': [(n, 0) for n in range(4)],
     'rv_cart': ACROSS,
 }
 PROPS = [
@@ -76,7 +76,7 @@ PROPS = [
     ('rv_shell', 41, 38, 1), ('rv_shell', 50, 37), ('rv_shell', 57, 34, 1), ('rv_shell', 45, 37), ('rv_snag', 20, 43), ('rv_thorn', 6, 41, 1),
     ('rv_cactus', 4, 43, 1), ('rv_rock', 12, 43),
     # The crossing: bench over the village, the vent
-    ('bench', 26, 25), ('rv_vent', 43, 28), ('rv_yams', 42, 28), ('rv_thorn', 28, 24, 2), ('rv_cactus', 38, 24, 1), ('rv_rock', 35, 24, 3),
+    ('bench', 26, 25), ('rv_vent', 43, 28), ('rv_yams', 42, 28), ('rv_thorn', 28, 21, 2), ('rv_cactus', 38, 24, 1), ('rv_rock', 35, 24, 3),
     ('rv_rock', 28, 18, 2), ('rv_cactus', 25, 18), ('rv_thorn', 21, 19, 1), ('rv_rock', 17, 18, 1), ('rv_snag', 15, 20, 1), ('rv_cactus', 5, 18, 2),
     ('rv_rock', 4, 14), ('rv_thorn', 6, 16), ('rv_rock', 9, 25, 2),
     # The quarry
