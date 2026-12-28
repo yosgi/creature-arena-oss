@@ -10,11 +10,10 @@ from math import dist
 from i18n import say
 from stories import eggs
 from stories.eggs import Cast, Egg, Picture, Take
-from stories.school import GHOST
+from stories.school import GHOST, KEEPER
 from world.regions import TILE, center, route
 
 ID = 'fourth_figure'
-OLD_PINE = (25, 14)
 COUNT, SEARCH = 9, 32  # seconds
 # Where they look, a free cell beside each: number five, the thickest pine, the woodpile, the shed.
 PLACES = ((35, 32), (11, 14), (28, 10), (41, 20))
@@ -113,13 +112,13 @@ def ending(f, scene):
 
 def take(touch):
     p, s = eggs.PARTNER, 'shade'
-    game = (eggs.line('', '再来一回吧。这次你们藏，它们找！'), eggs.face(s, 'north'), eggs.run(begin),
+    game = (eggs.line('', '再来一回吧。这次你们藏，它们找！'), eggs.face(s, 'west'), eggs.run(begin),
             eggs.roam(COUNT+SEARCH, seek), eggs.run(ending),
             eggs.together(eggs.pose(p, 'spin', 1.4), eggs.pose(s, 'spin', 1.4)), eggs.emote(s, 'heart'), eggs.wait(1.4))
-    meet = (eggs.go(p, 26, 16), eggs.face(p, 'west'), eggs.show(s, 24, 15),
+    meet = (eggs.go(p, 27, 12), eggs.face(p, 'west'), eggs.show(s, 26, 11),
             eggs.emote(s, 'alert'), eggs.wait(.8), eggs.face(s, p), eggs.face(p, s))
     steps = (*meet, eggs.line('', '阿影从树影里探出头，愣住了。它从来没见过跟自己一样的。'), eggs.emote(s, 'question'),
-             eggs.go(s, 25, 16), eggs.face(s, p), eggs.face(p, s), eggs.wait(.4),
+             eggs.go(s, 26, 12), eggs.face(s, p), eggs.face(p, s), eggs.wait(.4),
              eggs.together(eggs.pose(s, 'lean', 1.2), eggs.pose(p, 'lean', 1.2), eggs.line('', touch)),
              eggs.together(eggs.pose(s, 'spin', 2), eggs.pose(p, 'spin', 2), eggs.line('', '它们笑得在地上打滚。')),
              eggs.sound('pageTurn'), eggs.mark(), eggs.line('', '手记里的那张画上，多了第四个小人。'), *game)
@@ -128,8 +127,8 @@ def take(touch):
 
 
 EGGS = (Egg(
-    ID, '第四个小人', 'mist_pines', at=(26, 16), who={'gastly': 'small', 'haunter': 'hands', 'gengar': 'hands'},
+    ID, '第四个小人', 'mist_pines', at=(27, 13), who={'gastly': 'small', 'haunter': 'hands', 'gengar': 'hands'},
     label='老松树的影子', verb='看看', when=ready, again='day', grows=False, hush='别出声，正捉迷藏呢。',
-    cast={'shade': Cast(form='gengar', at=(24, 15))},
+    cast={'shade': Cast(spot=KEEPER, form='gengar', at=(26, 11))},
     takes={'small': take('它凑过去，碰了碰对方的额头。两个额头都穿过去了。'),
            'hands': take('它伸出手，碰了碰对方的手。两只手都穿过去了。')}),)

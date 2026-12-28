@@ -456,7 +456,7 @@ class StoryAudio(unittest.TestCase):
                rows:s.STORY_TRIGGERS.filter(r=>r.mood==='uncanny').map(r=>r.id), warm:s.STORY_TRIGGERS.filter(r=>r.mood==='warm').length})
         """)
         self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', 'uncanny', None], r['seq'])
-        self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
+        self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'school_eerie', 'fog_apart'}, set(r['rows']))
         self.assertGreater(r['warm'], len(r['rows']))
 
     # ---- sound effects ----

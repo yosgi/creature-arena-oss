@@ -135,7 +135,7 @@ export const STORY_TRIGGERS = [
   // region's music
   // afterwards. Story points and fallbacks by kind take precedence. Keep these rare: the rarer, the
   // more they frighten. ----
-  { id: 'pines_night', chapter: 0, when: { region: ['mist_pines'], night: true, flag: ['school.mood', 'eerie'] }, mood: 'uncanny' }, // Misty Pines at night until A-Ying is found; afterwards nights are warm too
+  { id: 'pines_night', chapter: 0, when: { region: ['mist_pines'], night: true, flag: ['school.mood', 'eerie'] }, mood: 'mystery' }, // Misty Pines at night until Shade is found: curious, on tiptoe; the uncanny one is for the school itself
   { id: 'fog_apart', chapter: 4, when: { region: ['fog_woods'], flag: ['fog', 2] }, mood: 'uncanny' }, // the woods outside the city while the two are separated (fog_story.fog_level)
   // ---- Quest states (zone): conditions that hold for a whole quest. Last, so that story points
   // and fallbacks

@@ -29,7 +29,7 @@ class Seek(unittest.TestCase):
         f.players[0].update(slot=slot, lead=form)
         for i in (0, 1):
             f.seen[i]['school_counting'] = 1
-            f.players[i].update(region=FOREST, pos=center(26+i, 17))
+            f.players[i].update(region=FOREST, pos=center(26+i, 14))
             f.grace[i] = f.now+999
         self.tick(3)
         f.panel, f.words, f.gains, f.order_told = [None, None], [[], []], [None, None], None
@@ -138,7 +138,7 @@ class Seek(unittest.TestCase):
 
     def test_they_get_everywhere_in_time(self):
         walls = self.f.walls(0, FOREST)
-        spots = [(25, 16), *S.PLACES]
+        spots = [(26, 12), *S.PLACES]
         for a in spots:
             for dx in (0, 1):
                 self.assertTrue(clear(center(a[0]+dx, a[1]), FOREST, walls), (a, dx))

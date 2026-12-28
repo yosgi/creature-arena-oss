@@ -600,6 +600,10 @@ class SchoolStory:
         return {'choice': '里面有人抱着膝盖，等你们回来。', 'play': '里面有人笑得喘不过气。', 'last': '里面有铅笔的声音，一道，又一道。',
                 'quiet': '「七……八……九……」玻璃后面，有谁又从头数起了。'}.get(stage, '里面有谁捂着嘴。憋得好辛苦。')
 
+    def school_plays(self):
+        """Whether it is out at the old pine with somebody of its own kind (pines_seek.py)."""
+        return bool(self.egg_scene and self.egg_scene['egg'].id == 'fourth_figure')
+
     def school_place(self, key):
         return SPOTS[key]
 
@@ -608,7 +612,7 @@ class SchoolStory:
         if k == GHOST:
             return stage in ('last', 'play', 'choice')
         if k == KEEPER:
-            return stage == STAY and not self.school_round
+            return stage == STAY and not self.school_round and not self.school_plays()
         if k == LIGHT:
             return self.school_hide() == 2
         if k == SHUT:
@@ -665,7 +669,7 @@ class SchoolStory:
                    if self.school_round or stage in ('hide1', 'hide2', 'last') else 'warm'
                    if stage in ('play', 'choice') else '',
                    count=10 if self.school_kids() else 9 if not self.school_over() else 0,
-                   kids=self.school_kids(), north=NORTH in self.flags, busy=bool(self.school_round),
+                   kids=self.school_kids(), north=NORTH in self.flags, busy=bool(self.school_round) or self.school_plays(),
                    doodle=self.school_visits % len(DOODLES), won=self.flags.get(PLAYED) == 'A',
                    tally=COUNTED not in self.flags and DONE not in self.flags)
         if hide == 0:
