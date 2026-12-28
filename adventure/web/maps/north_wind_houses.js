@@ -80,7 +80,7 @@ const stall = p => {
   p.ball(-7, -29, 8, 7, IRON); p.fill(-10, -37, 6, 3, IRON, 4); p.line(1, -31, 6, -35, IRON, 4, 2); for (const x of [15, 24, 33]) { p.fill(x, -26, 6, 4, WOOLLY, 4); p.fill(x, -25, 6, 1, RED, 3) }
   roof(p, -78, -44, k => [-47 - 14 * k, 47 + 14 * k], RED, 9, .34)
   // Below the snow the cloth shows its stripes and its scalloped edge.
-  for (let y = -66; y <= -42; y++) for (let x = -62; x <= 62; x++) { const n = (y + p.ay) * p.w + x + p.ax, o = n * 4; if (!p.body[n] || p.data[o] < 130 || p.data[o] - p.data[o + 1] < 40) continue; if (Math.floor((x / (47 + 14 * (y + 78) / 34) + 1) * 5) % 2) p.set(x, y, lit(K(WOOLLY), 4 - x / 90)) }
+  for (let y = -76; y <= -42; y++) for (let x = -62; x <= 62; x++) { const n = (y + p.ay) * p.w + x + p.ax, o = n * 4; if (!p.body[n] || p.data[o] > 195 && p.data[o + 1] > 195 || p.data[o + 2] > p.data[o]) continue; const m = Math.floor((x / (47 + 14 * (y + 78) / 34) + 1) * 5); p.set(x, y, lit(K(m % 2 ? WOOLLY : RED), 3.9 - x / 90 - (y > -45 ? .7 : 0))) }
   range(10, n => { const x = -55 + n * 12.2; p.ball(x, -39, 6, 5, n % 2 ? WOOLLY : RED, { flat: .7 }) })
 }
 // The house of Tang and her mother: a steep blue roof down to the ground nearly, a round window, a red door.

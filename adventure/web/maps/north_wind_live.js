@@ -7,6 +7,8 @@ import { PANES } from './north_wind_houses.js'
 import { TILE, sway, wind } from './north_wind_kit.js'
 
 const inView = ({ view }, x, y, w = 70, h = 130) => x > view.x - w && x < view.x + view.w + w && y > view.y - 30 && y < view.y + view.h + h
+// What was pressed when. Houses are drawn without E.row, so they use the one of the last picture.
+let played = () => null
 function smoke({ art, t }, u, v, big = 1) {
   for (let n = 0; n < 6; n++) { const k = (t * .17 + n / 6) % 1; art.oval(u + sway(t, n) * k * 30 + Math.sin(k * 6 + n) * 3, v - k * 42 * big, (2 + k * 7) * big, (2 + k * 5) * big, `rgba(238,243,247,${(.5 * (1 - k)).toFixed(2)})`) }
 }
@@ -19,7 +21,7 @@ function panes(E, kind, u, v) {
 }
 function answer(E, u, v) {
   // Somebody has knocked: three noses at the window of the barn.
-  const ago = (E.row('north_door')?.ago ?? 99) - .4
+  const ago = (played('north_door')?.ago ?? 99) - .4
   if (ago < 0 || ago > 4) return
   const { art, c } = E, up = clamp(Math.min(ago * 3, (4 - ago) * 3), 0, 1)
   c.save(); c.beginPath(); c.rect(u + 30, v - 23, 13, 11); c.clip(); art.rect(u + 30, v - 23, 13, 11, '#ffe2a0')
@@ -29,7 +31,7 @@ function answer(E, u, v) {
 export const live = {
   north_farm: (E, u, v) => { panes(E, 'north_farm', u, v); answer(E, u, v) },
   north_forge: (E, u, v) => {
-    const { art, t } = E, ago = E.row('north_bellows')?.ago ?? 99, hot = ago < 3 ? 1 - ago / 3 : 0
+    const { art, t } = E, ago = played('north_bellows')?.ago ?? 99, hot = ago < 3 ? 1 - ago / 3 : 0
     panes(E, 'north_forge', u, v); smoke(E, u - 34, v - 110, 1.35)
     for (let n = 0; n < 5; n++) { const h = 7 + Math.abs(Math.sin(t * (6 + n) + n * 2)) * (6 + hot * 14); art.oval(u - 39 + n * 4, v - 4 - h / 2, 2.6, h / 2 + 1, n % 2 ? '#ffd257' : '#f58a3a') }
     art.glow(u - 31, v - 10, 26 + Math.sin(t * 9) * 2 + hot * 60, '#ff8a3c66')
@@ -180,7 +182,7 @@ function pass(E) {
     for (let n = 0; n < 34; n++) { const s = Math.sin(n * 12.9) * 43758 % 1, r = Math.cos(n * 4.7) * 9731 % 1; E.art.oval(x + s * (24 + a * 74), y - 20 - Math.abs(r) * 70 - a * 46 + a * a * 74, 7 * (1 - a / 1.7) + 1, 6 * (1 - a / 1.7) + 1, n % 3 ? '#ffffff' : '#c3d5e4') }
   }])
 }
-export function extras(E) { steps(E); pond(E); pass(E); sledges(E); cart(E); voices(E); if (inView(E, 732, 900)) E.objects.push([37 * TILE + 20, () => E.sprite('nw_flower', 0, 30 * TILE + 12, 37 * TILE + 20)]) }
+export function extras(E) { played = E.row; steps(E); pond(E); pass(E); sledges(E); cart(E); voices(E); if (inView(E, 732, 900)) E.objects.push([37 * TILE + 20, () => E.sprite('nw_flower', 0, 30 * TILE + 12, 37 * TILE + 20)]) }
 
 // ---- The evening of the story ----
 // Gold while Mubo crosses the bridge, night while they eat, only around the bridge and the yard: further off the real

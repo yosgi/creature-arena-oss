@@ -98,7 +98,7 @@ export const PROPS = {
     range(12, n => p.line(9 + n * 2.6, 2, 8 + n * 2.6 + hash3(n, 1, 5) * 4, 4, HAY, 4))
   }, { shade: [26, 4, 44, 5], deep: 2, low: -24 }),
   // Icicles somebody has hung up by length. Each has its own note.
-  nw_harp: make([84, 60, 18, 52], p => { p.post(-13, -44, 5, 45, BEAM); p.post(55, -44, 5, 45, BEAM); p.fill(-16, -45, 80, 5, TIMBER, 4); p.fill(-16, -41, 80, 1, TIMBER, 2); p.line(-13, -30, -4, -41, BEAM, 3, 2); p.line(58, -30, 50, -41, BEAM, 3, 2); for (const [x] of CHIMES) p.fill(x - 1, -40, 2, 3, ROPE, 4); p.line(60, -4, 66, -14, TIMBER, 4, 2); p.ball(66, -15, 3, 3, RED) }, { shade: [24, 1, 40, 4], deep: 4 }),
+  nw_harp: make([98, 60, 18, 52], p => { p.post(-13, -44, 5, 45, BEAM); p.post(55, -44, 5, 45, BEAM); p.fill(-16, -45, 80, 5, TIMBER, 4); p.fill(-16, -41, 80, 1, TIMBER, 2); p.line(-13, -30, -4, -41, BEAM, 3, 2); p.line(58, -30, 50, -41, BEAM, 3, 2); for (const [x] of CHIMES) p.fill(x - 1, -40, 2, 3, ROPE, 4); p.line(60, -4, 66, -14, TIMBER, 4, 2); p.ball(66, -15, 3, 3, RED) }, { shade: [24, 1, 40, 4], deep: 4 }),
   nw_vane: make([44, 90, 20, 82], p => { p.post(-3, -58, 6, 59, BEAM); p.ball(0, 0, 11, 6, SLATE, { noise: .5 }); p.fill(-15, -46, 30, 2, IRON, 4); p.fill(-1, -50, 2, 10, IRON, 3); p.ball(0, -59, 4, 3, IRON) }, { shade: [3, 2, 14, 4] }),
   // A shelter on the way along the cliff: three walls of boards, a bench, and a post with marks for how tall Tang was.
   nw_hut: make([104, 82, 28, 74], p => {
@@ -122,7 +122,7 @@ export const PROPS = {
   // The washing line of the house. The gloves are drawn by the page, because they swing.
   nw_wash: make([84, 48, 18, 41], p => { p.post(-12, -33, 4, 34, BEAM); p.post(56, -33, 4, 34, BEAM); p.fill(-15, -34, 10, 2, TIMBER, 4); p.fill(53, -34, 10, 2, TIMBER, 4) }, { shade: [24, 1, 36, 3] }),
   nw_rock: make([56, 46, 27, 37], (p, v) => { rock(p, -3, -9, 17, 17, SLATE, v + 21); rock(p, 13, -3, 10, 9, '#9b979c', v + 22); if (v) rock(p, -15, -2, 7, 6, SLATE, v + 23) }, { shade: [3, 2, 24, 6], deep: 6, low: -5 }),
-  nw_barrel: make([34, 40, 16, 33], (p, v) => { for (let y = -23; y <= 0; y++) { const q = 9 + Math.sin((y + 23) / 23 * Math.PI) * 2.4; for (let x = -q; x <= q; x++) p.set(x, y, lit(K(TIMBER), 3.8 - (x / q + .3) * 1.6 - ((x + 40 | 0) % 5 === 0 ? 1 : 0))) } for (const y of [-19, -5]) range(21, i => p.fill(-10 + i, y, 1, 2, IRON, i < 7 ? 4 : i < 14 ? 3 : 1)); if (v) { p.ball(0, -23, 9, 3, '#7ab0c8', { flat: .6 }); p.line(3, -24, 10, -33, TIMBER, 4, 2) } }, { shade: [2, 1, 13, 4], deep: 3 }),
+  nw_barrel: make([34, 48, 16, 41], (p, v) => { for (let y = -23; y <= 0; y++) { const q = 9 + Math.sin((y + 23) / 23 * Math.PI) * 2.4; for (let x = -q; x <= q; x++) p.set(x, y, lit(K(TIMBER), 3.8 - (x / q + .3) * 1.6 - ((x + 40 | 0) % 5 === 0 ? 1 : 0))) } for (const y of [-19, -5]) range(21, i => p.fill(-10 + i, y, 1, 2, IRON, i < 7 ? 4 : i < 14 ? 3 : 1)); if (v) { p.ball(0, -23, 9, 3, '#7ab0c8', { flat: .6 }); p.line(3, -24, 10, -33, TIMBER, 4, 2) } }, { shade: [2, 1, 13, 4], deep: 3 }),
   // ---- What the page places itself (north_wind_live.js, north_wind_story.js) ----
   // A snowman: scarf and size by number; 10 the one of grandfather and child, 11 after a warm visit, 12 of clear ice.
   nw_man: make([44, 60, 22, 52], (p, v) => {
@@ -136,7 +136,7 @@ export const PROPS = {
     p.fill(-1, Math.round(-7 * big), 2, 2, '#3a2f3f', 2); if (v === 10) { p.fill(-7, y - 7, 15, 3, '#6b4a3a', 3); p.fill(-4, y - 12, 9, 6, '#6b4a3a', 4) } else if (v % 4 === 2) { p.ball(0, y - 6, 4, 3, hex); p.fill(-5, y - 5, 11, 2, WOOLLY, 4) }
   }, { shade: [1, 1, 10, 3], deep: 0 }),
   // The snow that has come down in the pass: 0 as high as a house, with a board stuck in it; 1 what is left at the sides.
-  nw_slide: make([120, 150, 60, 132], (p, v) => {
+  nw_slide: make([130, 162, 65, 136], (p, v) => {
     // Lumps of snow that have rolled onto each other, small ones above, large ones below; blue where they meet.
     const lump = (x, y, r) => { for (let b = -r; b <= r; b++) for (let a = -r * 1.25; a <= r * 1.25; a++) { const u = a / r / 1.25, w = b / r, d = u * u + w * w; if (d > 1) continue; const l = -u * .45 - w * .75 + .35 * Math.sqrt(1 - d); p.set(x + a, y + b, d > .84 && w > -.2 ? SHADY[1] : l < -.3 ? SHADY[2] : l < -.02 ? SHADY[3] : lit(WHITE, 3 + l * 2.6)) } }
     if (v) { for (const [x, y, r] of [[-41, -20, 9], [40, -17, 8], [-38, -9, 11], [41, -6, 10], [-28, -4, 7], [31, -2, 6], [-43, 0, 7], [43, 2, 5]]) lump(x, y, r); return }

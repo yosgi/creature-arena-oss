@@ -59,7 +59,7 @@ function dinner(p) {
   range(10, i => p.fill(-4 + i, -17, 1, 11 - (i % 3 === 2 ? 1 : 0), i % 4 < 2 ? RED : CREAM, 4)); for (const x of [-9, 11]) { p.ball(x, -14, 3.4, 2, '#8fb0c0'); p.ball(x, -15, 2.4, 1, WOOL) }
   p.edge().shadow(0, 0, 25, 4)
 }
-const boards = { mat: 'planks', hex: '#c3935f', step: 8 }
+const boards = { mat: 'boards', hex: '#c3935f' }
 export const ROOMS = {
   'room.north_shed': {
     wall: { mat: 'planks', hex: '#b5835a', step: 9, high: 62, rail: DARK, beam: DARK, posts: [84, 178] }, floor: boards, cap: '#8a6448', sill: WOOD,

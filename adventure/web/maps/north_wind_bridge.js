@@ -47,7 +47,7 @@ function bridge(art, c, north, feet, t) {
   c.save()
   if (built) {
     // A shadow on the gorge floor makes the bridge look suspended.
-    c.globalAlpha = .35; art.rect(DECK + 10, DECK_TOP + 34, 50, DECK_BOTTOM - DECK_TOP - 36, '#0a1522'); c.globalAlpha = 1
+    for (let n = 0; n < 9; n++) art.oval(DECK + 34 + n, DECK_TOP + 40 + n * 9, 24, 7, '#0a152226')
     beams(art, 1, 0)
     for (let n = 0; n < SLATS; n++) slat(art, n, Math.sin(t * 1.3 + n * .5) * .5 * (1 + wind.force), sag(n, feet, t), n % 2)
     for (const s of [-1, 1]) {
