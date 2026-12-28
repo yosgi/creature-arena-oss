@@ -347,7 +347,7 @@ const sharedHeader = document.getElementById('sharedBattleHeader')
 const sharedTitle = document.getElementById('sharedBattleTitle')
 const sharedToggle = document.getElementById('sharedBattleToggle')
 let sharedId = '', splitMatch = '', sharedDrawAt = 0, checkedSource = null, sharedWaitAt = 0
-let rendererSeat = 0, pendingSource = null
+let rendererSeat = 0, pendingSource = null, headerAt = 0
 const introSteps = new Map()
 sharedToggle.onclick = () => {
   splitMatch = splitMatch === sharedId ? '' : sharedId
@@ -419,6 +419,13 @@ function sharedLayout(a, b, one, two, now) {
   // While the battle loads there is nothing to split yet, and it would cover the seats' bars.
   const titled = same && (active || splitMatch === sharedId)
   if (sharedHeader.hidden === titled) sharedHeader.hidden = !titled
+  if (titled && now - headerAt > 400) {
+    // Under the bar of the left side, which a large interface or a longer language makes higher.
+    headerAt = now
+    const left = document.getElementById(document.body.dataset.swapped === undefined ? 'p1' : 'p2')
+    const bar = left?.contentDocument?.getElementById('encounterBar')?.getBoundingClientRect()
+    sharedHeader.style.setProperty('--under', Math.max(76, Math.ceil(bar?.bottom || 0) + 8) + 'px')
+  }
   const copy = active && !arenaShells
   if (sharedArena.hidden === copy) sharedArena.hidden = !copy
   a?.sharedBattleLayout(active)
