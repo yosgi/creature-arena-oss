@@ -341,6 +341,7 @@ class Challenges:
             self.players[i]['battling'] = False
             self.changes[i] += 1
             self.fights[i] = None
+            self.pressed_at[i] = self.now  # as in encounters.finish
             if site['kind'] == 'gym_staff' and outcome != 'A':
                 self.staff_retry[i][k] = self.now+10
             if outcome == 'retreat':
@@ -367,7 +368,6 @@ class Challenges:
             rule = NO_XP['duel'] if trial.duel else NO_XP.get(result, '')
             title = rival_name(site)
             line = say('{name} · {result}', name=title,
-            self.pressed_at[i] = self.now  # as in encounters.finish
                        result={'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
                                'repelled': '击退'}[result])
             # What the result screen shows below its banner, which already tells the result.
