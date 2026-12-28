@@ -182,6 +182,10 @@ class Trip:
                                              coop=bool(s.get('duo') or s.get('coop_only')))
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
+                # What the field says before anybody chooses: with the friend here they go together, one word for both.
+                j = 1-i
+                s['grade'] = s['coopDifficulty' if not self.solo and not self.offline[j]
+                               and self.players[j]['region'] == z else 'difficulty']
         # This trainer's own scene, and whether the friend is in one that a battle would end.
         hush = [bool(self.held(i) or self.hushed(i)), bool(scenes.cuts(self, i))][::-1 if i else 1]
         invitation = None if self.in_scene(i) else self.invite  # it waits (tick_invite)
@@ -189,7 +193,7 @@ class Trip:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)
         if point:
-            point = self.one_way(i, point)
+            point = self.keep_places(i, self.one_way(i, point))
         joint = self.joint_view(i)
         if point:
             point = {k: v for k, v in point.items() if k != 'news'}
@@ -204,7 +208,7 @@ class Trip:
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),
-            log=self.log[i][-30:], marks=self.markers,
+            log=self.memories(i), marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
             people=people.met(self, i), invited=invitation, departing=self.departing_view(i),

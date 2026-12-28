@@ -15,18 +15,19 @@ const canAsk=()=>!!state.scene.trip?.party && !document.querySelector('#ui dialo
 // Somebody of the story who wants to come along while the team is full. They are asked in, and who makes room
 // is chosen first; nobody is told afterwards that their new friend was put away. So the card waits for free eyes.
 const asksIn=gain=>!!(gain.boxed && gain.source && !['throw','elite','fish'].includes(gain.source))
-let waiting=null
+// More than one may join while there is no time for them: each has a card, one after the other.
+const waiting=[]
+// Which partner of the book it is about. Another may have joined since, so the last one is a guess for throws only.
+const partnerOf=gain=>gain.n ?? gain.count-1
 export function joinCard(gain) {
-  if(!asksIn(gain) || canAsk()) return reward(gain)
-  waiting=gain
+  if(!asksIn(gain) || canAsk() && !rewardOpen() && !waiting.length) return reward(gain)
+  waiting.push(gain)
 }
 // Looked at with every state: the talk or page before it has been closed.
 export function lateCard() {
-  if(!waiting || rewardOpen() || !canAsk()) return
-  const gain=waiting
-  waiting=null
-  const n=gain.count-1
-  reward({...gain,boxed:!state.scene.trip.party.includes(n)})
+  if(!waiting.length || rewardOpen() || !canAsk()) return
+  const gain=waiting.shift()
+  reward({...gain,boxed:!state.scene.trip.party.includes(partnerOf(gain))})
 }
 // force is false for the confirm key: right after the card appears that is likely a repeated throw,
 // so it stays open and shows what was caught.
@@ -44,7 +45,7 @@ export function dismissReward(force=true) {
 // it blocks nothing unless the team is full and there is a choice to make. Throws (events), invitations and
 // gifts (gain) all come here.
 const RARITY_LABELS={normal:tr('普通伙伴'),rare:tr('稀有伙伴'),'very-rare':tr('非常稀有伙伴'),legendary:tr('传说伙伴'),mythical:tr('梦幻伙伴')}
-export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
+export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity,n}){
   let box=card
   if(!box?.isConnected){
     // A dialog, so that a choice about the team takes the controls. Without a choice it opens as
@@ -99,8 +100,8 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   rewardAt=performance.now()
   // The team is full: the new partner can take somebody's place right here. Not over another
   // dialogue, where the team page has to do.
-  const n=count-1, choice=boxed && canAsk()
-  actions(box,n,name,choice,asking)
+  const choice=boxed && canAsk()
+  actions(box,partnerOf({n,count}),name,choice,asking)
   clearTimeout(rewardTimer)
   // The close event comes later, when the next card already shows.
   if(box.open){ reopened++; box.close() }

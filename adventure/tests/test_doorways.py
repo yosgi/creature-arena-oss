@@ -214,7 +214,16 @@ class Ferries(unittest.TestCase):
                     C.setState({players:[{face,pos,region:%d},{face:0,pos:[-900,-900],region:%d}],scene:{people:[],keeper:null,lines:[null,null],signs:[],routes:[],glints:[],cast:%s,trip:{spots:[]}}},0)
                     n.forgetInteract(); n.promptNear(...pos); got.push(n.interact)
                   }
-                  console.log(JSON.stringify(got))""" % (json.dumps(str(path)), json.dumps(WEB.as_uri()+'/'), z, json.dumps(cells), z, z, json.dumps(water))
+                  // Somebody nearer than the boat, whom one does not look at either: the key is for them, not for the boat.
+                  const near=[]
+                  for(const [i,j] of %s) for(let face=0;face<8;face++) {
+                    const pos=[i*24+12,j*24+12], g=D.map.gates[%d], [p,q]=[2*i-g.x,2*j-g.y]
+                    if(Math.max(Math.abs(p-i),Math.abs(q-j))>1||p===i&&q===j||Math.hypot(p-i,q-j)*21>n.INTERACTION_REACH.outdoor[1]||n.facingTarget(face,g.x*24+12-pos[0]-(p-i)*3,g.y*24+12-pos[1]-(q-j)*3)) continue
+                    C.setState({players:[{face,pos:[pos[0]+(p-i)*3,pos[1]+(q-j)*3],region:%d},{face:0,pos:[-900,-900],region:%d}],scene:{people:[[7,'x',null,p,q]],keeper:null,lines:[null,null],signs:[],routes:[],glints:[],cast:null,trip:{spots:[]}}},0)
+                    n.forgetInteract(); n.promptNear(pos[0]+(p-i)*3,pos[1]+(q-j)*3); near.push([n.interact?.talk===7, face, i, j])
+                  }
+                  got.push(...near.filter(([ok])=>!ok).map(q=>'boat first '+q))
+                  console.log(JSON.stringify(got))""" % (json.dumps(str(path)), json.dumps(WEB.as_uri()+'/'), z, json.dumps(cells), z, z, json.dumps(water), json.dumps(cells), n, z, z)
                 r = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
             self.assertEqual('', r.stderr[-900:])
             self.assertEqual({n}, set(json.loads(r.stdout)), (REGION_IDS[z], cells))

@@ -47,6 +47,24 @@ class Staged(Two):
         self.assertEqual((True, 2), (view['both'], len(view['boxes'])))
         self.assertEqual(view, f.stage_view(1))
 
+    def test_two_pages_of_one_talk_are_one_scene(self):
+        """Each opened it for themselves, at once or one after the other: the second stood where the first was not seen."""
+        f = self.f
+        for later in (0, .5):
+            with self.subTest(later=later):
+                self.again()
+                f.placed_for = {}
+                f.players[0]['pos'], f.players[1]['pos'] = list(center(32, 25)), list(center(9, 24))
+                with mock.patch.object(type(f), 'can_listen', lambda *a: False):
+                    f.open_talk(0, KEY)
+                    if later:
+                        self.tick(later, reads=())
+                    f.open_talk(1, KEY)
+                    self.tick(reads=())
+                    self.assertNotEqual(f.panel[0][1], f.panel[1][1])
+                    self.assertTrue(fits([*CAST, *self.boxes()]), f.players)
+                    self.assertTrue(f.stage_view(0)['both'])
+
     def test_the_one_who_is_there_stays_whichever_seat_opens_it(self):
         f = self.f
         for near in (0, 1):

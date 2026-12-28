@@ -133,19 +133,29 @@ def told(label, own, form, level, site, places):
     """The estimate, held to what levels alone promise. Measured with run_battles of tools/balance_report.py, teams of
     three, nine battles each. Suicune at level 10 was called weak: teams up to one level above it won 0 to 5, three
     levels above 5 or 6. Snorlax was called weak to two trainers: below its level they won 3 or 4. A single wild
-    partner nine levels higher lost all 72 battles, but nobody believes "weak" of it.
+    partner nine levels higher lost all 72 battles, but nobody believes "weak" of it. The men of a story as well: two
+    partners below his level lost to a "weak" one in half a minute. An empty place counts as nothing.
     """
     mean = sum(mon['level'] for mon in own)/places
     if form == 'suicune' or site and site['kind'] == 'legend':
         return 'strong' if mean < level+2 else 'medium' if label == 'weak' else label
-    if label == 'weak' and (mean < level if site and site['kind'] == 'boss'
+    if label == 'weak' and (mean < level if site and site['kind'] in ('boss', 'gym_staff')
                             else level >= max(mon['level'] for mon in own)+ABOVE):
         return 'medium'
     return label
 
 
 def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
-    """Estimate matchup danger using the active three, type matchups, and opponent health."""
+    """Estimate matchup danger using the active three, type matchups, and opponent health. A battle for two has one
+    word for both: whose partner is counted first must not change it, so the harder of the two answers is told."""
+    ask = dict(health=health, strength=strength, site=site, coop=coop, ally=ally)
+    words = [estimate(field, i, form, level, **ask)]
+    if coop and not field.solo and not field.offline[1-i]:
+        words.append(estimate(field, 1-i, form, level, **ask))
+    return max(words, key=('weak', 'medium', 'strong').index)
+
+
+def estimate(field, i, form, level, *, health, strength, site, coop, ally):
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
     each = [teams]  # by trainer

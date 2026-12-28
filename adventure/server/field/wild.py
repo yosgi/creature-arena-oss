@@ -150,6 +150,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             told = self.notices[i]
             self.carry_out(i, action, value)
             if action == 'goal':
+                if self.paths[i]:
+                    self.paths[i] = self.guide(i, self.paths[i][0], self.players[i]['region']) or self.paths[i]
                 self.why_not(i, told)
                 self.set_off(i)
         finally:
@@ -189,7 +191,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)
-        if self.presses_past(i, action):
+        if self.presses_past(i, action) or self.cuts_short(i, action, value):
             return
         action, value = self.bookmark(i, action, value)
         if any(act(self, i, action, value) for act in hooks('act')):

@@ -152,6 +152,22 @@ class Answers(Journal):
             self.assertEqual((False, '还在水上呢。先靠岸，再走过去。'), self.press())
 
 
+class Warned(Journal):
+    def test_no_walk_by_itself_leads_under_the_raging_gyarados(self):
+        """"Stay off the pier!" said the people, and "go now" to the other shore led along it."""
+        f, z = self.f, SPOTS['bay_mast']['z']
+        for goes in (lambda: f.act(0, 'site', 'bay_east'), lambda: f.act(0, 'goal', None)):
+            self.stand(z, 38, 38)
+            f.flags.update(bay_met='1')
+            with mock.patch.object(f, 'travel_view', lambda i: dict(goal=dict(SPOTS['bay_east'], id='bay_east'))):
+                goes()
+            self.assertTrue(f.paths[0])
+            seen = set()
+            self.assertTrue(self.walk(lambda: seen.add(cell(f.players[0]['pos'])) or not f.paths[0]))
+            self.assertIn((58, 37), {(x+a, y+b) for x, y in seen for a in (-1, 0, 1) for b in (-1, 0, 1)})
+            self.assertFalse(seen & {(47, y) for y in range(35, 41)})
+
+
 class Nearby(unittest.TestCase):
     def test_the_list_is_short_and_begins_with_what_is_new_and_near(self):
         guide = (Path(__file__).resolve().parents[1]/'web/field/guide.js').read_text(encoding='utf-8')

@@ -2,7 +2,9 @@
 import unittest
 
 from battle.trials import Trial
+from creatures.field_data import FORMS
 from field.wild import Field
+from i18n import say
 from world.places import SPOTS
 from world.regions import Z, center
 
@@ -51,6 +53,31 @@ class Records(unittest.TestCase):
         halves = [row['evidence:room.lighthouse'] for row in f.seen]
         self.assertIn('白漆', halves[0])
         self.assertIn('签退', halves[1])
+
+    def test_the_story_stays_in_the_album_and_wild_battles_are_no_part_of_it(self):
+        """The log kept a hundred lines and showed thirty: after a dozen wild battles the lake was gone."""
+        f = field()
+        f.record(0, '水君走过湖面。')
+        for n in range(150):
+            f.record(0, '第%d件事。' % n)
+            f.record(0, '水君走过湖面。')
+        f.add_mon(0, dict(f.books[1][0]), source='throw')
+        self.win(f, 0, 'tide', 'B')
+        lines = [str(line) for line in f.log[0]]
+        self.assertEqual(1, lines.count('水君走过湖面。'))
+        self.assertIn('第149件事。', lines[-1])
+        self.assertEqual(30, len(f.memories(0)))
+        f.act(0, 'here', ['menu', True])
+        self.assertIn('水君走过湖面。', f.view(0)['trip']['log'])
+        f.act(0, 'here', ['menu', False])
+        self.assertEqual(30, len(f.view(0)['trip']['log']))
+
+    def test_an_old_save_loses_its_wild_battles_and_nothing_else(self):
+        f = field()
+        wild = say('击败了{mon}', mon=FORMS['squirtle'])
+        f.log[0] = ['解锁了路牌', wild, '水君走过湖面。', wild, '击败了我们的劲敌']
+        f.clean_party()
+        self.assertEqual(['解锁了路牌', '水君走过湖面。', '击败了我们的劲敌'], f.log[0])
 
     def test_items_are_taken_from_both_bags_own_first(self):
         f = field()

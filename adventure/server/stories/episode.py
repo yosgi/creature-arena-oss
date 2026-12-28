@@ -94,6 +94,7 @@ class Episode:
 
     # --- Moving around ---
     walls: Hook = None  # (field, z) -> cells closed to trainers
+    shuns: Hook = None  # (field, z) -> cells that a walk by itself keeps out of while another way leads there
     wild_walls: Hook = None  # (field, z) -> cells closed to wild partners
     opens: Hook = None  # (field) -> outdoor zones this story has revealed
     shuts: Hook = None  # (field, gate) -> True while this door is closed and not offered

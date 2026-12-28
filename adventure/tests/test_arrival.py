@@ -278,6 +278,17 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_the_journal_key_never_answers_an_invitation(self):
+        got = page("""
+          show(true); update()
+          let now=performance.now()+9999; performance.now=()=>now
+          el('actionDock'); const n=id=>el(id).clicked||0, seen=[]
+          for(const way of [()=>press('y'),()=>pads.padInput({x:0,y:0,held:{},press:{y:true}}),
+                            ()=>press('c'),()=>pads.padInput({x:0,y:0,held:{},press:{rt:true}})]){
+            const a=n('acceptTrip'), j=n('journalQuick'); way(); seen.push([n('acceptTrip')-a,n('journalQuick')-j]) }
+          out(seen)""")
+        self.assertEqual([[0, 1], [0, 1], [1, 0], [1, 0]], got)
+
     def test_a_new_friend_asks_first_who_makes_room(self):
         """The card told after the talk that the friend had been put into the box."""
         got = page("""
@@ -293,6 +304,23 @@ class Page(unittest.TestCase):
         self.assertIn('想和你一起走', got[2][0])
         self.assertEqual(['选一位', '先让它歇着'], got[2][1])
         self.assertIn('电脑箱', got[3][0])
+
+    def test_two_who_ask_to_join_have_a_card_each_about_themselves(self):
+        """Their number was told from the size of the book, which counts the second one as well; and the second card
+        took the place of the first."""
+        got = page("""
+          const R=await import(url+'field/reward.js'), talk=el('storyDialogue'), sent0=sent.length
+          let now=performance.now(); performance.now=()=>now
+          const gain={level:9,boxed:true,count:8,source:'gift'}, seen=[]
+          talk.hidden=false; R.joinCard({...gain,key:'pichu',n:6}); R.joinCard({...gain,key:'mareep',n:7}); talk.hidden=true
+          for(let k=0;k<3;k++){
+            R.lateCard(); const card=el('ui').children.find(e=>e.id==='catchReward')
+            if(!R.rewardOpen()){seen.push(null);continue}
+            const row=card.querySelector('.cr-actions'); seen.push(card.dataset.partner)
+            row.children[0].onclick(); card.querySelectorAll?.('x')
+            card.open=false; R.dismissReward(); now+=9999 }
+          out(seen)""")
+        self.assertEqual(['pichu', 'mareep', None], got)
 
     def test_presses_meant_for_a_result_do_not_read_the_talk_after_it(self):
         got = page("""

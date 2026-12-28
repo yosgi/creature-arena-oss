@@ -44,7 +44,7 @@ export function pollPad(now) {
   // The Back / Share button: a tap takes a picture, holding it shows what the buttons do.
   if (p.press.back) backAt = now
   if (backAt && !p.held.back) { backAt = 0; takePhoto() }
-  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
+  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
   padInput(p)
 }
 // The left stick, quantised to 16 directions, or null.
@@ -87,7 +87,8 @@ let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
 // button ids. Joining a battle comes before everything else only while it has the large key.
 const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id)
   : id === 'joinWild' && $(id)?.dataset.slot !== 'primary' ? null : $(id))
-// Answers the friend's question, unless it came only a moment ago: then the key still does what it did.
+// Answers the friend's question, unless it came only a moment ago. In a menu, where every key turns or closes
+// a page, the cursor goes to it.
 export const acceptTrip = () => field.answerable() && tapIf('acceptTrip')
 export function tapIf(id, ignorePress = false) {
   const el = padEl(id)
@@ -102,12 +103,14 @@ export function tapIf(id, ignorePress = false) {
 // Only data attributes change, so a redraw is completed in the next frame. Same order as padField:
 // each key goes to the first visible button in the list, and a button already taken gets no second
 // badge (X and A can both strike). In the field A is the primary key and X the small secondary one.
-// Only Y accepts a friend's invitation to a duel, never A; A joins what the friend is doing.
+// An invitation has a key of its own, which does nothing else in the field: the journal key accepted it when the
+// question came just before the press. A never does; A joins what the friend is doing.
 const PAD_KEYS = [
   ['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']],
   ['B', ['declineTrip', 'passTown', 'extra']],
   ['X', ['reel', 'chip']],
-  ['Y', ['acceptTrip', 'journalQuick']],
+  ['Y', ['journalQuick']],
+  ['RT', ['acceptTrip']],
   ['LB', ['sneak']],
   ['RB', ['quickBall']],
   ['L3', ['fieldMenu']],
@@ -158,7 +161,7 @@ function padField(p) {
   const e = p.press
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
-    if (e.y && acceptTrip()) return
+    if (e.rt && acceptTrip()) return
     for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
@@ -175,7 +178,8 @@ function padField(p) {
   if (e.b) tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) acceptTrip() || tapIf('journalQuick')
+  if (e.y) tapIf('journalQuick')
+  if (e.rt) acceptTrip()
   // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
   // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
@@ -228,12 +232,6 @@ export function recheckMenu() {
   menuDirty = true
 }
 addEventListener('resize', recheckMenu)
-// Whether Y answers a friend's question that lies in the open menu. The pages of the team and the clothes
-// use Y themselves: there the cursor goes to it.
-export function tripKey() {
-  const accept = $('acceptTrip')
-  return !!accept?.closest('dialog[open]') && pad.visible(accept) && field.menuPage() !== 'team' && !$('wardrobeLeft')
-}
 function padMenu(root, p) {
   watchPadMenu(root)
   if (!menuDirty && !p.nav && !Object.values(p.press).some(Boolean)) return
@@ -272,14 +270,12 @@ function padMenu(root, p) {
     field.turnMenu(e.rb ? 1 : -1)
     return beep(640, 0.04, 0, 0.04)
   }
-  const answers = tripKey()
-  if (e.y && answers && acceptTrip()) return
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (dlg && $('wardrobeLeft') && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   padBadges(false)
   const k = pad.keyName
   // No help line at the bottom of panels either: the keys are on their buttons.
-  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y'], ...(answers ? [['acceptTrip', 'Y']] : [])]) {
+  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y']]) {
     const el = $(id)
     if (!el || el.dataset.pad === k(key)) continue
     el.dataset.pad = k(key)

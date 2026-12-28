@@ -34,6 +34,7 @@ from stories.fog_data import (  # some of these names are used by other modules
     LOGS, MORE, POWER, PRINT0_LINES, PRINT1_LINES, PRINTS, ROUTE, SEA, SPOT_KEYS, START, STAY, STORY, STRAIGHT,
     STRAIGHT_END, STRAYS, TAG, TAG_AGAIN, TAG_LINES, TANGLES, THIN, THIN_LINE, THIN_TALK, TOGETHER, TUFTS, UNTIL,
     WON, WOODS)
+from world.boxes import creature, person
 from world.places import SPOTS
 from world.regions import TILE, cell, center
 
@@ -71,6 +72,9 @@ def register(places):
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
 BESIDE_HER = ((8, 24), (9, 24), (10, 23), (7, 24))  # where one steps to who stood on her place
+# All who matter in the last scene, and when Weezing leaves: the picture holds them (field/staging.py).
+HOME_CAST = person(7, 22), creature(8, 22, 40, 34)
+FADE_CAST = (creature(30, 18, 100, 62),)
 UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (16, 17, 18, 19))  # where Weezing floats, a step before and one behind
 SEA_AT = 32, 6  # where one comes out at the bay; only the way there matters
 LEAD_REACH = 74  # and so one talks to it from up to three cells away: that is right in front of its large picture
@@ -88,6 +92,7 @@ class FogStory(FogApart, FogDream):
         self.fog_stroke = -9  # time of the last stroke, for the drawing
         self.fog_acts = {}  # what is shown just now: name -> its data and `at`, when it began
         self.fog_brought = 0  # who led the fox to the bridge
+        self.fog_homing = None  # who has just brought it, while the ending waits for the friend's free hands
         self.fog_quiet = [-1, -1]  # until when the map keeps still for each trainer after an ending
         self.fog_settled = True  # the ending is read: she sleeps, or the fox has lain down
         self.fog_firsts = {}  # ticket -> whether this page of Weezing is the first meeting
@@ -688,19 +693,58 @@ class FogStory(FogApart, FogDream):
         for result in done:
             result['fogStory'] = FADE
 
-    def fog_finish(self):
+    def fog_come_home(self, i, who):
+        """Trainer i has gone up to her with the fox beside `who`. The last scene waits for a friend who is busy, and
+        whoever is far away in the woods comes over (field/staging.py)."""
+        self.panel[i] = None
+        self.changes[i] += 1
+        self.fog_homing = who
+        if not self.fog_begin_ending():
+            self.notice(i, say('等{name}忙完，就一起把它带到婆婆身边。', name=self.partner_name(i)))
+
+    def fog_begin_ending(self):
+        """True once the last scene has begun."""
+        who = self.fog_homing
+        if who is None:
+            return False
+        if self.fog_done() or self.fog_follow() is None or self.players[who]['region'] != WOODS:
+            self.fog_homing = None  # they have gone away again: it begins when somebody goes up to her
+            return False
+        seats = self.gather_scene('fog_home', WOODS, HOME_CAST)
+        if not seats:
+            return False
+        self.fog_homing, self.fog_brought = None, who
+        self.fog_finish(seats)
+        return True
+
+    def fog_home_cast(self):
+        """She and the fox, for as long as they are at the bridge."""
+        return HOME_CAST if self.fog_stay and not self.fog_dream else None
+
+    def fog_attends(self, i):
+        """The last words and the quiet are about her and the fox, and so is whatever is read beside them then:
+        partners keep clear of the two (Placing.attention)."""
+        panel = self.panel[i]
+        if not self.fog_home_cast() or not (panel and self.location(panel[0], WOODS) is None or self.fog_hushed(i)):
+            return None
+        p, fox = self.players[i], center(8, 22)
+        return fox if p['region'] == WOODS and dist(p['pos'], fox) < 5*TILE else None
+
+    def fog_finish(self, seats):
         """Back at the bridge with the fox: the ending depends only on the chosen way and is
-        settled once.
+        settled once. seats: who sees it now; a friend who is still busy reads it afterwards.
         """
         end = DETOUR if self.fog_route() == DETOUR else STRAIGHT
         self.flags[END] = end
         self.fog_stay, self.fog_settled = True, False
         self.fog_act('home', seat=self.fog_brought)
         self.fog_record(END_LOGS[end])
-        # Both read it together, also who stands far off in the woods; nobody is told the end before.
+        # Both read it together, also who stood far off in the woods; nobody is told the end before.
         for i in self.fog_seats():
-            if self.players[i]['region'] == WOODS and not self.fights[i] and not self.results[i]:
-                self.fog_tell(i, ENDING)
+            if i in seats:
+                self.stop(i)
+                self.fog_more[i] = None
+                self.open_talk(i, ENDING)
             else:
                 self.notice(i, say('{name}把雾面狐带回桥边了。', name=self.partner_name(i)))
 
@@ -750,8 +794,7 @@ class FogStory(FogApart, FogDream):
         if FOX in self.flags:
             who = self.fog_follow()
             if who is not None and self.fog_near_bridge(who):
-                self.fog_brought = who
-                self.fog_finish()
+                self.fog_come_home(i, who)
         elif not self.fog_route():
             # Together again: a friend nearby with free hands listens too.
             for j in self.fog_seats():
@@ -765,6 +808,7 @@ class FogStory(FogApart, FogDream):
             and (not here
                  or any(self.players[i]['region'] in (HARBOR, HALL) for i in self.fog_seats()))):
             self.fog_stay = False
+        self.fog_begin_ending()
         self.fog_settle()
         self.fog_make_room()
         blink = self.fog_blink()
@@ -879,9 +923,9 @@ EPISODE = Episode(
         ASIDE: Once(both=False, still=lambda f, i: not f.fog_done(), ready=from_the_start),
         **{key: Once(both=False, first=lambda f, i, ticket: misty(f, i), still=misty, ready=from_the_start) for key in HEARD},
         THIN_TALK: Once(still=lambda f, i: not f.fog_route()),
-        FADE: Once(still=lambda f, i: FOX not in f.flags, mark='fogStory'),
+        FADE: Once(still=lambda f, i: FOX not in f.flags, mark='fogStory', cast=lambda f, i: FADE_CAST),
         GROOM: Once(still=lambda f, i: f.fog_follow() is not None),
-        ENDING: Once(ready=from_the_start),
+        ENDING: Once(ready=from_the_start, cast=lambda f, i: f.fog_home_cast()),
         TAG: Once(first=lambda f, i, ticket: f.tells_long(ticket), near=lambda f, i: f.fog_tag_near(i, 9)),
     },
     again={
@@ -898,6 +942,8 @@ EPISODE = Episode(
     actions_here=lambda f, i, z: f.fog_dream_buttons(i, z),
     act=lambda f, i, action, value: (f.fog_swept(i) or f.fog_arrives(i)) and action not in READS or f.fog_dream_act(i, action, value),
     holds=lambda f, i: f.fog_holds(i),
+    attends=lambda f, i: f.fog_attends(i),
+    stage=lambda f, i: f.fog_hushed(i) and f.fog_home_cast() or None,  # the quiet after the last words
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
     seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i) or f.fog_arrives(i),
     eggs=EGGS,

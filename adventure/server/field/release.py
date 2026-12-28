@@ -312,7 +312,7 @@ class Release:
         self.life.coins[i] += coins
         self.release_fatigue[i] = [round(after, 4), self.now]
         self.stats[i]['released'] = self.stats[i].get('released', 0) + len(ids)
-        # The journal keeps 100 lines, so a large batch becomes one sentence.
+        # Not a page full of names: a large batch becomes one sentence.
         if len(ids) <= LOG_EACH:
             for n in ids:
                 self.record(i, farewell(book[n]))

@@ -154,6 +154,25 @@ class WorksTest(test_bay_story.BayStoryTest):
                 self.assertFalse(any(p and p[0] == HOMECOMING for p in self.f.panel))
                 self.assertFalse(any(self.f.owes(i, HOMECOMING) for i in range(2)))
 
+    def test_a_friend_who_was_away_hears_it_later(self):
+        self.away(24)
+        f = self.f
+        for i, at in enumerate(((42, 30), (44, 30))):
+            self.put(i, *at)
+        f.set_presence([False, True])
+        self.run_for(bay_data.SCENES['home']+3)
+        self.assertEqual(HOMECOMING, f.panel[0][0])
+        self.choose(0, 'join')
+        self.assertIsNone(f.panel[0])
+        self.run_for(8)
+        f.set_presence([False, False])
+        for i in range(2):
+            self.put(i, 42+2*i, 30)
+        self.run_for(12)
+        self.assertEqual(HOMECOMING, f.panel[1] and f.panel[1][0])
+        self.assertEqual([], f.actions(1)['buttons'])  # it has been decided
+        self.assertFalse(f.panel[0] and f.panel[0][0] == HOMECOMING)
+
     # ---- Smaller things the players missed ----
     def test_the_button_counts_the_strokes_and_no_press_is_lost(self):
         f = self.f

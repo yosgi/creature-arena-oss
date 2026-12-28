@@ -219,6 +219,7 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
+.storyChoices .storyBack[hidden] {display:none}
 /* A photo within a dialogue: above the box, in each player's own half in couch play. Read together it is
    there once, on the left and small enough for the people in the middle to stay in sight. */
 #storyPhoto {

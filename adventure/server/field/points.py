@@ -4,7 +4,7 @@ from math import dist
 from i18n import say
 from stories.registry import LEGENDS, hooks, place_hook
 from world.places import SKILLS, SPOTS, heading, place_name
-from world.regions import center, clear, neighbours, route
+from world.regions import center, clear, neighbours
 
 
 STEP_AWAY = 30  # pixels from where one stood: then the leader can be asked again
@@ -141,8 +141,7 @@ class Points:
             dest = self.own_place(i, [dest], choices, lambda q: (dist(q, p['pos'])-15*(q[1] > dest[1])
                                                              + 40*bool(s.get('before') and q[1] < dest[1])),
                                   s.get('reach', 46)-4)
-        self.paths[i] = route(p['pos'], dest, p['region'], travel=True,
-                              blocked=self.walls(i, p['region']))
+        self.paths[i] = self.guide(i, dest, p['region'])
         if self.paths[i]:
             self.walk_to[i] = (dest, ('spot', key))
             self.errand[i] = (self.visit, key)

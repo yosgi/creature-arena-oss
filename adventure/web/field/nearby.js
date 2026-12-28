@@ -78,7 +78,7 @@ export const TALK_BONUS=24
 export const KEEP_INTERACT=10
 // Grade of the battle that a press at this place leads to. A verb from the server names what the press
 // does instead, such as singing to a boss.
-export const gradeOf=s=>s.verb?undefined:s.difficulty
+export const gradeOf=s=>s.verb?undefined:s.grade??s.difficulty
 export const ROUND=44 // pixels to where a thing is used from: at its side, but not behind it
 export const REACH_KEEP=8 // pixels further away at which the button still is for the same thing
 // Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
@@ -280,7 +280,6 @@ export function promptNear(x,y) {
   const behind=map.room?.keeper && map.inspect && y<map.inspect[1]*tile
   if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   gates()
-  if(boat()) boat().front=true
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
@@ -328,6 +327,9 @@ export function promptNear(x,y) {
       }
   }
   if(enter()) return
+  // The boat comes before the water around it and a ride on it, not before somebody or something nearer.
+  const ferry=boat()
+  if(ferry && !offers.some(o=>o!==ferry && !actions.PLAIN.includes(o.kind) && o.d<ferry.d)) ferry.front=true
   // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
   for(const o of offers) if(o.kind==='fish') o.at=state.scene.cast
   // Whoever neither walks nor turns keeps what the button is for as long as it is there, also when

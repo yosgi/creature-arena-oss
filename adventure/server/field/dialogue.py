@@ -11,7 +11,7 @@ from field.settle import REST, SETTLE
 from field.together import AWAY, HELP
 from i18n import say
 from stories import scenes
-from world.regions import region_index
+from world.regions import TILE, region_index
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
@@ -29,6 +29,8 @@ SPENDING = {'pay'}  # answers that cost both trainers coins
 # So often a talk said only once comes back without being closed. Whatever is wrong with it, a save
 # can always be opened and played on.
 RETURNS = 5
+EARSHOT = 14, 9  # cells to the side and up or down, a little more than half a screen
+STUCK = 60  # seconds after which one can walk out of a page of the story that was not read to its end
 
 
 def once_talks():
@@ -61,6 +63,8 @@ class Dialogue:
         self.sat_in = [set(), set()]  # (place, long talk) both had open at once
         self.long_page = False  # whether the panel being built tells one
         self.at_end = [None, None]  # (ticket, names) of the open long talk whose last page was shown
+        self.answer_rows = {}  # ticket -> the answers to a battle, in the places they had first (challenges.py)
+        self.last_line = [None, None]  # ticket of the page whose last line was on the screen
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
         self.agreed = False  # while a decision of both is carried out
         self.resting = None  # the hour asked for
@@ -103,7 +107,7 @@ class Dialogue:
         they missed may be told at another one."""
         j, place = 1-i, self.panel[i] and self.panel[i][0]
         along = self.listen[j] == i or (self.listen[i] is None and (place, name) not in self.sat_in[j]
-                                        and self.can_listen(j, i))
+                                        and self.can_listen(j, i) and (self.for_both(place) or self.in_earshot(j, i)))
         return (i, j) if along else (i,)
 
     def tells_long(self, ticket):
@@ -161,6 +165,8 @@ class Dialogue:
         """This trainer has the last page of a long talk on the screen. It counts for them alone: a
         friend who reads along reports their own page, also on one screen.
         """
+        if type(ticket) is int and self.panel[i] and self.panel[i][1] == ticket:
+            self.last_line[i] = ticket
         names = self.tells_long(ticket) if type(ticket) is int else None
         if names and self.panel[i] and self.panel[i][1] == ticket:
             self.count_heard()
@@ -483,7 +489,7 @@ class Dialogue:
             if not point.get('dialogue') or words in self.heard and not self.joint(i):
                 continue
             j = 1-i
-            if self.can_listen(j, i) and self.wants_to_hear(j, i) and not self.walks_past(j, i):
+            if self.can_listen(j, i) and self.wants_to_hear(j, i, point['buttons']) and not self.walks_past(j, i):
                 self.join_in(j, i)
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 # Together or each in a panel of their own: neither is asked to it again.
@@ -494,12 +500,23 @@ class Dialogue:
         self.tick_reading()
         self.tick_way()
 
-    def wants_to_hear(self, j, i):
+    def in_earshot(self, j, i):
+        """Whether j stands about one screen from i. Small talk by the road stops nobody further away, who would
+        also be drawn as speaking from there; the story is for both wherever they are."""
+        a, b = self.players[i], self.players[j]
+        return a['region'] == b['region'] and all(
+            abs(p-q) <= most*TILE for p, q, most in zip(a['pos'], b['pos'], EARSHOT))
+
+    def wants_to_hear(self, j, i, buttons=()):
         """What is said only once is not told again to a friend who has read it, nor does it pull them away
         from what they do (both.py). What both decide needs both."""
+        if self.in_menu(j):
+            return False  # not over the journal they read; a decision of both waits for them
         key, ticket = self.panel[i]
-        if not self.for_both(key) or self.joint(i) or not self.says_once(i, key, ticket):
+        if self.joint(i) or {'fight', 'coop'} & {cmd for cmd, _ in buttons}:
             return True
+        if not self.for_both(key) or not self.says_once(i, key, ticket):
+            return self.in_earshot(j, i)
         return not self.has_read(j, key) and self.hands_free(j) and self.is_near(j, key)
 
     def join_in(self, j, i):
@@ -549,6 +566,35 @@ class Dialogue:
 
     def point_of(self, i):
         """The panel to show to this trainer, their own or the one they listen to."""
+        point = self.point_now(i)
+        return dict(point, keep=True) if point and self.unheard(i) else point
+
+    def unheard(self, i):
+        """Whether the page of this trainer holds words of the story they have not read yet: it is left only
+        after its last line. `keep` on the page: "back" shows only there (web/field/dialogue.js)."""
+        panel = self.panel[i]
+        if not panel:
+            return False
+        if panel[0] == WORD:
+            return bool(self.words[i]) and len(self.words[i][0][1]) > 1
+        if panel[0] not in once_talks() or self.for_both(panel[0]) and self.has_read(i, panel[0]):
+            return False
+        return bool(self.says_once(i if self.listen[i] is None else self.listen[i], *panel))
+
+    def cuts_short(self, i, action, value):
+        """Whether this press would close such a page before its last line was on the screen. Nobody is held for
+        ever by a page that does not come: after STUCK seconds one can walk away."""
+        panel = self.panel[i]
+        if not panel or self.last_line[i] == panel[1]:
+            return False
+        if action == 'dismiss':
+            return (isinstance(value, list) and len(value) == 2 and value[0] == panel[1] and type(value[1]) is int
+                    and value[1] < len((self.point_now(i) or {}).get('dialogue') or ())-1 and self.unheard(i))
+        walks = action in ('move', 'approach') or action == 'axis' and isinstance(value, list) and any(value[:2])
+        return bool(walks and self.now >= self.title_until[i] and self.page_open[i] and self.page_open[i][0] == panel
+                    and self.now-self.page_open[i][1] < STUCK and self.unheard(i))
+
+    def point_now(self, i):
         if not self.panel[i]:
             return None
         host = self.listen[i]

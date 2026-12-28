@@ -211,6 +211,23 @@ class Journey(unittest.TestCase):
                              [label(lake['level']+d, 'suicune', lake['level'], lake, coop) for d in (-2, 1, 4)])
             self.assertNotEqual('weak', label(road['level']-1, road['form'], road['level'], road, coop))
 
+    def test_both_trainers_read_one_word(self):
+        """1P saw "medium" and 2P "weak" for the same man, and he beat two partners below his level."""
+        f, site = self.f, SPOTS['bay_west']
+        f.books = [[member('bulbasaur', 6, 0)], [member('squirtle', 14, 0), member('geodude', 14, 0)]]
+        f.party = [[0], [0, 1]]
+        for i in (0, 1):
+            f.players[i].update(region=site['z'], pos=center(site['x'], site['y']))
+
+        def grade(i):
+            return next(s for s in f.trip_view(i)['spots'] if s['id'] == 'bay_west')['grade']
+        words = [difficulty(f, i, site['form'], site['level'], site=site, coop=True) for i in (0, 1)]
+        self.assertEqual(words[0], words[1])
+        self.assertEqual(words, [grade(0), grade(1)])
+        f.books[0] = [member('squirtle', 8, 0), member('geodude', 8, 0)]
+        f.party[0] = [0, 1]
+        self.assertNotEqual('weak', difficulty(f, 0, site['form'], site['level'], site=site))
+
     def test_the_label_of_a_gym_follows_the_levels(self):
         """Measured: two levels below her nearly every battle was lost, whatever the types say."""
         f, gym = self.f, SPOTS['tide']

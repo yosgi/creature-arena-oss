@@ -2,8 +2,9 @@
 from math import dist
 
 from battle.encounter import member
+from battle.readiness import BATTLE_SIZE
 from battle.trainers import player_names, rival_name
-from battle.trials import POWER, Trial
+from battle.trials import POWER, Trial, active_slots
 from creatures.field_data import FORMS, ROOT
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
 from i18n import say
@@ -108,6 +109,43 @@ class Challenges:
             return point
         return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
 
+    def keep_places(self, i, point):
+        """The answers to a battle keep their places while the page is open. The friend comes near or goes, and a
+        press meant for one answer would hit the next: one that does not go now stays where it was, with why, and a
+        new one comes after the others. Both trainers see the same rows."""
+        rows, cmds, ticket = point['buttons'], [cmd for cmd, _ in point['buttons']], point['ticket']
+        kept = self.answer_rows.get(ticket)
+        if kept is None and not {'fight', 'coop'} & set(cmds):
+            return point
+        if kept is None:
+            for old in sorted(self.answer_rows)[:-3]:
+                del self.answer_rows[old]
+            kept = self.answer_rows[ticket] = []
+        if not {'fight', 'coop'} & set(cmds):
+            return point  # settled, or another question
+        labels = dict(map(tuple, rows))
+        kept[:] = [[cmd, labels.pop(cmd, label)] for cmd, label in kept]
+        kept += [[cmd, label] for cmd, label in rows if cmd in labels]
+        shut = {cmd: self.why_shut(i, cmd) for cmd, _ in kept if cmd not in cmds}
+        return dict(point, buttons=[list(row) for row in kept], shut=shut) if shut else dict(point, buttons=[list(row) for row in kept])
+
+    def after_loss(self, i, site):
+        """One line on where to go on after a lost battle of the story. The leaders of gyms say it themselves."""
+        if site['kind'] not in ('boss', 'gym_staff', 'legend') or site.get('stand') or site.get('starter_only'):
+            return None
+        team = [self.books[i][n] for n in active_slots(self, i)]
+        if len(team) < BATTLE_SIZE:
+            return say('能带三只上场呢。去草丛里再抓 {n} 只，一起来。', n=BATTLE_SIZE-len(team))
+        if min(mon['level'] for mon in team) < site['level']:
+            return say('先去草丛里练一练，三只都到 {level} 级再来。', level=site['level'])
+        return say('换几只不怕它的伙伴，再来试试。')
+
+    def why_shut(self, i, cmd):
+        name = self.partner_name(i)
+        if cmd == 'fight':
+            return say('{name}就在旁边', name=name)
+        return say('{name}走不开', name=name) if cmd == 'coop' else say('现在不行')
+
     def request(self, i, key, team=True, rival2=False, rival3=False, at_once=False):
         # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
         # The mark travels with the invitation into the Trial; only a marked duel counts as a
@@ -174,7 +212,7 @@ class Challenges:
         elif self.town_play[j]:
             # A town game covers the invitation bar, so say it in a notice. The client swaps in
             # the button name of that player's device.
-            self.notice(j, say('同伴邀请你：{name}。按 Y 接受。', name=self.invite['name']),
+            self.notice(j, say('同伴邀请你：{name}。按「接受」上标的键答应。', name=self.invite['name']),
                         cue='invitation')
 
     def in_scene(self, i):
@@ -434,7 +472,8 @@ class Challenges:
                     joined, self.gains[i] = self.gains[i], None
                     captured = dict(level=trial.foe['level'],
                                     boxed=len(book)-1 not in self.party[i])
-            self.record(i, line)
+            if won or trial.duel:
+                self.record(i, line)
             after = self.books[i][n]  # a badge replaces the whole book (refresh_caps)
             if self.solo and i == 1:
                 continue
@@ -446,6 +485,8 @@ class Challenges:
                                    else None, teammates=teammates, badge=badge,
                                    braved=trial.evolved.get(i, []),
                                    **self.growth_result(i, growth, rule))
+            if result == 'loss' and not trial.duel and (told := self.after_loss(i, site)):
+                self.results[i]['advice'] = told
             if captured:
                 self.results[i].update(eliteCapture=captured, joinedCard=joined)
         if outcome == 'A' and not trial.duel and not site.get('stand'):
