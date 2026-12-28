@@ -28,10 +28,10 @@ def ready(s, *at, hour=10, sky='晴', step=None, flags=(), apart=None):
     return f
 
 
-def rope(mode, age, good=True, apart=(32, 8)):
+def rope(mode, age, good=True, apart=(32, 8), at=(32, 14)):
     """The throw, stopped at this moment."""
     def play(s):
-        f = ready(s, 32, 14, step='rope', apart=apart)
+        f = ready(s, *at, step='rope', apart=apart)
         f.players[0]['face'], f.players[1]['face'] = 4, 0
         f.n_rope.update(mode=mode, good=good)
         f.tick_north_build = lambda dt: f.n_rope.update(t=f.now-age)
@@ -101,6 +101,8 @@ SCENES = {
     **{'nw-rope-'+name: rope(*row) for name, row in {
         'ready': ('ready', .4), 'fly1': ('fly', .25), 'fly2': ('fly', .6), 'fly3': ('fly', .95), 'catch': ('catch', .3),
         'tie1': ('tie', .3), 'tie2': ('tie', .9), 'tie3': ('tie', 1.5), 'short': ('fly', .8, False), 'back': ('back', .4, False)}.items()},
+    # Both a few steps back, so that the picture is split and the rope crosses the seam
+    **{'nw-rope-split-'+m: rope(m, age, apart=(35, 7), at=(29, 17)) for m, age in (('fly', .6), ('catch', .3), ('tie', .9))},
     'nw-start': lambda s: ready(s, 32, 23),
     'nw-start-night': lambda s: ready(s, 32, 22, hour=23),
     'nw-start-snow': lambda s: ready(s, 32, 22, sky='阵雨'),
