@@ -93,7 +93,7 @@ export const ROOMS = {
       })
       // The clerk behind the brass bars.
       E.put(95.1, () => {
-        c.save(); c.beginPath(); c.rect(29, 46, 63, 26); c.clip(); E.art.hero(E.art.dressed(2, 'maple_wood_guard'), 50, 84, 0, null, .95); c.restore()
+        c.save(); c.beginPath(); c.rect(29, 46, 63, 26); c.clip(); E.art.hero(E.art.dressed(2, 'maple_wood_guard'), 50, 75, 0, null, .95); c.restore()
         range(20, k => { if (k % 7 !== 6) E.rect(30 + k * 3, 46, 1, 26, k % 2 ? '#e8b54a' : '#b98a34') })
       })
       // The small train: an engine and two carriages, faster for a moment after somebody pushed it.
