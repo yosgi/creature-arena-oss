@@ -19,6 +19,7 @@ WATCH = ((14, 23), (16, 23))
 DRAGON_FROM = ((36, 33), (46, 25), (54, 28))
 DRAGON_SPOTS = {(18, 24): (17, 24), (12, 24): (13, 24)}
 DRAGON_SPOT = (18, 24)
+BOARDWALK_ROW = 27  # everything south of it is the southern water, with the planks between it and the island
 DRAGON_HOME = (53, 29)  # and slowly back to the east shore, from where one sees the lighthouse
 BOLT = (15.6, 21.2)  # where its lightning strikes, on the water between them
 
@@ -30,7 +31,7 @@ NET_SPOT = (27, 36)  # where one looks at her from
 ASIDE = ((26, 36), (28, 36))  # where the two stand meanwhile: below the stone sill, never before her
 POSTS = ((24, 33), (30, 33))  # the two posts with the knots
 TIES = ((23, 33), (31, 33))  # where one stands to untie them
-MEN = ((31, 34), (32, 35))  # the two in black, when they have come out
+MEN = ((31, 34), (30, 35))  # the two in black, when they have come out: both inside one half of a shared picture
 REEDS = ((33, 34), (34, 34))  # out of the reeds
 EAST = ((57, 29), (57, 30))  # and off to the east: not over the bridge, which is being mended, but
 THROUGH = ((66, 31.5), (66, 31.8))  # straight on through the tall reeds beside it, past the edge of the map
@@ -74,6 +75,11 @@ FAREWELL = (
     ('B', '等一下，你听。南岸泉眼那边，有东西在撞木桩。', '等一下，什么声音？南岸泉眼那边，有东西在撞木桩。'),
     ('A', '走走走，过去看看！', '得过去看看！'),
 )
+# Whoever is at the spring already when it knocks there sees what it is.
+AT_THE_NET = (
+    ('B', '撞木桩的是它……是只拉普拉斯！'),
+    ('A', '网都勒进背里了。得帮它！'),
+)
 NET_LINES = (
     ('旁白', '一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。'),
     ('B', '先别拉。它越挣扎，绳子就收得越紧。', '不能硬拉。它越挣扎，绳子就收得越紧。'),
@@ -89,6 +95,10 @@ BACK = (
     ('旁白', '拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。'),
     ('拉普拉斯', '（轻鸣）谢谢。要过湖的话，我带你们去。'),
 )
+# After her welcome in the south: the island lies beyond the planks.
+WAY_NORTH = ('B', '水君就在湖心的小岛上，栈道北边。沿着栈道往北走到头，从那儿骑上拉普拉斯，对面就是。今天不去也没事，它又不会跑。')
+WAY_NOTE = '水君在湖心的小岛上。从栈道最北头骑拉普拉斯过去最近。'
+WAY_AFLOAT = '小岛在栈道北边。上岸往北走到栈道尽头，再从那儿下水。'
 ABOVE = (
     ('B', '「上面交代的」……他们上面是谁？'),
     ('A', '不知道。可是他们说「另找」，那就是还会去抓别的。', '他们还说「另找」，那就是还会去抓别的。'),

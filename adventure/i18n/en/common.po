@@ -402,7 +402,7 @@ msgstr "Bronze bell"
 msgid "对话"
 msgstr "Talk"
 
-#: server/stories/bay.py web/field.js
+#: server/stories/bay.py server/stories/lake.py web/field.js
 msgid "邀请"
 msgstr "Invite"
 
