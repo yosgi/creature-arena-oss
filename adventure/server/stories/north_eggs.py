@@ -94,7 +94,7 @@ BIG = (
     eggs.together(eggs.emote(MACHAMP, 'heart'), eggs.emote(P, 'heart')), eggs.wait(1))
 
 EGGS = (
-    Egg(SNOWMEN, '不会化的雪人', 'north_wind', at=(44, 6), place=SNOW, verb='凑近看看', hint=5, reach=60, again='day', grows=False,
+    Egg(SNOWMEN, '不会化的雪人', 'north_wind', at=(45, 6), place=SNOW, verb='凑近看看', hint=5, again='day', grows=False,
         who={**eggs.of_type('ice', 'ice'), **eggs.of_type('fire', 'fire')}, when=snow_open, hush='嘘，看它要干什么。',
         cast={TANG: Cast(look=3, outfit='rose_dress', at=(44, 5), face='east', scale=.84)}, local=('小棠', '太阳一出来，它们就矮一点。'), local_at=(44, 5),
         takes={

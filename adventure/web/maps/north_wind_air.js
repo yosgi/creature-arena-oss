@@ -1,5 +1,6 @@
 // North Wind Mountain: what lies on top of everything: gusts, light, bubbles, gauges, and the sounds.
 import { tr } from '../i18n.js'
+import { RAIN } from '../weather.js'
 import { joinedPicture } from '../world/watcher.js'
 import { gauge, swing } from './north_wind_bridge.js'
 import { DECK, DECK_BOTTOM, DECK_TOP, INK, TILE, clamp, clock, drift, ease, span, wind } from './north_wind_kit.js'
@@ -33,12 +34,34 @@ function caption(c, u, v, text) {
   const w = c.measureText(text).width + 22
   c.fillStyle = '#253342dd'; c.beginPath(); c.roundRect(u - w / 2, v - 14, w, 20, 10); c.fill(); c.fillStyle = '#fff6e2'; c.fillText(text, u, v)
 }
+// Falling snow. White on white cannot be seen, so each flake near the eye has a blue-grey lower edge.
+let falls = 0, fell = 0
+function snowing(c, art, trip, view, t) {
+  const want = RAIN[trip.sky] || 0, dt = t - fell
+  fell = t
+  falls = dt > 2 || dt < 0 ? want : falls + (want - falls) * (1 - Math.exp(-dt * .8))
+  if (falls < .02) return
+  const { x, y, w, h } = view, n = Math.round(w * h / 1500 * falls), wide = w + 40, tall = h + 40
+  const wrap = (v, size) => (v % size + size) % size
+  c.save(); c.globalAlpha = .9
+  for (const [drop, color] of [[1, '#8fa9c4'], [0, '#ffffff']]) {
+    c.fillStyle = color; c.beginPath()
+    for (let i = 0; i < n; i++) {
+      const size = i % 7 ? i % 3 ? 2 : 3 : 4, pace = 20 + size * 11
+      c.rect(Math.round(x - 20 + wrap(art.rnd(i + 401) * wide - t * (8 + falls * 14) + drift[0] * .6 + Math.sin(t * 1.4 + i) * 6 - x, wide)),
+        Math.round(y - 20 + wrap(art.rnd(i + 433) * tall + t * pace + drift[1] * .3 - y, tall)) + drop, size, size)
+    }
+    c.fill()
+  }
+  c.restore()
+}
 const LASTS = { heart: 1.6, home: 1.6, baa: 1.6, spin: 1.6, gift: 2.6, flex: 1.6, bonk: 1.1, burp2: 2.4, snow: 1.1 }
 export function overlay(art, c, trip, view, t, ids) {
   const north = trip?.north
   if (!north) return
   const { x, y, w, h } = view
   if (!north.nest) sky(art, c, north, t, ids)
+  snowing(c, art, trip, view, t)
   // A gust: flakes in handfuls that fly with it, mist of snow low over the ground, and a few curls.
   if (wind.force > .4) {
     const k = span(wind.force, .4, 1), n = Math.round(w * h / 5200 * (.4 + k)), wide = w + 80, tall = h + 80
