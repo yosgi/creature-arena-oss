@@ -535,7 +535,7 @@ class FogStory(FogApart, FogDream):
             elif end:
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)
             elif route == STRAIGHT:
-                rows = (('双弹瓦斯', '又来了？——孩子们，躲好。'),)
+                rows = (('双弹瓦斯', '还要过来？——孩子们，躲好。'),)
                 if self.told_long(i, 'fog_guard', ticket):
                     rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
                             ('双弹瓦斯', '冲我们来。——后面的，不许碰。'),

@@ -188,10 +188,8 @@ class Challenges:
         # companion is exempt.
         if not duel and team and not self.ch4_team_ok(i, key, j):
             return
-        if team and (self.fights[j] or self.results[j] and not self.offline[j]):
+        if team and self.fights[j]:
             return self.notice(i, '同伴还没结束对战。')
-        if self.results[j] and team:
-            return self.notice(i, '等同伴看完上场战果吧。')
         # Thundrel is checked per trainer: a friend who has not finished trail A cannot be
         # invited. When offline, begin_trial makes it a solo battle.
         if team and not self.offline[j] and self.ch5_partner_blocked(i, key):
@@ -229,13 +227,22 @@ class Challenges:
             self.notice(j, say('同伴邀请你：{name}。按「接受」上标的键答应。', name=self.invite['name']),
                         cue='invitation')
 
+    def reads_on(self, i):
+        """Whether something else fills the page of this trainer: they answer an invitation afterwards."""
+        return bool(self.results[i] or self.panel[i] or self.life.talk[i])
+
+    def asked_meanwhile(self, i):
+        """What the page of a battle's result says while the friend asks this trainer to come along."""
+        v = self.invite
+        return v and v['host'] != i and say('{name}邀请你：{what}。看完战果就能回应。', name=self.partner_name(i), what=v['name'])
+
     def in_scene(self, i):
         """Whether this trainer sees no invitation now: a scene is going on around them. A bell just
         rung is none; it can be answered meanwhile."""
         return bool(self.held(i) or scenes.scene_of(self, i, but='map_play')[1])
 
     def tick_invite(self):
-        """An invitation lapses after a while. Its clock stands still while a scene hides it from
+        """An invitation lapses after a while. Its clock stands still while a scene, a talk or a result hides it from
         the friend, but for HIDDEN seconds of its whole life at most, since nothing else begins
         while one is open.
         """
@@ -244,7 +251,7 @@ class Challenges:
             return
         step, v['at'] = self.now-v.get('at', self.now), self.now
         name = self.players[1-v['host']].get('name')
-        if self.in_scene(1-v['host']):
+        if self.in_scene(1-v['host']) or self.reads_on(1-v['host']):
             until = max(v['until']+step, self.now+AGAIN)
             v['more'] = v.get('more', 0)+until-v['until']
             v['until'] = until
@@ -334,6 +341,8 @@ class Challenges:
         # (chapter5.RIVAL_TEAM).
         if trial.rival3 and self.solo:
             self.ch5_rival_team(trial)
+        if self.invite and not team and not self.solo:
+            self.notice(1-i, say('{name}自己先上了。', name=self.partner_name(1-i)))
         self.invite = None
         self.busy_sites.add(key)
         for n in trial.seats:
@@ -411,7 +420,7 @@ class Challenges:
             if site['kind'] == 'gym_staff' and outcome != 'A':
                 self.staff_retry[i][k] = self.now+10
             if outcome == 'retreat':
-                self.notice(i, '对战已结束，双方回到原处。')
+                self.notice(i, '对战已结束，双方回到原处。' if len(trial.seats) > 1 else '先不打了，你回到了原处。')
                 continue
             won = outcome == ('B' if trial.duel and i != trial.host else 'A')
             result = outcome if outcome in ('draw', 'error') else 'victory' if won else 'loss'
@@ -505,7 +514,7 @@ class Challenges:
             after = self.books[i][n]  # a badge replaces the whole book (refresh_caps)
             if self.solo and i == 1:
                 continue
-            self.results[i] = dict(kind='wildResult', result=result, trial=line,
+            self.results[i] = dict(kind='wildResult', result=result, trial=line, site=k,
                                    heading=heading,
                                    key=trial.foe['form'], before=before, after=after,
                                    gained=after['xp']-before['xp'], coins=prize,

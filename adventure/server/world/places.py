@@ -21,6 +21,7 @@ HELP = {}
 # Gym -> [(speaker, line)] spoken before the battle.
 GYM_DIALOGUE = {}
 GYM_AGAIN = {}  # what the leader says instead after a loss: (speaker, line)
+GYM_ASKED = {}  # the same after the friend was asked along and did not come
 # Students of the gyms, by key. Their battles use the same diary as the leaders, without goals.
 GYM_STAFF = {}
 # Clue -> field ability of the lead partner that settles it.

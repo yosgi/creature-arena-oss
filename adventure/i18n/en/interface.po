@@ -1224,8 +1224,8 @@ msgid "{name} 挣脱了！先对战"
 msgstr "{name} broke free! Battle it first"
 
 #: web/field.js
-msgid "关上菜单再答"
-msgstr "Close the menu to answer"
+msgid "在这里选，或关上菜单再答"
+msgstr "Choose here, or close the menu to answer"
 
 #: web/field.js
 msgid "等待回应"

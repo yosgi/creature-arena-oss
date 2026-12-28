@@ -237,7 +237,7 @@ class Dialogue:
         """The same for a trainer who may still be riding or walking. late: they waited long enough for the friend."""
         return not (self.talk_coming(i) or self.panel[i] or self.fights[i] or self.results[i]
                     or self.players[i].get('battling') or self.held(i) or self.offline[i] or self.town_busy(i)
-                    or not late and self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i))
+                    or not late and (self.mate_fights(i) or self.mate_looks(i)) or self.bond_choosing(i) or scenes.star(self, i))
 
     def tick_words(self):
         for i in range(2):

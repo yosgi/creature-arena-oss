@@ -26,7 +26,7 @@ import { picker } from './game/partner_picker.js'
 import { bindScreens, connect, routeLabel } from './game/connection.js'
 import { home } from './game/title.js'
 import { lobby } from './game/lobby.js'
-import { evolutions, wildResult } from './game/result_screen.js'
+import { evolutions, resultAsked, wildResult } from './game/result_screen.js'
 import { refreshPrefs } from './game/settings.js'
 import { draw } from './game/frame.js'
 
@@ -64,6 +64,7 @@ function update() {
     field.update(state, me)
     return
   }
+  if (state.scene.kind === 'wildResult') resultAsked(state.scene)
   if (state.scene.kind === 'wildFight') field.updateBattle(state.scene)
   if (state.fight) engine.update()
 }

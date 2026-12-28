@@ -578,9 +578,8 @@ class RanchStoryTest(unittest.TestCase):
         self.assertNotIn('flee', field.nearest(0, FRAUD))
         field.players[0].update(region=RANCH, pos=center(33, 30))
         field.act(0, 'site', FRAUD)
-        self.assertEqual('help_friend', field.panel[0][0])
-        field.act(0, 'dismiss', None)
-        self.assertIsNone(field.panel[0])
+        self.assertIsNone(field.panel[0])  # a finished battle blocks nobody else: one line tells what comes
+        self.assertIn('看完战果', field.notices[0][1])
         field.act(1, 'ok', None)
         self.assertEqual(RUN_PATH, field.nearest(0, FRAUD)['flee']['path'])
         for _ in range(int(RUN_TIME/.05)+3):

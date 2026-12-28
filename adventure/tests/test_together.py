@@ -139,6 +139,68 @@ class Together(unittest.TestCase):
                     else:
                         self.assertTrue(f.fights[0] or f.notices[0] or f.panel[0], 'no answer at all')
 
+    def result_page(self, key):
+        """1P stands at a battle; 2P, on the same map, has just finished one and still looks at the result."""
+        f = self.start()
+        f.now = 1000
+        f.pressed_at = [f.now, f.now]
+        f.gym_staff_remaining = lambda *a: []
+        self.stand(f, 0, key)
+        f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+        f.results[1] = dict(kind='wildResult', result='victory', key='magikarp')
+        f.notices = [None, None]
+        return f
+
+    def test_a_finished_battle_keeps_nobody_waiting(self):
+        """The friend looked at the result for 100 seconds: one could neither ask, nor go alone, nor set out."""
+        for key in (NET, 'tide'):
+            with self.subTest(key):
+                f = self.result_page(key)
+                self.assertFalse(f.mate_fights(0))
+                self.assertLessEqual({'coop', 'fight'}, {c for c, _ in f.actions(0)['buttons']})
+                self.press(f, 0, 'fight')
+                self.assertIsNotNone(f.fights[0])
+                self.assertIsNotNone(f.results[1])
+                # Asked: the page of the result says so, the time stands, and they answer as soon as it is closed.
+                f = self.result_page(key)
+                self.press(f, 0, 'coop')
+                self.assertEqual(0, f.invite['host'])
+                self.assertIn(f.invite['name'].split(' ')[-1], str(f.view(1)['asked']))
+                left = f.invite['until']-f.now
+                for _ in range(100):
+                    f.now += 1
+                    f.tick_invite()
+                self.assertGreaterEqual(f.invite['until']-f.now, left-1)
+                f.close_result(1)
+                f.act(1, 'reply', [f.invite['ticket'], True])
+                self.assertTrue(all(f.fights))
+
+    def test_the_question_stays_while_the_friend_talks_and_they_read_when_one_went_alone(self):
+        f = self.result_page(NET)
+        f.results[1], f.panel[1] = None, ('somebody', 99)
+        self.press(f, 0, 'coop')
+        for _ in range(60):
+            f.now += 1
+            f.tick_invite()
+        self.assertGreaterEqual(f.invite['until']-f.now, 30)
+        self.stand(f, 0, NET)
+        self.press(f, 0, 'fight')
+        self.assertIsNone(f.invite)
+        self.assertEqual('甲自己先上了。', f.notices[1][1])
+        f.finish(0, 'retreat')
+        self.assertEqual('先不打了，你回到了原处。', f.notices[0][1])
+
+    def test_a_leader_does_not_tell_everything_again_after_the_friend_said_no(self):
+        f = self.result_page('tide')
+        f.results[1] = None
+        long = f.actions(0)['dialogue'] if 'dialogue' in f.actions(0) else f.actions(0)['text']
+        self.press(f, 0, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], False])
+        self.stand(f, 0, 'tide')
+        page = f.actions(0)
+        self.assertIn('想好了，就下场吧', str(page))
+        self.assertLess(len(str(page.get('dialogue', page.get('text')))), len(str(long)))
+
     def test_nobody_waits_for_a_friend_who_put_the_controller_down(self):
         f = self.f
         f.now = f.pressed_at[0] = 1000

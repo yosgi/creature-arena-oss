@@ -617,7 +617,7 @@ function tripUpdate(a){
   bar.classList.remove('told')
   $('declineTrip').hidden=false
   // In the menu the keys turn and close its pages.
-  $('requestHow').textContent=tr('关上菜单再答')
+  $('requestHow').textContent=tr('在这里选，或关上菜单再答')
   $('requestHow').hidden=!inMenu || !(v ? v.host!==seat : a.departing)
   if(v){
     const incoming=v.host!==seat
