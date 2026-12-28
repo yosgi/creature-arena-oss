@@ -1045,6 +1045,69 @@ class FoundByEar(Helpers):
         self.assertEqual(ASIDE, self.panel(0))
 
 
+class SecondRound(Helpers):
+    """What the second round of play found missing between losing each other and the choice."""
+    def test_alone_the_goal_is_the_bell_of_the_companion(self):
+        for first in (LEAD, GRANNY):
+            with self.subTest(first):
+                self.g = self.game(solo=True)
+                f = self.f = self.g.field
+                self.enter()
+                self.look(0, first)
+                self.shut(0)
+                self.tick(1)
+                goal, bell = f.travel_view(0)['goal'], f.fog_call[1]
+                self.assertEqual(bell[1:], (goal['x'], goal['y']))
+                self.assertIn('同伴', str(goal['name']))
+                f.act(0, 'goal', None)
+                self.assertTrue(f.paths[0])
+                for _ in range(400):
+                    self.tick(.1)
+                    if self.panel(0):
+                        break
+                self.assertEqual(ASIDE, self.panel(0))
+                self.assertLess(f.now-f.fog_call[0] if f.fog_call else 0, 40)  # found, not waited for
+
+    def test_the_journal_does_not_tell_where_the_fox_is_before(self):
+        f = self.f
+        for key in (HOLLOW, DITCH):
+            self.assertNotIn('狐', SPOTS[key]['name'])
+            self.assertNotIn('陷', str(f.fog_goal_location(key)['name']))
+            self.assertNotIn('树根下的雾面狐', str(f.fog_goal_location(key)['name']))
+
+    def test_two_who_find_each_other_say_a_line_each_once(self):
+        f = self.f
+        self.part()
+        self.put(0, (30, 22))
+        self.put(1, (10, 22))
+        self.tick(3)
+        self.assertEqual([None, None], f.speech)
+        self.put(1, (31, 22))
+        heard = [set(), set()]
+        for _ in range(120):
+            self.tick(.1)
+            for i in (0, 1):
+                if f.speech[i]:
+                    heard[i].add(str(f.speech[i][0]))
+        self.assertEqual([1, 1], [len(h) for h in heard])
+        self.assertEqual([None, None], [self.panel(i) for i in (0, 1)])  # and nobody is stopped for it
+        self.put(1, (10, 22))
+        self.tick(1)
+        self.put(1, (31, 22))
+        self.tick(2)
+        self.assertEqual([None, None], f.speech)
+
+    def test_the_talk_says_until_when_the_way_can_change(self):
+        f = self.f
+        self.part()
+        self.choose(STRAIGHT)
+        self.assertIn('改', str(self.look(0, LEAD)['text']))
+        self.assertIn('change', dict(f.actions(0)['buttons']))
+        self.shut(0)
+        f.flags[ROUTE] = DETOUR
+        self.assertIn('回头', str(self.look(0, PRINTS[0])['text']))
+
+
 class Telling(Helpers):
     """It can be followed without reading: at most three lines at a time, the rest behind "talk
     more"; the goal and the mark above a head show the next step.
