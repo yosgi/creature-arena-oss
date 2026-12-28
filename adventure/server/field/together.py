@@ -309,7 +309,7 @@ class Together:
 
     def waits(self, i, action, value):
         """Whether this action has to wait for the friend's battle; the trainer says so then."""
-        if action == 'site' and value in self.flags and self.mate_looks(i) and self.results[1-i].get('site') == value:
+        if action == 'site' and self.mate_looks(i) and self.just_beaten(1-i, value):
             # Beaten just now: what follows there is told once the friend has seen the result.
             self.notice(i, say('等{name}看完战果，这里才接着往下讲。', name=self.partner_name(i)))
             return True

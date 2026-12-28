@@ -202,6 +202,15 @@ class Together(unittest.TestCase):
                         self.assertIs(f.fights[0], f.fights[1])
                         self.assertIsNone(f.panel[1] or f.results[1] or f.invite)
 
+    def test_at_an_opponent_just_beaten_one_reads_that_the_story_waits(self):
+        """Weezing was still drawn there while its talk said that the place was empty."""
+        for result, waits in (('victory', True), ('loss', False)):
+            f = self.result_page(LEAD)
+            f.panel[0] = None
+            f.results[1].update(result=result, site=LEAD, fogStory=LEAD)
+            f.act(0, 'site', LEAD)
+            self.assertEqual(waits, '看完战果' in str(f.notices[0]), result)
+
     def test_the_question_stays_while_the_friend_talks_and_they_read_when_one_went_alone(self):
         f = self.result_page(NET)
         f.results[1], f.panel[1] = None, ('somebody', 99)

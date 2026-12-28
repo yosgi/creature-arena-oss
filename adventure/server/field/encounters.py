@@ -199,6 +199,11 @@ class Encounters:
                     and (self.gym_after[i] and self.gym_after[j] and self.gym_after[i][0] == self.gym_after[j][0]
                          or any(mine.get(mark) and theirs.get(mark) for mark in RESULTS)))
 
+    def just_beaten(self, i, key):
+        """Whether trainer i looks at the victory over this opponent, and the story goes on there afterwards."""
+        done = self.results[i]
+        return bool(done and done.get('site') == key and done['result'] == 'victory' and any(done.get(mark) for mark in RESULTS))
+
     def go_on_after_battle(self):
         """What the story does after a battle, when nobody misses the beginning of it: one of the two
         may close the result while the other still watches a partner evolve. A talk one of them has
