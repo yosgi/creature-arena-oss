@@ -3,7 +3,7 @@ import math
 
 from activities import shop
 from activities.fishing import HOOK_STAY
-from battle import comeback, timing
+from battle import comeback, scenery, timing
 from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
@@ -57,6 +57,7 @@ class Encounters:
                   else unit(m, wild_health(len(slots), partner['level']))]
         fight = self.fights[i] = Encounter(partner, m, lineup)
         fight.host = i
+        fight.game.look = scenery.of(m['region'])
         fight.seats = [i]
         fight.slots = slots
         fight.used = {p['slot']}
