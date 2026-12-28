@@ -290,6 +290,19 @@ class EveryTalk(Two):
         f.act(0, 'axis', [1, 0])
         self.assertIsNone(f.panel[0])
 
+    def test_letting_go_of_the_stick_closes_no_unread_page(self):
+        """The page came while they walked: letting go, before the browser showed it, closed it."""
+        for shown in (0, 1):
+            f = self.long_page()
+            f.title_until = [0, 0]  # no title card, which keeps the page by itself
+            if shown:
+                self.tick(1, reads=())
+            for i in (0, 1):
+                for idle in ([0, 0], [0, 0, 0]):
+                    f.act(i, 'axis', idle)
+                    self.assertEqual('tide_departure', f.panel[i] and f.panel[i][0], (shown, i))
+            self.assertEqual([False, False], [f.has_read(i, 'tide_departure') for i in range(2)])
+
     def test_small_talk_and_what_was_read_before_is_left_at_any_line(self):
         f = self.long_page()
         for i in (0, 1):

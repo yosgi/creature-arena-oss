@@ -993,9 +993,14 @@ class TideStoryTest(unittest.TestCase):
             f.resolve(0, [f.panel[0][1], 'continue'])
             self.assertNotIn(CLUE[1], self.alone(0, 'lamplight'))
             self.assertIn(CLUE[1], self.alone(1, 'lamplight'))
-            # With the friend there it is said again, for the one who has missed it.
+            # Far away in the town they do not read along, and are told at Ampharos themselves (above).
             f.panel = [None, None]
+            self.assertNotIn(CLUE[1], self.words(0, 'lamplight'))
+            # With the friend there it is said again, for the one who has missed it.
+            f.panel, away = [None, None], f.players[1]['pos']
+            f.players[1]['pos'] = center(23, 38)
             self.assertIn(CLUE[1], self.words(0, 'lamplight'))
+            f.players[1]['pos'] = away
 
     def test_two_who_read_along_are_counted_one_by_one(self):
         for reads in (False, True):

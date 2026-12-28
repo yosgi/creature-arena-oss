@@ -103,8 +103,9 @@ def opened(sources, talks, marks=()):
     open the talk they name (Episode.results)."""
     sources = list(sources)
     # function -> its arguments that become the key of a panel
-    openers = {'tide_open': {'key'}, 'tell_team': {'key'}, 'owe_talk': {'key'}}
-    places = {'tide_open': ['i', 'key'], 'tell_team': ['i', 'key', 'free', 'tell'], 'owe_talk': ['i', 'key']}
+    openers = {'tide_open': {'key'}, 'tell_team': {'key'}, 'owe_talk': {'key'}, 'open_talk': {'key'}}
+    places = {'tide_open': ['i', 'key'], 'tell_team': ['i', 'key', 'free', 'tell'], 'owe_talk': ['i', 'key'],
+              'open_talk': ['i', 'key']}
     for source in sources:
         for func in functions(source.tree):
             places[func.name] = params(func)[params(func)[:1] == ['self']:]

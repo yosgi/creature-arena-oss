@@ -140,6 +140,10 @@ class Together(unittest.TestCase):
         f.close_result(1)
         f.tick(.05)
         f.act(0, 'axis', [1, 0])
+        self.assertEqual('tide_reveal', self.keys()[0])  # not before its last line was on the screen
+        f.act(0, 'axis', [0, 0])
+        f.last_line[0] = f.panel[0][1]
+        f.act(0, 'axis', [1, 0])
         self.assertIsNone(f.panel[0])
 
     def test_the_gift_comes_after_the_thanks_and_not_into_a_talk(self):

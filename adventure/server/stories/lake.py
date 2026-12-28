@@ -641,6 +641,7 @@ EPISODE = Episode(
     again={
         FIRST: 'Suicune stands there until it is beaten',
         NET: 'the men in black stand there until they are beaten',
+        ASKS: 'it keeps its mark until it is answered, and asks again',
     },
     told={FIRST: lambda f, i: FIRST in f.flags, NET: lambda f, i: NET in f.flags,
           LEGEND: lambda f, i: LEGEND in f.seen[i]},
