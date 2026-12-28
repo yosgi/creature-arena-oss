@@ -10,6 +10,7 @@ import { createWarmup } from '../warmup.js'
 import { couchSeat, couchHost, $, ui } from './page.js'
 import { roomUrl, ws, state, me, code, onSend, send, localSharedFight } from './session.js'
 import { enabled, audio, soundRunning, bindArenaSound, beep } from './sound.js'
+import { endsQuietly } from '../story_music.js'
 import { toast } from './panels.js'
 import * as timing from './timing.js'
 import { onReveal, intro, introDone, slowText } from './battle_start.js'
@@ -79,6 +80,7 @@ export const engine = (window.prologueEngine = {
   started: '',
   showing: '',
   lastFrame: null,
+  endedQuietly: null, // the battle whose music has stopped with it (endsQuietly)
   loading: null,
   recoveries: 0,
   bytes: 0,
@@ -237,6 +239,7 @@ export const engine = (window.prologueEngine = {
     if (state?.fight) {
       send('load')
       this.started = state.fight.id
+      this.mixAudio()
       if (this.lastFrame?.id === state.fight.id) this.push(this.lastFrame)
     }
     this.update()
@@ -269,7 +272,8 @@ export const engine = (window.prologueEngine = {
   mixAudio() {
     const volume=audio.getVolumes()
     this.reach()?.arenaAudioSettings?.({
-      enabled, unlocked:soundRunning(), volume:volume.master*volume.sfx, musicVolume:couchSeat ? 0 : volume.master*volume.music
+      enabled, unlocked:soundRunning(), volume:volume.master*volume.sfx,
+      musicVolume:couchSeat || this.endedQuietly === this.started ? 0 : volume.master*volume.music
     })
   },
   battleSfx(priority) {
@@ -286,6 +290,7 @@ export const engine = (window.prologueEngine = {
     if ((this.loaded || this.controlOnly) && this.started !== fight.id) {
       send('load')
       this.started = fight.id
+      this.mixAudio()
       if (this.showing === fight.id) send('mount', fight.id)
     }
     if (frame) {
@@ -295,6 +300,10 @@ export const engine = (window.prologueEngine = {
       timing.read(frame)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       this.lastFrame = frame
+      if (endsQuietly(frame, state.quiet)) {
+        this.endedQuietly = fight.id
+        this.mixAudio()
+      }
       if (!this.controlOnly) this.push(frame)
     }
     if (this.controlOnly && this.lastFrame?.id === fight.id && this.lastFrame.controls && this.showing !== fight.id) {

@@ -196,6 +196,22 @@ export function resolveStory(ctx) {
   }
   return null
 }
+// A day on which something sad has happened (state.quiet, Bond.quiet_day): whatever would ring out cheerfully is
+// one soft, short sound instead, and the end of a story step has none. evolveRise only gets softer.
+const SOFT = ['back', { volume: .4, pitch: -7 }]
+export const QUIET_CUES = {
+  victory: SOFT, knockDown: SOFT, caught: SOFT, levelUp: SOFT, evolve: SOFT, evolveFanfare: SOFT, badge: SOFT, itemGet: SOFT, keyItem: SOFT,
+  questAccept: SOFT, fishSplash: ['splash', { volume: .4 }], heal: ['heal', { volume: .4 }], evolveRise: ['evolveRise', { volume: .4 }],
+  questComplete: null,
+}
+// Whether this frame of the arena ends its music for today: with 'battle_ended' it would play the tune of a victory.
+export const endsQuietly = (frame, quiet) => !!quiet && !!frame?.events?.some(e => e?.type === 'battle_ended')
+// [cue, opts] as it sounds today, or null for silence.
+export function cueToday(cue, opts, quiet) {
+  if (!quiet || !Object.hasOwn(QUIET_CUES, cue)) return [cue, opts]
+  const soft = QUIET_CUES[cue]
+  return soft && [soft[0], { ...opts, ...soft[1] }]
+}
 // How long a quest state's mood plays each time (ms) before the region's music returns; a new
 // region or the next story point starts it again.
 export const ZONE_MS = 90000
@@ -248,6 +264,7 @@ export function storyScene(scene, state, me, regionIds = [], now = clock()) {
   }
   if (!scene) return scene
   if (kind === 'wildResult') {
+    if (state.quiet) return null // no tune under the result on such a day
     const hit = resolveStory({ scene: 'wildResult', badge: !!state.scene.badge })
     return hit ? { ...scene, story: hit.mood, storyId: hit.id } : scene
   }
@@ -262,6 +279,7 @@ export function storyScene(scene, state, me, regionIds = [], now = clock()) {
   const buttons = point?.buttons?.map(b => b[0])
   const ctx = { scene: 'field', point: point?.id, kind: spot?.kind, region: regionId, sky: trip?.sky, night: isNight(s.minutes), trip, me, buttons }
   let hit = resolveStory(ctx)
+  if (state.quiet && ['celebrate', 'playful'].includes(hit?.mood)) hit = null
   if (point) memo.zone = '' // a dialogue or panel counts as a new story point, after which quest states play again
   if (hit?.zone) {
     const key = hit.id + '|' + regionId
