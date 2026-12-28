@@ -1037,6 +1037,8 @@ class PlayedOnce(Helpers):
         f = self.bring((26, 14))
         f.act(0, 'here', ['menu', True])
         self.go_up_to_her(1)
+        self.tick(1)
+        self.assertNotEqual(ENDING, self.panel(1))  # it does wait for the friend in the menu
         for _ in range(70):
             f.pressed_at[0] = f.now
             f.act(0, 'here', ['menu', True])

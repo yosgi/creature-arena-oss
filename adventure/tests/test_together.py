@@ -92,6 +92,53 @@ class Together(unittest.TestCase):
                 self.assertIsNotNone(f.fights[0])
                 self.assertIsNone(f.fights[1])
 
+    def test_whoever_takes_the_question_back_can_go_alone(self):
+        f = self.f
+        for i in (0, 1):
+            self.stand(f, i, NET)
+        self.press(f, 0, 'coop')
+        f.act(0, 'reply', [f.invite['ticket'], False])
+        self.assertIsNone(f.invite)
+        self.stand(f, 0, NET)
+        self.press(f, 0, 'fight')
+        self.assertIsNotNone(f.fights[0])
+        self.assertIsNone(f.fights[1])
+
+    def test_nobody_waits_whatever_the_friend_does(self):
+        """In front of a boss of the story and of a gym: together, or alone at once, or a word on why not."""
+        result = dict(outcome='胜利', title='', text='')
+        states = dict(
+            far=lambda f: f.players[1].update(pos=center(40, 40)),
+            menu=lambda f: f.act(1, 'here', ['menu', True]),
+            talk=lambda f: f.panel.__setitem__(1, ('somebody', 99)),
+            elsewhere=lambda f: f.players[1].update(region=Z('ranch'), pos=center(20, 20)),
+            offline=lambda f: f.offline.__setitem__(1, True),
+            idle=lambda f: f.pressed_at.__setitem__(1, f.now-100),
+            result=lambda f: f.results.__setitem__(1, dict(result)))
+        for key in (NET, 'tide'):
+            for state, enter in states.items():
+                with self.subTest(key, state=state):
+                    f = self.start()
+                    f.now = 1000
+                    f.pressed_at = [f.now, f.now]
+                    f.gym_staff_remaining = lambda *a: []
+                    self.stand(f, 0, key)
+                    f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+                    enter(f)
+                    page = f.keep_places(0, f.one_way(0, f.actions(0)))
+                    ways = {c for c, _ in page['buttons']}-set(page.get('shut', ()))
+                    self.assertTrue(ways & {'coop', 'fight'}, page)
+                    f.notices = [None, None]
+                    f.act(0, 'resolve', [page['ticket'], 'coop' if 'coop' in ways else 'fight'])
+                    if f.invite:
+                        # Asked: at the latest when the question lapses one can go alone, or take it back before.
+                        f.act(0, 'reply', [f.invite['ticket'], False])
+                        self.stand(f, 0, key)
+                        self.press(f, 0, 'fight')
+                        self.assertIsNotNone(f.fights[0])
+                    else:
+                        self.assertTrue(f.fights[0] or f.notices[0] or f.panel[0], 'no answer at all')
+
     def test_nobody_waits_for_a_friend_who_put_the_controller_down(self):
         f = self.f
         f.now = f.pressed_at[0] = 1000

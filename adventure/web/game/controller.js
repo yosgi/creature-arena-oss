@@ -129,7 +129,8 @@ function padBadges(on) {
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {
-      const el = ids.map(padEl).find(pad.visible)
+      // In the menu these keys turn and close its pages: a friend's question shows none there.
+      const el = ids.map(padEl).find(el => pad.visible(el) && !el.closest('dialog #requestBar'))
       if (el && !next.has(el)) next.set(el, key)
     }
   // What A does is also shown above the player's head, so nobody has to look into a corner of a

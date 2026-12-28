@@ -50,6 +50,22 @@ def main_part(box):
     return (a, b, c, min(d, b+FACE)) if d-b > HIGH-60 else box
 
 
+def walkable(todo, z, walls=()):
+    """The cells that one can walk to from these, each with its steps."""
+    far = dict.fromkeys(todo, 0)
+    for node in todo:
+        for q in neighbours(*node):
+            if q not in far and clear(center(*q), z, walls):
+                far[q] = far[node]+1
+                todo.append(q)
+    return far
+
+
+def from_exits(z, walls=()):
+    """The ground from which an exit of the map can be reached on foot: not an island."""
+    return walkable([q for g in GATES[z] for q in neighbours(g['x'], g['y']) if clear(center(*q), z, walls)], z, walls)
+
+
 class Staging:
     """Mixed into Field."""
 
@@ -169,30 +185,26 @@ class Staging:
         walls, exits = self.walls(i, z), {(g['x'], g['y']) for g in GATES[z]}
         starts = [cell(self.players[j]['pos']) for j in others if fits([self.hero_box(j), *rest])]
         # Only ground from which one can walk on: to the friend who is there, or back to where they stand now.
-        own = starts[0] if starts else cell(self.players[i]['pos'])
-
-        def ground(todo):
-            far = dict.fromkeys(todo, 0)
-            for node in todo:
-                for q in neighbours(*node):
-                    if q not in far and clear(center(*q), z, walls):
-                        far[q] = far[node]+1
-                        todo.append(q)
-            return far
+        here = cell(self.players[i]['pos'])
+        own = starts[0] if starts else here
+        # The friend may have got off on an island: whoever comes there without a mount could not leave.
+        home = from_exits(z)
+        back = home.keys() | (walkable([here], z, walls).keys() if not self.players[i].get('ride') else set()) or None
+        people = {*others, *(j for j in (1-i,) if not (self.solo and j) and not self.offline[j]
+                             and self.players[j]['region'] == z)}  # who stays where they are counts as well
 
         def free(q):
             at = center(*q)
             box = self.hero_box(i, at)
             return (q not in exits and fits([*rest, box]) and not any(meets(box, b) for b in boxes)
-                    and all(dist(at, self.players[j]['pos']) >= BESIDE for j in others)
+                    and all(dist(at, self.players[j]['pos']) >= BESIDE for j in people)
                     and not self.hides(at, z, walking=True))
         # What is in the picture at all, however far that is. From the back of a swimmer, or an island, one cannot walk
         # there: then ground from which the exits of the map can be reached on foot.
-        far = ground([own])
-        spots, walked = [q for q in far if free(q)], True
+        far = walkable([own], z, walls)
+        spots, walked = [q for q in far if (back is None or q in back) and free(q)], True
         if not spots:
-            spots, walked = [q for q in ground([q for g in exits for q in neighbours(*g) if clear(center(*q), z, walls)])
-                             if free(q)], False
+            spots, walked = [q for q in from_exits(z, walls) if free(q)], False
         if not spots:
             return None
         a, b, c, d = union(boxes)
@@ -203,6 +215,17 @@ class Staging:
         else:  # from out of sight: beside the cast, not at the edge of the picture, where another camera misses them
             key = lambda q: dist(center(*q), ((a+c)/2, d))
         return center(*min(spots, key=key))
+
+    def with_a_way_back(self, i, spot, z):
+        """Where trainer i is set down beside a friend at `spot`: there, or on the nearest ground from which one can
+        walk out of the map, when the friend got off a mount on an island."""
+        home, walls = from_exits(z), self.walls(i, z)
+        if not home or cell(spot) in home:
+            return spot
+        exits = {(g['x'], g['y']) for g in GATES[z]}
+        fine = [center(*q) for q in home if q not in exits and clear(center(*q), z, walls)
+                and not self.hides(center(*q), z, walking=True)]
+        return min(fine, key=lambda at: dist(at, spot), default=spot)
 
     def stage_view(self, i):
         """What the page of trainer i keeps in its picture just now, or None."""

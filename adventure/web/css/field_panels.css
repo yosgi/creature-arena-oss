@@ -127,7 +127,9 @@ header.wallet strong::before {
    own badges) do not show Y. */
 #acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
 @media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
-html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
+html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint, #fieldSheet #acceptTrip .keyHint { display:none }
+#requestHow { flex:none; opacity:.8; font-size:12px }
+@media (pointer:coarse) { html:not([data-couch],[data-gamepad]) #requestHow { display:none } }
 #fieldSheet:has(#crew,#guide) {
   width:min(94*var(--vw),427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780

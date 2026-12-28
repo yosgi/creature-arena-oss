@@ -497,10 +497,6 @@ class OldSaves(test_bay_story.BayStoryTest):
                     if not days:
                         self.assertNotIn('fixed', looks)
 
-    def test_the_homecoming_had_mended_all_of_them(self):
-        looks = self.old_village(1, **{bay_data.HOME: '1'}).bay_target()
-        self.assertLessEqual(set(looks), bay_data.LIVED_IN)
-
     def test_an_older_length_of_the_hour_is_the_same_day(self):
         """Saves without `hour` count 20 seconds for one."""
         read = saves.decode

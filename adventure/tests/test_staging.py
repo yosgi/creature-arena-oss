@@ -171,7 +171,8 @@ class Staged(Two):
 class Picture(unittest.TestCase):
     BOX = "const box=[45,180,435,266], big=[760,500,860,600], old=[690,560,718,602]\n"
 
-    def test_one_picture_holds_the_creature_the_person_and_both_trainers(self):
+    def test_the_camera_moves_until_all_of_them_are_seen(self):
+        """With both trainers, and alone."""
         got = node(ARRANGE+self.BOX+"""
           const cast=[{box:big},{box:old}], res=[]
           for(const [p,q] of [[[700,640],[880,640]],[[640,610],[900,600]],[[880,640],[700,640]]]) for(const right of [0,1]) {
@@ -179,8 +180,6 @@ class Picture(unittest.TestCase):
             res.push(!o.half,...[big,old].map(b=>b[0]>=x&&b[1]>=y&&b[2]<=x+w&&b[3]<=y+180),...o.bodies.map(b=>b[0]>=0&&b[1]>=0&&b[2]<=w&&b[3]<=184)) }
           out(res)""")
         self.assertTrue(all(got), got)
-
-    def test_alone_the_camera_moves_until_all_of_them_are_seen(self):
         got = node(ARRANGE+self.BOX+"""
           const G=await import(url+'world/staged.js'), res=[], from=[700-240,640-135], hold=(stage,n=120)=>{ let at; for(let k=0;k<n;k++){t+=1/60; at=G.hold(0,t,{stage,from,people:[[700,640]],boxes:[box],corner,w,h})} return at }
           hold(null)

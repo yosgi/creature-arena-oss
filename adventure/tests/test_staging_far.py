@@ -7,14 +7,14 @@ import unittest
 from math import dist
 from pathlib import Path
 
-from field.staging import fits, main_part, union
+from field.staging import fits, from_exits, main_part, union
 from stories.bay_data import BAY, DOWN, FAREWELL, PARTING, RAINED
 from stories.bay_scenes import STANDS
 from stories.fog import FADE_CAST, HOME_CAST
 from stories.lake import HER_BANK, HER_SHORE, LARGE, NETTED, TALL
 from stories.lake_data import DRAGON_SPOT, DRAGON_SPOTS, MEN, NET_CELL
 from world.boxes import creature, person
-from world.regions import GATES, MAPS, TILE, cell, center, clear, neighbours
+from world.regions import GATES, LAKE_ISLAND_CELLS, MAPS, TILE, cell, center, clear, neighbours
 
 SERVER = Path(__file__).resolve().parents[1]/'tools/stage/server.py'
 STEP = .05
@@ -105,6 +105,41 @@ class FarAway(unittest.TestCase):
                             missing.append((name, key, 'solo' if solo else 'two', at, form, [cell(p) for p in where]))
         self.assertGreater(tried, 300)
         self.assertEqual([], missing, f'{len(missing)} of {tried}')
+
+    def test_nobody_is_set_down_where_they_cannot_walk_away(self):
+        """One got off on the island in the lake: the friend who is fetched stays on the shore."""
+        f = stage('lake_men')
+        z = f.players[0]['region']
+        home, tried = from_exits(z), 0
+        isle = [at for at in sorted(LAKE_ISLAND_CELLS) if clear(center(*at), z, f.walls(0, z)) and at not in home]
+        self.assertTrue(isle)
+        for key, boxes in SCENES['lake_men'](f).items():
+            for at in isle:
+                for n in (0, 1):
+                    f.players[n].update(pos=center(*at))
+                    f.players[1-n].update(pos=center(34, 7))
+                    f.panel = [None, None]
+                    f.bring_all([0, 1], boxes)
+                    self.assertTrue(cell(f.players[1-n]['pos']) in home, (key, at, n, cell(f.players[1-n]['pos'])))
+                    tried += 1
+        self.assertGreater(tried, 20)
+        for at in isle:
+            f.players[0]['pos'], f.players[1]['pos'] = center(*at), center(34, 7)
+            f.come_over(0)
+            self.assertTrue(cell(f.players[1]['pos']) in home, at)
+
+    def test_whoever_comes_does_not_stand_on_the_one_who_stays(self):
+        f = stage('lake_men')
+        z = f.players[0]['region']
+        boxes = SCENES['lake_men'](f)['gives up']
+        f.players[0]['pos'] = center(8, 24)
+        f.bring_all([0], boxes)
+        taken = list(f.players[0]['pos'])  # the place they are given when nobody else is there
+        for first in (0, 1):
+            f.players[first].update(region=z, pos=center(8, 24))
+            f.players[1-first].update(region=z, pos=list(taken))
+            f.bring(first, boxes)
+            self.assertGreaterEqual(dist(f.players[0]['pos'], f.players[1]['pos']), 24, first)
 
     def test_the_end_of_the_bay_is_seen_from_its_north_entrance(self):
         """As it was played: both come back by the canal while Gyarados lies at the pier."""

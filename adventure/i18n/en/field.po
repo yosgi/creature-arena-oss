@@ -279,6 +279,18 @@ msgid "现在还去不了，等这边忙完再接受吧。"
 msgstr "You can't go just yet. Accept once things settle here."
 
 #: server/field/challenges.py
+msgid "你婉拒了邀请。"
+msgstr "You said no this time."
+
+#: server/field/challenges.py
+msgid "{name}这次不来，你可以自己上。"
+msgstr "{name} is not coming this time. You can go alone."
+
+#: server/field/challenges.py
+msgid "{name}这次不来。"
+msgstr "{name} is not coming this time."
+
+#: server/field/challenges.py
 msgid "邀请已取消。"
 msgstr "The invitation was cancelled."
 

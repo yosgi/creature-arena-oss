@@ -88,7 +88,8 @@ class Challenges:
         """The friend runs over, so that both stand at the place when the battle is over."""
         here, friend = self.players[i], self.players[1-i]
         if dist(here['pos'], friend['pos']) > 72:
-            friend['pos'] = self.companion_landing(here['pos'], here['region'], 1-i, back=friend['pos'])
+            spot = self.companion_landing(here['pos'], here['region'], 1-i, back=friend['pos'])
+            friend['pos'] = self.with_a_way_back(1-i, spot, here['region'])
 
     def fight_buttons(self, i):
         """The two ways into a story battle. Together comes first."""
@@ -270,11 +271,17 @@ class Challenges:
         if value[1] and (any(self.fights) or any(self.results) or v['id'] in self.busy_sites):
             return self.notice(i, '现在还去不了，等这边忙完再接受吧。')
         self.invite = None
-        if not value[1] and v['host'] != i:
+        if not value[1]:  # also when the one who asked takes it back: they need not wait for an answer
             self.refused = v['id'], self.now+REFUSED
         if not value[1]:
             if plain_duel(v):
                 self.duel_cool = self.now+DUEL_COOLDOWN
+            if v['host'] != i:
+                self.notice(i, '你婉拒了邀请。')
+                name = self.partner_name(v['host'])
+                alone = v['id'] not in DUELS and not SPOTS.get(v['id'], {}).get('duo')
+                return self.notice(v['host'], say('{name}这次不来，你可以自己上。', name=name) if alone
+                                   else say('{name}这次不来。', name=name))
             return self.announce('邀请已取消。')
         at = v.get('before', v['host'])  # who stands before the opponent and began the talk
         if self.gym_staff_remaining(at, v['id']):
