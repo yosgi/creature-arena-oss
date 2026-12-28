@@ -96,7 +96,7 @@ PROPS = [
 DECALS = [('valley_ground', 0, 0, 63, 47, GROUND_PLAN)]
 # Those that need more than words are in activities/valley_play.py.
 PLAY = [
-    dict(id='rr_boil', at=(38, 40), do='boil', verb='煮蛋', name='温泉篮子', aim=(1, 0), stand=((-6, 0, 6), (10, 0, 6))),
+    dict(id='rr_boil', at=(38, 40), do='boil', verb='煮蛋', name='温泉篮子', aim=(1, 0), stand=((-20, 0, 6), (4, 0, 6))),
     dict(id='rr_slab', at=(38, 21), do='seat', verb='躺一会儿', name='热石板', aim=(0, -1),
          seats=[(-22, -30, 'lie', 2, -14), (24, -30, 'lie', 2, -14)],
          lines=dict(day='暖得骨头都软了。云慢慢走，你慢慢烫熟。', night='石板比被窝还热。星星一颗也不用数。', rain='雨一落下来就变成了白汽。背上还是暖的。')),
