@@ -162,6 +162,13 @@ SITE_LINES = {
         ('A', '它没有听话，它把整个村子都烧了。'),
     ),
 }
+TRIED = 'bay_tried:'  # with the place: a battle there was not won
+# After such a battle: they do not tell it all again.
+SITE_AGAIN = {
+    WEST: (('黑衣人', '还来？说了，这是我们的宝可梦。'),),
+    MAST: (('黑衣人', '还没走？那就再来一次。'),),
+    EAST: (('黑衣人头目', '又是你们？这只最小，你们也带不走。'),),
+}
 EAST_MORE = (('黑衣人头目', '那是村子的事，跟我有什么关系？'),)
 # The man at the broken mast speaks differently when Lapras was not rescued yet (old saves, or
 # another route).

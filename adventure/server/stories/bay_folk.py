@@ -179,7 +179,7 @@ class BayFolk:
         if all(dist(back, pos) >= room for pos, room, *_ in in_the_way(self, BAY)):
             who.waypoints, who.aside = route(who.pos, back, BAY, travel=True, blocked=who.closed), None
 
-    def bay_beside(self, who):
+    def bay_aside(self, who):
         """The nearest place, a step or two away, where nobody hides anybody and a talk still reaches."""
         here = [self.players[i]['pos'] for i in self.bay_here()]
         others = [w.pos for w in (*self.bay_folk, *self.bay_pair.values()) if w is not who]
@@ -206,7 +206,7 @@ class BayFolk:
         a step aside, and goes back once nobody is hidden there. Returns whether that is what they do now."""
         reading = any(self.panel[i] for i in here)
         if who.beside is None and reading and (who.n in EVENING or not self.bay_indoors(who.n)) and any(covers(who.pos, self.players[i]['pos']) for i in here):
-            who.beside = self.bay_beside(who)
+            who.beside = self.bay_aside(who)
             if who.beside is None:
                 self.bay_step_off(who, here)
         if who.beside is None:

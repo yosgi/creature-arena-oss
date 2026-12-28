@@ -10,7 +10,7 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
                               LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH, WATERED,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
-                              READY_LINES, REPAIR, SITES, SITE_LINES, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
+                              READY_LINES, REPAIR, SITES, SITE_AGAIN, SITE_LINES, TRIED, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
 from world.places import SPOTS
 from world.regions import center
@@ -109,8 +109,8 @@ class BayTalks:
             if key+WON in self.flags:
                 rows = WON_LINES[key]
             else:
-                rows = self.bay_guard(key)
-                more = EAST_MORE if key == EAST else ()
+                rows = self.bay_guard(i, key)
+                more = EAST_MORE if key == EAST and len(rows) > 1 else ()
                 buttons = self.fight_buttons(i)
         elif key == GYARADOS:
             if self.bay_offer():
@@ -187,8 +187,10 @@ class BayTalks:
         j = self.company(i)
         return j is not None and (key in SEEN_BY_ALL or dist(self.players[i]['pos'], self.players[j]['pos']) <= NEAR)
 
-    def bay_guard(self, key):
+    def bay_guard(self, i, key):
         from stories.lake import NET
+        if TRIED+key in self.seen[i]:
+            return SITE_AGAIN[key]
         if key == MAST and NET not in self.flags:
             return MAST_STRANGER
         rows = SITE_LINES[key]

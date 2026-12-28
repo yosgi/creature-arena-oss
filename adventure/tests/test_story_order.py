@@ -8,7 +8,7 @@ from activities.life import PASSAGES
 from field.wild import Field
 from rooms import saves
 from rooms.room import Room
-from stories.bay_data import BOX, GYARADOS, HOLD, PHOTO
+from stories.bay_data import BOX, GIVEN, GYARADOS, HOLD, PHOTO
 from stories.fog import END as FOG_END
 from stories.lake import FIRST, LAPRAS, NET
 from stories.north_data import MACHAMP
@@ -23,7 +23,7 @@ from world.regions import GATES, OUTDOORS, TOWN, Z, center
 HOME = {TOWN, *map(Z, ('windmill_meadow', 'ranch'))}
 # What finishes each part, in the order of the story.
 PARTS = [{FRAUD: '1', FIRST: '1'}, {NET: '1'},
-         {'fog_started': '1', FOG_END: 'straight'}, {GYARADOS: '1', PHOTO: '1'},
+         {'fog_started': '1', FOG_END: 'straight'}, {GYARADOS: '1', PHOTO: '1', GIVEN: '1'},
          {FOX: '散去幻境'}, {SCHOOL_END: 'stay'}, {MACHAMP: '1'}]
 LAST = {TOWN, *map(Z, ('maple_wood', 'maple_bridge'))}
 
@@ -168,7 +168,7 @@ class StoryOrder(unittest.TestCase):
             f.big_all = lambda text, who='旁白': told.append(str(text))
             freed = {NET: 'free', 'lake_freed': '1', 'lake_swum': '1', 'lake_above': '1'}  # and heard all about it
             parts = iter([{FRAUD: '1'}, 'wind', {FIRST: 'met'}, freed, {LAPRAS: 'joined'},
-                          PARTS[2], {GYARADOS: '1'}, {PHOTO: '1'}, *PARTS[4:]])
+                          PARTS[2], {GYARADOS: '1'}, {PHOTO: '1'}, {GIVEN: '1'}, *PARTS[4:]])
             for _ in range(80):
                 goal = f.view(0)['goal']
                 self.assertIsNotNone(goal, done)

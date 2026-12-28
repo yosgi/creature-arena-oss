@@ -468,6 +468,31 @@ class CoopTest(BayStoryTest):
         f.tick(.05)
         self.assertEqual([MAST, MAST], [p[0] for p in f.panel])
 
+    def test_after_a_lost_battle_the_talk_before_it_is_short(self):
+        f = self.f
+        self.enter(0, 1)
+        for key in SITES:
+            self.open(0, key)
+            told = self.lines(0)
+            self.assertGreater(len(told), 1, key)
+            self.choose(0, 'fight')
+            f.finish_trial(f.fights[0], 'B')
+            for i in (0, 1):
+                if f.results[i]:
+                    f.close_result(i)
+            self.run_for(.5)
+            for _ in range(4):
+                for i in (0, 1):
+                    if f.panel[i]:
+                        f.act(i, 'dismiss', None)
+                self.run_for(.2)
+            self.open(0, key)
+            self.assertEqual(1, len(self.lines(0)), key)
+            self.assertNotIn(self.lines(0)[0], told)
+            self.assertIn('fight', [cmd for cmd, _ in f.actions(0)['buttons']])
+            f.act(0, 'dismiss', None)
+            self.run_for(.2)
+
     def test_one_site_only_holds_one_fight(self):
         f = self.f
         self.enter(0, 1)

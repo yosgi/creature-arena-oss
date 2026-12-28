@@ -14,7 +14,7 @@ from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BUILT, BYE, CAR
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIVED_IN, LIZI,
                               LOOKED, LOOKS, LOST, LOST_LINES, MAN, MAST, MET, NIGHT_IN, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO,
-                              PLACE, PROGRESS, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK, TUGS,
+                              PLACE, PROGRESS, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK, TRIED, TUGS,
                               VILLAGERS, WAIT_AT, WALLS, WAS_BUILT, WATERED, WATER_REACH, WEST, WON, WORKS)
 from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
 from stories.bay_ground import BayGround
@@ -344,6 +344,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                 for seat in trial.seats:
                     if self.results[seat]:
                         self.results[seat]['bayStory'] = key+LOST
+            if key in SITES:
+                self.mark(trial.seats[0], TRIED+key, 1)
             return
         if key in SITES and key+WON not in self.flags:
             self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])

@@ -262,6 +262,21 @@ msgstr "This is the smallest. When it cries, the big one out there does as it's 
 msgid "它没有听话，它把整个村子都烧了。"
 msgstr "It didn't do as it was told. It set the whole village on fire!"
 
+#. said by 黑衣人
+#: server/stories/bay_data.py
+msgid "还来？说了，这是我们的宝可梦。"
+msgstr "Back again? I told you, these are our Pokémon."
+
+#. said by 黑衣人
+#: server/stories/bay_data.py
+msgid "还没走？那就再来一次。"
+msgstr "Still here? Then let's go again."
+
+#. said by 黑衣人头目
+#: server/stories/bay_data.py
+msgid "又是你们？这只最小，你们也带不走。"
+msgstr "You two again? It's the smallest, and you still won't take it."
+
 #. said by 黑衣人头目
 #: server/stories/bay_data.py
 msgid "那是村子的事，跟我有什么关系？"
