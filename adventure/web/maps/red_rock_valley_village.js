@@ -42,6 +42,21 @@ export const VILLAGE_PROPS = {
     p.edge().shadow(3, 3, 22, 6)
   }],
   rv_seat: [56, 30, 28, 20, p => { p.plank(-21, -13, 43, 6, WOOD, 4); p.plank(-21, -8, 43, 2, WOOD, 2); for (const x of [-17, 13]) p.post(x, -7, 5, 8, DARK); p.edge().shadow(2, 1, 22, 4) }],
+  // Three rows of raked earth, crumbling at the ends, with leaves close to the ground. Origin: the upper left corner.
+  rv_bed: [116, 84, 8, 6, p => {
+    for (let j = 0; j < 3; j++) {
+      const from = [3, -2, 5][j], to = [92, 97, 88][j], cy = 13 + j * 24 + (j === 1 ? 1 : 0)
+      for (let x = from - 5; x <= to + 5; x++) {
+        const end = clamp(Math.min(x - from + 5, to + 5 - x) / 11, 0, 1), half = 8 * Math.sqrt(end) + (hash3(x >> 2, j, 41) - .5) * 3.4
+        for (let y = -Math.round(half); y <= half * .85; y++) {
+          const k = y / Math.max(1, half), clod = hash3((x + 20) >> 1, (cy + y) >> 1, 42), comb = (x * 2 + y * 3 + 400) % 13 < 2
+          if (Math.abs(k) > .72 && clod < .4) continue
+          p.set(x, cy + y, K('#9c5a3e')[clamp((k < -.35 ? 4 : k < .35 ? 3 : 2) + (clod > .86 ? 1 : 0) - (comb ? 1 : 0), 1, 5)])
+        }
+      }
+      for (let n = 0; n < 19; n++) { const x = from + hash3(n, j, 43) * (to - from), y = cy - 4 + hash3(n, j, 44) * 9; p.ball(x, y, 3 + hash3(n, j, 45) * 2, 2, n % 3 ? '#5f8a45' : '#7d9a4c', { noise: .5, half: true }) }
+    }
+  }],
   rv_note: [20, 16, 10, 11, p => { p.poly([[-6, -5], [5, -7], [6, 1], [-5, 2]], CREAM, 5); for (let j = 0; j < 3; j++) p.fill(-3, -4 + j * 2, 6 - j * 2, 1, '#9a7055', 2); p.ball(4, 1, 3, 2, GREY); p.edge() }],
   rv_post: [30, 60, 15, 52, p => { p.post(-2, -46, 5, 47, WOOD); p.plank(-3, -45, 14, 3, WOOD, 4); p.fill(-6, -2, 12, 4, STONE, 3); p.edge().shadow(2, 1, 8, 3) }],
   rv_lantern: [16, 24, 8, 2, p => { p.fill(0, 0, 1, 3, INK, 1); p.fill(-3, 3, 7, 2, DARK, 2); p.ball(0, 9, 5, 5, '#ff8d4a'); p.fill(-2, 6, 3, 6, '#ffd873', 4); p.fill(-3, 13, 7, 2, DARK, 2); p.fill(0, 15, 1, 4, RED, 3); p.edge() }],

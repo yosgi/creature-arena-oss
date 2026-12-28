@@ -245,7 +245,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   if (shown((fa + 2) * T, fb * T, 90)) {
     if (garden < 1) blossoms(c, fa * T + 4, fb * T + 10, (fc + 1) * T - 4, (fd + 1) * T, 9, t, 5, true)
     c.save(); c.globalAlpha *= garden
-    if (garden > 0) { for (let j = 0; j < 3; j++) { const q = (fb + j) * T + 5; c.fillStyle = '#7c4a35'; c.beginPath(); c.roundRect(fa * T + 1, q, (fc - fa + 1) * T - 2, 17, 6); c.fill(); c.fillStyle = '#915a3f'; c.beginPath(); c.roundRect(fa * T + 3, q + 1, (fc - fa + 1) * T - 6, 6, 4); c.fill() } blossoms(c, fa * T + 4, fb * T + 10, (fc + 1) * T - 4, (fd + 1) * T - 3, 128, t, 5, false) }
+    if (garden > 0) { put(c, 'rv_bed', fa * T, fb * T); blossoms(c, fa * T + 4, fb * T + 10, (fc + 1) * T - 4, (fd + 1) * T - 3, 128, t, 5, false) }
     c.restore()
   }
   // Houses or foundations
