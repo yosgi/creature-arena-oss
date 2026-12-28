@@ -1,6 +1,7 @@
 """What the people of shipwreck bay say and what their buttons do."""
 from math import dist
 
+from field.dialogue import EACH
 from i18n import listing, say
 from stories.bay_folk import KEYS
 from stories.bay_data import (TABLE_DAY, AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
@@ -17,6 +18,7 @@ from world.regions import center, clear
 
 SEEN_BY_ALL = {INTRO, ASK, GYARADOS, DOWN, RAINED, PARTING, FAREWELL, HOMECOMING}
 NEAR = 300  # pixels, as far as talks open for both
+EACH.add(CARP)  # one may feed it while the other invites it
 
 
 class BayTalks:

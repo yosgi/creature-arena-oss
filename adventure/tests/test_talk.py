@@ -79,7 +79,7 @@ class PartnerMove(unittest.TestCase):
                  ['bay', ['fight', 'coop', 'later']], ['lamplight', ['photo', 'pet', 'stay']],
                  ['north_bridge', ['ball', 'more']]]
         got = js('return '+json.dumps(pages)+""".map(([id,cmds])=>[t.eachAlone(id,cmds),
-          ...cmds.filter(c=>c!=='coop').map(c=>t.friendMove(id,c,cmds,true))])""")
+          ...cmds.filter(c=>c!=='coop').map(c=>t.friendMove(id,c,cmds,'other'))])""")
         for page, (alone, *moves) in zip(pages, got):
             self.assertTrue(alone, page)
             self.assertEqual({''}, set(moves), page)
@@ -87,16 +87,19 @@ class PartnerMove(unittest.TestCase):
     def test_the_rest_goes_on_as_before(self):
         got = js("""const carp=['join','feed','later'], quest=['accept','later'], fight=['fight','coop']
           return [t.friendMove('bay_carp','join',carp,false),t.friendMove('bay_carp','feed',carp,false),
-            t.friendMove('tide_quest','later',quest,true),t.friendMove('tide_quest','accept',quest,true),
-            t.friendMove('x','coop',fight,true),t.eachAlone('tide_quest',[...quest,''])]""")
-        # Joined: settled for both. Fed: only by one. One answer for both: it counts though the friend holds
-        # another. An invitation comes in the place of the page.
-        self.assertEqual(['close', '', 'same', 'close', 'close', False], got)
+            t.friendMove('tide_quest','later',quest,'later'),t.friendMove('tide_quest','accept',quest,'later'),
+            t.friendMove('tide_quest','later',quest,'accept'),
+            t.friendMove('x','coop',fight,'fight'),t.eachAlone('tide_quest',[...quest,'']),
+            ...['','later','pet','join'].map(held=>t.friendMove('village','pet',['join','pet','later'],held,true)),
+            t.friendMove('x','fight',fight,'coop',true)]""")
+        # Joined: settled for both. Fed: only by one. One answer for both: it counts, and
+        # a friend who holds another one gives that too, unless it only leaves. An invitation comes in the place of
+        # the page. The last five: a talk the friend reads along with (test_couch_talk.py plays it on the pages).
+        self.assertEqual(['close', '', 'same', 'close', '', 'close', False, 'mirror', 'mirror', 'mirror', '', 'mirror'], got)
 
     def test_the_host_asks_what_the_friend_is_holding(self):
         host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
-        self.assertIn('friendMove(id, cmd, cmds, other.talk()?.holds)', host)
-        self.assertIn('holds:!!now&&!!holding&&!shared(holding.at)', page)
+        self.assertIn('friendMove(id, cmd, cmds, other.talk()?.holds, heard)', host)
         # A page that changes under the card of a new partner has its rows when the card is gone.
         self.assertIn('drawCaps()', page[page.index('function offerChoices'):page.index('export function choiceCaps')])
         # The friend's answer draws this page anew: what is held is found again by its command.

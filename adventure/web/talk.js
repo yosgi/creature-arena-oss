@@ -68,10 +68,13 @@ export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd
 // "Back" has no command: you only leave, so it does not count as a separate choice.
 export const eachAlone = (id, cmds) => cmds.some(cmd => cmd && !partnerMove(id, cmd))
 // What the friend's page does when cmd was picked on the page both read. Where each chooses alone, a friend
-// who is holding an answer (holds) finishes it, whoever was first. An invitation still takes the place of
-// their page: that is where they answer it.
-export const friendMove = (id, cmd, cmds, holds) =>
-  holds && cmd !== 'coop' && eachAlone(id, cmds) ? '' : partnerMove(id, cmd)
+// who is holding an answer (holds: which) finishes it, whoever was first; where one answer counts for both, too,
+// unless it is the same one or only leaves. An invitation still takes the place of their page: that is where
+// they answer it. heard: one of them began the talk and the other reads along (dialogue.py: keep_page).
+const LEAVES = /^(later|dismiss|awake|leave|no|bye)$/
+export const friendMove = (id, cmd, cmds, holds, heard) =>
+  holds && cmd !== 'coop' && (!heard && eachAlone(id, cmds) || holds !== cmd && cmd !== 'fight' && !LEAVES.test(holds)) ? ''
+    : heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".
 export function createTalk(press, seats = () => []) {
@@ -152,7 +155,7 @@ export function createTalk(press, seats = () => []) {
       box.querySelector('.grid')?.remove()
       const real = a.cmds.filter(Boolean)
       const own = !(a.mirror || b.mirror) && eachAlone(a.id, real)
-      picking = a.picks && b.picks ? { say: own ? tr('长按按键来选，各选各的') : tr('长按按键来选，谁选都算两个人的') } : null
+      picking = a.picks && b.picks ? { say: own ? tr('长按按键来选，各选各的') : real.includes('coop') ? tr('长按按键来选，一起上会先问好友') : tr('长按按键来选，谁选都算两个人的') } : null
       box.classList.toggle('picking', !!picking)
       if (picking) {
         const keys = slot => [...new Set([a, b].map(one => one.picks.keys[slot === a.picks.out ? 'leave' : slot]))]
