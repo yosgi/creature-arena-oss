@@ -61,7 +61,8 @@ class Street(Town):
 
     def test_the_old_driver_sits_by_his_engine_after_the_lap_and_not_in_the_train(self):
         f = self.f
-        f.players[0].update(region=mt.TOWN, pos=center(56, 38))
+        for p in f.players:
+            p.update(region=mt.TOWN, pos=center(20, 24))
         self.hour(15.2)
         self.run_for(.5)
         self.assertFalse(f.maple_folk_there(mf.DRIVER))
@@ -73,6 +74,25 @@ class Street(Town):
         self.run_for(.5)
         self.assertFalse(f.maple_folk_there(mf.DRIVER))
         self.assertNotIn('away', f.town_view(0))
+
+    def test_nobody_vanishes_or_appears_before_a_trainer(self):
+        f = self.f
+        for p in f.players:
+            p.update(region=mt.TOWN, pos=center(20, 24))
+        f.flags[ms.LAPPED] = '1'
+        self.hour(15.2)
+        self.run_for(.5)
+        f.players[1].update(pos=center(56, 38))
+        self.hour(17)
+        self.run_for(1)
+        self.assertTrue(f.maple_folk_there(mf.DRIVER))
+        f.players[1].update(pos=center(20, 25))
+        self.run_for(1)
+        self.assertFalse(f.maple_folk_there(mf.DRIVER))
+        f.players[0].update(pos=center(56, 38))
+        self.hour(15.2)
+        self.run_for(1)
+        self.assertFalse(f.maple_folk_there(mf.DRIVER))
 
 
 del Town

@@ -15,6 +15,7 @@ TOWN = Z('maple_bridge')
 HOME = 'home'
 DRIVER = 'town_driver'
 SPEED = 38
+SEEN = 400, 260  # pixels from a trainer: a little more than one half of the picture
 DAY, EVENING, NIGHT = 7, 16.5, 20.5  # from these hours on
 # key: name, look in web/maple_folk_looks.js with its figure, then where they are by day, in the evening, at
 # night and in the rain. A place is (cell, what they do there, which way they look: 0 down, 2 left, 4 up,
@@ -132,6 +133,10 @@ class MapleFolk:
         said = self.town_bubbles.get(key)
         return bool(said and self.now-said[0] < 5)
 
+    def maple_folk_watched(self, at):
+        return any(p['region'] == TOWN and not self.offline[i] and abs(p['pos'][0]-at[0]) < SEEN[0]
+                   and abs(p['pos'][1]-at[1]) < SEEN[1] for i, p in enumerate(self.players))
+
     def tick_maple_folk(self, dt):
         """Whether somebody walks where a trainer can see it."""
         from activities.life import stroll_route
@@ -141,6 +146,9 @@ class MapleFolk:
             who['moving'] = False
             if self.maple_folk_held(key):
                 continue
+            if (now == HOME) != (who['doing'] == HOME) and self.maple_folk_watched(
+                    who['pos'] if now == HOME else center(*now[0])):
+                continue  # nobody comes or goes before the eyes of a trainer: they wait until nobody looks
             if now == HOME:
                 who.update(doing=HOME, path=[])
                 continue
