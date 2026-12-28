@@ -137,7 +137,7 @@ STAFF = {
 for key, (z, x, y, look, lines) in STAFF.items():
     place(key, z, x, y, '晨芽的员工', '对话', trainer=look, outfit='labcoat')
 place(VIEW, ROOF, *RAILING, '北边的栏杆', '看看铁轨')
-place('town_drawings', STATION, 5, 4, '墙上的画', '看看墙上的画')
+place('town_drawings', STATION, 11, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
 TOWN_SPOTS = {*(row[0] for row, _ in ROWS), *LINES_OF}

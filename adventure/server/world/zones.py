@@ -164,7 +164,7 @@ ROOM_TABLE = [
     ('room.maple_gym', 'maple_bridge', 40, 20, 'gym_maple', '枫桥道馆', '便当菜单',
      '菜单最下面用红笔写着：「两个人吃饭才香。双人套餐，第二份半价。」'),
     # Chapter two.
-    ('room.maple_station', 'maple_bridge', 32, 13, 'station', '中央站', '线路图',
+    ('room.maple_station', 'maple_bridge', 32, 13, 'town_station', '中央站', '线路图',
      '一圈铁轨画成一片枫叶的样子。四个站都盖着小小的爪印章。'),
     ('room.signal_tower', 'railside_waste', 20, 20, 'signal', '旧信号塔', '扳道日志',
      '最后一页写着：「这条线停运了。信还会送到这儿来，先替它们收着。」'),

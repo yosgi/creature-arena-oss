@@ -275,7 +275,7 @@ msgstr "Last train 18:10"
 msgid "首班 6:10」"
 msgstr "First train 6:10”"
 
-#: server/world/furniture.py server/world/zones.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py server/world/zones.py
 msgid "线路图"
 msgstr "Route map"
 
@@ -283,7 +283,7 @@ msgstr "Route map"
 msgid "小火车一圈四站。有人在每一站旁边画了一样好吃的。"
 msgstr "The little train stops at four stations. Someone has drawn a treat next to each one."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py
 msgid "火车模型"
 msgstr "Model train"
 
@@ -291,7 +291,7 @@ msgstr "Model train"
 msgid "按一下红按钮，小车头就「呜」地跑一圈。"
 msgstr "Press the red button, and the little engine goes “toot!” and runs a lap."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py
 msgid "候车长椅"
 msgstr "Waiting bench"
 
@@ -299,7 +299,7 @@ msgstr "Waiting bench"
 msgid "椅背做成了车厢的样子，坐上去就想晃腿。"
 msgstr "The back looks like a train car. Sit down and your legs start to swing."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py
 msgid "行李堆"
 msgstr "Luggage"
 
@@ -1577,6 +1577,42 @@ msgstr "The lamp faces the wood. The window is all misted over, and somebody has
 #: server/world/rooms/fog_woods.py
 msgid "雨顺着玻璃往下淌，灯在里面一点也不晃。"
 msgstr "Rain runs down the glass. Inside, the lamp does not flicker at all."
+
+#: server/world/rooms/maple_bridge.py
+msgid "售票窗"
+msgstr "Ticket window"
+
+#: server/world/rooms/maple_bridge.py
+msgid "窗口后面挂着一排剪票钳。有一把特别小，给个子矮的客人自己剪。"
+msgstr "A row of ticket punches hangs behind the window. One is very small, so that little travellers can punch their own."
+
+#: server/world/rooms/maple_bridge.py
+msgid "一圈轨道弯成枫叶的样子。最上面还画了一条虚线，出了图的边。"
+msgstr "The loop of track is shaped like a maple leaf. At the top a dashed line runs off the edge of the map."
+
+#: server/world/rooms/maple_bridge.py
+msgid "小火车跑得和外面那列一样慢。车厢里坐着豆子大的老爷爷，也在打瞌睡。"
+msgstr "The little train is as slow as the real one outside. A grandpa the size of a bean sits in it, dozing too."
+
+#: server/world/rooms/maple_bridge.py
+msgid "椅背上刻着「给等人的人」。"
+msgstr "Carved into the back: “For those who wait for someone.”"
+
+#: server/world/rooms/maple_bridge.py
+msgid "坐垫有一块磨得最亮，正对着出站口。"
+msgstr "One spot on the seat is worn shiny. It faces the exit."
+
+#: server/world/rooms/maple_bridge.py
+msgid "最上面的箱子贴满了车站的贴纸，一张压着一张。"
+msgstr "The top case is covered with station stickers, one over the other."
+
+#: server/world/rooms/maple_bridge.py
+msgid "失物招领架"
+msgstr "Lost and found"
+
+#: server/world/rooms/maple_bridge.py
+msgid "一只手套、三把伞、半块枫糖饼。饼上插着小纸条：「还要，请不要吃」。"
+msgstr "One glove, three umbrellas and half a maple cake. A note is stuck in the cake: “Still wanted. Please do not eat.”"
 
 #: server/world/rooms/ranch.py
 msgid "毯子上沾着几根羊毛，摸着就暖和。"

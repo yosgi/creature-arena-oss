@@ -5,6 +5,7 @@
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
 import { lampOn, starsOut } from './maps/maple_bridge_eggs.js'
+import { hall } from './maps/maple_state.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
 import { onTop } from './world/on_top.js'
@@ -36,6 +37,7 @@ let offset=null, lastStamp=null
 // (just entered or reconnected).
 export function sync(trip,t) {
   const now=trip?.town?.t
+  if(trip?.town?.drawings) { hall.drawings=trip.town.drawings; hall.paint=(art,g,x,y,d)=>doodle(art,g,x,y,d,.33) }
   if(now==null || now===lastStamp) return
   lastStamp=now
   const want=now-t

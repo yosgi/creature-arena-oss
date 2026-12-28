@@ -5,6 +5,14 @@ import { K, STONE, DARK, CREAM, GOLD, LEAF, IRON, clamp, hash3 } from './pix.js'
 
 export const range = (n, f) => { for (let i = 0; i < n; i++) f(i) }
 const at = (n, m) => ((n % m) + m) % m
+// A tone between the steps of a ramp, so that light runs softly over a surface.
+export const mix = (R, v) => { v = clamp(v, 0, 5); const a = Math.floor(v), k = v - a; return k < .06 ? R[a] : R[a].map((n, q) => q < 3 ? n + (R[a + 1][q] - n) * k : n) }
+const smooth = k => k * k * (3 - 2 * k)
+// Soft patches about `size` pixels wide, 0 to 1: weather, damp, moss.
+export function patch(x, y, size, seed) {
+  const u = (x + 400) / size, v = (y + 400) / size, i = Math.floor(u), j = Math.floor(v), a = smooth(u - i), b = smooth(v - j), h = (m, n) => hash3(i + m, j + n, seed)
+  return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b
+}
 
 // ---- Textures ----
 export const brick = (hex, seed = 1, mortar) => (x, y) => {
@@ -24,7 +32,11 @@ export const boards = (hex, { upright = false, step = 6, seed = 1 } = {}) => (x,
 // Tiles in courses: scale, slate, pan (long rounded tiles running down), thatch.
 export const tiles = (hex, kind = 'scale', seed = 3) => (x, y) => {
   const R = K(hex)
-  if (kind === 'thatch') { const s = hash3(x + 200 + (at(y, 400) >> 3), at(y, 400) >> 3, seed), lay = at(y, 13); const deep = lay > 11 ? 2 : lay > 9 ? 1 : 0; return [R, Math.round(3.3 + (s - .5) * 1.6 - deep + (lay < 3 ? .6 : 0))] }
+  // Straw: single stalks of different length, so that no course has a straight edge; old straw is grey.
+  if (kind === 'thatch') {
+    const stalk = hash3(x + 200, 1, seed), row = y + stalk * 7 + patch(x, 0, 19, seed) * 9, lay = at(row, 17) / 17, n = hash3(x + 200, Math.floor(row / 17) + 9, seed + 1)
+    return [n > .8 ? K('#a28d66') : R, 2.9 + (stalk - .5) * 1.1 + (patch(x, y, 22, seed + 2) - .5) * 1.5 - (lay > .82 ? (lay - .82) * 6 : 0) + (lay < .2 ? .4 : 0)]
+  }
   if (kind === 'pan') { const e = at(x, 7), f = at(y, 9); return [R, e === 6 ? 1 : (e < 2 ? 4 : e < 5 ? 3 : 2) - (f === 8 ? 1 : 0) + (f === 0 && e < 5 ? 1 : 0)] }
   const h = kind === 'slate' ? 6 : 7, w = kind === 'slate' ? 9 : 8, row = Math.floor(y / h), f = at(y, h), u = x + at(row, 2) * (w >> 1), e = at(u, w), tone = hash3(Math.floor(u / w) + 99, row + 99, seed)
   const v = 3 + (tone < .2 ? -1 : tone > .84 ? 1 : 0)
@@ -41,9 +53,11 @@ export function face(p, x, y, w, h, tex, { eaves = 5, foot = true, round = 0 } =
     let v = s
     if (round) v += clamp(Math.round((.42 - Math.abs(u - .36)) * round * 2) - (u > .8 ? 1 : 0), -2, 1)
     else v += i < 2 ? 1 : i > w - 7 ? -1 : 0
-    if (j < eaves) v -= j < 2 ? 2 : 1
-    if (foot && j > h - 4 && hash3((x + i + 200) >> 1, j, 7) < .5) v--
-    p.set(x + i, y + j, R[clamp(v, 0, 5)])
+    // The shadow of the roof fades downwards; weather and damp from the ground.
+    if (j < eaves + 4) v -= 2.1 * (1 - j / (eaves + 4)) ** 1.3
+    v += (patch(x + i, y + j, 13, 21) - .5) * .9 + (hash3(x + i + 200, y + j + 400, 23) - .5) * .34 - u * .35
+    if (foot) v -= Math.max(0, 1 - (h - j) / 12) * (.5 + patch(x + i, 0, 7, 5))
+    p.set(x + i, y + j, mix(R, v))
   }
 }
 export function beam(p, x, y, w, h, hex = DARK) {
@@ -68,13 +82,16 @@ export function roof(p, a0, a1, y0, b0, b1, y1, tex, { sag = 0, curl = 0, belly 
       const k = clamp((y - y0) / (y1 - y0), 0, 1), q = k + belly * k * (1 - k), l = a0 + (b0 - a0) * q, r = a1 + (b1 - a1) * q
       if (x < l || x > r) continue
       let [R, v] = tex(x, y - y0)
-      v += Math.round(.55 - k * .7 - m * .55) + (x < l + 2 ? 1 : x > r - 3 ? -1 : 0)
+      v += .6 - k * .8 - m * .75 + (x < l + 2 ? 1 : x > r - 3 ? -1 : 0) + (patch(x, y, 17, 31) - .5) * 1.1 + (hash3(x + 200, y + 400, 33) - .5) * .4
       // Moss grows in cushions: thick where it is damp (low, and away from the sun).
-      if (moss) { const near = hash3((x + 200) >> 4, (y + 400) >> 3, 9), grain = hash3((x + 200) >> 1, (y + 400) >> 1, 5); if (near * .7 + grain * .3 < moss * (.35 + k)) { R = M; v = grain < .3 ? 2 : grain > .75 ? 4 : 3 } }
+      if (moss) {
+        const near = patch(x, y * 1.5, 15, 9), grain = hash3((x + 200) >> 1, (y + 400) >> 1, 5), deep = moss * (.55 + k * .7) + Math.abs(m) * .08 - near + (grain - .5) * .09
+        if (deep > 0) { R = M; v = 1.6 + Math.min(1.5, deep * 9) + (grain - .5) * 1.3 - m * .7; if (deep > .06 && patch(x, y, 6, 14) > .72 && hash3((x + 200) >> 1, (y + 400) >> 1, 12) > .7) { R = K(CREAM); v = 5 } }
+      }
       if (low - y < 3) { R = trim ? K(trim) : R; v = low - y < 1 ? 0 : m < .4 ? 5 : 3 }
-      p.set(x, y, R[clamp(v, 0, 5)])
+      p.set(x, y, mix(R, v))
     }
-    range(4, j => dim(p, x, low + 1 + j, .72 + j * .06))
+    range(9, j => dim(p, x, low + 1 + j, .5 + j * .052))
   }
   const R = trim ? K(trim) : tex(0, 1)[0]
   for (let x = a0 - 1; x <= a1 + 1; x++) { const m = (x - mid) / half, y = Math.round(y0 + sag * (1 - m * m)); for (let j = -2; j <= 1; j++) p.set(x, y + j, R[j === -2 ? 5 : j === 1 ? 1 : at(x, 8) === 0 ? 1 : 4]) }
@@ -82,12 +99,12 @@ export function roof(p, a0, a1, y0, b0, b1, y1, tex, { sag = 0, curl = 0, belly 
 // A gable towards the street: wall and two slopes as bands.
 export function gable(p, cx, y0, half, y1, tex, wall, { band = 7, over = 5 } = {}) {
   const h = y1 - y0
-  for (let y = y0; y <= y1; y++) { const q = Math.floor(half * (y - y0) / h); for (let x = -q; x <= q; x++) { const [R, v] = wall(cx + x, y); p.set(cx + x, y, R[clamp(v + (x < -q * .5 ? 1 : x > q * .6 ? -1 : 0) - (Math.abs(x) > q - band * half / h - 3 ? 1 : 0), 0, 5)]) } }
+  for (let y = y0; y <= y1; y++) { const q = Math.floor(half * (y - y0) / h); for (let x = -q; x <= q; x++) { const [R, v] = wall(cx + x, y); p.set(cx + x, y, mix(R, v - x / Math.max(1, q) * .7 + (hash3(cx + x + 200, y + 400, 23) - .5) * .4 - 1.9 * clamp((Math.abs(x) - q + band * half / h + 7) / 7, 0, 1))) } }
   const R = tex(0, 1)[0], wide = band * half / h
   for (let y = y0 - band; y <= y1 + 2; y++) for (const s of [-1, 1]) for (let i = -1; i < wide + 2; i++) {
     const u = half * (y - y0) / h + i
     if (u < 0 || u > half + over || y > y1 + (i < 1 ? 1 : 2)) continue
-    p.set(cx + s * u, y, R[i < 1 ? (s < 0 ? 5 : 3) : i > wide ? (s < 0 ? 2 : 0) : at(Math.floor((y + i * h / half) / 4), 2) ? (s < 0 ? 4 : 2) : (s < 0 ? 3 : 1)])
+    p.set(cx + s * u, y, mix(R, (i < 1 ? (s < 0 ? 5 : 3) : i > wide ? (s < 0 ? 1.4 : .2) : at(Math.floor((y + i * h / half) / 4), 2) ? (s < 0 ? 4 : 2.2) : (s < 0 ? 3.3 : 1.5)) + (hash3(cx + s * i + 200, y + 400, 3) - .5) * .5))
   }
 }
 // An eyebrow window in a straw roof: the straw swells over a small round-headed pane.
@@ -96,11 +113,11 @@ export function eyebrow(p, cx, y, rx, tex, wall, frame = '#6a4a38') {
   for (let j = -ry; j <= 4; j++) for (let i = -rx - 4; i <= rx + 4; i++) {
     const d = Math.hypot(i / rx, Math.min(0, j) / ry)
     if (j > 0 && Math.abs(i) < rx * .62 || d > 1 + Math.max(0, j + 2) * .05) continue
-    if (d < .66 && j <= 0) { const [R, v] = wall(cx + i, y + j); p.set(cx + i, y + j, R[clamp(v - (d > .5 ? 2 : 0), 0, 5)]); continue }
+    if (d < .66 && j <= 0) { const [R, v] = wall(cx + i, y + j); p.set(cx + i, y + j, mix(R, v - (d > .5 ? 2 : 0))); continue }
     const [R, v] = tex(cx + i, y + j + 300)
-    p.set(cx + i, y + j, R[clamp(v + (d > .9 ? 1 : d < .74 ? -2 : 0) + (i < -rx * .3 ? 1 : i > rx * .5 ? -1 : 0), 0, 5)])
+    p.set(cx + i, y + j, mix(R, v + (d > .9 ? 1 : d < .74 ? -2 : 0) + (i < -rx * .3 ? 1 : i > rx * .5 ? -1 : 0)))
   }
-  pane(p, cx - 6, y - 10, 12, 11, { shape: 'arch', frame, glass: '#e9a24a', sill: false })
+  pane(p, cx - 6, y - 10, 12, 11, { shape: 'arch', frame, glass: '#d98f45', sill: false, within: 'curtain', cloth: '#d9b48a' })
 }
 // A dome of half width rx and height ry on the line y; ribs: how many seams.
 export function dome(p, cx, y, rx, ry, hex, ribs = 7, power = 2) {
@@ -114,20 +131,42 @@ export function dome(p, cx, y, rx, ry, hex, ribs = 7, power = 2) {
 }
 
 // ---- Openings ----
-// shape: 'arch' (round head), 'round'; bars: [upright, across]. The panes light up at night by the list `panes`.
-export function pane(p, x, y, w, h, { frame = CREAM, bars = [1, 1], glass = '#7fb6c6', shape, sill = true, deep = 0 } = {}) {
-  const F = K(frame), G = K(glass)
+// What stands behind a window, as shapes of its height: 1 is dark, 2 lit cloth, 3 green, 4 a bright thing.
+const WITHIN = {
+  plant: (u, v) => v > .8 && Math.abs(u - .5) < .16 ? 4 : v > .32 && Math.hypot((u - .5) * 1.5, v - .56) < .29 && (Math.floor(u * 9) + Math.floor(v * 9)) % 3 ? 3 : 0,
+  person: (u, v) => Math.hypot((u - .5) * 1.1, v - .42) < .19 || v > .6 && Math.abs(u - .5) < .34 - (v < .7 ? .1 : 0) ? 1 : 0,
+  books: (u, v) => v > .55 && v < .94 && u > .1 && u < .9 && (u * 8 % 1 > .2) && v > .57 + (Math.floor(u * 8) * 7 % 3) * .06 ? [1, 4, 3, 2][Math.floor(u * 8) % 4] : v >= .94 ? 1 : 0,
+  jars: (u, v) => v >= .9 ? 1 : v > .5 && (u * 3 % 1 > .22) && (u * 3 % 1 < .8) ? (v < .6 ? 1 : [4, 2, 3][Math.floor(u * 3)]) : 0,
+  cat: (u, v) => v > .72 && Math.hypot((u - .48) * 1, (v - .95) * 1.1) < .3 || Math.hypot(u - .7, v - .62) < .13 || v > .4 && v < .56 && (Math.abs(u - .62) < .04 || Math.abs(u - .78) < .04) ? 1 : 0,
+  lamp: (u, v) => v < .3 && Math.abs(u - .5) < .04 ? 1 : v >= .3 && v < .5 && Math.abs(u - .5) < (v - .16) * .8 ? 4 : 0,
+  curtain: (u, v) => u < .3 - v * .12 || u > .7 + v * .12 ? 2 : 0,
+  pots: (u, v) => v > .7 && (u * 2 % 1 > .2) && (u * 2 % 1 < .85) ? 1 : v > .12 && v < .16 ? 1 : v >= .16 && v < .38 && u * 4 % 1 > .5 ? 1 : 0,
+}
+// shape: 'arch' (round head), 'round'; bars: [upright, across]; within: names of WITHIN, seen against a
+// warm room. The panes light up at night by the list `panes`.
+export function pane(p, x, y, w, h, { frame = CREAM, bars = [1, 1], glass = '#c98d4c', shape, sill = true, deep = 0, within = '', cloth = CREAM } = {}) {
+  const F = K(frame), G = K(glass), things = within ? within.split(' ').map(n => WITHIN[n]) : []
   const inside = (i, j, o) => shape === 'round' ? ((i + .5 - w / 2) / (w / 2 + o)) ** 2 + ((j + .5 - h / 2) / (h / 2 + o)) ** 2 <= 1
     : i >= -o && i < w + o && j < h + o && (shape === 'arch' && j < w / 2 ? (i + .5 - w / 2) ** 2 + (j + .5 - w / 2) ** 2 <= (w / 2 + o) ** 2 : j >= -o)
   for (let j = -2; j < h + 2; j++) for (let i = -2; i < w + 2; i++) {
     if (!inside(i, j, 2)) continue
-    if (!inside(i, j, 0)) { p.set(x + i, y + j, F[j < 1 || i < 0 ? 5 : 2]); continue }
-    const s = at(i + j, 11), g = 2 - (j < 2 + deep ? 1 : 0) + (s < 3 && i + j < w + h - 5 ? 2 : s < 5 ? 1 : 0)
-    p.set(x + i, y + j, G[clamp(g, 0, 5)])
+    if (!inside(i, j, 0)) { p.set(x + i, y + j, mix(F, (j < 0 || i < 0 ? 4.3 : 1.8) + (hash3(x + i + 200, y + j + 400, 2) - .5) * .7)); continue }
+    const u = (i + .5) / w, v = (j + .5) / h, s = at(i + j, 13), light = 1.4 + 3.1 * clamp(1 - Math.hypot(u - .5, v - .62) * 1.25, 0, 1) - (j < 2 + deep ? 1.2 : 0) - (i < 1 ? .5 : 0)
+    let c = mix(G, light)
+    for (const thing of things) { const k = thing(u, v); if (k) c = k === 1 ? mix(K('#6a4038'), 1.2 + light * .22) : k === 2 ? mix(K(cloth), 1.9 + light * .5 - (i % 3 === 0 ? .8 : 0)) : k === 3 ? mix(K('#6c8f42'), .6 + light * .7) : mix(K('#f0c568'), 1 + light * .8) }
+    if (s < 2 && i + j < w + h - 5) c = c.map((n, q) => q < 3 ? n + ([214, 232, 236][q] - n) * .42 : n)
+    p.set(x + i, y + j, c)
   }
   range(bars[0], k => { const u = Math.round((k + 1) * w / (bars[0] + 1)) - (w % 2 ? 0 : 1); for (let j = 0; j < h; j++) if (inside(u, j, 0)) p.set(x + u, y + j, F[4]) })
-  range(bars[1], k => { const v = Math.round((k + 1) * h / (bars[1] + 1)); for (let i = 0; i < w; i++) if (inside(i, v, 0)) p.set(x + i, y + v, F[4]) })
-  if (sill && shape !== 'round') { p.fill(x - 3, y + h + 2, w + 6, 2, frame, 5); p.fill(x - 3, y + h + 4, w + 6, 1, frame, 1) }
+  range(bars[1], k => { const v = Math.round((k + 1) * h / (bars[1] + 1)); for (let i = 0; i < w; i++) if (inside(i, v, 0)) { p.set(x + i, y + v, F[4]); dim(p, x + i, y + v + 1, .82) } })
+  if (sill && shape !== 'round') { p.fill(x - 3, y + h + 2, w + 6, 2, frame, 5); p.fill(x - 3, y + h + 4, w + 6, 1, frame, 1); range(w + 6, i => { dim(p, x - 3 + i, y + h + 5, .74); dim(p, x - 3 + i, y + h + 6, .87) }) }
+}
+// A rain pipe from under the roof to the ground, with its funnel, clips and the bend at the foot.
+export function drain(p, x, y0, y1 = -2, hex = '#8a7466', out = 1) {
+  const R = K(hex)
+  p.fill(x - 2, y0, 6, 4, hex, 3); p.fill(x - 2, y0, 6, 1, hex, 5); p.fill(x - 1, y0 + 4, 4, 2, hex, 2)
+  for (let y = y0 + 6; y < y1; y++) { p.set(x, y, R[4]); p.set(x + 1, y, R[2]); dim(p, x + 2, y, .78); if ((y - y0) % 17 === 9) { p.fill(x - 1, y, 4, 2, hex, 1); p.set(x, y, R[5]) } }
+  range(5, k => { p.set(x + k * out, y1 + Math.min(1, k >> 1), R[4]); p.set(x + k * out, y1 + 1 + Math.min(1, k >> 1), R[1]) })
 }
 export function shutters(p, x, y, w, h, hex) { for (const u of [x - 8, x + w + 3]) for (let j = 0; j < h + 2; j++) for (let i = 0; i < 5; i++) p.set(u + i, y - 1 + j, K(hex)[j === 0 ? 5 : i === 0 ? 4 : i === 4 ? 1 : j % 3 === 2 ? 2 : 3]) }
 export function door(p, x, y, w, h, hex, { arch = false, trim = CREAM, glass = 0, step = STONE, two = false } = {}) {
