@@ -366,7 +366,8 @@ class BayTalks:
         """Ampharos at the lighthouse: one more option for whoever holds the old photo. The panels
         of both kinds of journeys pass through here.
         """
-        if PHOTO in self.flags and GIVEN not in self.flags:
+        # It stays on a page that is open already: the friend may choose it a moment earlier.
+        if self.page(point['ticket'], lambda: PHOTO in self.flags and GIVEN not in self.flags, 'photo'):
             point['buttons'] = [*point['buttons'], ['give_photo', '把旧照拿给电龙看']]
         return point
 

@@ -839,6 +839,20 @@ class HoldTest(BayStoryTest):
         self.assertEqual(bay_data.LAMP, f.panel[0][0])
         self.assertTrue(f.bay_view(0, TOWN)['lampNorth'])
 
+    def test_both_may_choose_to_show_the_photo(self):
+        """Both read the same page: the answer of the second one leads to the same next page, too."""
+        f = self.f
+        f.flags[bay_data.PHOTO] = 'x'
+        f.tide_story['active'] = True
+        for i in range(2):
+            self.put(i, 21+i, 38, z=TOWN)
+            self.assertEqual('lamplight', f.nearest(i, 'lamplight') and 'lamplight')
+            f.panel[i] = ('lamplight', 900+i)
+            self.assertIn('give_photo', [c for c, _ in f.actions(i)['buttons']])
+        for i in range(2):
+            f.act(i, 'resolve', [900+i, 'give_photo'])
+            self.assertEqual(bay_data.LAMP, f.panel[i][0], i)
+
     def find_photo(self, *seats):
         f = self.f
         for key in SITES:
