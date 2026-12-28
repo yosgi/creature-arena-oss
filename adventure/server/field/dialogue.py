@@ -566,7 +566,11 @@ class Dialogue:
 
     def meet_speakers(self, i):
         """The journal knows whoever spoke in the talk that is ending, for all who read it."""
-        who = {str(row.get('speaker') or '') for row in (self.point_of(i) or {}).get('dialogue') or []}
+        try:
+            point = self.point_of(i) or {}
+        except KeyError:  # the other one has just closed it, and the step of the story it belonged to is over
+            return
+        who = {str(row.get('speaker') or '') for row in point.get('dialogue') or []}
         for seat in (0, 1):
             if self.panel[seat] == self.panel[i]:
                 for name in who-{''}:
