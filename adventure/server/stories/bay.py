@@ -7,6 +7,7 @@ Each talk has at most three lines, and the rest is behind "talk more"; pictures 
 enough to know where to go without reading.
 """
 from i18n import say
+from field.awake import dozes
 from stories.bay_brigade import EGGS, BayBrigade
 from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BUILT, BYE, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
@@ -148,13 +149,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             return 99
 
     def bay_works(self):
-        """The village goes on building while no trainer is on the map; whoever comes back sees it."""
+        """The village goes on building while no trainer looks on; whoever comes back sees it. One who has put the
+        controller down there looks on no more than somebody who is not connected (field/awake.py)."""
         if self.bay_phase() != 'calm' or self.bay_legacy():
             return
         from activities.life import HOUR  # which imports the stories
         today, hours = self.egg_morning(), int((self.life.offset+self.now)/HOUR)
         looked = '%d:%d' % (today, hours)
-        if not any(p['region'] == BAY and not self.offline[i] for i, p in enumerate(self.players) if i in self.bay_seats()):
+        if not any(not dozes(self, i) for i in self.bay_here()):
             self.bay_watched = False
             return
         if not self.bay_watched:

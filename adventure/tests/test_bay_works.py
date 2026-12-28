@@ -42,6 +42,37 @@ class WorksTest(test_bay_story.BayStoryTest):
         self.f.life.offset += hours*real
         self.run_for(.2)
 
+    def test_a_friend_who_put_the_controller_down_does_not_stop_the_work(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, 38, 30)
+        self.run_for(.2)
+        before = f.bay_days()
+        f.pressed_at[1] = f.now-100
+        for visit in range(8):
+            f.pressed_at[0] = f.now
+            self.put(0, 32, 30, z=test_bay_story.TOWN)
+            self.run_for(.2)
+            self.pass_hours(24)
+            self.assertEqual(before, f.bay_days()) if not visit else None  # not before somebody comes back
+            f.pressed_at[0] = f.now
+            self.put(0, 38, 30)
+            self.run_for(.2)
+        self.assertGreater(f.bay_days(), before)
+
+    def test_nothing_is_built_while_a_friend_looks_on(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, 38, 30)
+        self.run_for(.2)
+        before = f.bay_days()
+        self.put(0, 32, 30, z=test_bay_story.TOWN)
+        self.pass_hours(48)
+        f.pressed_at[:] = f.now, f.now
+        self.put(0, 38, 30)
+        self.run_for(.2)
+        self.assertEqual(before, f.bay_days())
+
     def away(self, hours):
         for i in range(2):
             self.put(i, 32, 30, z=test_bay_story.TOWN)

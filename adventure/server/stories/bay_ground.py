@@ -13,9 +13,9 @@ from stories.bay_data import BAY, DAY, FIRE, PIER_HEAD, TABLE, TABLE_DAY
 from world.regions import VILLAGE_PIER, cell, center, clear, neighbours, route, sign_landing
 
 FIRE_AT = (46, 32)
-# By hut: timber lies ready beside the tent and the frame, trestles stand while the walls are made.
-TIMBER = tuple({(x+k, y) for k in range(3)} for x, y in ((47, 29), (53, 29), (59, 29), (46, 35), (58, 36)))
-TRESTLE = tuple({(x+k, y) for k in range(2)} for x, y in ((47, 29), (53, 29), (54, 29), (46, 35), (58, 36)))
+# Never on the walkway to the pier. By hut: timber lies ready beside the tent and the frame, trestles stand while the walls are made.
+TIMBER = tuple({(x+k, y) for k in range(3)} for x, y in ((47, 29), (53, 29), (59, 29), (43, 37), (58, 36)))
+TRESTLE = tuple({(x+k, y) for k in range(2)} for x, y in ((47, 29), (53, 29), (54, 29), (43, 37), (58, 36)))
 # Name: (cells, when it should be there). web/maps/shipwreck_bay_life.js draws them by these names.
 THINGS = {
     'fire': ({FIRE_AT}, lambda f: f.bay_visible(FIRE)),
