@@ -41,7 +41,8 @@ def ride(f, i, s):
     f.play_at[SLED] = f.now
     j = 1-i
     # A friend who stands beside the sledges comes along right behind; the solo companion always does.
-    both = not f.offline[j] and f.players[j]['region'] == s['z'] and j not in rides and not f.busy(j, False) \
+    both = not f.offline[j] and f.players[j]['region'] == s['z'] and j not in rides \
+        and (f.solo and not f.fights[j] and not f.paths[j] or not f.busy(j, False)) \
         and dist(f.players[i]['pos'], f.players[j]['pos']) < (150 if f.solo else 60)
     for n in (i, j) if both else (i,):
         way = track()

@@ -140,10 +140,6 @@ msgid "雨先打在叶子上，过一会儿，才打在你身上。"
 msgstr "The rain lands on the leaves first. A moment later, it lands on you."
 
 #: server/world/maps/fog_woods.py
-msgid "喊一声"
-msgstr "Call out"
-
-#: server/world/maps/fog_woods.py
 msgid "回声石"
 msgstr "Echo stone"
 

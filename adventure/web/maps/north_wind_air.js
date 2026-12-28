@@ -58,7 +58,7 @@ export function overlay(art, c, trip, view, t, ids) {
     c.restore()
   }
   // Words over their heads: called across the gorge, or said on the bridge.
-  const says = (u, v, text, k, from, to) => { if (k > from && k < to) bubble(c, clamp(u, x + 80, x + w - 80), clamp(v, y + 24, y + h - 14), text, Math.min(span(k, from, from + .25), 1 - span(k, to - .25, to))) }
+  const says = (u, v, text, k, from, to) => { if (k > from && k < to) bubble(c, clamp(u, x + 80, x + w - 80), clamp(v, y + 52, y + h - 14), text, Math.min(span(k, from, from + .25), 1 - span(k, to - .25, to))) }
   const of = key => { const p = north.folk.find(q => q[0] === key); return p ? [p[1], p[2] - 34] : null }
   if (north.step === 'walk') {
     // The wind has dropped and the sun reaches the mountain.

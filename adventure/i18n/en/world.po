@@ -204,10 +204,6 @@ msgid "这石头到夜里会发光。"
 msgstr "This stone glows at night."
 
 #: server/world/furniture.py
-msgid "矿车"
-msgstr "Mine cart"
-
-#: server/world/furniture.py
 msgid "车轮上全是海盐。"
 msgstr "The wheels are covered in sea salt."
 
@@ -427,7 +423,7 @@ msgstr "Boat stand"
 msgid "一条小渔船翻过来架在木台上，船底新补了几块木板。"
 msgstr "A small fishing boat is lying upside down on a wooden stand. Its bottom has a few new planks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/north_wind.py
 msgid "工具墙"
 msgstr "Tool wall"
 
@@ -547,7 +543,7 @@ msgstr "Spare wind chime"
 msgid "铃身的刻线记录着历次比赛的风速。"
 msgstr "The marks on the chime show how strong the wind was at each past match."
 
-#: server/world/furniture.py server/world/rooms/ranch.py
+#: server/world/furniture.py server/world/rooms/north_wind.py server/world/rooms/ranch.py
 msgid "毛线筐"
 msgstr "Yarn basket"
 
@@ -1252,7 +1248,7 @@ msgstr "From the whole village: three pots, two fish and a chair that creaks."
 msgid "它竖着尾巴站得笔直，在帮忙看房梁歪不歪。"
 msgstr "Standing tall on its tail, it checks whether the beams are straight."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/north_wind.py
 msgid "刨花堆"
 msgstr "Wood Shavings"
 
@@ -1577,6 +1573,78 @@ msgstr "The lamp faces the wood. The window is all misted over, and somebody has
 #: server/world/rooms/fog_woods.py
 msgid "雨顺着玻璃往下淌，灯在里面一点也不晃。"
 msgstr "Rain runs down the glass. Inside, the lamp does not flicker at all."
+
+#: server/world/rooms/north_wind.py
+msgid "小木桥"
+msgstr "Little wooden bridge"
+
+#: server/world/rooms/north_wind.py
+msgid "跟外头那座一模一样，十五块桥板，一块不少。桥中间站着两个指头大的小人。"
+msgstr "Exactly like the one outside. Fifteen boards, and none missing. In the middle stand two people the size of a finger."
+
+#: server/world/rooms/north_wind.py
+msgid "一卷一卷的，松木是黄的，枫木是红的。踩上去沙沙响。"
+msgstr "Curl upon curl. The pine is yellow, the maple is red. They rustle when you step on them."
+
+#: server/world/rooms/north_wind.py
+msgid "锯子、刨子、凿子，按大小挂好。最小的那把锯子上，用红笔写着「小棠」。"
+msgstr "Saws, planes and chisels, hung up by size. On the smallest saw, somebody has written “Berry” in red."
+
+#: server/world/rooms/north_wind.py
+msgid "木伯的床"
+msgstr "Old Woody's bed"
+
+#: server/world/rooms/north_wind.py
+msgid "被子叠得方方正正。枕头朝着北边的窗，一睁眼就能看见对岸。"
+msgstr "The blanket is folded perfectly square. The pillow faces the north window. Open your eyes and there's the far side."
+
+#: server/world/rooms/north_wind.py
+msgid "小铁炉"
+msgstr "Small iron stove"
+
+#: server/world/rooms/north_wind.py
+msgid "炉子上烤着一双手套，掌心都磨薄了。"
+msgstr "A pair of gloves is drying on the stove. The palms are worn thin."
+
+#: server/world/rooms/north_wind.py
+msgid "枕头朝着北边的窗。对岸也亮着一扇窗，一高一低，像在说话。"
+msgstr "The pillow faces the north window. There's a lit window on the far side, too, one high, one low, as if they were talking."
+
+#: server/world/rooms/north_wind.py
+msgid "红的、蓝的、黄的。雪人的围巾，一条一个颜色，绝不重样。"
+msgstr "Red, blue, yellow. Every snowman's scarf is a different colour."
+
+#: server/world/rooms/north_wind.py
+msgid "织到一半的围巾"
+msgstr "Half-knitted scarf"
+
+#: server/world/rooms/north_wind.py
+msgid "特别长，也特别宽。小棠说，是给最大的那个雪人织的。"
+msgstr "Extra long, and extra wide. Berry says it's for the biggest snowman."
+
+#: server/world/rooms/north_wind.py
+msgid "小棠的床"
+msgstr "Berry's bed"
+
+#: server/world/rooms/north_wind.py
+msgid "枕头边躺着一只木头小狗，耳朵被摸得发亮。"
+msgstr "A little wooden dog lies by the pillow, its ears rubbed shiny."
+
+#: server/world/rooms/north_wind.py
+msgid "炉灶"
+msgstr "Stove"
+
+#: server/world/rooms/north_wind.py
+msgid "锅里煮着萝卜。盖子一跳一跳的，像里头有谁在敲门。"
+msgstr "Radishes are on the boil. The lid keeps hopping, as if somebody were knocking from inside."
+
+#: server/world/rooms/north_wind.py
+msgid "饭桌"
+msgstr "Dinner table"
+
+#: server/world/rooms/north_wind.py
+msgid "四把椅子。最高的那把一直空着，坐垫倒是晒得软软的。"
+msgstr "Four chairs. The tallest has been empty for a while, but its cushion has been aired and fluffed."
 
 #: server/world/rooms/ranch.py
 msgid "毯子上沾着几根羊毛，摸着就暖和。"
@@ -2712,6 +2780,30 @@ msgstr "Reed ducks on the sill"
 #: server/world/zones.py
 msgid "苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。"
 msgstr "Eleven ducks woven from reed, all in a row. One a year, since the year those two old men stopped talking. The last one still has no beak."
+
+#: server/world/zones.py
+msgid "木工棚"
+msgstr "Workshop"
+
+#: server/world/zones.py
+msgid "一架子的小动物"
+msgstr "A shelf of little animals"
+
+#: server/world/zones.py
+msgid "一年一只，都是给小棠的。最早那只看不出是什么，底下刻着：「狗，或者羊」。"
+msgstr "One a year, all of them for Berry. Nobody can tell what the first one is. Underneath it says: “Dog, or sheep.”"
+
+#: server/world/zones.py
+msgid "小棠家"
+msgstr "Berry's house"
+
+#: server/world/zones.py
+msgid "窗台上的纸爷爷"
+msgstr "Paper grandpas on the sill"
+
+#: server/world/zones.py
+msgid "纸剪的，每个都拄着拐杖，手拉手站成一排。桥断几天，就剪了几个。"
+msgstr "Cut out of paper, each with a walking stick, all holding hands in a row. One for every day without a bridge."
 
 #: server/world/zones.py
 msgid "松针坡"

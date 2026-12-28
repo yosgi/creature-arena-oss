@@ -23,7 +23,7 @@ LOOKS = {
     'mist_pines': dict(land='#60947a', rock='#777075', boulder='#75676b', pine=True, maple='some',
                        particles='fireflies', mist=True, detail='mushroom-purple',
                        music=dict(family='forest')),
-    'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True,
+    'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True, night=(.79, .8, .8),
                        particles='snow', music=dict(family='mountain')),
     'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0',
                           roof=True,

@@ -8,5 +8,21 @@ msgid "走，爷爷陪你堆第十一个。"
 msgstr "Come on, let's build number eleven together."
 
 #: web/maps/north_wind_air.js
-msgid "爷爷——！"
-msgstr "Grandpaaa!"
+msgid "它也是在修自己的家呀。"
+msgstr "It's only trying to mend its home too."
+
+#: web/maps/north_wind_air.js
+msgid "怪力把剩下的绳子全捧了上去。"
+msgstr "Machamp carries every last bit of rope up to the nest."
+
+#: web/maps/north_wind_air.js
+msgid "哎！我的绳子！"
+msgstr "Hey! My rope!"
+
+#: web/maps/north_wind_air.js
+msgid "爷爷——！我今天又堆了一个雪人——！"
+msgstr "Grandpaaa! I made another snowman todaaay!"
+
+#: web/maps/north_wind_air.js
+msgid "那边也有一个——！"
+msgstr "There's one over there, too!"

@@ -169,7 +169,7 @@ function steps(E) {
   if (prints.length) E.objects.push([-2.7, () => { for (const [x, y, , at] of prints) { E.c.save(); E.c.globalAlpha *= clamp((8 - t + at) / 3, 0, 1) * .8; art.oval(x, y, 2.6, 1.9, '#9db4c8'); art.oval(x, y + .6, 1.9, 1.1, '#7f98b0'); E.c.restore() } }])
 }
 // ---- The snow in the pass ----
-const PASS = [32 * TILE + 12, 6 * TILE - 6]
+const PASS = [32 * TILE + 12, 5 * TILE - 2] // one can stand right in front of it
 function pass(E) {
   const [x, y] = PASS, shut = !!E.row('north_pass_shut'), k = E.trip?.north?.step === 'walk' ? E.trip.north.walk : -1
   if (!inView(E, x, y, 80, 160)) return
@@ -181,3 +181,15 @@ function pass(E) {
   }])
 }
 export function extras(E) { steps(E); pond(E); pass(E); sledges(E); cart(E); voices(E); if (inView(E, 732, 900)) E.objects.push([37 * TILE + 20, () => E.sprite('nw_flower', 0, 30 * TILE + 12, 37 * TILE + 20)]) }
+
+// ---- The evening of the story ----
+// Gold while Mubo crosses the bridge, night while they eat, only around the bridge and the yard: further off the real
+// hour goes on. After the soup it fades with the distance alone, so nothing jumps.
+export function sky(trip, [x, y]) {
+  const north = trip?.north
+  if (!north || north.step !== 'walk' && north.step !== 'soup') return null
+  const far = Math.hypot((x - 960) * .8, y - 210), near = 1 - clamp((far - 330) / 260, 0, 1), walk = north.step === 'walk' ? north.walk || 0 : 26
+  const k = near * clamp(walk / 4, 0, 1), dark = clamp((walk - 20) / 6, 0, 1)
+  const much = k * (.5 + dark * .4) // the rose of a full evening would make the snow pink
+  return { k: much, sky: { k: much, twilight: 1 - dark * .6, night: dark * .62 }, long: 1 + k * (1 - dark) * .8 }
+}

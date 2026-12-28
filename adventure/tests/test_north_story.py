@@ -321,7 +321,7 @@ class Bridge(unittest.TestCase):
         self.assertIn('bridge', f.flags)
         self.assertTrue(f.open_track('bridge'))
         self.assertFalse(nm.BRIDGE & f.walls(0, WIND))
-        put(f, 0, 36, 8)
+        put(f, 0, 46, 6)
         tap(f, 0, SOUP)
         pick(f, 0, GO)
         self.assertEqual(ENDING, f.panel[0][0])
@@ -384,7 +384,7 @@ class Bridge(unittest.TestCase):
         self.assertNotIn('bridge', f.flags)
 
     def test_the_two_must_agree_and_may_change_their_minds(self):
-        f = make(False, at=(36, 8))
+        f = make(False, at=(45, 6))
         f.flags.update({STEP: 'soup', 'bridge': '通了'})
         for i in (0, 1):
             put(f, i, 35+i*2, 8)

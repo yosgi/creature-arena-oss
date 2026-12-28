@@ -1,0 +1,210 @@
+"""The ground of North Wind Mountain: what the story, the people and the things to do there rely on."""
+import json
+import re
+import subprocess
+import unittest
+from math import dist
+from pathlib import Path
+
+from activities import map_play
+from activities.life import HOUR
+from activities.map_play import HANDLERS, VIEWS
+from stories.north_data import MACHAMP, MUBO, TANG
+from stories.north_folk import AFTER, PLACES, SUPPER
+from test_north_story import make, put, run
+from world import north_map as nm
+from world.map_detail import footprint
+from world.maps import north_wind as north
+from world.regions import GATES, MAPS, PASSABLE, Z, cell, center, clear, route
+
+WIND = Z('north_wind')
+ROWS = MAPS[WIND]['rows']
+WEB = Path(__file__).resolve().parents[1] / 'web/maps'
+HOME_DOOR, WORKSHOP_DOOR = (41, 6), (39, 19)
+
+
+def hour(f, h):
+    f.life.offset += (h-f.life.hour(f.now)) % 24*HOUR
+
+
+def walk(start, shut=()):
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if q not in seen and q not in shut and ROWS[q[1]][q[0]] in PASSABLE:
+                seen.add(q)
+                todo.append(q)
+    return seen
+
+
+class Ground(unittest.TestCase):
+    def test_the_plan_has_the_size_of_the_map(self):
+        self.assertEqual(48, len(north.GROUND_PLAN))
+        self.assertEqual({64}, {len(row) for row in north.GROUND_PLAN})
+
+    def test_the_picture_of_the_gorge_lies_where_nobody_can_walk(self):
+        """The page has its own table of the upper and lower rim, for it paints a curve."""
+        text = (WEB / 'north_wind_gorge.js').read_text(encoding='utf-8')
+        top, low = (json.loads(re.search(rf'export const {k} = (\[.*?\])', text)[1]) for k in ('TOP', 'LOW'))
+        for n, (a, b) in enumerate(zip(top, low, strict=True)):
+            rows = [y for y, row in enumerate(north.GROUND_PLAN) if row[6+n] in 'VB' and 5 < y < 16]
+            self.assertEqual((a, b), (rows[0], rows[-1]), f'column {6+n}')
+
+    def test_no_ground_is_cut_off(self):
+        loose = {(x, y) for y, row in enumerate(ROWS) for x, k in enumerate(row) if k in PASSABLE}-walk((32, 24))
+        self.assertEqual(set(), loose)
+
+    def test_every_gate_and_door_can_be_reached_with_and_without_the_bridge(self):
+        for shut in ((), nm.BRIDGE):
+            seen = walk((32, 24), shut)
+            for g in GATES[WIND]:
+                self.assertIn((g['x'], g['y']), seen, (g['name'], bool(shut)))
+
+    def test_the_way_over_the_cliff_is_long_and_the_bridge_is_short(self):
+        def way(blocked):
+            return len(route(center(*WORKSHOP_DOOR), center(*HOME_DOOR), WIND, True, blocked))
+        self.assertGreater(way(nm.BRIDGE), 2.5*way(set()))
+
+    def test_the_road_through_the_pass_opens_with_the_bridge(self):
+        f, wood = make(False), Z('maple_wood')
+        f.tide_story['active'] = True
+        self.assertFalse(f.gate_open(WIND, wood))
+        self.assertTrue(f.play_there(map_play.SPOTS['north_pass_shut']))
+        f.flags[MACHAMP] = '1'
+        self.assertTrue(f.gate_open(WIND, wood))
+        self.assertFalse(f.play_there(map_play.SPOTS['north_pass_shut']))
+
+    def test_things_to_do_can_be_reached_and_are_not_built_over(self):
+        solid, seen = {c for kind, x, y, *_ in north.PROPS for c in footprint(kind, x, y)}, walk((32, 24))
+        for p in north.PLAY:
+            at = tuple(p['at'])
+            self.assertIn(at, seen, p['id'])
+            self.assertNotIn(at, solid, p['id'])
+
+    def test_the_white_flower_can_be_seen_from_beside_it(self):
+        self.assertTrue(any(clear(center(30+x, 37+y), WIND) for x, y in ((1, 0), (0, 1), (1, 1))))
+
+    def test_every_page_file_of_the_map_loads_without_a_page(self):
+        """terrain_worker.js reads them: no document and no window while they load."""
+        out = subprocess.run(['node', '--input-type=module', '-e',
+                              f"const m=(await import('file://{WEB}/north_wind.js')).default;"
+                              "console.log(JSON.stringify([Object.keys(m.props),Object.keys(m.houses)]))"],
+                             capture_output=True, text=True)
+        self.assertEqual('', out.stderr)
+        props, houses = json.loads(out.stdout)
+        drawn = {kind for kind, *_ in north.PROPS}
+        self.assertEqual(set(), {k for k in drawn if k.startswith('nw_')}-set(props))
+        self.assertEqual({'north_shed', 'north_farm', 'north_forge', 'north_stall', 'north_home'}, set(houses))
+
+
+class Yard(unittest.TestCase):
+    def setUp(self):
+        self.f = make(False, at=(38, 6))
+        self.f.flags.update({'bridge': '1', 'north_choice': 'stay'})
+        self.f.north_step = lambda: 'soup'
+
+    def test_nine_at_the_table_and_nobody_on_top_of_another(self):
+        seats = [cell_ for cell_, _ in SUPPER.values()]+[tuple(map(int, self.f.north_machamp()))]
+        self.assertEqual(len(seats), len(set(seats)))
+        for n, a in enumerate(seats):
+            for b in seats[n+1:]:
+                self.assertGreaterEqual(dist(center(*a), center(*b)), 24, (a, b))
+        self.assertFalse(set(seats) & set(nm.TABLE))
+
+    def test_the_way_to_the_door_the_bridge_and_the_wind_stays_open(self):
+        shut = self.f.walls(0, WIND) | self.f.people_cells(WIND)
+        for goal in (HOME_DOOR, (46, 6), (32, 14), (52, 5)):
+            self.assertTrue(route(center(38, 6), center(*goal), WIND, True, shut), goal)
+
+    def test_after_supper_they_do_not_stand_in_the_door(self):
+        for (x, y), _ in [(q, 0) for q in AFTER.values()]:
+            self.assertGreater(dist((x, y), HOME_DOOR), 1.5)
+
+
+class Play(unittest.TestCase):
+    def test_a_ride_ends_at_the_bunting_and_leaves_the_rider_free(self):
+        for solo in (True, False):
+            f = make(solo, at=(36, 27))
+            s = map_play.SPOTS['north_sled']
+            put(f, 0, *s['at'])
+            put(f, 1, s['at'][0]-1, s['at'][1])
+            HANDLERS['sled'](f, 0, s)
+            row = {}
+            VIEWS['sled'](f, row, s)
+            self.assertEqual([0, 1], sorted(i for i, _ in row['riders']))
+            run(f, 10)
+            self.assertFalse(f.toys['north_sled'])
+            self.assertGreater(f.players[0]['pos'][1], 38*24)
+            self.assertTrue(clear(f.players[0]['pos'], WIND))
+
+    def test_a_push_on_the_stick_ends_a_ride(self):
+        f = make(True, at=(36, 27))
+        put(f, 0, *map_play.SPOTS['north_sled']['at'])
+        HANDLERS['sled'](f, 0, map_play.SPOTS['north_sled'])
+        run(f, .5)
+        f.stop(0)
+        run(f, .2)
+        self.assertNotIn(0, f.toys['north_sled'])
+
+    def test_the_cart_cannot_be_pushed_while_it_comes_back(self):
+        f = make(True, at=(58, 19))
+        s = map_play.SPOTS['north_cart']
+        HANDLERS['cart'](f, 0, s)
+        at = f.toys['north_cart']['at']
+        run(f, 1)
+        HANDLERS['cart'](f, 0, s)
+        self.assertEqual(at, f.toys['north_cart']['at'])
+        run(f, 7)
+        HANDLERS['cart'](f, 0, s)
+        self.assertGreater(f.toys['north_cart']['at'], at)
+
+    def test_a_voice_is_heard_on_the_other_side_only(self):
+        for y, hears in ((7, True), (16, False)):
+            f = make(False, at=(25, 15))
+            put(f, 1, 25, y)
+            f.notices = [None, None]
+            HANDLERS['echo'](f, 0, map_play.SPOTS['north_echo_s'])
+            self.assertEqual(hears, '对岸' in str(f.notices[1]), y)
+
+
+class Folk(unittest.TestCase):
+    def test_nobody_stands_on_another_at_any_hour(self):
+        for done in (False, True):
+            f = make(False, at=(20, 24))
+            if done:
+                f.flags.update({'bridge': '1', 'north_choice': 'stay', 'north_told': 1})
+                f.north_step = lambda: 'done'
+            for h in range(24):
+                hour(f, h)
+                f.n_folk.clear()
+                for key in PLACES:
+                    f.north_folk_of(key)
+                spots = [(k, x, y) for k, x, y, *_ in f.north_folk_view()]
+                for n, a in enumerate(spots):
+                    self.assertTrue(clear((a[1], a[2]), WIND), (h, a))
+                    for b in spots[n+1:]:
+                        self.assertGreater(dist(a[1:], b[1:]), 20, (done, h, a[0], b[0]))
+
+    def test_the_two_wait_on_two_sides_until_there_is_a_bridge(self):
+        f = make(False)
+        f.n_folk.clear()
+        self.assertGreater(f.north_folk_of(MUBO)['pos'][1], 14*24)
+        self.assertLess(f.north_folk_of(TANG)['pos'][1], 9*24)
+        self.assertNotIn(cell(center(*f.north_machamp())), nm.BRIDGE, MACHAMP)
+
+
+class ComingOver(unittest.TestCase):
+    def test_nobody_is_pulled_across_the_open_gorge(self):
+        """Friends on the two sides are near each other as the crow flies and far on foot."""
+        f = make(False, at=(32, 16))
+        put(f, 1, 34, 8)
+        before = list(f.players[1]['pos'])
+        f.come_over(1) if hasattr(f, 'come_over') else None
+        run(f, 2)
+        self.assertLess(f.players[1]['pos'][1], 9*24)
+        self.assertLess(dist(before, f.players[1]['pos']), 24*6)
+
+
+if __name__ == '__main__':
+    unittest.main()

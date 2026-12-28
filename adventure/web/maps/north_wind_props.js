@@ -137,14 +137,10 @@ export const PROPS = {
   }, { shade: [1, 1, 10, 3], deep: 0 }),
   // The snow that has come down in the pass: 0 as high as a house, with a board stuck in it; 1 what is left at the sides.
   nw_slide: make([120, 150, 60, 132], (p, v) => {
-    const h = v ? [30, 26] : [112, 96]
-    for (let y = -118; y <= 6; y++) for (let x = -46; x <= 46; x++) {
-      const side = Math.abs(x) > 30, top = v ? (side ? -h[x > 0 ? 1 : 0] - Math.sin(x * .4) * 4 + (46 - Math.abs(x)) * -.2 : 99) : -h[0] + Math.abs(x) * .22 + Math.sin(x * .13) * 7 + Math.sin(x * .37) * 3
-      if (y < top || y > 4 - Math.abs(Math.sin(x * .21)) * 5) continue
-      const n = Math.floor((x + 60 + hash3(Math.floor((y + 130) / 13), 1, 33) * 20) / 19), r = Math.floor((y + 130) / 13), id = hash3(n, r, 34), a = (x + 60 + hash3(r, 1, 33) * 20) % 19, b = (y + 130) % 13
-      // Lumps of packed snow lying on each other, blue in the joints.
-      p.set(x, y, a < 1.4 || b > 11 ? SHADY[1] : y < top + 7 ? WHITE[5] : a > 14 || b > 9 ? SHADY[id > .5 ? 3 : 2] : lit(WHITE, 3.2 + id * 1.4 - (y + 118) / 130))
-    }
+    // Lumps of snow that have rolled onto each other, small ones above, large ones below; blue where they meet.
+    const lump = (x, y, r) => { for (let b = -r; b <= r; b++) for (let a = -r * 1.25; a <= r * 1.25; a++) { const u = a / r / 1.25, w = b / r, d = u * u + w * w; if (d > 1) continue; const l = -u * .45 - w * .75 + .35 * Math.sqrt(1 - d); p.set(x + a, y + b, d > .84 && w > -.2 ? SHADY[1] : l < -.3 ? SHADY[2] : l < -.02 ? SHADY[3] : lit(WHITE, 3 + l * 2.6)) } }
+    if (v) { for (const [x, y, r] of [[-41, -20, 9], [40, -17, 8], [-38, -9, 11], [41, -6, 10], [-28, -4, 7], [31, -2, 6], [-43, 0, 7], [43, 2, 5]]) lump(x, y, r); return }
+    for (let row = 0; row < 11; row++) { const y = -106 + row * 10.6, half = 27 + Math.min(row, 5) * 3.6, n = 5 - (row & 1); for (let k = 0; k <= n; k++) lump(-half + k / n * half * 2 + (hash3(k, row, 33) - .5) * 9, y + (hash3(k, row, 34) - .5) * 7 + Math.abs(k / n - .5) * 9, 9 + row * .45 + hash3(k, row, 35) * 5) }
     if (!v) { p.post(-2, -36, 4, 38, BEAM); p.fill(-21, -44, 43, 17, FRESH, 4); p.fill(-21, -29, 43, 2, FRESH, 1); for (let n = 0; n < 3; n++) p.fill(-16, -41 + n * 4, [31, 25, 17][n], 1, BEAM, 2); rock(p, 32, -52, 9, 7, SLATE, 35); rock(p, -30, -74, 8, 6, SLATE, 36); p.line(24, -84, 40, -92, BEAM, 3, 3); p.line(30, -87, 34, -96, BEAM, 3, 2) }
   }, { deep: 0 }),
   // A sledge from the side one sees when it comes down: 0 the body, 1 the front board that covers the feet.

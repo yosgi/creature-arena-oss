@@ -164,7 +164,7 @@ export function sky(art, c, north, t, ids) {
 export const WALK = {
   mubo: [[0, 876, 420, 4], [3, 876, 420, 4], [5.6, 786, 372, 4], [6.6, 780, 340, 4], [7.1, 780, 340, 4], [8, 780, 314, 4], [8.6, 780, 314, 4], [9.5, 780, 290, 4], [10.3, 780, 290, 4], [11.9, 780, 250, 4], [17.6, 780, 250, 4], [19.2, 786, 204, 4], [20.2, 806, 160, 0], [23, 918, 156, 0], [26, 924, 156, 0]],
   tang: [[0, 852, 204, 0], [9, 852, 204, 0], [9.9, 784, 204, 0], [10.4, 780, 222, 0], [17, 780, 222, 0], [17.9, 772, 196, 0], [18.8, 806, 160, 0], [21.4, 944, 156, 0], [26, 948, 156, 0]],
-  mon: [[0, 732, 372, 4], [4.6, 732, 372, 4], [6.9, 776, 372, 4], [7.4, 776, 372, 4], [8.3, 780, 348, 4], [9, 780, 348, 4], [9.8, 780, 326, 4], [10.8, 780, 326, 4], [12.3, 780, 290, 4], [18.4, 780, 290, 4], [19.4, 780, 210, 4], [20, 780, 172, 4], [22.6, 780, 172, 0], [26, 828, 204, 0]],
+  mon: [[0, 732, 372, 4], [4.6, 732, 372, 4], [6.9, 776, 372, 4], [7.4, 776, 372, 4], [8.3, 780, 348, 4], [9, 780, 348, 4], [9.8, 780, 326, 4], [10.8, 780, 326, 4], [12.3, 780, 290, 4], [18.4, 780, 290, 4], [19.4, 780, 210, 4], [20, 780, 150, 4], [22.6, 780, 150, 0], [26, 828, 204, 0]],
 }
 export function track(rows, k) {
   const n = Math.max(1, rows.findIndex(r => r[0] > k)), [a, b] = rows.at(-1)[0] <= k ? [rows.at(-1), rows.at(-1)] : [rows[n - 1], rows[n]]
@@ -187,10 +187,10 @@ function supper(art, c, objects, t, ids, calls) {
     // Aron under the table, gnawing on a spoon.
     c.save(); c.beginPath(); c.rect(x - 8, y - 9, 62, 14); c.clip(); mon(art, ids, 'aron', x + 28, y + 3, 0, 19, t); c.restore(); art.rect(x + 14, y - 4 + Math.sin(t * 18), 9, 2, '#dfe6ec')
     for (const [n, a] of [-9, 2, 24, 41, 52].entries()) for (let k = 0; k < 2; k++) { const p = (t * .5 + n * .3 + k / 2) % 1; art.oval(x + a + Math.sin(p * 6 + n) * 2, y - 20 - (n === 2 ? 8 : 0) - p * 13, 2 + p * 2, 2, p > .6 ? '#ffffff22' : '#ffffff66') }
-    for (const a of [-13, 61]) { art.rect(x + a - 2, y - 30, 5, 8, INK); art.rect(x + a - 1, y - 29, 3, 6, '#ffd98a'); art.glow(x + a, y - 26, 34, '#ffb85a55') }
+    for (const a of [-13, 61]) { art.rect(x + a - 2, y - 30, 5, 8, INK); art.rect(x + a - 1, y - 29, 3, 6, '#ffd98a'); art.glow(x + a, y - 26, 26, '#ffb85a3a') }
   }])
   if (calls.has('north_soup')) objects.push([y + 30, () => onTop(c, () => call(art, x + 24, y - 34, t))])
-  for (let n = 0; n < 3; n++) { const a = t * .9 + n * 2.1; objects.push([a % 6.283 < 3.14 ? y + 4 : y - 60, () => mon(art, ids, 'hoppip', x + 24 + Math.cos(a) * 62, y - 58 + Math.sin(a) * 9, Math.floor(t * 3 + n) % 8, 21, t + n)]) }
+  for (let n = 0; n < 3; n++) { const a = t * .9 + n * 2.1; objects.push([a % 6.283 < 3.14 ? y + 4 : y - 60, () => mon(art, ids, 'hoppip', x + 24 + Math.cos(a) * 62, y - 80 + Math.sin(a) * 7, Math.floor(t * 3 + n) % 8, 21, t + n)]) }
 }
 function carving(art, c, objects, t) {
   const [u, v] = at(29, 8)
@@ -239,7 +239,7 @@ export function lights(trip) {
   if (!north) return []
   const out = [{ x: DECK - 31, y: DECK_BOTTOM - 22, r: 48, color: '#ffc98a' }, { x: DECK + 31, y: DECK_TOP - 16, r: 40, color: '#ffc98a' }]
   if (!['walk', 'soup', 'done'].includes(north.step)) for (const [key, x, y] of north.folk) if (key !== 'timber') out.push({ x: x + 10, y: y - 8, r: 44, color: '#ffd58a' })
-  if (north.step === 'soup') for (const n of [0, 1, 2]) out.push({ x: (44.6 + n * 1.6) * TILE, y: 5 * TILE, r: 84, color: '#ffc98a' })
+  if (north.step === 'soup') for (const n of [0, 1, 2]) out.push({ x: (44.6 + n * 1.6) * TILE, y: 5 * TILE - 6, r: 62, color: '#ffc98a' })
   if (north.shines) out.push({ x: place(2)[0], y: ROW - 12, r: 34, color: '#a9e6ff' })
   return out
 }

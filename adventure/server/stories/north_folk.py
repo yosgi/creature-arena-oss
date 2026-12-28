@@ -201,7 +201,7 @@ class NorthFolk:
     def north_machamp(self):
         """The cell of Machamp: beside Mubo, on the side where he spends these hours, when it has stayed."""
         if self.north_step() == 'soup':
-            return 49, 5
+            return 50, 6
         if self.north_step() != 'done' or STEP not in self.flags:
             return 30, 15
         return (34, 8) if 8 <= self.life.hour(self.now) < 14 and self.sky not in RAIN else (30, 15)

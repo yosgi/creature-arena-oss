@@ -15,7 +15,7 @@ from stories.ranch import RETURN
 
 STORIES = Path(story_order.__file__).parent
 # The stories of the maps that are finished. Add those of a chapter when its map is rebuilt.
-FILES = ('tide', 'dragon_photo', 'meadow', 'ranch', 'lake', 'fog', 'bay', 'egg', 'story_order')
+FILES = ('tide', 'dragon_photo', 'meadow', 'ranch', 'lake', 'fog', 'bay', 'north', 'egg', 'story_order')
 # What says that somebody is busy.
 BUSY = {'panel', 'attends', 'owes', 'results', 'fights', 'busy', 'has_read', 'reads_own', 'bay_occupied', 'fog_free',
         'lake_calm', 'lake_free', 'tide_free_hands', 'egg_free', 'free_to_doze', 'words', 'unread'}
@@ -25,7 +25,7 @@ NO_WAIT = {
     'bay.bay_view': 'only drawn', 'fog.fog_spot': 'only drawn',
     'bay_folk.bay_folk_goal': 'where the villagers stand while the page about their homes is open',
     'bay_folk.tick_bay_folk': 'a villager stands still while spoken to', 'meadow_folk.folk_held': 'the same',
-    'lake_folk.lake_folk_held': 'the same', 'lake_hut.tick_lake_hut': 'the same', 'meadow_flour.road_pace': 'the same',
+    'north_folk.north_folk_held': 'the same', 'lake_folk.lake_folk_held': 'the same', 'lake_hut.tick_lake_hut': 'the same', 'meadow_flour.road_pace': 'the same',
     'tide_scenes.qiao_wanted': 'he stands there while the page about him is open',
     'tide_scenes.clear_picture': 'steps aside for that page', 'lake_stage.lake_meets': 'counts an open page as seen',
     'egg_hints.egg_listen': 'any one who hears it is enough',
