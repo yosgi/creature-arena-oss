@@ -378,10 +378,6 @@ msgstr "A little lighthouse is carved into the bridge post, with a line of writi
 msgid "过桥往北。风很大，灯还亮着吗？"
 msgstr "Over the bridge, then north. The wind is strong. Is the light still on?"
 
-#: server/stories/north_data.py web/north.js
-msgid "我自己走。"
-msgstr "I'll walk by myself."
-
 #: server/stories/north_data.py
 msgid "桥断以后，每天都在桥边搓着手等。"
 msgstr "After the bridge broke, he waited beside it every day, rubbing his hands."
@@ -397,10 +393,6 @@ msgstr "Tied his old headscarf around Machamp's arm."
 #: server/stories/north_data.py
 msgid "怪力每天背着他过桥。"
 msgstr "Machamp carries him across the bridge every day."
-
-#: server/stories/north_data.py web/north.js
-msgid "爷爷！你看，十个了！"
-msgstr "Grandpa! Look, that's ten!"
 
 #: server/stories/north_data.py
 msgid "桥断几天，她就堆了几个雪人。"
@@ -879,11 +871,3 @@ msgstr "Old Woody's headscarf"
 #: server/stories/north_talks.py
 msgid "系在怪力胳膊上。洗得发白了，还带着一点木屑的味道。"
 msgstr "Tied around Machamp's arm. It's washed almost white and still smells a little of sawdust."
-
-#: web/north.js
-msgid "走，爷爷陪你堆第十一个。"
-msgstr "Come on, let's build number eleven together."
-
-#: web/north.js
-msgid "爷爷——！"
-msgstr "Grandpaaa!"

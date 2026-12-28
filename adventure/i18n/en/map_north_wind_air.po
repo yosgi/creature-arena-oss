@@ -1,0 +1,12 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: web/maps/north_wind_air.js
+msgid "走，爷爷陪你堆第十一个。"
+msgstr "Come on, let's build number eleven together."
+
+#: web/maps/north_wind_air.js
+msgid "爷爷——！"
+msgstr "Grandpaaa!"

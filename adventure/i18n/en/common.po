@@ -667,6 +667,14 @@ msgstr "Flour waits for nobody!"
 msgid "呼……呼噜……"
 msgstr "Zzz... snoore..."
 
+#: server/stories/north_data.py web/maps/north_wind_air.js
+msgid "我自己走。"
+msgstr "I'll walk by myself."
+
+#: server/stories/north_data.py web/maps/north_wind_air.js
+msgid "爷爷！你看，十个了！"
+msgstr "Grandpa! Look, that's ten!"
+
 #: server/stories/north_talks.py server/world/titles.py
 msgid "断桥"
 msgstr "Broken bridge"
