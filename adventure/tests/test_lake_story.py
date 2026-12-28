@@ -227,7 +227,7 @@ class Starfall(unittest.TestCase):
         self.assertTrue(any(m['form']=='suicune' for m in f.books[0]))
         f.now+=9  # the cards of Lapras are read by now
         f.tick_cards()
-        self.assertEqual(['legendary']*2, [g[-1] for g in f.gains])
+        self.assertEqual(['legendary']*2, [g[-2] for g in f.gains])  # the last is the number of the partner
         self.assertIsNotNone(f.nearest(0,LEGEND))
         self.assertIsNotNone(f.nearest(1,LEGEND))
         f.seen[1][LEGEND]='胜利'
