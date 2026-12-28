@@ -60,13 +60,15 @@ class MapTitles:
             self.title_until[i] = self.now+ARRIVE_HOLD
 
     def title_view(self, i):
-        """[episode number, show the card?], or None for a map without a story."""
+        """[episode number, show the card?], or None for a map without a story. A third entry, True, once the
+        story there is over: then the plate no longer says the title, which tells how things were."""
         z = self.players[i]['region']
         key = REGION_IDS[z] if z < OUTDOORS else None
         if key not in TITLES:
             return None
         n = self.title_order.index(key)+1 if key in self.title_order else len(self.title_order)+1
-        return [n, self.title_first(i, key)]
+        over = any(k in self.flags for k in TITLES[key]['done'])
+        return [n, self.title_first(i, key), *[True]*over]
 
     def title_report(self, i, value):
         """Report from the client: ['hold', region id] while the card is up or about to be,

@@ -162,7 +162,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       document.body.dataset.episode = '1'
     } else {
       el.append(name)
-      if (info) {
+      if (info && !cur.over) {
         const s = document.createElement('small')
         s.textContent = tr('《{title}》', { title: info.title })
         el.append(s)
@@ -199,6 +199,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       const card = first && !done.has(z)
       if (!cur && (card || last !== z)) {
         begin(z, card, title?.[0] || 1)
+        cur.over = !!title?.[2]
       }
       last = z
       if (!cur?.card) return false
