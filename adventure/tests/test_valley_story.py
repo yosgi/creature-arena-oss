@@ -139,6 +139,7 @@ class Story(Village):
         f = self.f
         self.enter()
         self.assertEqual(V.GRANNY, f.goal(0)['id'])
+        self.put(1, 40, 20)  # out of hearing
         self.open(0, V.GRANNY)
         self.assertIn('拿一枝', self.text(0))
         self.assertTrue(f.keepsake(0, V.FLOWER))
@@ -517,6 +518,7 @@ class Flowers(Village):
         self.open(0, V.GRANNY)
         self.assertEqual([1, 1], [f.seen[i].get(V.FLOWER) for i in (0, 1)])
         self.assertTrue(all(f.keepsake(i, V.FLOWER) for i in (0, 1)))
+        f.tick(.05)
         self.assertEqual(f.actions(0)['text'], f.actions(1)['text'])
         self.assertEqual([1, 1], f.trip_view(0)['valley']['wear'])
 
@@ -559,7 +561,7 @@ class Guest(Village):
         f.add_mon(0, member('gastly', 9, VALLEY))
         f.players[0].update(slot=len(f.books[0])-1, lead='gastly')
         f.gains = [None, None]
-        self.put(0, 20, 35)
+        self.put(0, 19, 33)
         self.run_for(.5)
         f.act(0, 'site', 'egg.red_table')
         self.run_for(1)

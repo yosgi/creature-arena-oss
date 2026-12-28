@@ -118,6 +118,9 @@ class Things(Base):
         self.assertEqual(2, self.turn_to('rr_row')['n'])
 
 
+for name in dir(Base):  # its own tests run in test_map_detail
+    if name.startswith('test_'):
+        setattr(Things, name, None)
 del Base
 
 if __name__ == '__main__':
