@@ -47,6 +47,11 @@ BRIGADE = 'bay_brigade'  # a Water partner leads the fire brigade (bay_brigade.p
 SAVED = 'bay_saved'  # with the number of a house the brigade has saved: how it looks since then
 LIVED_IN = {'whole', 'saved', 'fixed'}  # looks of a house that has a roof and a door
 SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
+# In which order Auntie Pearl runs ahead to those that are left, and where she calls from.
+NEXT_HOUSE = (3, 1, 4)
+CALLS_FROM = {3: (41, 37), 1: (53, 30), 4: (57, 36)}
+# The walls of each of them in cells: left, top, right, bottom. Water reaches the house from every side.
+WALLS = {3: (41, 32, 46, 36), 1: (49, 26, 54, 29), 4: (57, 32, 62, 35)}
 WATERED = 'bay_watered'  # flag: the day somebody last watered the patch
 PAIL = 'bay_pail'  # flag: seats whose partner wears the bucket, until they leave the bay
 PATCH = 'bay_patch'  # the vegetable patch of the aunt
@@ -62,7 +67,7 @@ CARP_LEVEL = 8
 # Gyarados are in the water while people stand on the shore or the pier, so they can be reached
 # from more than two cells. The Magikarp's range is a little larger and includes the first plank
 # of the pier.
-WAIT_AT, WATER_REACH, CARP_REACH = (45, 38), 66, 74
+WAIT_AT, WATER_REACH, CARP_REACH = (45, 39), 66, 94
 # How a burnt house comes back, one look after the other. The work goes on while no trainer is on the map
 # (bay_works); BUILT counts its steps, and each house is done after REPAIR of them.
 BUILT = 'bay_built'  # flag: steps done so far
@@ -109,8 +114,6 @@ RAIN_FALL = 3.2
 # Where the villagers stand while they thank it for the rain: at the foot of the pier, in one picture with it.
 # The first of these places where no trainer stands in front of them.
 COME = {AUNT: ((46, 34), (48, 35), (48, 33), (45, 32)), ELDER: ((49, 34), (50, 33), (52, 33)), MAN: ((52, 31), (50, 31), (54, 31))}
-# Once someone has read a talk, wait at most this long for the other one.
-WAIT = 25
 # Hours indoors across a sunrise that count as a night, and the least absence in which any work is done.
 NIGHT_IN = 3
 # The trainers walk to the pier for the talk with Gyarados: where they stand, how fast, and at most how long.
@@ -156,6 +159,13 @@ SITE_LINES = {
         ('黑衣人头目', '这只最小，它一叫，外面那只就听话。你们不能带走。'),
         ('A', '它没有听话，它把整个村子都烧了。'),
     ),
+}
+TRIED = 'bay_tried:'  # with the place: a battle there was not won
+# After such a battle: they do not tell it all again.
+SITE_AGAIN = {
+    WEST: (('黑衣人', '还来？说了，这是我们的宝可梦。'),),
+    MAST: (('黑衣人', '还没走？那就再来一次。'),),
+    EAST: (('黑衣人头目', '又是你们？这只最小，你们也带不走。'),),
 }
 EAST_MORE = (('黑衣人头目', '那是村子的事，跟我有什么关系？'),)
 # The man at the broken mast speaks differently when Lapras was not rescued yet (old saves, or
@@ -214,7 +224,7 @@ FAREWELL_LINES = (
 HOME_LINES = (
     ('海生婶', '你们可算来了！它天天往你们走的那边望，鱼都不好好吃。'),
     ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
-    ('旁白', '暴鲤龙靠到栈桥边，慢慢伏低身子，背正好和木板一样高。'),
+    ('旁白', '暴鲤龙靠到栈桥边，慢慢伏低身子，把背靠到木板边上。'),
 )
 # The same after less than two mornings.
 SOON_LINES = (('海生婶', '这么快就回来啦？你们前脚走，它后脚就守到栈桥边来了。'), *HOME_LINES[1:])
@@ -235,7 +245,7 @@ PHOTO_MORE = (('B', '这张照片，灯塔里也有一张一样的。'),)
 NORTH_LINES = (
     ('A', '头一批箱子往北运，他就跟过去了。'),
     ('B', '往北。那我们也往北。'),
-    ('A', '先回潮声镇一趟吧。灯塔下的电龙等的，会不会就是他？'),
+    ('A', '先回潮汐镇一趟吧。灯塔下的电龙等的，会不会就是他？'),
 )
 LAMP_LINES = (
     ('旁白', '电龙闻了闻照片，把它压在爪子下面，很久没有动。'),
@@ -248,7 +258,7 @@ HOUSE_LINES = {
     'saved': '保住了！屋檐熏黑了一圈，门还是好好的。',
     'burning': '火已经烧到屋顶了，门口烫得站不住人，进不去。',
     'collapsed': '屋顶塌了半边，梁木还在烧。屋里的人早就跑出来了。',
-    'charred': '只剩几根烧黑的柱子，灰还是烫的。',
+    'charred': '墙和屋顶都烧黑了，灰还是烫的。',
     'out': '火灭了。焦黑的木板摸上去还是潮的。',
     'tent': '地上扫干净了，先搭了一顶帐篷。木料码在旁边。',
     'frame': '新柱子、新房梁，都是从大船上拆下来的旧船木。还没有墙。',
@@ -271,7 +281,7 @@ CARDS = {
         (GYARADOS, '陪它打了一场，它终于安静下来。'),
         (RAIN, '它仰头长啸，叫来一场大雨，把火都浇灭了。'),
         (SENT, '你们离开的时候，它在栈桥外抬头看了很久。'),
-        (JOINED, '它把背低到和栈桥一样高，跟你们出海去了。')]),
+        (JOINED, '它把背靠到栈桥边，跟你们出海去了。')]),
     CARP: dict(name='小鲤鱼王', look='magikarp', zone=BAY, line='六只里最小的一只，走到哪都要回头看看。', moments=[
         (EAST, '它被关在木桶里，你们搬开了桶口的石头。'),
         (FED, '在栈桥边喂它吃东西，它高兴得跳出水面。'),

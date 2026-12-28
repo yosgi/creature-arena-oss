@@ -1,11 +1,14 @@
 """Easter egg 7 of Shipwreck Bay: a Water partner leads the fire brigade, and houses are saved by hand."""
+from math import dist
+
 from rooms import saves
 from rooms.room import Room
 from stories import bay_data, eggs
 from stories.bay_brigade import EGG
-from stories.bay_data import BAY, BRIGADE, DOUSED, FIRE, GYARADOS, HOUSES, PATCH, RAIN, SAVABLE, SITES
+from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, GYARADOS, HOUSES, PATCH, RAIN, SAVABLE, SITES
 from test_bay_story import BayStoryTest
-from world.regions import TOWN
+from world.places import SPOTS
+from world.regions import TOWN, center, clear
 
 
 class BrigadeTest(BayStoryTest):
@@ -56,7 +59,7 @@ class BrigadeTest(BayStoryTest):
     def test_three_houses_are_saved_and_need_no_rebuilding(self):
         f = self.brigade()
         for n in SAVABLE:
-            self.assertEqual('泼水', f.nearest(0, HOUSES[n])['verb'])
+            self.assertEqual('浇水', f.nearest(0, HOUSES[n])['verb'])
             before = f.bay_state(n)
             self.wet(n)
             # Water never makes a house look worse; one without a fire stays as it is.
@@ -70,6 +73,32 @@ class BrigadeTest(BayStoryTest):
         self.assertEqual([True]*3, [f.bay_lived_in(n) for n in SAVABLE])
         self.assertEqual([False]*2, [f.bay_lived_in(n) for n in (0, 2)])
         self.assertEqual(['out']*2, [f.bay_target()[n] for n in (0, 2)])
+
+    def test_a_house_is_wetted_from_every_side(self):
+        f = self.brigade()
+        for n, sides in ((1, ((49, 29), (48, 26), (54, 27), (48, 27), (50, 25))), (3, ((40, 34), (46, 34), (42, 32), (44, 32), (43, 36))),
+                         (4, ((56, 34), (59, 35), (61, 35)))):
+            for at in sides:
+                self.put(0, *at)
+                self.assertTrue(clear(center(*at), BAY, f.walls(0, BAY)), at)
+                self.assertTrue(f.stands_at(0, f.nearest(0, HOUSES[n])), (n, at))
+
+    def test_auntie_pearl_calls_from_the_next_house(self):
+        f = self.brigade()
+        for n in bay_data.NEXT_HOUSE:
+            self.put(0, 46, 30)
+            self.run_for(14)
+            pearl = next(s for s in f.view(0)['trip']['spots'] if s['id'] == AUNT)
+            self.assertLessEqual(dist((pearl['x'], pearl['y']), (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y'])), 2.5)
+            self.assertTrue(pearl['call'])
+            self.wet(n)
+        self.assertIsNone(f.bay_next_house())
+
+    def test_the_message_names_the_house_that_is_left(self):
+        f, said = self.brigade(), []
+        f.announce = lambda text, *a, **k: said.append(str(text))
+        self.wet(bay_data.NEXT_HOUSE[0])
+        self.assertIn(bay_data.HOUSE_NAME[bay_data.NEXT_HOUSE[1]], said[-1])
 
     def test_no_house_is_saved_before_the_brigade(self):
         f = self.burning()

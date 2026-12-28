@@ -3,7 +3,7 @@
 // usual picture, moved on an arc, with its shadow on the water and a splash.
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const HIGH = [0, 24, 46, 74, 74] // how high each jump goes: the planks, the rail, over everything
+const HIGH = [0, 28, 60, 84, 84] // how high each jump goes: the planks, the rail, over everything
 const BOARDS = 24 * T // the south edge of the planks
 const LITTLE = 'wild_magikarp'
 const LITTLE_WAY = [[34, 2], [-34, 2]] // over the back, from one side to the other
@@ -15,11 +15,11 @@ export const forms = trip => (trip?.lakeFolk ? ['magikarp'] : [])
 export function jumper(leap, age) {
   const [into, out, land, up, there] = leap.times, [at, south, north] = leap.way.map(p => p.map(px))
   const over = leap.n >= 3, end = over ? north : [south[0] + 34, south[1]]
-  if (age < into) { const k = clamp(age / into); return { x: at[0], y: mix(at[1], south[1], k), up: Math.sin(k * Math.PI) * 16, k, turn: 0, face: 0 } }
+  if (age < into) { const k = clamp(age / into); return { x: mix(at[0], south[0], k), y: mix(at[1], south[1], k), up: Math.sin(k * Math.PI) * 16, k, turn: 0, face: 0 } }
   if (age < out) return { x: south[0] - Math.sin((age - into) / (out - into) * Math.PI) * 30, y: south[1], up: 0, under: true, k: 0 }
   if (age < land) {
     const k = (age - out) / (land - out)
-    return { x: over ? south[0] : mix(south[0], end[0], k), y: mix(south[1], end[1], k), up: Math.sin(k * Math.PI) * HIGH[leap.n], k, turn: over ? 0 : mix(-.7, .7, k), face: over ? 4 : 6 }
+    return { x: mix(south[0], end[0], k), y: mix(south[1], end[1], k), up: Math.sin(k * Math.PI) * HIGH[leap.n], k, turn: over ? 0 : mix(-.7, .7, k), face: over ? 4 : 6 }
   }
   if (age < up) { const k = (age - land) / (up - land); return { x: mix(end[0], at[0], k), y: end[1], up: 0, under: true, k } }
   const k = clamp((age - up) / (there - up))

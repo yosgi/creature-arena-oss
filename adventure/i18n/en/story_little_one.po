@@ -4,13 +4,32 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/little_one.py
+msgid "它好像也不急，还在你身边待着。"
+msgstr "It doesn't seem to be in a hurry either, and stays by your side."
+
+#: server/stories/little_one.py
+msgid "精灵球安静下来，它好像也不急。"
+msgstr "The ball goes quiet. It doesn't seem to be in a hurry either."
+
+#: server/stories/little_one.py
+msgid "等它再长一级，会再来问你。"
+msgstr "When it has grown another level, it will ask you again."
+
+#: server/stories/little_one.py
+msgid "过一天，它会再来问你。"
+msgstr "In a day, it will ask you again."
+
+#: server/stories/little_one.py
 msgid "（扑腾）"
 msgstr "(flapping)"
 
-#. said by 旁白
 #: server/stories/little_one.py
 msgid "小鲤鱼王一直抬头看着你。它好像想长大了。"
 msgstr "The little Magikarp keeps looking up at you. It seems to want to grow up."
+
+#: server/stories/little_one.py
+msgid "小鲤鱼王的精灵球晃个不停。它好像想长大了。"
+msgstr "Little Magikarp's ball won't stop wiggling. It seems to want to grow up."
 
 #: server/stories/little_one.py
 msgid "好，长大吧"
@@ -19,3 +38,7 @@ msgstr "Yes, grow up"
 #: server/stories/little_one.py
 msgid "再小一阵子"
 msgstr "Stay small a while"
+
+#: server/stories/little_one.py
+msgid "（扑腾扑腾）"
+msgstr "(Splish, splash)"

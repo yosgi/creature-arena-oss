@@ -590,7 +590,9 @@ class Dialogue:
         if action == 'dismiss':
             return (isinstance(value, list) and len(value) == 2 and value[0] == panel[1] and type(value[1]) is int
                     and value[1] < len((self.point_now(i) or {}).get('dialogue') or ())-1 and self.unheard(i))
-        walks = action in ('move', 'approach') or action == 'axis' and isinstance(value, list) and any(value[:2])
+        if action == 'axis' and isinstance(value, list) and not any(value[:2]):
+            return self.unheard(i)  # the stick let go as the page came: that closes nothing
+        walks = action in ('move', 'approach') or action == 'axis' and isinstance(value, list)
         return bool(walks and self.now >= self.title_until[i] and self.page_open[i] and self.page_open[i][0] == panel
                     and self.now-self.page_open[i][1] < STUCK and self.unheard(i))
 

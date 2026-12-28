@@ -12,7 +12,7 @@ from field.awake import awake, waits_for
 from field.together import AWAY
 from stories import eggs
 from stories.lake import ISLAND, LAPRAS, SHORE, WELCOME
-from stories.lake_carp import CARP
+from stories.lake_carp import CARP, DEEP
 from stories.lake_data import BOARDWALK, COVE, FRONT, LAKE, LATE, NET_SPOT, TIES
 from stories.lake_folk import BOBBER, DAYS, DIPPER, LEAPT, MEET, MEET_AFTER, SINKER, SPOKEN
 from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GAIT, GIVEN_UP, HEAR, HEARD, KNOT, LEFT,
@@ -429,7 +429,7 @@ class TheEgg(unittest.TestCase):
             f.sky = '晴'
             f.tick(STEP)
             lake_steps.close(f)
-        f.act(0, 'site', 'egg.'+CARP)
+        f.act(0, 'site', DEEP)
         said, end = [], f.now+60
         while f.now < end and (f.egg_scene or not said):
             f.sky = '晴'

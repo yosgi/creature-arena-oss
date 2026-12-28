@@ -863,7 +863,7 @@ class GainTest(unittest.TestCase):
         g = f.view(0)['gain']
         self.assertEqual(g[2:4], ['wooper', 3])
         self.assertTrue(g[5])
-        self.assertEqual(g[8:], ['befriend', True, 'very-rare'])
+        self.assertEqual(g[8:], ['befriend', True, 'very-rare', len(f.books[0])-1])  # the last: which partner the card is about
         serial = g[0]
         f.add_mon(0, dict(f.books[0][0], key='wooper', form='wooper', level=2))
         g = f.view(0)['gain']

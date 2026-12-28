@@ -581,7 +581,7 @@ class Actions(Case):
     def test_a_battle_page_beside_a_scene(self):
         f = self.f
         with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
-            for key, ways in (('road', ['fight']), ('switchyard', ['coop'])):
+            for key, ways, ticket in (('road', ['fight'], 98), ('switchyard', ['coop'], 99)):
                 with self.subTest(key):
                     self.egg('far')
                     s = SPOTS[key]
@@ -591,15 +591,15 @@ class Actions(Case):
                         f.players[0]['region'] = s['z']
                         self.assertTrue(scenes.cuts(f, 1))
                         self.assertFalse(f.side_by_side(1, key))
-                        f.panel[1] = (key, 99)
+                        f.panel[1] = (key, ticket)
                         shown = [cmd for cmd, _ in f.trip_view(1)['point']['buttons']]
                         self.assertEqual(ways, [cmd for cmd in shown if cmd in ('fight', 'coop')])
-                        f.act(1, 'resolve', [99, 'coop'])
-                        self.assertEqual((key, 99), f.panel[1])
+                        f.act(1, 'resolve', [ticket, 'coop'])
+                        self.assertEqual((key, ticket), f.panel[1])
                         self.assertEqual(scenes.BUSY, str(f.notices[1][1]))
                         self.assertFalse(f.fights[1])
                         if 'fight' in ways:
-                            f.act(1, 'resolve', [99, 'fight'])
+                            f.act(1, 'resolve', [ticket, 'fight'])
                             self.assertTrue(f.fights[1])
                             self.assertIsNone(f.fights[0])
 

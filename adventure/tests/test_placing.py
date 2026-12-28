@@ -975,6 +975,21 @@ console.log(JSON.stringify([!!p, A.cost([...p, 14], at, own, [[60, 100]], [], al
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         self.assertEqual([True, True, None], json.loads(out.stdout))
 
+    def test_it_keeps_out_of_the_little_ones_of_a_story(self):
+        """The ring of small Koffing is a place without a form of its own: a large partner stood among them."""
+        world = (WEB/'world.js').read_text(encoding='utf-8')
+        rule = world[world.index('function partnerAside('):]
+        rule = rule[:rule.index('\n}\n')+3]
+        code = """
+const WIDE = 10, BESIDE = 56, placed = [[132, 132], null], companions = new Map(), gyms = {}, ground = () => ({}), outOfWay = {body() {}, step: (i, at) => at || null}
+""" + rule + """
+const who = [{p: {region: 0}}, {}], beside = spot => !!partnerAside({}, {trip: {spots: [{x: 6, y: 5, ...spot}]}}, who, 0, .03)
+console.log(JSON.stringify([beside({form: 'weezing'}), beside({form: '', young: true}), beside({form: ''})]))
+"""
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([True, True, False], json.loads(out.stdout))
+
     def test_two_partners_at_rest_never_share_a_place(self):
         code = '''
 const A = await import('%s'), all = () => true, lane = (x, y) => Math.abs(y - 100) < 12

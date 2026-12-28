@@ -129,8 +129,9 @@ export const WRECK = [330, 214, 262, 202, p => {
   planks(p); patches(p); wale(p, 9, '#7d6450'); wale(p, 32, '#6b574c', 4); details(p); p.edge()
   hatch(p); p.edge(); drift(p)
   post(p, -238, -160, 3, 24, IRON); p.fill(-243, -170, 13, 11, IRON, 2); p.fill(-241, -168, 9, 8, '#e6c36c', 3); p.fill(-245, -172, 17, 2, IRON, 4)
-  for (const dx of [0, 9]) p.line(-212 + dx, 2, -206 + dx, -66, '#b48d62', 3 + (dx ? 0 : 1), 2)
-  for (let k = 0; k < 9; k++) p.plank(-211 + k * .55, -5 - k * 7, 10, 2, '#b48d62', 4)
+  // What is left of a ladder: two short stumps in the sand and a rung beside them. Nobody climbs here; the way
+  // on board is the gangplank at the bow.
+  p.line(-213, 2, -211, -13, '#8f7350', 2, 2); p.line(-203, 2, -202, -7, '#8f7350', 2, 2); p.plank(-199, -1, 11, 2, '#8f7350', 3)
   rope(p, -152, -62, -66, -54, 12); for (let n = 0; n < 6; n++) { const k = (n + .7) / 6.4; p.ball(-152 + 86 * k, -57 + 8 * k + Math.sin(k * Math.PI) * 12, 4, 4, ['#c8604a', '#e0c070', '#5c8c8b'][n % 3]) }
   p.edge().shadow(-92, 5, 158, 9)
 }]
@@ -153,9 +154,13 @@ export const RAIL = [200, 40, 166, 30, p => {   // the far rail: whoever walks n
   for (let x = -160; x < 12; x++) for (let j = 0; j < 5; j++) p.set(x, -3 + j, K(TEAL)[j === 0 ? 5 : j === 4 ? 1 : 3])
   p.edge()
 }]
-export const PLANK = [104, 38, 33, 25, p => {   // origin: the middle of its cell; it ends on the sand of the next one
+export const PLANK = [112, 74, 33, 58, p => {   // origin: the middle of its cell; it ends on the sand of the next one
   p.poly([[-28, -14], [62, -3], [62, 11], [-28, 6]], '#b48d62', (x, y) => ((x + 60) % 9 === 0 ? 1 : y > 5 + x * .06 ? 1 : (x + 60) % 9 === 1 ? 5 : 3))
   for (let k = 0; k < 8; k++) p.plank(-22 + k * 11, -11 + Math.round(k * 1.2), 2, 16, '#7d5f45', 3)
+  // A rope on posts along its far side and a lantern where one steps on: the way on board is seen from the village.
+  for (const [x, y, h] of [[-24, -13, 21], [18, -8, 21], [60, -3, 38]]) post(p, x, y - h, 4, h, WOOD)
+  rope(p, -23, -31, 19, -26, 5); rope(p, 19, -26, 61, -24, 5)
+  p.fill(56, -53, 12, 13, IRON, 2); p.fill(58, -51, 8, 9, '#f3cf73', 4); p.fill(54, -55, 16, 3, IRON, 4)
   p.edge().shadow(20, 9, 40, 4)
 }]
 // Main mast with yard and sail, and its shrouds; origin: its foot on deck.

@@ -3,12 +3,12 @@ from math import dist
 
 from stories import bay_data
 from stories.bay_data import BAY, BUILT, DAY, GYARADOS, LANES, RAIN, SITES, TABLE
-from stories.bay_folk import HOSTS_AT, KEYS, PACE, REFUGE, SEATS, WORDS, WORK
+from stories.bay_folk import covers, HOSTS_AT, KEYS, PACE, REFUGE, SEATS, WORDS, WORK
 from stories.bay_scenes import off_lane
 from stories.homes_data import BAY_ROOMS, HOSTS
 from test_bay_story import BayStoryTest
 from world.places import SPOTS
-from world.regions import GATES, MAPS, PASSABLE, TILE, center, clear
+from world.regions import GATES, MAPS, PASSABLE, TILE, center, clear, route
 
 
 class FolkTest(BayStoryTest):
@@ -42,6 +42,78 @@ class FolkTest(BayStoryTest):
                     self.assertIn(rows[y][x], PASSABLE)
                     self.assertNotIn((x, y), doors)
                     self.assertNotIn((x, y), TABLE)
+
+    def everybody(self):
+        f = self.f
+        return {w.n: w for w in (*f.bay_folk, *f.bay_pair.values())}
+
+    def test_nobody_hides_whoever_they_talk_with(self):
+        """Close above or below a trainer, one covers the other: they step aside for the talk and stay in reach."""
+        tried = 0
+        for days, hour in ((0, 10), (0, 23), (1, 10), (3, 10), (6, 18)):
+            f = self.stage(days, hour)
+            for n, who in self.everybody().items():
+                key = KEYS[n] if n not in f.bay_pair else n
+                if key in KEYS and f.bay_indoors(n):
+                    continue
+                for dy in (-1, 1):
+                    f.bay_folk_settle(who)
+                    x, y = who.goal
+                    if not clear(center(x, y+dy), BAY, f.walls(0, BAY)):
+                        continue
+                    self.put(0, x, y+dy)
+                    f.panel[0] = None
+                    f.act(0, 'site', key)
+                    if not f.panel[0] or f.panel[0][0] != key:
+                        continue
+                    with self.subTest(days=days, hour=hour, who=key, dy=dy):
+                        tried += 1
+                        self.run_for(1.5)
+                        self.assertEqual(key, f.panel[0] and f.panel[0][0], 'the talk goes on')
+                        self.assertFalse(covers(who.pos, f.players[0]['pos']), (who.pos, f.players[0]['pos']))
+                        self.assertTrue(clear(who.pos, BAY))
+                        for other in self.everybody().values():
+                            if other is not who and (other.n in f.bay_pair or not f.bay_indoors(other.n)):
+                                self.assertFalse(covers(who.pos, other.pos), other.n)
+                        f.act(0, 'dismiss', None)
+                        self.put(0, 36, 29)
+                        self.run_for(4)
+                        self.assertIsNone(who.beside)
+        self.assertGreater(tried, 15)
+
+    def test_the_villagers_never_stand_on_one_another(self):
+        for days, hour in ((0, 10), (0, 23), (1, 10), (2, 10), (3, 10), (6, 18), (6, 23)):
+            f = self.stage(days, hour)
+            out = [w for w in self.everybody().values() if w.n in f.bay_pair or not f.bay_indoors(w.n)]
+            for a in out:
+                for b in out:
+                    if a is not b:
+                        self.assertFalse(covers(a.pos, b.pos), (days, hour, a.n, b.n, a.goal, b.goal))
+
+    def test_two_talks_at_the_same_time_hide_nobody(self):
+        """The friend stands on the other side of the same neighbour, or talks with the next one."""
+        f = self.stage(3)
+        for who in (f.bay_pair[bay_data.AUNT], *f.bay_folk):
+            if who.n not in f.bay_pair and f.bay_indoors(who.n):
+                continue
+            x, y = who.goal
+            if not all(clear(center(x, y+dy), BAY, f.walls(0, BAY)) for dy in (-1, 1)):
+                continue
+            key = who.n if who.n in f.bay_pair else KEYS[who.n]
+            self.put(0, x, y-1)
+            self.put(1, x, y+1)
+            f.panel[:] = None, None
+            f.act(0, 'site', key)
+            self.run_for(1.5)
+            for i in (0, 1):
+                self.assertFalse(covers(who.pos, f.players[i]['pos']), (key, i))
+
+    def test_the_way_to_the_pier_is_never_built_over(self):
+        for days in range(9):
+            f = self.stage(days)
+            way = route(center(47, 33), center(47, 38), BAY, False, f.walls(0, BAY))
+            self.assertTrue(way, days)
+            self.assertLess(sum(map(dist, way, [*way[1:], center(47, 33)])), 7*TILE, days)
 
     def test_the_beam_never_reaches_the_refuge(self):
         for at in (*REFUGE, *bay_data.HIDE.values()):

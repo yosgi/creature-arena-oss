@@ -99,6 +99,8 @@ REMATCH = (
     ('A', '再打一场吧！这次我们可不会站不稳。'),
     ('水君', '（意念）……好。让你们的伙伴自己回答我。'),
 )
+# Whoever has read that and comes back, for instance after a lost battle.
+REMATCH_AGAIN = (('水君', '（意念）你们又来了。好，再回答我一次。'),)
 
 # ---- Told later ----
 # What somebody reads who was not there: what happened, and what was said.

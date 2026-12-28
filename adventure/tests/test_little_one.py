@@ -73,6 +73,10 @@ class LittleOne(unittest.TestCase):
         self.assertEqual(['grow', 'stay'], [cmd for cmd, _ in page['buttons']])
         f.act(0, 'resolve', [page['ticket'], 'stay'])
         self.assertEqual('magikarp', self.small()['form'])
+        self.run_for(.3)
+        self.assertIn('再来问你', f.actions(0)['text'], 'no answer')
+        self.assertIsNone(f.panel[1], 'it is between the two of them')
+        f.act(0, 'dismiss', f.panel[0][1])
         self.assertIsNone(self.asked(), 'asked again at once')
         self.assertIn('magikarp', f.players[0]['lead'])
 
@@ -81,7 +85,9 @@ class LittleOne(unittest.TestCase):
         self.lead()
         self.wins(times=3)
         f.act(0, 'dismiss', self.asked()['ticket'])
-        self.assertIsNone(f.panel[0])
+        self.run_for(.3)
+        self.assertIn('再来问你', f.actions(0)['text'])
+        f.act(0, 'dismiss', f.panel[0][1])
         self.assertIsNone(self.asked(), 'asked again at once')
         self.assertEqual('magikarp', self.small()['form'])
 
@@ -121,9 +127,38 @@ class LittleOne(unittest.TestCase):
         self.assertIsNone(self.small()['next'])
         page = self.asked()
         f.act(0, 'resolve', [page['ticket'], 'stay'])
+        self.run_for(.3)
+        self.assertIn('过一天', f.actions(0)['text'])
+        f.act(0, 'dismiss', f.panel[0][1])
         self.assertIsNone(self.asked())
         self.small()[MARK][1] -= 1
         self.assertIsNotNone(self.asked())
+
+    def test_it_asks_from_its_ball_and_on_every_road(self):
+        """Whoever never walked with it in front was never asked."""
+        f = self.f
+        self.assertNotEqual(self.n[0], f.players[0]['slot'])
+        self.assertIn(self.n[0], f.party[0])
+        for p in f.players:
+            p.update(region=Z('windmill_meadow'), pos=center(20, 30))
+        self.wins(times=3)
+        page = self.asked()
+        self.assertIn('精灵球晃个不停', page['text'])
+        front = f.players[0]['slot']
+        f.act(0, 'resolve', [page['ticket'], 'stay'])
+        self.run_for(.3)
+        self.assertIn('精灵球安静下来', f.actions(0)['text'])
+        f.act(0, 'dismiss', f.panel[0][1])
+        self.wins()
+        while not self.little_due():
+            self.wins()
+        page = self.asked()
+        f.act(0, 'resolve', [page['ticket'], 'grow'])
+        self.assertEqual('gyarados', self.small()['form'])
+        self.assertEqual(front, f.players[0]['slot'])
+
+    def little_due(self):
+        return self.f.little_due(self.small())
 
     def test_a_room_from_before_gets_the_mark(self):
         self.small().pop(MARK)

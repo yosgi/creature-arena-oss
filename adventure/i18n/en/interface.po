@@ -2264,6 +2264,14 @@ msgid "照片没有存下来，再拍一次试试。"
 msgstr "The photo wasn't saved. Try taking it again."
 
 #: web/popup.js
+msgid "第 {n} 页，共 {all} 页"
+msgstr "Page {n} of {all}"
+
+#: web/popup.js
+msgid "新的在前"
+msgstr "newest first"
+
+#: web/popup.js
 msgid "内容分页"
 msgstr "Pages"
 

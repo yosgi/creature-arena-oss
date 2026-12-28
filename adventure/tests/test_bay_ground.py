@@ -142,7 +142,7 @@ class GroundTest(BayStoryTest):
     def test_it_waits_for_a_mount_and_whoever_sits_on_it(self):
         """Found in the second review: a table laid under a horse held it, and its riders, for good."""
         for name, days, at, seats in (('table', 4, (58, 37), (0,)), ('table', 4, (57, 37), (1, 0)), ('table', 4, (59, 37), (0, 1)),
-                                      ('trestle0', 2, (48, 29), (0,)), ('timber3', 0, (46, 35), (1,))):
+                                      ('trestle0', 2, (48, 29), (0,)), ('timber3', 0, (44, 37), (1,))):
             f = self.ridden(at, days, *seats)
             self.midnight()
             self.assertIn(name, f.bay_due())
