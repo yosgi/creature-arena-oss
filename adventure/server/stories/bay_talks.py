@@ -13,7 +13,7 @@ from stories.bay_data import (TABLE_DAY, AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT
                               READY_LINES, REPAIR, SITES, SITE_AGAIN, SITE_LINES, TRIED, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
 from world.places import SPOTS
-from world.regions import center
+from world.regions import center, clear
 
 SEEN_BY_ALL = {INTRO, ASK, GYARADOS, DOWN, RAINED, PARTING, FAREWELL, HOMECOMING}
 NEAR = 300  # pixels, as far as talks open for both
@@ -49,6 +49,29 @@ class BayTalks:
         if key == GYARADOS and self.bay_calm():
             self.bay_pet = self.now
         self.tide_open(i, key)
+
+    def bay_visit(self, i, key, s):
+        """"Go now" in the journal only leads there. Work by hand is done by a press of their own: water is thrown and
+        a rope cut by nothing else. A hut is reached at its door, where the button shows, from behind it as well."""
+        hut = key in HOUSES and self.bay_can_save(HOUSES.index(key))
+        if not s or not self.on_way[i] or not hut and not (key in SITES and key+WON in self.flags and key not in self.flags):
+            return False
+        door = center(s['x'], s['y'])
+        if self.stands_at(i, s) and (not hut or dist(self.players[i]['pos'], door) < 36):
+            self.end_way(i)
+            self.notice(i, '到了！选「浇水」，按三下就能浇灭。' if hut else '到了！一下一下来，三下就能放开它们。')
+            return True
+        self.stop(i)
+        cells = ((0, 0), (-1, 0), (1, 0), (0, 1)) if hut else [(a, b) for a in range(-2, 3) for b in range(-2, 3)]
+        beside = [q for q in (center(s['x']+a, s['y']+b) for a, b in cells)
+                  if clear(q, BAY, self.walls(i, BAY)) and dist(q, door) <= s.get('reach', 46)-6]
+        if not beside:
+            return False
+        friend = self.taken(i)
+        free = [q for q in beside if not friend or dist(q, friend) > 22] or beside  # on a cell, where the button shows
+        # Only the way: with an errand the arrival would count as a press (arrive_at in field/interact.py).
+        self.paths[i] = self.guide(i, min(free, key=lambda q: dist(q, self.players[i]['pos'])), BAY)
+        return True
 
     def bay_tug(self, i, key):
         """Cut ropes, open the cage, move stones, spray water: each press shows, and TUGS presses

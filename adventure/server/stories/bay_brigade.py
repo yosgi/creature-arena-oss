@@ -48,7 +48,7 @@ def helmet(f, scene):
 def begin(f, seats):
     seat = f.egg_scene['seat']
     f.bay_douse(seat)
-    f.flags[BRIGADE] = '1'
+    f.flags[BRIGADE] = 'w'+''.join(str(n) for n in SAVABLE if f.bay_state(n) in ('whole', 'burning'))  # these wait for them
     f.bay_wear(seat)
 
 
@@ -144,6 +144,11 @@ class BayBrigade:
         """How a house looks since the brigade saved it: 'saved', 'whole' when no fire had touched it, or ''."""
         kept = self.flags.get(SAVED+str(n), '')
         return kept if kept in LIVED_IN else kept and 'saved'
+
+    def bay_waits(self, n):
+        """Whether this house stands until they come: it stood when the brigade began. Older saves have no such list."""
+        kept = str(self.flags.get(BRIGADE, ''))
+        return kept.startswith('w') and str(n) in kept
 
     def bay_can_save(self, n):
         """A house that still stands and has not been wetted yet, once the brigade is on its way."""

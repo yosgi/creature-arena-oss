@@ -226,7 +226,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             looks = [WORKS[max(0, min(len(WORKS)-1, day-n+len(WORKS)-1))] for n in REPAIR]
             return ['whole' if self.bay_saved(k) == 'whole' else 'fixed' if look == 'fixed' else
                     self.bay_saved(k) or look for k, look in enumerate(looks)]
-        return [self.bay_saved(k) or state for k, state in enumerate(DAMAGE[self.bay_rescued()])]
+        return [self.bay_saved(k) or ('burning' if state == 'collapsed' and self.bay_waits(k) else state)
+                for k, state in enumerate(DAMAGE[self.bay_rescued()])]
 
     def bay_state(self, n):
         if self.bay_houses is None:
@@ -595,6 +596,7 @@ EPISODE = Episode(
     visible=lambda f, key: f.bay_visible(key),
     point=lambda f, point: f.bay_point(point),
     touch=touch,
+    visit=lambda f, i, key, s: f.bay_visit(i, key, s),
     open=lambda f, i, key: f.bay_inspect(i, key),
     dismiss=lambda f, i: f.bay_dismiss(i),
     panel=lambda f, i, key, ticket: f.bay_panel(i, key, ticket),
