@@ -419,8 +419,8 @@ msgid "湾边的木屋"
 msgstr "The cabin by the bay"
 
 #: server/stories/bay_data.py server/world/zones.py
-msgid "岸上的木屋"
-msgstr "The cabin on the shore"
+msgid "帆顶的木屋"
+msgstr "Sail-roofed hut"
 
 #: server/stories/bay_scenes.py server/world/sky.py web/weather.js
 msgid "阵雨"

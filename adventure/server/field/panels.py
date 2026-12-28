@@ -11,7 +11,7 @@ from creatures.field_data import FORMS, ability
 from field.dialogue import ALONE, PLAY, REST, WORD
 from field.settle import SETTLE
 from field.together import HELP
-from i18n import say
+from i18n import listing, say
 from stories import scenes
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
@@ -199,13 +199,15 @@ class Panels:
     def clue_panel(self, i, key):
         if key in SKILLS:
             if key in self.flags:
-                return '路已经通了。' if key != 'reed' else '只剩几根芦苇。', []
+                return SETTLED.get(key) or ('路已经通了。' if key != 'reed' else '只剩几根芦苇。'), []
             tag, own = SKILLS[key], ability(self.players[i]['lead'])
             if tag == own:
-                return say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag), [['help', tag]]
+                return listing([*([CLUES[key]] if key in CLUES else []),
+                                say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag)], '\n'), [['help', tag]]
             other = next((self.books[i][n] for n in self.party[i] if ability(self.books[i][n]['form']) == tag), None)
-            return (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
-                    say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag)), []
+            need = (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
+                    say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag))
+            return listing([CLUES[key], need], '\n') if key in CLUES else need, []
         if key in self.flags and key in SETTLED:
             # Used up but still in sight, such as the nest while its swarm is out.
             return SETTLED[key], []

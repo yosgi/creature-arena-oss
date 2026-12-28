@@ -77,7 +77,7 @@ class SeaLife:
             text = (say('{item} +{qty}，装不下的换成金币 +{coins}', item=name, qty=got, coins=left*3)
                     if got else say('装不下的换成金币 +{coins}', coins=left*3))
         self.life.hauls_serial += 1
-        self.life.hauls[i] = [self.life.hauls_serial, self.now, 'loot', f['item'], f['count'], text]
+        self.life.hauls[i] = [self.life.hauls_serial, self.now, 'found', f['item'], f['count'], text]
         if f['page']:
             self.keep(i, 'sea_'+f['id'], f['page'], f['text'])
         self.record(i, f['page'] or say('在水上找到了{name}', name=name))
