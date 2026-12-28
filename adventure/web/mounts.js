@@ -830,9 +830,10 @@ const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart
 // modified in place; returns [[button id, action], ...]. Creatures, story and people keep the
 // primary button; only fishing gives way to mounting, and riding fills empty places. Mounting on
 // land is possible everywhere, so it holds back while something else is near or you are walking, or
-// repeated presses would put you in the saddle.
+// repeated presses would put you in the saddle. crowded: a thing or somebody is a step away (nearby.js).
+// Who walks up to it means that and not the water behind, so getting on has the small key then.
 let landAt=0
-export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
+export function pickRide(r,list,kind,occupied=false,now=performance.now(),crowded=false) {
   const land=o=>o.what==='on' && o.id==='land'
   if(occupied || !list.some(land)) landAt=now
   if(!r.primary && now-landAt<450) list=list.filter(o=>!land(o))
@@ -844,7 +845,8 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
     r.primary=pat?'ride':null; r.chip='rideSide'
     return pat ? [['rideMain',pat],['rideSide',down]] : [['rideSide',down]]
   }
-  if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
+  const waitsAside=crowded && left[0].what==='on'
+  if(!waitsAside && (!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
     const had=r.primary
     r.primary='ride'
     out.push(['rideMain',left.shift()])

@@ -910,7 +910,7 @@ class Mounts(SeaLife):
             if host is not None:
                 do.append(['join', '', self.players[host]['ride']['form']])
             offer = self.mount_offer(i)
-            if offer:
+            if offer and not self.mount_shut(i):
                 do.append(['on', '', offer[1]['form']])
             moor = p.get('moor')
             # After one pet the button disappears, so that it does not take the place of fishing.
