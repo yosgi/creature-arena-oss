@@ -181,6 +181,7 @@ func _process(_delta):
 		screen.hud.ring_tap = func(): browser.arenaTap()
 		browser.arenaMounted(match_id)
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))
+	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))
 
 # The font of the game has the characters of its own texts. A player's name may need others, so the page draws those.

@@ -22,6 +22,7 @@ const LESSON := 3.2            # how long the first explanation stays
 const FINGER := 48.0           # least size of a place to tap, in pixels of the page
 const TRAIL := 0.4             # a finger lands where the button was seen this long ago: it follows the creature
 const SPARKS := 7
+const CALM := 0.4              # how much of the glow is left on a sad day
 const INK := Color(0.03, 0.06, 0.1)
 const LIGHT := Color("fff6d2")
 const PERFECT := Color("ffe06a")
@@ -47,6 +48,7 @@ class Prompt extends RefCounted:
 	var word := TextLine.new()
 	var gain := TextLine.new()
 	var both := TextLine.new()
+	var both_box := Rect2() # where the shared word was drawn last
 	var guarded := TextLine.new()
 	var kept := 0           # damage a guard kept off
 	var lesson_until := -1.0
@@ -61,6 +63,7 @@ var _keys: Dictionary = {}      # side -> {label, x, y}: whose prompts to show, 
 var _labels: Dictionary = {}    # side -> TextLine
 var _lessons: Dictionary = {}   # side -> TextLine
 var _px := 0
+var quiet := false              # a sad day in the story: a good press is seen, but nothing blazes
 
 
 func _init(p_stage: ArenaStage) -> void:
@@ -146,7 +149,7 @@ func _aim(p: Prompt, ev: Dictionary) -> void:
 # through fastest tells the real time of the moment. Only the last few count: when the referee itself stood still for a
 # while, the hit comes later as well. The page does the same for the press (adventure/web/game/timing.js).
 func _settle(p: Prompt, now: float) -> void:
-	if p.stopped_at >= 0.0 or p.told == _stage.sim.elapsed:
+	if p.stopped_at >= 0.0 or p.closed_at >= 0.0 or p.told == _stage.sim.elapsed:
 		return
 	p.told = _stage.sim.elapsed
 	p.guesses.append(now + p.due - p.told)
@@ -175,9 +178,9 @@ func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
 	var v = _stage._views.get(p.unit_id)
 	if v == null:
 		return
-	if p.grade == "perfect":
+	if p.grade == "perfect" and not quiet:
 		v.hit_stop(HOLD)
-	_stage._fx.spawn_ring(v.position, 12.0, 96.0, PERFECT if p.grade == "perfect" else LIGHT, 4.0, 0.42, 0.5)
+	_stage._fx.spawn_ring(v.position, 12.0, 60.0 if quiet else 96.0, PERFECT if p.grade == "perfect" else LIGHT, 4.0, 0.42, 0.5 * _glow())
 
 
 # The guarded attack really hit, and hit softer. An attack that missed gets no such word.
@@ -208,7 +211,11 @@ func _share(ev: Dictionary) -> void:
 		p.both.add_string(BattleText.shown(font, BattleText.t("battle.timing.together")), font, px)
 		var v = _stage._views.get(p.unit_id)
 		if v != null:
-			_stage._fx.spawn_ring(v.position, 16.0, 120.0, LIGHT, 4.0, 0.6, 0.45)
+			_stage._fx.spawn_ring(v.position, 16.0, 76.0 if quiet else 120.0, LIGHT, 4.0, 0.6, 0.45 * _glow())
+
+
+func _glow() -> float:
+	return CALM if quiet else 1.0
 
 
 # Size of the closing ring as a multiple of the band.
@@ -235,10 +242,12 @@ func tapped(point: Vector2) -> bool:
 	return point.distance_to(p.at) <= p.r * SPREAD * 1.15 or (p.lesson.has_area() and _reach(p.lesson).has_point(point))
 
 
-func draw(font: Font, k: float) -> void:
+# tags: the name tags of this frame, which the shared word leaves readable.
+func draw(font: Font, k: float, tags: Array = []) -> void:
 	if _prompts.is_empty():
 		return
 	var now := _now()
+	var waiting := []
 	var px := maxi(_stage._min_px(), roundi(23.0 * k))
 	if px != _px:
 		_px = px
@@ -254,29 +263,84 @@ func draw(font: Font, k: float) -> void:
 		p.lesson = Rect2()
 		if p.lesson_until > now:
 			_draw_lesson(str(side), color, font, k, minf(1.0, (p.lesson_until - now) / 0.3))
-		if p.both_at >= 0.0 and now - p.both_at < RESULT_LIFE:
-			var t := (now - p.both_at) / RESULT_LIFE
-			_draw_line(p.both, p.at + Vector2(0.0, p.r * 1.35 - 10.0 * k * t), Color(LIGHT, 1.0 - smoothstep(0.6, 1.0, t)), k)
 		if p.done_at >= 0.0:
 			if now - p.done_at < RESULT_LIFE:
 				_draw_result(p, str(side), color, k, (now - p.done_at) / RESULT_LIFE)
 			continue
-		var a := 1.0
 		_settle(p, now)
-		if p.closed_at >= 0.0:
-			a = 1.0 - (now - p.closed_at) / FADE
-		elif p.stopped_at >= 0.0:
-			a = 1.0 - (now - p.stopped_at - WAIT) / FADE
-		elif now > p.moment + p.good:
-			a = 1.0 - (now - p.moment - p.good) / FADE
+		var a := _seen(p, now)
 		if a > 0.0 and v != null:
-			_draw_prompt(p, str(side), color, font, k, now, minf(a, 1.0))
+			_draw_prompt(p, str(side), color, k, now, a)
+			waiting.append([p, str(side), color, a])
+	# Two creatures may stand on one spot. No ring of the other lies over a button, and no button over the other.
+	var taken: Array[Rect2] = []
+	for row in waiting:
+		_draw_button(row[0], row[1], row[2], font, k, _hot(row[0], now), row[3], taken)
+		taken.append(row[0].button)
+	_draw_shared(k, now, tags)
 
 
-func _draw_prompt(p: Prompt, side: String, color: Color, font: Font, k: float, now: float, a: float) -> void:
+func _hot(p: Prompt, now: float) -> bool:
+	return p.stopped_at < 0.0 and absf(now - p.moment) <= p.good
+
+
+# "Together!" under the creatures: once when they stand close, and below their names.
+func _draw_shared(k: float, now: float, tags: Array) -> void:
+	var taken: Array[Rect2] = []
+	for tag in tags:
+		taken.append(tag.rect)
+	var said := Rect2()
+	for side in _prompts:
+		var p: Prompt = _prompts[side]
+		p.both_box = Rect2()
+		if p.both_at < 0.0 or now - p.both_at >= RESULT_LIFE:
+			continue
+		var t := (now - p.both_at) / RESULT_LIFE
+		var size: Vector2 = p.both.get_size()
+		var want := Rect2(p.at + Vector2(0.0, p.r * 1.35) - size * 0.5, size)
+		if said.has_area() and want.grow(size.x * 0.25).intersects(said):
+			continue
+		if not said.has_area():
+			said = want
+		var box := _beside(want, taken, 4.0 * k)
+		taken.append(box)
+		p.both_box = _draw_line(p.both, box.get_center(), Color(LIGHT, 1.0 - smoothstep(0.6, 1.0, t)), k)
+
+
+# The place closest to box, above or below it and inside the field, that touches none of the taken ones.
+func _beside(box: Rect2, taken: Array[Rect2], gap: float) -> Rect2:
+	var field := _stage.field_rect
+	box.position.x = clampf(box.position.x, field.position.x + 4.0, maxf(field.position.x + 4.0, field.end.x - box.size.x - 4.0))
+	box.position.y = clampf(box.position.y, field.position.y + 2.0, field.end.y - box.size.y - 2.0)
+	var best := box
+	var least := INF
+	var places: Array[float] = [box.position.y]
+	for other in taken:
+		places.append(other.end.y + gap)
+		places.append(other.position.y - box.size.y - gap)
+	for y in places:
+		var there := Rect2(Vector2(box.position.x, y), box.size)
+		var far := absf(y - box.position.y)
+		if far < least and y >= field.position.y + 1.0 and there.end.y <= field.end.y - 1.0 \
+				and not taken.any(func(other: Rect2): return there.grow(gap * 0.5).intersects(other)):
+			best = there
+			least = far
+	return best
+
+
+# How much of an unanswered ring is still to be seen, 0 when it is gone.
+func _seen(p: Prompt, now: float) -> float:
+	# A missed ring fades by itself, and the referee takes the prompt back a little later: that never makes it brighter.
+	var a := 1.0 - (now - (p.moment + p.good if p.stopped_at < 0.0 else p.stopped_at + WAIT)) / FADE
+	if p.closed_at >= 0.0:
+		a = minf(a, 1.0 - (now - p.closed_at) / FADE)
+	return clampf(a, 0.0, 1.0)
+
+
+func _draw_prompt(p: Prompt, side: String, color: Color, k: float, now: float, a: float) -> void:
 	var ci := _stage._overlay
 	var stopped := p.stopped_at >= 0.0
-	var hot := not stopped and absf(now - p.moment) <= p.good
+	var hot := _hot(p, now)
 	var w := maxf(3.0, 4.5 * k)
 	# The band is as wide as the ring travels within the time that counts, but never so wide that it covers the
 	# creature: a wider window then shows by the band lighting up earlier.
@@ -300,11 +364,10 @@ func _draw_prompt(p: Prompt, side: String, color: Color, font: Font, k: float, n
 	for n in 4:
 		var d := Vector2.from_angle(TAU * (n + 0.5) / 4.0)
 		ci.draw_line(p.at + d * r, p.at + d * (r - 11.0 * k), Color(color.lightened(0.5), a), w * 1.1, true)
-	_draw_button(p, side, color, font, k, hot, a)
 
 
 # The button of this player's device, beside the creature: over it are its health and its states. Always inside the field.
-func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, hot: bool, a: float) -> void:
+func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, hot: bool, a: float, taken: Array[Rect2]) -> void:
 	var line: TextLine = _labels.get(side)
 	if line == null:
 		line = TextLine.new()
@@ -327,8 +390,10 @@ func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, h
 	c.y = maxf(c.y, field.position.y + field.size.y * 0.085 + h * 0.6)
 	c.x = clampf(c.x, field.position.x + wide * 0.6, field.end.x - wide * 0.6)
 	var press := 3.0 * k if hot else 0.0
-	var box := Rect2(c.x - wide * 0.5, c.y - h * 0.5 + press, wide, h)
 	p.button = Rect2(c.x - wide * 0.5, c.y - h * 0.5, wide, h)
+	if not taken.is_empty():
+		p.button = _beside(p.button, taken, 12.0 * k)   # with its frame and its shadow
+	var box := Rect2(p.button.position + Vector2(0.0, press), p.button.size)
 	p.trail.append([_now(), p.button])
 	while _now() - float(p.trail[0][0]) > TRAIL:
 		p.trail.pop_front()
@@ -352,9 +417,9 @@ func _draw_result(p: Prompt, side: String, color: Color, k: float, t: float) -> 
 	var gold := PERFECT if p.grade == "perfect" else LIGHT
 	var burst := 1.0 - pow(1.0 - minf(1.0, t * 2.4), 3.0)
 	if burst < 1.0:
-		ci.draw_circle(p.at, p.r * (0.9 + 0.3 * burst), Color(gold, 0.4 * (1.0 - burst)))
-		ci.draw_arc(p.at, p.r * (1.0 + 1.1 * burst), 0.0, TAU, 56, Color(gold, 1.0 - burst), w * (3.0 - 2.0 * burst), true)
-	if p.grade == "perfect" and burst < 1.0:
+		ci.draw_circle(p.at, p.r * (0.9 + 0.3 * burst), Color(gold, 0.4 * _glow() * (1.0 - burst)))
+		ci.draw_arc(p.at, p.r * (1.0 + 1.1 * _glow() * burst), 0.0, TAU, 56, Color(gold, (1.0 - burst) * _glow()), w * (3.0 - 2.0 * burst), true)
+	if p.grade == "perfect" and burst < 1.0 and not quiet:
 		for n in 10:
 			var d := Vector2.from_angle(TAU * n / 10.0 + 0.2)
 			ci.draw_line(p.at + d * p.r * (1.1 + 0.7 * burst), p.at + d * p.r * (1.3 + 1.5 * burst), Color(PERFECT, 1.0 - burst), w, true)
@@ -386,15 +451,16 @@ func _draw_sparks(p: Prompt, side: String, color: Color, k: float, t: float) -> 
 		ci.draw_circle(c, 3.6 * k, Color(LIGHT, 0.95))
 
 
-func _draw_line(line: TextLine, at: Vector2, color: Color, k: float) -> void:
+func _draw_line(line: TextLine, at: Vector2, color: Color, k: float) -> Rect2:
 	var size := line.get_size()
 	if size.x <= 0.0:
-		return
+		return Rect2()
 	var field := _stage.field_rect
 	var x := clampf(at.x - size.x * 0.5, field.position.x + 4.0, maxf(field.position.x + 4.0, field.end.x - size.x - 4.0))
 	var where := Vector2(x, clampf(at.y - size.y * 0.5, field.position.y + 2.0, field.end.y - size.y))
 	line.draw_outline(_stage._overlay.get_canvas_item(), where, maxi(4, roundi(7.0 * k)), Color(INK, color.a))
 	line.draw(_stage._overlay.get_canvas_item(), where, color)
+	return Rect2(where, size)
 
 
 # One line that explains the ring, the first time only. In couch play each player has a half of the field.

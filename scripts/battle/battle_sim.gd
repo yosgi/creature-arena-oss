@@ -301,6 +301,8 @@ func step() -> void:
 	if comeback != null and comeback.frozen():
 		# A partner evolves: everything else stands still. Neither clock advances, because rules count in ticks as well.
 		comeback.tick(self, tick_delta)
+		if timed != null:
+			timed.wait(self, tick_delta)
 		return
 	tick += 1
 	elapsed += tick_delta

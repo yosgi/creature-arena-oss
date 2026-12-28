@@ -47,9 +47,15 @@ func leave(side: String) -> void:
 
 # Runs at the end of every step.
 func tick(sim) -> void:
-	var still: bool = sim.is_over or (sim.comeback != null and sim.comeback.frozen()) or (sim.story != null and sim.story.frozen())
+	var evolving: bool = sim.comeback != null and sim.comeback.frozen()
+	var still: bool = sim.is_over or evolving or (sim.story != null and sim.story.frozen())
 	for side in _open.keys():
-		_follow_up(sim, side, _open[side], still)
+		var prompt: Dictionary = _open[side]
+		# The hit a press answers may be the one that makes a partner evolve: the press is on its way (see wait).
+		if evolving and not sim.is_over and prompt["grade"] == "" and trainers.has(side) and String(sim.active.get(side, "")) == String(prompt["unit_id"]) \
+				and sim.elapsed - float(prompt["moment"]) >= -float(prompt["good"]):
+			continue
+		_follow_up(sim, side, prompt, still)
 	if still or sim.elapsed < OPENING:
 		return
 	for side in trainers:
@@ -68,12 +74,29 @@ func tick(sim) -> void:
 			_start(sim, side, mine, found)
 
 
+# While a partner evolves the battle and its clock stand still, but a press made in time still arrives. Only the prompts it
+# could be for stay open, as long as they would have, and nothing else happens here.
+func wait(sim, delta: float) -> void:
+	for side in _open.keys():
+		var prompt: Dictionary = _open[side]
+		if String(prompt["grade"]) != "":
+			continue
+		prompt["waited"] += delta
+		if not trainers.has(side) or sim.elapsed + float(prompt["waited"]) - float(prompt["moment"]) > float(prompt["good"]) + LATENCY + STEP:
+			_close(sim, side, prompt)
+
+
+func _close(sim, side: String, prompt: Dictionary) -> void:
+	_open.erase(side)
+	sim.emit_event("timing_closed", {"prompt": prompt["id"], "side": side, "unit_id": prompt["unit_id"]})
+
+
 func _start(sim, side: String, mine, found: Dictionary) -> void:
 	var trainer: Dictionary = trainers[side]
 	var first := _is_new(side)
 	var wide := WIDE if first or trainer["mode"] == "wide" else 1.0
 	var prompt := {"id": _next, "unit_id": mine.id, "moment": sim.elapsed + float(found["left"]), "good": GOOD * wide,
-		"perfect": PERFECT * wide, "taken": 0, "spare": {}, "flying": false, "grade": ""}
+		"perfect": PERFECT * wide, "waited": 0.0, "max_hp": mine.max_hp, "taken": 0, "spare": {}, "flying": false, "grade": ""}
 	prompt.merge(found)
 	_next += 1
 	_open[side] = prompt
@@ -164,7 +187,7 @@ static func _travel(sim, from, to, move: Dictionary) -> float:
 
 # Watches the attack behind an open prompt: takes the prompt back without a word when there is nothing left to answer.
 # Once a press would count the prompt stays, even if the attack ends early or misses: the hand is already on its way. The
-# exceptions are the trainer's creature fainting or leaving the field, a battle that stands still (a comeback, a story), and its end.
+# exceptions are the trainer's creature fainting or leaving the field, a battle that stands still for a story, and its end.
 func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	var over: float = sim.elapsed - float(prompt["moment"])
 	if String(prompt["grade"]) != "":
@@ -176,8 +199,7 @@ func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	if not gone and int(prompt["taken"]) == 0 and over < -float(prompt["good"]):
 		gone = not _still_coming(sim, prompt)
 	if gone:
-		_open.erase(side)
-		sim.emit_event("timing_closed", {"prompt": prompt["id"], "side": side, "unit_id": prompt["unit_id"]})
+		_close(sim, side, prompt)
 
 
 func _still_coming(sim, prompt: Dictionary) -> bool:
@@ -228,7 +250,7 @@ func press(sim, side: String, id: Variant, off: Variant) -> String:
 	var prompt: Dictionary = _open.get(side, {})
 	if sim.is_over or prompt.is_empty() or not (id is int or id is float) or float(id) != float(prompt["id"]) or prompt["grade"] != "":
 		return ""
-	var arrived: float = sim.elapsed - float(prompt["moment"])
+	var arrived: float = sim.elapsed + float(prompt["waited"]) - float(prompt["moment"])
 	var at := arrived
 	if (off is int or off is float) and is_finite(float(off)):
 		at = clampf(float(off), arrived - LATENCY, arrived + STEP)
@@ -250,7 +272,9 @@ func press(sim, side: String, id: Variant, off: Variant) -> String:
 			var mine = sim.units[String(prompt["unit_id"])]
 			if mine.is_alive():
 				var before: int = mine.hp
-				mine.hp = mini(mine.max_hp, mine.hp + int(prompt["spare"][grade]))
+				# A creature that has just evolved keeps its share of HP, and the hit was measured before.
+				var spare := roundi(float(prompt["spare"][grade]) * mine.max_hp / float(prompt["max_hp"]))
+				mine.hp = mini(mine.max_hp, mine.hp + spare)
 				_kept(sim, prompt, mine.hp - before)
 		_together(sim, side)
 	return grade

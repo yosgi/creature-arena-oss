@@ -11,6 +11,7 @@ const ArenaView := preload("res://scripts/view/arena_view.gd")
 const JourneyHud := preload("res://adventure/battle/battle_client.gd").JourneyHud
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const DamageRules := preload("res://scripts/battle/damage_rules.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const StoryStand := preload("res://scripts/battle/story_stand.gd")
 
@@ -32,11 +33,14 @@ func _run() -> void:
 	_test_guard()
 	_test_told_is_true()
 	_test_quiet_ends()
+	_test_evolution_answers()
 	_test_who_is_asked()
 	_test_two_seats()
 	_test_first_prompts()
 	_test_whole_battles()
 	await _test_view()
+	await _test_missed_ring_is_gone()
+	await _test_two_on_one_spot()
 	await _test_touch()
 	await _test_card_first()
 	for f in failures:
@@ -262,6 +266,98 @@ func _test_quiet_ends() -> void:
 	_check(_closed(sim), "an unanswered prompt ends without a word")
 
 
+# The hit that a press answers may bring the creature to half its HP, and it evolves before the press arrives: the press
+# still counts, for exactly what it would have been worth, and nobody gains anything by not pressing.
+func _test_evolution_answers() -> void:
+	for wide in [false, true]:
+		for late in [0.0, 0.15, 0.3]:
+			for quality in ["perfect", "good"]:
+				var off := 0.0 if quality == "perfect" else (0.2 if wide else 0.12)
+				var name := "%s %s, %s s on the way" % ["wide" if wide else "usual", quality, late]
+				var got := _evolution(off, late, wide)
+				_check(got["grade"] == quality, "%s: answered with %s" % [name, got["grade"]])
+				_check(got["order"] == ["comeback_started", "timing_result", "timing_guarded", "evolved"], "%s: first the answer, then the evolution: %s" % [name, got["order"]])
+				_check(got["energy"] > 0.0, "%s: it gives its energy" % name)
+				var spared: int = got["hit"] - TimedPress._softer(got["hit"], quality)
+				_check(got["told"] == spared and spared > 0, "%s: told %d, the guard is worth %d" % [name, got["told"], spared])
+				_check(got["hp"] == got["expected"], "%s: %d HP after it evolved, by the rule %d" % [name, got["hp"], got["expected"]])
+	var none := _evolution(INF, 0.0, false)
+	_check(none["order"] == ["comeback_started", "timing_closed", "evolved"] and none["told"] == 0 and none["hp"] == none["expected"], "without a press only the evolution: %s" % [none["order"]])
+	var held := _evolution(0.0, 0.75, false)
+	_check(held["grade"] in ["", "late"] and held["told"] == 0, "a press held back too long gives nothing")
+	# The friend's prompt is answered as well, and the press that comes twice counts once.
+	var sim = _guard()
+	sim.timed.seat("opponent", "on", true)
+	sim.timed._start(sim, "opponent", sim.units["opponent_0"], {"kind": "follow", "foe": "player_0", "move": sim.units["opponent_0"].current_move_id, "left": 0.6, "tele": ""})
+	var two: int = sim.timed._open["opponent"]["id"]
+	sim.elapsed += 0.6
+	_stand_still(sim)
+	sim.step()
+	_check(sim.timed.press(sim, "opponent", two, 0.0) == "perfect" and sim.timed.press(sim, "opponent", two, 0.0) == "", "the other trainer is answered too, once")
+	# A ring that was still far from its moment is taken back at once, as before.
+	sim = _guard()
+	_stand_still(sim)
+	_check(_closed(sim), "a prompt nobody could have answered yet ends with the standstill")
+	# After the new form has appeared the same share of the larger HP is given back, not more.
+	sim = _guard()
+	var mine = sim.units["player_0"]
+	mine.hp = roundi(mine.max_hp * 0.4)
+	sim.elapsed += 0.6
+	sim.timed._open["player"]["taken"] = 40
+	sim.timed._open["player"]["spare"] = {"good": 6, "perfect": 12}
+	var small: int = mine.max_hp
+	_stand_still(sim)
+	sim.comeback._evolve(sim, mine)
+	var before: int = mine.hp
+	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	_check(mine.hp - before == roundi(12.0 * mine.max_hp / small), "given back in the measure of the new form: %d" % (mine.hp - before))
+
+
+func _stand_still(sim) -> void:
+	sim.comeback = Comeback.new()
+	sim.comeback.allow("player", [{"comeback": {"family": "charmander", "stage": 2}}, {}])
+	sim.units["player_0"].hp = floori(sim.units["player_0"].max_hp * 0.5)
+	sim.comeback.watch(sim)
+	sim.timed.tick(sim)
+
+
+# One hit that brings the creature to half its HP, and a press made `off` after the moment that is `late` on its way.
+func _evolution(off: float, late: float, wide: bool) -> Dictionary:
+	var sim = _guard(0.6, "wide" if wide else "on")
+	var mine = sim.units["player_0"]
+	var prompt: Dictionary = sim.timed._open["player"]
+	sim.elapsed += 0.6
+	mine.hp = floori(mine.max_hp * 0.55)
+	sim.rng.seed = 5
+	var full: int = mine.hp
+	DamageRules.apply_hit(sim, sim.units["opponent_0"], mine, prompt["move"])
+	var hit: int = full - mine.hp
+	mine.hp = mini(mine.hp, floori(mine.max_hp * 0.5))
+	var hurt: int = mine.hp
+	sim.comeback = Comeback.new()
+	sim.comeback.allow("player", [{"comeback": {"family": "charmander", "stage": 2}}, {}])
+	sim.drain_events()
+	sim.comeback.watch(sim)
+	sim.timed.tick(sim)
+	var energy: float = sim.rules.sides["player"]["pokeball_progress"] + sim.rules.sides["player"]["pokeballs"]
+	var old_max: int = mine.max_hp
+	var waited := 0.0
+	var grade := ""
+	var pressed := false
+	while sim.comeback.frozen():
+		if not pressed and waited >= off + late - 0.0001:
+			pressed = true
+			grade = sim.timed.press(sim, "player", prompt["id"], off)
+		sim.step()
+		waited += sim.tick_delta
+	var events: Array = sim.drain_events()
+	var told: int = events.filter(func(ev): return ev.type == "timing_guarded").reduce(func(sum, ev): return sum + int(ev["amount"]), 0)
+	var order: Array = events.map(func(ev): return ev.type).filter(func(type): return type in ["comeback_started", "timing_result", "timing_guarded", "timing_closed", "evolved"])
+	var share := minf(1.0, float(hurt + (0 if grade not in ["good", "perfect"] else hit - TimedPress._softer(hit, grade))) / old_max + Comeback.HEAL)
+	return {"grade": grade, "order": order, "told": told, "hit": hit, "hp": mine.hp, "expected": clampi(roundi(mine.max_hp * share), 1, mine.max_hp),
+		"energy": sim.rules.sides["player"]["pokeball_progress"] + sim.rules.sides["player"]["pokeballs"] - energy}
+
+
 func _prompts(sim, seconds := 60.0) -> Array:
 	var out := []
 	while sim.elapsed < seconds and not sim.is_over:
@@ -387,6 +483,82 @@ func _test_view() -> void:
 	_check(p.kept == 7 and p.both_at >= 0.0, "a real block and a shared moment are shown")
 	_check(p.gain.get_size().x > 0.0 and p.guarded.get_size().x > 0.0, "the block does not hide what the press gave")
 	view.queue_free()
+
+
+# The referee takes an unanswered prompt back about 0.4 s after its ring has faded on the screen. That word must not
+# light the ring up again.
+func _test_missed_ring_is_gone() -> void:
+	var view := ArenaView.new()
+	root.add_child(view)
+	var sim = _guard(0.5)
+	view.setup(sim, SpriteLibrary.new())
+	view.set_viewer_side("player")
+	var ring = view._timing
+	ring.set_keys({"player": {"key": "RB", "x": 0.5, "y": 1.0}})
+	ring.handle({"type": "timing_open", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "left": 0.5, "good": 0.17,
+		"perfect": 0.07, "first": false, "time": sim.elapsed})
+	var p = ring._prompts["player"]
+	p.moment = ring._now() - p.good - TimedPress.LATENCY - TimedPress.STEP
+	_check(ring._seen(p, ring._now()) == 0.0, "a missed ring has faded")
+	ring.handle({"type": "timing_closed", "side": "player", "unit_id": "player_0", "prompt": 1, "time": sim.elapsed})
+	_check(ring._seen(p, p.closed_at) == 0.0 and ring._seen(p, p.closed_at + 0.05) == 0.0, "and stays gone when the referee takes it back: %s" % ring._seen(p, p.closed_at))
+	# Taken back while it is fading it goes on from there; taken back early it fades from full.
+	p.moment = p.closed_at - p.good - ring.FADE * 0.5
+	_check(ring._seen(p, p.closed_at) <= 0.51, "it does not get brighter on the way")
+	_check(ring._glow() == 1.0, "a good press shines")
+	ring.quiet = true
+	_check(ring._glow() < 0.5, "and is only a faint light on a sad day")
+	p.moment = p.closed_at + 0.4
+	_check(ring._seen(p, p.closed_at) == 1.0 and ring._seen(p, p.closed_at + ring.FADE) == 0.0, "a prompt taken back early fades")
+	view.queue_free()
+
+
+# Two partners on one spot: both buttons can be read, and the shared word covers no name.
+func _test_two_on_one_spot() -> void:
+	root.size = Vector2i(1400, 1100)   # headless starts with a tiny window, where all text would be far too large
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	for apart in [Vector2.ZERO, Vector2(26, 8), Vector2(-30, -6), Vector2(4, 40)]:
+		for corner in [Vector2(0.5, 0.5), Vector2(0.06, 0.5), Vector2(0.94, 0.5), Vector2(0.5, 0.06), Vector2(0.5, 0.95), Vector2(0.94, 0.95)]:
+			var view := ArenaView.new()
+			root.add_child(view)
+			var sim = _guard(0.5)
+			sim.side_teams["opponent"] = sim.side_teams["player"]
+			TeamView.set_trainers(sim, {"player": {"name": "Ayao", "player": 0, "mark": 1}, "opponent": {"name": "Xiaowei", "player": 1, "mark": 2}})
+			view.setup(sim, SpriteLibrary.new())
+			view.set_viewer_side("player")
+			view.set_field_rect(Rect2(0, 206, 720, 758))
+			var mine = sim.units["player_0"]
+			mine.position = sim.arena.clamp_unit(sim.arena.size * corner, mine.radius)
+			sim.units["opponent_0"].position = sim.arena.clamp_unit(mine.position + apart, mine.radius)
+			for n in 3:
+				view._process(0.016)
+			var ring = view._timing
+			ring.set_keys({"player": {"key": "E", "seat": 1, "x": 0.1, "y": 1.0}, "opponent": {"key": "P", "seat": 2, "x": 0.9, "y": 1.0}})
+			for row in [["player", "player_0", 1], ["opponent", "opponent_0", 2]]:
+				ring.handle({"type": "timing_open", "side": row[0], "unit_id": row[1], "prompt": row[2], "kind": "guard", "left": 0.5, "good": 0.17,
+					"perfect": 0.07, "first": false, "time": sim.elapsed})
+			view._process(0.016)
+			await process_frame
+			await process_frame
+			var one = ring._prompts["player"]
+			var two = ring._prompts["opponent"]
+			var where := "%s apart at %s" % [apart, corner]
+			_check(one.button.has_area() and two.button.has_area() and not one.button.intersects(two.button), "both buttons can be read, %s: %s %s" % [where, one.button, two.button])
+			for p in [one, two]:
+				_check(view.field_rect.grow(1.0).encloses(p.button), "the button stays on the field, %s" % where)
+			for row in [["player", "player_0", 1], ["opponent", "opponent_0", 2]]:
+				ring.handle({"type": "timing_result", "side": row[0], "unit_id": row[1], "prompt": row[2], "kind": "guard", "grade": "good", "reward": "", "amount": 0.0, "time": sim.elapsed})
+			ring.handle({"type": "timing_together", "sides": ["player", "opponent"], "time": sim.elapsed})
+			view._process(0.016)
+			await process_frame
+			await process_frame
+			var words: Array = [one.both_box, two.both_box].filter(func(box): return box.has_area())
+			_check(not words.is_empty(), "the shared word is shown, %s" % where)
+			for box in words:
+				for tag in view._labels_view.name_tags.shown():
+					_check(not box.intersects(tag.rect), "it covers no name, %s: %s %s" % [where, box, tag.rect])
+			_check(words.size() < 2 or not words[0].intersects(words[1]), "it is not written over itself, %s" % where)
+			view.queue_free()
 
 
 # Whatever says "tap here" can be tapped, all of it, wherever the creature stands and however narrow the screen is.
