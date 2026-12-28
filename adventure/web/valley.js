@@ -333,11 +333,10 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     for (const s of [-1, 1]) objects.push([tv + s * 22 + 4, () => put(c, 'rv_mark', tu - 3, tv + s * 22 + 4)])
     if (!open) objects.push([tv + 20, () => { for (let k = 0; k < 7; k++) { c.globalAlpha = .16 + .1 * Math.sin(t * 2 + k); art.rect(tu - 34 + Math.sin(t * 1.4 + k) * 5, tv - 22 + k * 6, 46, 3, '#ffe2b8') } c.globalAlpha = 1 }])
   }
-  // The evening falls on everybody who has a shadow. Whoever says "look at the ground" sees it best.
-  if (standing && v.phase !== 'fading') {
-    const deep = v.look ? .5 : .22
-    for (const [px, py] of players) if (px !== undefined) { const k = closeness(map, [px, py]); if (k > .02) objects.push([-1, () => longShadow(c, px, py, deep * k)]) }
-    const f = walkers.fox; if (f && !v.claimed) objects.push([-1, () => longShadow(c, f.x, f.y + 3, deep)])
+  // The evening draws a long shadow behind the two trainers and Ninetales (art.sunlight), and none behind the
+  // villagers. While somebody says "look at the ground" it is darker, so that nobody misses it.
+  if (standing && v.look && v.phase !== 'fading') {
+    for (const [px, py] of players) if (px !== undefined) { const k = closeness(map, [px, py]); if (k > .02) objects.push([-1, () => longShadow(c, px, py, .4 * k)]) }
   }
   // The two who live by the road, their pony, and the flowers the boy sows once the field is empty
   for (const [who, px, py, face, moving, pose] of v.folk || []) {
@@ -453,10 +452,9 @@ function warmth(art, c, u, v, dust, q) {
 }
 // The low sun draws the shadow of whoever is really there far out to the east.
 function longShadow(c, x, y, a) {
-  if (a < .02) return
   c.save(); c.globalAlpha *= a; c.fillStyle = '#2a1430'
-  c.beginPath(); c.moveTo(x - 5, y + 2); c.lineTo(x + 7, y + 4); c.lineTo(x + 44, y - 5); c.lineTo(x + 41, y - 14); c.lineTo(x + 22, y - 9); c.closePath(); c.fill()
-  c.beginPath(); c.ellipse(x + 50, y - 12, 10, 6, -.25, 0, 7); c.fill(); c.restore()
+  c.beginPath(); c.moveTo(x - 4, y + 3); c.lineTo(x + 6, y - 1); c.lineTo(x + 30, y + 5); c.lineTo(x + 54, y + 9); c.lineTo(x + 50, y + 17); c.lineTo(x + 24, y + 13); c.closePath(); c.fill()
+  c.beginPath(); c.ellipse(x + 60, y + 15, 11, 6, .2, 0, 7); c.fill(); c.restore()
 }
 function strand(c, x0, y0, x1, y1, count, t) {
   const sag = q => 13 * 4 * q * (1 - q)
