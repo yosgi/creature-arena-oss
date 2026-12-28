@@ -3,7 +3,7 @@ stood on it, halves of the picture on the wrong side, a talk in two boxes, and n
 water (stories/lake.py, lake_stage.py)."""
 import unittest
 
-from stories.lake import CLEAR, CROSSED, LAPRAS, LEGEND, SHORE, TIED
+from stories.lake import CLEAR, CROSSED, EPISODE, LAPRAS, LEGEND, SHORE, TIED
 from stories.lake_data import FRONT, LAKE, NET_CELL, NET_SPOT, TIES, TRAIL, WATCH
 from stories.lake_stage import AFTER, ASKED, CAME, FIRST, HEARD, KNOT, LEFT, NET, SEEN, SWUM, WELCOME
 from stories.lake_walks import SUICUNE
@@ -54,6 +54,18 @@ class InTheNet(unittest.TestCase):
         self.assertNotIn('拉普拉斯', point(f, NET)['name']+point(f, NET).get('label', ''))
         f.flags[CAME] = 'out'
         self.assertIn('拉普拉斯', point(f, NET)['label'])
+
+
+class Quiet(unittest.TestCase):
+    def test_no_small_talk_while_she_is_in_the_net(self):
+        f = field(NET_SPOT, **HEARD_IT)
+        for came, tense in ((None, False), ('out', True), ('gone', True)):
+            f.flags.pop(CAME, None)
+            if came:
+                f.flags[CAME] = came
+            self.assertEqual(tense, bool(EPISODE.tense(f, LAKE)), came)
+        f.flags[NET] = '1'
+        self.assertFalse(EPISODE.tense(f, LAKE))
 
 
 class Welcome(unittest.TestCase):

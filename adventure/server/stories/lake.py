@@ -628,6 +628,8 @@ EPISODE = Episode(
     holds=lambda f, i: f.lake_held(i),
     playing=lambda f: f.lake_playing(),
     hush=lambda f, i: f.lake_hush(i),
+    # No small talk from the men in black until the net is off.
+    tense=lambda f, z: z == LAKE and CAME in f.flags and f.lake_black(),
     attends=lambda f, i: f.lake_attends(i),
     people=lambda f, z: f.lake_stand(z),
     calls_rain=lambda f: f.lake_waiting(),
