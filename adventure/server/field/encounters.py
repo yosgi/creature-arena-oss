@@ -240,6 +240,7 @@ class Encounters:
             p['battling'] = False
             self.changes[seat] += 1
             self.fights[seat] = None
+            self.pressed_at[seat] = self.now  # a battle needs no press: nobody has gone for having watched it
             if seat not in participants:
                 if fight.ally_tonic is not None and fight.ally_tonic > self.now:
                     self.life.effects[seat]['tonic'] = fight.ally_tonic

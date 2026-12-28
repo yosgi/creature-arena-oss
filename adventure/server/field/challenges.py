@@ -367,6 +367,7 @@ class Challenges:
             rule = NO_XP['duel'] if trial.duel else NO_XP.get(result, '')
             title = rival_name(site)
             line = say('{name} · {result}', name=title,
+            self.pressed_at[i] = self.now  # as in encounters.finish
                        result={'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
                                'repelled': '击退'}[result])
             # What the result screen shows below its banner, which already tells the result.

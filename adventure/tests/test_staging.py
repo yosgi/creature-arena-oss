@@ -5,13 +5,15 @@ import unittest
 from math import dist
 from unittest import mock
 
+from field.awake import awake
 from field.both import WAIT
 from field.staging import fits
 from stories import registry
 from test_split_view import ARRANGE, node
 from test_story_for_both import RESULT, Two
 from world.boxes import creature, person
-from world.regions import OUTDOORS, TOWN, center, clear
+from world.places import SPOTS
+from world.regions import OUTDOORS, TILE, TOWN, center, clear
 
 MEADOW = next(z for z in range(OUTDOORS) if z != TOWN)
 KEY = next(k for k, once in registry.ONCE.items() if once.both and k == 'tide_departure')
@@ -93,6 +95,31 @@ class Staged(Two):
         f.players[1]['pos'] = list(center(9, 24))
         self.tick(.3, reads=())
         self.assertEqual(list(center(9, 24)), f.players[1]['pos'])
+
+    def test_the_first_one_takes_as_few_steps_as_possible(self):
+        """One pixel outside the picture, 1P was set down on the other shore, and "called" by a friend who was not there."""
+        f = self.f
+        f.results[1] = dict(RESULT)
+        at = next(center(x, 25) for x in range(33, 14, -1)
+                  if clear(center(x, 25), TOWN, f.walls(0, TOWN)) and not fits([*CAST, f.hero_box(0, center(x, 25))]))
+        f.players[0]['pos'] = list(at)
+        told = f.notices[0]
+        self.assertTrue(f.bring(0, CAST))
+        self.assertTrue(fits([*CAST, f.hero_box(0)]))
+        self.assertLess(dist(at, f.players[0]['pos']), 3*TILE)
+        self.assertIs(told, f.notices[0])
+
+    def test_a_long_battle_is_no_absence(self):
+        """Nobody has to press anything in a battle: after a minute of it the scene no longer waited for its result page."""
+        f = self.f
+        s = SPOTS['tide']
+        for i in (0, 1):
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        f.begin_trial(0, 'tide', True)
+        f.now += 200
+        f.finish(0, 'B')
+        self.assertTrue(all(f.results))
+        self.assertTrue(all(awake(f, i) for i in (0, 1)))
 
     def test_a_scene_that_runs_by_itself_waits_and_gathers(self):
         f = self.f

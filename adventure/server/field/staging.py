@@ -146,7 +146,7 @@ class Staging:
         u, v = (sum(b[n]+b[n+2] for b in cast)/len(cast)/2 for n in (0, 1))
         self.look_to(i, u, v)
         self.changes[i] += 1
-        if far and not self.solo and not self.offline[1-i]:
+        if far and others and not self.solo and not self.offline[1-i]:
             self.notice(i, say('{name}喊你，你跑了过来。', name=self.partner_name(i)), 'step')
         return True
 
@@ -156,10 +156,9 @@ class Staging:
         self.players[i]['face'] = direction(x-a, y-b)
 
     def place_beside(self, i, boxes, rest, others):
-        """The nearest free place, counted in steps from whoever is there already, else from the cast."""
+        """The nearest free place, beside whoever is there already, else the fewest steps from where they stand."""
         z = self.players[i]['region']
         walls, exits = self.walls(i, z), {(g['x'], g['y']) for g in GATES[z]}
-        a, b, c, d = union(boxes)
         starts = [cell(self.players[j]['pos']) for j in others if fits([self.hero_box(j), *rest])]
         # Only ground from which one can walk on: to the friend who is there, or back to where they stand now.
         own = starts[0] if starts else cell(self.players[i]['pos'])
@@ -169,9 +168,10 @@ class Staging:
                 if q not in far and clear(center(*q), z, walls):
                     far[q] = far[node]+1
                     todo.append(q)
-        goal = center(*starts[0]) if starts else [(a+c)/2, d+20]
-        spots = [center(*q) for q in far if q not in exits]
-        spots = sorted(spots, key=lambda q: dist(q, goal))[:STEPS]
+        spots = [q for q in far if q not in exits]
+        # Beside the friend who is there; else as few steps as possible from where they stand, not across the water.
+        spots.sort(key=(lambda q: dist(q, starts[0])) if starts else far.get)
+        spots = [center(*q) for q in spots[:STEPS]]
         for q in spots:
             box = self.hero_box(i, q)
             if (fits([*rest, box]) and not any(meets(box, b) for b in boxes)
