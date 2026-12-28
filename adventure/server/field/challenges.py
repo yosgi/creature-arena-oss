@@ -80,9 +80,23 @@ class Challenges:
         decide. Whoever is nearby runs over then. In solo play the companion helps.
         """
         beside = team and self.side_by_side(i, key)
+        if team and self.takes_along(i, key):
+            self.request(i, key, team, ask=False)
+            if self.fights[1-i]:
+                self.come_over(i)
+            return
         self.request(i, key, team)
         if beside and self.invite and self.invite['before'] == i:
             self.invite['over'] = True
+
+    def takes_along(self, i, key):
+        """Whether a battle that only two can fight begins without asking: the friend here has put the controller
+        down, nobody would answer, and there is no way to go alone."""
+        j, site = 1-i, SPOTS.get(key, {})
+        return bool((site.get('duo') or site.get('coop_only')) and not self.offline[j] and dozes(self, j)
+                    and self.players[j]['region'] == self.players[i]['region'] and not self.fights[j]
+                    and not self.held(j) and not self.players[j].get('battling') and not self.town_busy(j)
+                    and not self.players[j].get('ride') and not scenes.cuts(self, i))
 
     def come_over(self, i):
         """The friend runs over, so that both stand at the place when the battle is over."""
@@ -156,7 +170,7 @@ class Challenges:
             return say('{name}就在旁边', name=name)
         return say('{name}走不开', name=name) if cmd == 'coop' else say('现在不行')
 
-    def request(self, i, key, team=True, rival2=False, rival3=False):
+    def request(self, i, key, team=True, rival2=False, rival3=False, ask=True):
         # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
         # The mark travels with the invitation into the Trial; only a marked duel counts as a
         # story duel.
@@ -194,7 +208,11 @@ class Challenges:
         # invited. When offline, begin_trial makes it a solo battle.
         if team and not self.offline[j] and self.ch5_partner_blocked(i, key):
             return self.notice(i, PARTNER_WAIT)
-        if not team or self.solo or self.offline[j]:
+        if not ask:
+            if not self.wake(j):
+                return
+            self.invite = None
+        if not team or self.solo or self.offline[j] or not ask:
             if duel and self.offline[j] and not self.solo:
                 return self.notice(i, '等好友回来再约战吧。')
             return self.begin_trial(i, key, team, rival2, rival3)

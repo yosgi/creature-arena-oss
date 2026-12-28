@@ -219,7 +219,9 @@ class Bond:
         if not kind and dozes(self, i):
             i = 1-i  # nobody talks in their sleep: the one who plays says it
         self.speech_id += 1
-        self.speech[i] = [text, self.speech_id, self.now+(stay or seconds(text)), kind]
+        until = self.now+(stay or seconds(text))
+        self.speech[i] = [text, self.speech_id, until, kind]
+        return until
 
     def bond_event(self, tag, i=None):
         self.happened[tag] = (self.now, i)
@@ -348,8 +350,7 @@ class Bond:
                     self.news_told[self.telling[0][0] == 'grew'] += 1
                     self.news_next = self.now+self.bond_rng.uniform(*NEWS_GAP)
                     self.telling = None
-                self.speak_up(seat, line)
-                self.banter_next = self.speech[seat][2]+.15
+                self.banter_next = self.speak_up(seat, line)+.15
             return
         news = self.mate_news and self.news_ready()
         if (self.now < self.banter_from and not news or self.now-self.calm < CALM or gap > HEAR

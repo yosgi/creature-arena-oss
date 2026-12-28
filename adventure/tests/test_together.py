@@ -175,6 +175,33 @@ class Together(unittest.TestCase):
                 f.act(1, 'reply', [f.invite['ticket'], True])
                 self.assertTrue(all(f.fights))
 
+    def test_a_battle_only_two_can_fight_begins_with_a_friend_who_put_the_controller_down(self):
+        """At the twin gym of Maple Bridge one could only ask again and again: nobody answered, and there is no other way."""
+        needs = [k for k, s in SPOTS.items() if s.get('duo') or s.get('coop_only')]
+        self.assertIn('maple', needs)
+        for key in needs:
+            for state in ('stands', 'reads', 'result', 'awake'):
+                with self.subTest(key, state=state):
+                    f = self.start()
+                    f.now = 1000
+                    f.pressed_at = [f.now, f.now-(0 if state == 'awake' else 100)]
+                    f.gym_staff_remaining = lambda *a: []
+                    f.ch4_request_ok = f.ch4_team_ok = lambda *a: True
+                    self.stand(f, 0, key)
+                    f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+                    if state == 'reads':
+                        f.panel[1] = ('somebody', 99)
+                    if state == 'result':
+                        f.results[1] = dict(kind='wildResult', result='victory', key='magikarp')
+                    f.story_fight(0, key)
+                    if state == 'awake':
+                        self.assertEqual([None, None], f.fights)  # asked, as before
+                        self.assertEqual(key, f.invite['id'])
+                    else:
+                        self.assertIsNotNone(f.fights[0])
+                        self.assertIs(f.fights[0], f.fights[1])
+                        self.assertIsNone(f.panel[1] or f.results[1] or f.invite)
+
     def test_the_question_stays_while_the_friend_talks_and_they_read_when_one_went_alone(self):
         f = self.result_page(NET)
         f.results[1], f.panel[1] = None, ('somebody', 99)

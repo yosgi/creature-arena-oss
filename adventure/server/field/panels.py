@@ -252,7 +252,7 @@ class Panels:
     def battle_buttons(self, i, s):
         key, buttons = s['id'], []
         alone = self.solo or self.offline[1-i]
-        beside = self.side_by_side(i, key)
+        beside = self.side_by_side(i, key) or self.takes_along(i, key)
         if s.get('duo'):
             # The twin gym has no solo option: the AI companion fills the second seat when the
             # friend is away.
