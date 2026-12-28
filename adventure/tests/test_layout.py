@@ -44,6 +44,8 @@ CRAMPED = set()
 # The old net is beside the spring, and the ferry stays on the boardwalk where one can ride.
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
+# The deep water is a place only while a partner can jump there, and beside Bobber the key is his (lake_carp.py).
+CRAMPED.update((Z('starfall_lake'),frozenset(('lake_deep',other))) for other in ('lake_bobber','pier'))
 # Places in the red rock valley that are never there at the same time: Ninetales only follows the
 # old woman while she is there, and the traveller's note is left after they went
 # (stories/valley.py valley_visible).

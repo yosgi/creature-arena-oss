@@ -12,7 +12,7 @@ The server says what goes on since when, web/maps/starfall_lake_story.js moves t
 from math import dist
 
 from field.awake import awake, waits_for
-from stories.lake_data import (ASIDE, BOLT, EAST, FRONT, HER_BANK, HER_WAY, LAKE, MEN, NET_CELL, POSTS, REEDS, THROUGH,
+from stories.lake_data import (ASIDE, BOLT, EAST, FRONT, HER_BANK, HER_WAY, ISLE, LAKE, MEN, NET_CELL, POSTS, REEDS, THROUGH,
                                STAGE, TIES, WATCH, WATER)
 from stories.lake_walks import DRAGON, LAPRAS, SUICUNE, LakeWalks, along, long, way
 from stories.scenes import watches
@@ -552,18 +552,24 @@ class LakeStage(LakeWalks):
         s = self.lake_scene
         if s and i in s['seats']:
             return center(*WATER) if s['kind'] == 'come' else self.lake_dragon if s['kind'] in BY_THE_WALK else center(*NET_CELL)
-        if self.panel[i] and self.panel[i][0] in (AFTERMATH, POCKET):
+        page = self.panel[i] and self.panel[i][0]
+        if page in (AFTERMATH, POCKET):
             return self.lake_place_of(DRAGON)
+        if page in (FIRST, SUICUNE):
+            return center(*(WATER if page == FIRST else ISLE))
+        if page in (NET, GIVEN_UP, FREED, RESCUE, WELCOME) and self.lake_near(i, NET_CELL):
+            return center(*(HER_BANK if SWUM in self.flags else NET_CELL))
         n = next((n for n, tie in enumerate(self.lake_ties) if tie and tie['seat'] == i), None)
         return n is not None and center(*POSTS[n]) or None
 
     def lake_stand(self, z):
-        """The men in black and Ampharos: nobody walks through them."""
+        """The men in black, Ampharos and Suicune: nobody walks through them."""
         if z != LAKE:
             return ()
         dragon = self.lake_place_of(DRAGON)
         men = self.flags.get(CAME) in ('out', 'beaten') and NET not in self.flags and not self.lake_scene
-        return [dragon]*bool(dragon)+[center(*at) for at in MEN]*men
+        lord = self.tide_story['active'] and self.lake_visible(SUICUNE)  # on its island
+        return [dragon]*bool(dragon)+[center(*at) for at in MEN]*men+[center(*ISLE)]*bool(lord)
 
     def lake_stage_view(self):
         """For the browser, in the clock of the server."""

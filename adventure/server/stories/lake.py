@@ -8,8 +8,10 @@ from math import dist
 from field.awake import waits_for
 from field.together import WITNESS
 from stories.episode import COMMON, Episode, Once
+from stories.lake_carp import AT, DEEP, DEEP_WATER, HINT
 from stories.lake_data import (ABOVE, BACK, BOARDWALK, COVE, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
-                               LAKE, LANDING, LATE, LATE_MEN, LATE_SUICUNE, LOOSE, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH, TIES,
+                               LAKE, LANDING, LATE, LATE_MEN, LATE_SUICUNE, LOOSE, MEN, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH,
+                               REMATCH_AGAIN, TIES,
                                WATER, WHY_LIGHT, WHY_PHOTO)
 from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GIVEN_UP, HEAR, HEARD, KNOT, LEFT, NEAR, NET,
                                 OFF, POCKET, RESCUE, SEEN, SWUM, WELCOME, WONDER, LakeStage)
@@ -17,6 +19,7 @@ from stories.little_one import ASKS, LittleOne
 from stories.ranch import FRAUD, RANCH
 from world import swimmers
 from world.places import SPOTS
+from world.boxes import creature, person
 from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, TILE, Z, cell, center, clear  # noqa: F401
 from world.sky import RAIN
 
@@ -27,7 +30,8 @@ LAPRAS = 'lake_lapras'
 DRAGON = 'lake_dragon'  # after the battle, Ampharos before it leaves
 TIED = 'lake_tied'  # Lapras in the cove, from the battle until she lies at the landing
 STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, POCKET, HEAR, GIVEN_UP, FREED, RESCUE, WONDER, DRAGON, TIED, 'spring', WELCOME}
-SITES = {FIRST, NET, SHORE, ISLAND, TIED, *KNOT}
+SITES = {FIRST, NET, SHORE, ISLAND, TIED, DEEP, *KNOT}
+BIG = 62  # pixels from which Suicune answers: at any of its feet, whichever way one looks
 # Around the net as web/maps/starfall_lake_story.js draws it, with room for a float beside it.
 NET_BOX = tuple(n+d for n, d in zip(center(*NET_CELL)*2, (-46, -46, 46, 29)))
 # The places of each talk: Lapras can be asked along in the cove and at the landing.
@@ -40,6 +44,7 @@ CROSSED = 'lake_crossed'
 RIDE_TIME = 2.4
 CLEAR = 90  # seconds the weather is left alone at the landing before the first crossing: then the rain shows the way
 HER_SHORE, HER_ISLAND = (30, 18), (28, 16)  # where Lapras lies in the water beside the two landings
+LARGE, NETTED, TALL = (64, 60), (92, 72), (44, 50)  # pixels: Lapras, the net over her, Ampharos
 
 
 class LakeStory(LakeStage, LittleOne):
@@ -63,9 +68,11 @@ class LakeStory(LakeStage, LittleOne):
         if key == SHORE:
             return rescued and SWUM in self.flags and (not self.lake_sails() or self.lake_greets())
         if key == LEGEND:
-            # It stands there until it comes along, so that whoever crosses sees it from afar; as a
-            # friend it still comes back with the rain.
-            return LAPRAS in self.flags and (self.sky in RAIN or not self.shared_story_claimed(LEGEND))
+            # It stands there until it comes along, so that whoever crosses sees it from afar. Then it is
+            # with them, and the island is quiet.
+            return LAPRAS in self.flags and not self.shared_story_claimed(LEGEND)
+        if key == DEEP:
+            return self.lake_deep_open()
         if key == TIED:
             return self.lake_in_cove()
         return LAPRAS in self.flags and not self.lake_sails()
@@ -77,8 +84,8 @@ class LakeStory(LakeStage, LittleOne):
         return LAPRAS in self.flags and self.shared_story_claimed(LAPRAS)
 
     def lake_greets(self):
-        """They read how she comes along: until then she lies where they asked her."""
-        return any(panel and panel[0] == WELCOME and waits_for(self, i) for i, panel in enumerate(self.panel))
+        """They read how she comes along, or are about to: until then she lies where they asked her."""
+        return any(self.attends(i, WELCOME) and waits_for(self, i) for i in self.team(0))
 
     def lake_island_open(self):
         """Whether riders can land on Suicune's island."""
@@ -167,7 +174,7 @@ class LakeStory(LakeStage, LittleOne):
         if (home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags
             or self.lake_cleared() or home == RANCH and LAKE not in self.story_regions()):
             return None
-        if home == LAKE and self.on_island(self.players[i]['pos']):
+        if home == LAKE and self.on_island(self.players[i]['pos']) and self.lake_visible(LEGEND):
             return LEGEND  # already on the island, so point at Suicune
         if self.shared_story_claimed(LAPRAS):
             return None
@@ -258,6 +265,9 @@ class LakeStory(LakeStage, LittleOne):
             rows = (('旁白', '废网已经拖上岸，清水从石缝里流了出来。' if NET in self.flags else
                      '积水发黑。水底有根绳子，从这儿一直拖向湖湾那边。' if FIRST in self.flags else
                      '积水发黑，泉水堵住了，一个泡也不冒。'),)
+        elif key == SHORE and self.lake_sails():
+            # She lies there while the friend still reads how she comes along.
+            title, rows = '拉普拉斯', (('拉普拉斯', '（轻鸣）'), ('旁白', '它把背贴到水边，等着你们。'))
         elif key == RESCUE or key == SHORE and LAPRAS not in self.flags:
             title = '拉普拉斯'
             rows = BACK if key == RESCUE else (('旁白', '拉普拉斯靠在岸边，抬起头看着你。'),)
@@ -283,20 +293,19 @@ class LakeStory(LakeStage, LittleOne):
                 buttons.append(['join', '邀请拉普拉斯加入队伍'])
         elif key == LEGEND and not self.lake_visible(LEGEND):
             title = '湖心小岛'
-            rows = (('旁白', '水君已经加入了队伍。' if self.shared_story_claimed(LEGEND) else
-                     '水君离开了湖心。等下一场雨再来吧。'),)
+            rows = (('旁白', '水君已经加入了队伍。'),)
         else:
             title = '水君'
             won = self.seen[i].get(LEGEND) == '胜利'
-            caught = self.shared_story_claimed(LEGEND)
-            rows = (('水君', '（意念）湖会记得你们今天做的事。'),) if won or caught else REMATCH
-            if won and not caught:
+            rows = (('水君', '（意念）湖会记得你们今天做的事。'),) if won else (
+                REMATCH if self.told_long(i, LEGEND, ticket) else REMATCH_AGAIN)
+            if won:
                 rows += (('旁白', '水君停在你面前，等着你的决定。'),)
                 if self.life.bags[i]['balls'] > 0 and not self.ch4_holding(i):
                     buttons = [['befriend', '邀请水君同行 · 1 球']]
                 else:
                     rows += (('旁白', '需要随身携带一颗精灵球才能邀请它。'),)
-            elif not won and not caught and key not in self.busy_sites:
+            elif key not in self.busy_sites:
                 buttons = self.fight_buttons(i)
         form = SPOTS[key]['form'] if key in SPOTS else ''
         return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.lake_say(i, rows, key),
@@ -311,6 +320,23 @@ class LakeStory(LakeStage, LittleOne):
         # would show the talk in two boxes.
         speaks = self.page(ticket, lambda: i, 'speaks')
         return self.tide_lines([('AB'[speaks] if row[0] in ('A', 'B') else row[0], row[-1]) for row in rows])
+
+    def lake_cast(self, i, key):
+        """Whom this talk is about, for as long as they are there (field/staging.py): both trainers come to them."""
+        flags = self.flags
+        if key in (AFTERMATH, POCKET):
+            at = self.lake_place_of('ampharos')
+            return at and [creature(at[0]/TILE-.5, at[1]/TILE-.5, *TALL)]
+        if key == GIVEN_UP:
+            return flags.get(CAME) == 'beaten' and [creature(*NET_CELL, *NETTED), *(person(*at) for at in MEN)] or None
+        if key == FREED:
+            return SWUM not in flags and [creature(*NET_CELL, *LARGE)] or None
+        if key == RESCUE and self.lake_sails() or SWUM not in flags:
+            return None
+        if self.lake_cove:
+            return [creature(*HER_BANK, *LARGE)]
+        # Whoever hears of it later, somewhere else, is not fetched to the landing.
+        return self.lake_near(i, HER_SHORE) and [creature(*HER_SHORE, *LARGE)] or None
 
     def lake_tied_rows(self):
         """What Lapras answers in the net: she looks at the posts that still hold her."""
@@ -362,7 +388,8 @@ class LakeStory(LakeStage, LittleOne):
             return
         p = self.players[i]
         s = SPOTS[NET] if key == RESCUE else self.nearest(i, key)
-        reach = 80 if key == FIRST else 9*TILE if key == RESCUE else 46
+        # Her thanks may be read later, anywhere at the lake, and the button in it works there too.
+        reach = 80 if key == FIRST else float('inf') if key == RESCUE else s and s.get('reach', 46)
         if p['region'] != LAKE or not s or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
         if cmd == 'accept':
@@ -414,6 +441,10 @@ class LakeStory(LakeStage, LittleOne):
                 point['cove'] = 1
         elif key == ISLAND:
             at = HER_ISLAND
+        elif key == LEGEND:
+            point.update(reach=BIG)
+        elif key == DEEP:
+            point.update(reach=HINT*TILE, quiet=True, mark=DEEP_WATER)
         elif key == 'spring':
             if not self.tide_story['active']:
                 return None if self.settled(point) else point
@@ -431,7 +462,8 @@ class LakeStory(LakeStage, LittleOne):
         if key == TIED:
             self.lake_heed = self.now
             self.refresh = 0
-        return key == NET and CAME not in self.flags
+        # The deep water is for the jump alone (lake_carp.py): there is nothing to read.
+        return key == DEEP or key == NET and CAME not in self.flags
 
     def lake_guests(self, z):
         out = []
@@ -449,7 +481,7 @@ class LakeStory(LakeStage, LittleOne):
 
     def lake_refuses(self, key):
         return (key == LEGEND and self.tide_story['active']
-                and (not self.lake_visible(LEGEND) or self.shared_story_claimed(key)))
+                and not self.lake_visible(LEGEND))
 
     def lake_trial_result(self, seats, key, outcome):
         if key == FIRST and outcome == 'A' and FIRST not in self.flags:
@@ -526,10 +558,8 @@ class LakeStory(LakeStage, LittleOne):
         if self.tide_story['active']:
             for i, panel in enumerate(self.panel):
                 if panel and panel[0] == LEGEND and not self.lake_visible(LEGEND):
-                    self.panel[i] = None
+                    self.panel[i] = None  # it goes with them now
                     self.changes[i] += 1
-                    if self.sky not in RAIN:
-                        self.notice(i, '雨停了，水君离开了湖心。')
         for i, ride in enumerate(self.lake_rides):
             if not ride or self.now < ride[0]+RIDE_TIME:
                 continue
@@ -571,6 +601,7 @@ def register(places):
     places.spot(SHORE, LAKE, *LAKE_SHORE, '拉普拉斯渡口', 'story', 'lapras')
     places.spot(ISLAND, LAKE, *LAKE_ISLAND, '返回湖岸', 'story', 'lapras')
     # A place of its own: whatever is not in SPOTS cannot be chosen (field/trip.py).
+    places.spot(DEEP, LAKE, *AT, '栈道边的深水', 'story', transient=True)
     places.spot(TIED, LAKE, *NET_SPOT, '拉普拉斯', 'story', 'lapras', transient=True)
     for key, at in zip(KNOT, TIES):
         places.spot(key, LAKE, *at, '绳结', 'story', transient=True)
@@ -598,23 +629,25 @@ EPISODE = Episode(
     talks=frozenset(STORY | {ASKS}),
     once={
         # After a restart one first sees what it is about. Whoever was away hears of all of it later (lake_late).
-        AFTERMATH: Once(still=lambda f, i: LEFT in f.flags, mark='lakeStory'),
-        POCKET: Once(),
+        AFTERMATH: Once(still=lambda f, i: LEFT in f.flags, mark='lakeStory', cast=lambda f, i: f.lake_cast(i, AFTERMATH)),
+        POCKET: Once(cast=lambda f, i: f.lake_cast(i, POCKET)),
         HEAR: Once(),
-        GIVEN_UP: Once(mark='lakeStory'),
-        FREED: Once(),
-        RESCUE: Once(),
-        WELCOME: Once(),
+        GIVEN_UP: Once(mark='lakeStory', cast=lambda f, i: f.lake_cast(i, GIVEN_UP)),
+        FREED: Once(cast=lambda f, i: f.lake_cast(i, FREED)),
+        RESCUE: Once(cast=lambda f, i: f.lake_cast(i, RESCUE)),
+        WELCOME: Once(cast=lambda f, i: f.lake_cast(i, WELCOME)),
         WONDER: Once(),
     },
     again={
         FIRST: 'Suicune stands there until it is beaten',
         NET: 'the men in black stand there until they are beaten',
     },
-    told={FIRST: lambda f, i: FIRST in f.flags, NET: lambda f, i: NET in f.flags},
+    told={FIRST: lambda f, i: FIRST in f.flags, NET: lambda f, i: NET in f.flags,
+          LEGEND: lambda f, i: LEGEND in f.seen[i]},
     touch=lambda f, i, key: f.lake_touch(i, key),
     visible=lambda f, key: f.lake_place_visible(key),
     point=lambda f, point: f.lake_place(point),
+    decorate=lambda f, i, spots: f.lake_deep_button(i, spots),
     extra_points=lambda f, z: f.lake_guests(z),
     panel=panel,
     resolve=resolve,

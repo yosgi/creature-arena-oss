@@ -121,6 +121,11 @@ msgstr "The water has turned black. The spring is blocked. Not one bubble comes 
 
 #. said by 旁白
 #: server/stories/lake.py
+msgid "它把背贴到水边，等着你们。"
+msgstr "It lays its back against the shore and waits for you both."
+
+#. said by 旁白
+#: server/stories/lake.py
 msgid "拉普拉斯靠在岸边，抬起头看着你。"
 msgstr "Lapras lies by the shore and looks up at you."
 
@@ -185,13 +190,10 @@ msgstr "Lapras comes close. It would like to share your adventure."
 msgid "湖心小岛"
 msgstr "The island in the lake"
 
+#. said by 旁白
 #: server/stories/lake.py
 msgid "水君已经加入了队伍。"
 msgstr "Suicune has already joined the team."
-
-#: server/stories/lake.py
-msgid "水君离开了湖心。等下一场雨再来吧。"
-msgstr "Suicune has left the lake. Come back the next time it rains."
 
 #. said by 水君
 #: server/stories/lake.py
@@ -271,10 +273,6 @@ msgid "废网已经拖上岸，泉水重新流动了。"
 msgstr "The old net is on the shore, and the spring is flowing again."
 
 #: server/stories/lake.py
-msgid "雨停了，水君离开了湖心。"
-msgstr "The rain stopped, and Suicune left the lake."
-
-#: server/stories/lake.py
 msgid "电龙赶来帮忙，我们一起击退了它。它踏着湖面回了湖心。"
 msgstr "Ampharos came to help, and together we drove it back. It walked off over the water to the middle of the lake."
 
@@ -309,6 +307,10 @@ msgstr "Lapras Landing"
 #: server/stories/lake.py
 msgid "返回湖岸"
 msgstr "Back to the shore"
+
+#: server/stories/lake.py server/stories/lake_carp.py
+msgid "栈道边的深水"
+msgstr "Deep water by the boardwalk"
 
 #: server/stories/lake.py
 msgid "绳结"
@@ -373,10 +375,6 @@ msgstr "Every single one made it."
 #: server/stories/lake_carp.py
 msgid "跳得最高的鲤鱼王"
 msgstr "The Magikarp That Jumps Highest"
-
-#: server/stories/lake_carp.py
-msgid "栈道边的深水"
-msgstr "Deep water by the boardwalk"
 
 #: server/stories/lake_carp.py
 msgid "让它下水"
@@ -582,6 +580,11 @@ msgstr "Let's battle again! You won't knock us off our feet this time."
 #: server/stories/lake_data.py
 msgid "（意念）……好。让你们的伙伴自己回答我。"
 msgstr "(In your mind) ...Very well. Let your partners give me the answer."
+
+#. said by 水君
+#: server/stories/lake_data.py
+msgid "（意念）你们又来了。好，再回答我一次。"
+msgstr "(In your mind) You are back. Good. Answer me once more."
 
 #: server/stories/lake_data.py
 msgid "一只水君踏着湖面来过。它以为污水和网都是你们带来的。"
