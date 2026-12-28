@@ -76,7 +76,6 @@ def egg(form, *at, **more):
     def play(s):
         f = ready(s, *at, **more)
         s.lead(form)
-        f.gains, f.cards_due = [None, None], [[], []]
         s.quiet()
     return play
 

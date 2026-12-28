@@ -43,6 +43,15 @@ def calls(text, later):
     return eggs.run(lambda f, scene: f.egg_say(TANG, later if f.north_step() == 'done' else text))
 
 
+def comes(*people):
+    """Whoever takes part begins where they stand at this hour."""
+    def place(f, scene):
+        for key in people:
+            who = f.north_folk_of(key)
+            scene['cast'][key].update(pos=list(who['pos']), face=who['face'])
+    return eggs.run(place)
+
+
 # ---- When ----
 def snow_open(f):
     return (f.north_step() in ('gather', 'done') and not f.n_show and f.north_outside(TANG)
@@ -56,17 +65,17 @@ def arms_open(f):
 
 
 FIRE = (
-    eggs.go(P, 46, 7), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'gaze', 1), eggs.run(melts), eggs.sound('bump'),
+    comes(TANG), eggs.go(P, 46, 7), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'gaze', 1), eggs.run(melts), eggs.sound('bump'),
     eggs.wait(.9), eggs.emote(TANG, 'alert', 1.2), eggs.emote(P, 'alert', 1.2), eggs.pose(P, 'shake', .7), eggs.go(P, 45, 8), eggs.go(P, 34, 8, run=True),
     eggs.face(P, 'north'), eggs.pose(P, 'puff', 1.4), eggs.face(TANG, P), eggs.pose(TANG, 'hop', 1),
     eggs.line(TANG, '没关系——！它本来就太胖了——！'), eggs.mark(), eggs.face(P, TANG), eggs.pose(P, 'nod', .8))
-FIRE_AGAIN = (eggs.go(P, 46, 8), eggs.go(P, 45, 8), eggs.wait(.5), eggs.run(melts), eggs.pose(P, 'shake', .7), eggs.line(TANG, '它又瘦了一点！'))
+FIRE_AGAIN = (comes(TANG), eggs.go(P, 46, 8), eggs.go(P, 45, 8), eggs.wait(.5), eggs.run(melts), eggs.pose(P, 'shake', .7), eggs.line(TANG, '它又瘦了一点！'))
 ICE = (
-    eggs.go(P, 46, 7), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'puff', 1.4), eggs.run(freezes), eggs.sound('itemGet'), eggs.wait(1.2),
+    comes(TANG), eggs.go(P, 46, 7), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'puff', 1.4), eggs.run(freezes), eggs.sound('itemGet'), eggs.wait(1.2),
     eggs.face(TANG, P), eggs.emote(TANG, 'heart'), eggs.pose(TANG, 'hop', 1.4),
     calls('它在发光——！爷爷你看见没有——！', '它在发光——！爷爷你快来看——！'), eggs.wait(2.6), eggs.mark(), eggs.pose(P, 'hop', .9))
 TO_THE_STUMP = (
-    eggs.together(eggs.go(MUBO, 25, 19), eggs.go(MACHAMP, 28, 17), eggs.go(P, 26, 17)),
+    comes(MUBO), eggs.together(eggs.go(MUBO, 25, 19), eggs.go(MACHAMP, 28, 17), eggs.go(P, 26, 17)),
     eggs.face(MACHAMP, 'west'), eggs.face(P, 'east'), eggs.face(MUBO, P), eggs.wait(.6), eggs.run(wrestles))
 SMALL = (
     *TO_THE_STUMP, eggs.pose(P, 'shake', 1.2), eggs.pose(P, 'hop', 1.6), eggs.line('', '它整个挂在怪力手上，脚都离了地，一晃一晃，还是不松。'),
@@ -85,9 +94,9 @@ BIG = (
     eggs.together(eggs.emote(MACHAMP, 'heart'), eggs.emote(P, 'heart')), eggs.wait(1))
 
 EGGS = (
-    Egg(SNOWMEN, '不会化的雪人', 'north_wind', at=(46, 7), place=SNOW, verb='凑近看看', hint=6, again='day', grows=False,
+    Egg(SNOWMEN, '不会化的雪人', 'north_wind', at=(43, 6), place=SNOW, verb='凑近看看', hint=6, again='day', grows=False,
         who={**eggs.of_type('ice', 'ice'), **eggs.of_type('fire', 'fire')}, when=snow_open, hush='嘘，看它要干什么。',
-        cast={TANG: Cast(spot=TANG, face='east')}, local=('小棠', '太阳一出来，它们就矮一点。'), local_at=(44, 5),
+        cast={TANG: Cast(look=3, outfit='rose_dress', at=(44, 5), face='east', scale=.84)}, local=('小棠', '太阳一出来，它们就矮一点。'), local_at=(44, 5),
         takes={
             'fire': Take(steps=FIRE, short=FIRE_AGAIN, note='它只是凑近看了一眼。雪人矮了一截，它跑得比谁都快。', gift=(('snack', 1),),
                          picture=Picture(ground='snow', cast=((TANG, 40, 74, 'east'),), partner=(116, 80, 'east'))),
@@ -96,7 +105,8 @@ EGGS = (
         }),
     Egg(ARMS, '四只手对四只手', 'north_wind', at=(27, 18), place=STUMP, verb='比一比', hint=6, grows=True,
         who=eggs.family('machop', 'small', 'middle', 'big'), when=arms_open, hush='嘘，正比着呢。',
-        cast={MUBO: Cast(spot=MUBO, face='north'), MACHAMP: Cast(spot=MACHAMP, form='machamp', bond=MACHAMP, face='west')},
+        # The page of this map draws Mubo itself, with his hat and stick (north_folk_view), so here he is a speck.
+        cast={MUBO: Cast(look=20, at=(26, 18), face='north', scale=.001), MACHAMP: Cast(spot=MACHAMP, form='machamp', bond=MACHAMP, face='west')},
         front=(25, 16, 29, 18), sides=(((27, 20), (28, 20)), ((30, 18), (30, 19))),
         takes={
             'small': Take(steps=SMALL, note='它赢了。怪力咳嗽的时候，大家都装作没听见。', gift=(('snack', 1),),

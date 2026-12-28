@@ -94,7 +94,7 @@ SOLID = {
 }
 PROPS = [
     # Aunt Qiu's farm: hay for the winter, milk cans, wool hung up to dry.
-    ('nw_hay', 10, 17), ('nw_cans', 10, 20), ('nw_wool', 9, 22), ('nw_hay', 20, 16, 1),
+    ('nw_hay', 10, 17), ('nw_cans', 10, 20), ('nw_wool', 9, 22), ('nw_hay', 21, 16, 1),
     # The bridge head and Mubo's yard: timber, the saw horse, the stump.
     ('nw_saw', 42, 18), ('nw_planks', 43, 16), ('nw_barrel', 40, 15),
     # Uncle Tie's forge: bellows, anvil, ore, the rails of the mine.

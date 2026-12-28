@@ -56,7 +56,7 @@ def register(places):
                             (TRAIL[2], 45, 27, '缺了口的铁锅'), (TRAIL[3], 49, 29, '只剩柄的铲子'),
                             (DEN, *NOOKS[0], '岩石堆里的动静'), (ARON, 52, 20, '可可多拉'),
                             *((k, *at, '毽子草') for k, at in zip(TUFTS, TUFT_START)),
-                            (PETS, 20, 34, '茶棚的毽子草'), (NEST, 33, 15, '柱顶的窝'), (SNOW, 46, 7, '一排雪人'),
+                            (PETS, 20, 34, '茶棚的毽子草'), (NEST, 33, 15, '柱顶的窝'), (SNOW, 43, 7, '一排雪人'),
                             (SOUP, 46, 6, '热汤'), (STUMP, 27, 18, '木桩'), (ACT, 36, 20, '')):
         spot(key, WIND, x, y, name, 'story', transient=True)
     for key, (who, room, (x, y), _) in INDOORS.items():

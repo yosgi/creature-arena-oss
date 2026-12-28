@@ -188,7 +188,11 @@ class NorthFolk:
         """[who, x, y, face, whether they walk, what they do] of everybody outdoors."""
         out = []
         for key in PLACES:
-            if self.north_outside(key) and key not in self.north_egg_cast():
+            if key in self.north_egg_cast():
+                if key == MUBO:
+                    who = self.egg_scene['cast'][key]
+                    out.append([key, round(who['pos'][0], 1), round(who['pos'][1], 1), who['face'], int(who['moving']), 'egg', 0])
+            elif self.north_outside(key):
                 who = self.north_folk_of(key)
                 face = who['face']
                 talks = next((p for i, p in enumerate(self.players) if self.panel[i] and self.panel[i][0] == key
