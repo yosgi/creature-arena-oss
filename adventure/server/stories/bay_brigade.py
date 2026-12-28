@@ -13,7 +13,7 @@ from math import dist
 from creatures.field_data import FORMS, ability
 from i18n import say
 from stories import eggs
-from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, GIVEN, LIVED_IN, PAIL, PHOTO, SAVABLE, SAVED, WITHIN
+from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, GIVEN, HOUSE_NAME, LIVED_IN, NEXT_HOUSE, PAIL, PHOTO, SAVABLE, SAVED, WITHIN
 from stories.eggs import (Cast, Egg, Picture, Take, emote, face, go, line, mark, pose, prop, run, sound,
                           together, wait)
 from world.places import SPOTS
@@ -150,6 +150,10 @@ class BayBrigade:
         return (BRIGADE in self.flags and n in SAVABLE and not self.bay_saved(n)
                 and self.bay_phase() in ('burn', 'ready') and self.bay_state(n) in ('whole', 'burning'))
 
+    def bay_next_house(self):
+        """The house Auntie Pearl calls them to, or None when nothing is left to save."""
+        return next((n for n in NEXT_HOUSE if self.bay_can_save(n)), None)
+
     def bay_save_house(self, i, n):
         self.flags[SAVED+str(n)] = 'whole' if self.bay_state(n) == 'whole' else 'saved'
         self.bay_set_house(n, self.bay_saved(n))
@@ -159,4 +163,4 @@ class BayBrigade:
         if not left:
             self.bay_note(say('消防队保住了{n}间屋子。', n=done))
         self.want_save = True
-        self.announce(say('这间保住了！还有{left}间。', left=left) if left else '能保的都保住了！海生婶在那边朝你们挥手。')
+        self.announce(say('这间保住了！还有{left}间。海生婶往{house}跑过去了！', left=left, house=HOUSE_NAME[self.bay_next_house()]) if left else '能保的都保住了！')

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from activities import bay_play
 from activities.map_play import SPOTS as PLAY
+from stories import bay_data
 from test_map_detail import Playing as Base
 from world.maps import shipwreck_bay as bay
 from world.regions import MAPS, PASSABLE, Z
@@ -96,6 +97,22 @@ class Pictures(unittest.TestCase):
             console.log(JSON.stringify(out))""")
         for n in range(5):
             self.assertEqual(len(states), len({out[f'{n}{s}'] for s in states}), n)
+
+    def test_no_burnt_house_gets_its_walls_back(self):
+        """After the rain a house that had fallen in stood there again with walls and a door."""
+        rows = [bay_data.BEFORE, *bay_data.DAMAGE]
+        tops = self.node(f"""
+            const {{ paintHut }} = await import('file://{WEB}/maps/shipwreck_bay_huts.js'), out = {{}}
+            for (let n = 0; n < 5; n++) for (const s of ['whole', 'burning', 'collapsed', 'charred', 'out']) {{
+              const p = paintHut(n, s); let solid = 0
+              for (let k = 3; k < p.data.length; k += 4) solid += p.data[k] > 200
+              out[n + s] = solid
+            }}
+            console.log(JSON.stringify(out))""")
+        for n in range(5):
+            seen = [tops[f'{n}{row[n]}'] for row in rows] + [tops[f'{n}out']]
+            for before, after in zip(seen, seen[1:]):
+                self.assertLessEqual(after, before, (n, seen))
 
     def test_story_things_of_the_bay_can_be_painted(self):
         """An undefined helper in bay_art.js once stopped the whole picture as soon as the mast came into view."""

@@ -7,12 +7,12 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 """
 from math import dist
 
-from field.give_way import give_way, in_the_way
-from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOMECOMING, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
+from field.give_way import ROOM, give_way, in_the_way, past_corners
+from stories.bay_data import COME, AFTER, AUNT, BAY, CALLS_FROM, ELDER, GYARADOS, HIDE, HOMECOMING, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
 from world.places import SPOTS
-from world.regions import TILE, center, route
+from world.regions import TILE, cell, center, clear, route
 from world.sky import RAIN as WET
 
 PACE = 44  # pixels per second
@@ -78,11 +78,20 @@ EVENING_WORDS = {
 }
 
 
+SIDE, BACK = 24, 32  # pixels between two who stand side by side, and one behind the other
+
+
+def covers(p, q):
+    """Whether two people with their feet here hide a face or a body of one another."""
+    return abs(p[0]-q[0]) < SIDE-4 and abs(p[1]-q[1]) < 30
+
+
 class Neighbour:
     def __init__(self, n, at):
         self.n, self.pos, self.goal, self.waypoints, self.turn, self.part = n, center(*at), None, [], [0, 0], ''
         self.z, self.direction, self.aside = BAY, 0, None  # as field/give_way.py wants it
         self.closed = frozenset()  # what this way leads around
+        self.beside = None  # where they step so that a trainer who talks is not covered, until the usual place is free
         self.load, self.fetch, self.rest = False, False, None  # a beam on the shoulder; on the way to the wreck; stood since
 
 
@@ -143,6 +152,8 @@ class BayFolk:
                 at = None
             elif self.bay_burning():
                 at = HIDE.get(n)
+            if n == AUNT and self.bay_next_house() is not None:
+                at = CALLS_FROM[self.bay_next_house()]
             return at or not self.bay_burning() and self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
         if part == 'mend' and self.bay_folk[n].fetch:
             return REFUGE[n]
@@ -168,6 +179,46 @@ class BayFolk:
         if all(dist(back, pos) >= room for pos, room, *_ in in_the_way(self, BAY)):
             who.waypoints, who.aside = route(who.pos, back, BAY, travel=True, blocked=who.closed), None
 
+    def bay_aside(self, who):
+        """The nearest place, a step or two away, where nobody hides anybody and a talk still reaches."""
+        here = [self.players[i]['pos'] for i in self.bay_here()]
+        others = [w.pos for w in (*self.bay_folk, *self.bay_pair.values()) if w is not who]
+        heels = [self.heels[i][0] for i in self.bay_here() if self.heels[i]]
+        spots = [center(x+dx, y+dy) for x, y in (cell(who.pos),) for dx in range(-2, 3) for dy in range(-2, 3)]
+        spots += [(x+dx, y) for x, y in here for dx in (-SIDE, SIDE)]
+        near = min(here, key=lambda pos: dist(pos, who.pos))
+        spots = [q for q in spots if dist(q, near) <= 40 and cell(q) not in who.closed and past_corners(who.pos, BAY, [q])
+                 and not any(covers(q, pos) for pos in (*here, *others)) and all(dist(q, pos) >= ROOM for pos in heels)]
+        return min(spots, key=lambda q: dist(q, who.pos), default=None)
+
+    def bay_step_off(self, who, here):
+        """At the full table nobody can move up: whoever reads there takes the small step back."""
+        for i in here:
+            x, y = self.players[i]['pos']
+            if not self.panel[i] or not covers(who.pos, (x, y)):
+                continue
+            q = [x, who.pos[1]+(BACK if y > who.pos[1] else -BACK)]
+            if clear(q, BAY, self.walls(i, BAY)) and all(dist(q, p['pos']) >= ROOM for k, p in enumerate(self.players) if k != i):
+                self.set_place(i, q)
+
+    def bay_make_room(self, who, here, dt):
+        """While somebody reads a page, whoever stands so close above or below a trainer that one hides the other takes
+        a step aside, and goes back once nobody is hidden there. Returns whether that is what they do now."""
+        reading = any(self.panel[i] for i in here)
+        if who.beside is None and reading and (who.n in EVENING or not self.bay_indoors(who.n)) and any(covers(who.pos, self.players[i]['pos']) for i in here):
+            who.beside = self.bay_aside(who)
+            if who.beside is None:
+                self.bay_step_off(who, here)
+        if who.beside is None:
+            return False
+        if not reading and (self.bay_folk_goal(who.n, self.bay_folk_part(who.n)) != who.goal
+                            or not any(covers(center(*who.goal), self.players[i]['pos']) for i in here)):
+            who.beside, who.goal = None, None  # looks for the way again
+            return False
+        gap, step = dist(who.pos, who.beside), PACE*dt
+        who.pos = list(who.beside) if gap <= step else [a+(b-a)*step/gap for a, b in zip(who.pos, who.beside)]
+        return True
+
     def bay_haul(self, who):
         """While a hut is only a tent or a frame, its owner fetches old timber from the wreck, beam by beam."""
         if who.n in EVENING:
@@ -186,7 +237,7 @@ class BayFolk:
         who.load, who.fetch, who.rest = False, False, None
         who.part = self.bay_folk_part(who.n)
         who.goal = self.bay_folk_goal(who.n, who.part)
-        who.pos, who.waypoints, who.aside = center(*who.goal), [], None
+        who.pos, who.waypoints, who.aside, who.beside = center(*who.goal), [], None, None
 
     def tick_bay_folk(self, dt):
         here, closed = self.bay_here() if self.bay_settled else (), cells_of(self.bay_due())
@@ -194,6 +245,8 @@ class BayFolk:
         for who in (*self.bay_folk, *self.bay_pair.values()):
             if not here:
                 self.bay_folk_settle(who)
+                continue
+            if self.bay_make_room(who, here, dt):
                 continue
             if any(self.panel[i] and self.panel[i][0] == (who.n if who.n in EVENING else KEYS[who.n]) for i in here):
                 continue  # nobody walks off in the middle of a talk

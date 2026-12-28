@@ -10,7 +10,7 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
                               LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH, WATERED,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
-                              READY_LINES, REPAIR, SITES, SITE_LINES, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
+                              READY_LINES, REPAIR, SITES, SITE_AGAIN, SITE_LINES, TRIED, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
 from world.places import SPOTS
 from world.regions import center
@@ -95,6 +95,8 @@ class BayTalks:
             title, rows = '烧起来的渔村', INTRO_LINES if key == INTRO else ASK_LINES
         elif key == AUNT:
             rows = self.bay_pair_words(i, key) or self.bay_aunt(i)
+            if self.bay_next_house() is not None and TALK in self.flags and self.bay_mode[i] not in ('first', 'more'):
+                rows = (('海生婶', '就剩这儿了，趁它还立着！快，往屋顶上浇！'),)
             more = AUNT_MORE if rows is AUNT_LINES else ()
         elif key in KEYS:
             rows = self.bay_folk_words(i, KEYS.index(key))
@@ -107,8 +109,8 @@ class BayTalks:
             if key+WON in self.flags:
                 rows = WON_LINES[key]
             else:
-                rows = self.bay_guard(key)
-                more = EAST_MORE if key == EAST else ()
+                rows = self.bay_guard(i, key)
+                more = EAST_MORE if key == EAST and len(rows) > 1 else ()
                 buttons = self.fight_buttons(i)
         elif key == GYARADOS:
             if self.bay_offer():
@@ -168,7 +170,7 @@ class BayTalks:
         elif more:
             buttons = [*buttons, ['more', '再聊聊' if key in (AUNT, EAST) else '再看看']]
         point = dict(ticket=ticket, id=key, title=title, text=self.bay_say(i, key, ticket, rows), buttons=buttons, form=form, level=level)
-        if key == BOX and PHOTO in self.flags:
+        if key in (BOX, LAMP) and PHOTO in self.flags:
             point['photo'] = 'old'  # shown above the words (showPhoto in web/field/dialogue.js)
         return self.story_panel(point)
 
@@ -185,8 +187,10 @@ class BayTalks:
         j = self.company(i)
         return j is not None and (key in SEEN_BY_ALL or dist(self.players[i]['pos'], self.players[j]['pos']) <= NEAR)
 
-    def bay_guard(self, key):
+    def bay_guard(self, i, key):
         from stories.lake import NET
+        if TRIED+key in self.seen[i]:
+            return SITE_AGAIN[key]
         if key == MAST and NET not in self.flags:
             return MAST_STRANGER
         rows = SITE_LINES[key]
@@ -335,7 +339,7 @@ class BayTalks:
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
         self.flags[NORTHWARD] = '1'
         self.bay_note(self.flags[PHOTO])
-        self.bay_note('照片上是潮声镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。')
+        self.bay_note('照片上是潮汐镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。')
         self.bay_keep_photo()
         for seat in self.bay_seats():
             self.big(seat, '旧照收进了纪念册。')

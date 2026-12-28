@@ -7,14 +7,15 @@ Each talk has at most three lines, and the rest is behind "talk more"; pictures 
 enough to know where to go without reading.
 """
 from i18n import say
+from field.awake import dozes
 from stories.bay_brigade import EGGS, BayBrigade
 from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BUILT, BYE, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIVED_IN, LIZI,
                               LOOKED, LOOKS, LOST, LOST_LINES, MAN, MAST, MET, NIGHT_IN, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO,
-                              PLACE, PROGRESS, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK, TUGS,
-                              VILLAGERS, WAIT_AT, WAS_BUILT, WATERED, WATER_REACH, WEST, WON, WORKS)
+                              PLACE, PROGRESS, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK, TRIED, TUGS,
+                              VILLAGERS, WAIT_AT, WALLS, WAS_BUILT, WATERED, WATER_REACH, WEST, WON, WORKS)
 from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
 from stories.bay_ground import BayGround
 from stories.bay_scenes import BayScenes, bay_hush
@@ -23,6 +24,9 @@ from stories.episode import Episode, Once
 from stories.homes_data import HOSTS
 from world.places import SPOTS
 from world.regions import TILE, TOWN, VILLAGE_PIER, cell, center
+
+
+LAMPLIGHT = 'lamplight'  # Ampharos below the lighthouse (stories/lamplight.py)
 
 
 def register(places):
@@ -145,13 +149,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             return 99
 
     def bay_works(self):
-        """The village goes on building while no trainer is on the map; whoever comes back sees it."""
+        """The village goes on building while no trainer looks on; whoever comes back sees it. One who has put the
+        controller down there looks on no more than somebody who is not connected (field/awake.py)."""
         if self.bay_phase() != 'calm' or self.bay_legacy():
             return
         from activities.life import HOUR  # which imports the stories
         today, hours = self.egg_morning(), int((self.life.offset+self.now)/HOUR)
         looked = '%d:%d' % (today, hours)
-        if not any(p['region'] == BAY and not self.offline[i] for i, p in enumerate(self.players) if i in self.bay_seats()):
+        if not any(not dozes(self, i) for i in self.bay_here()):
             self.bay_watched = False
             return
         if not self.bay_watched:
@@ -287,6 +292,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                     TALK not in self.flags if k == AUNT
                     else not any(k in row for row in self.seen)):
                 point['call'] = True
+            if k == AUNT and self.bay_next_house() is not None:
+                point['call'] = True
         elif k in SITES:
             point['label'] = PLACE[k]
             if k+WON in self.flags:
@@ -306,7 +313,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         if k in QUIET:
             point.update(hidden=True, quiet=True)
         if k in HOUSES and self.bay_can_save(HOUSES.index(k)):
-            point.update(verb='泼水', hidden=False, strokes=self.bay_strokes(k))
+            n = HOUSES.index(k)
+            point.update(verb='浇水', hidden=False, strokes=self.bay_strokes(k), body=[TILE*v for v in WALLS[n]])
         if k == FIRE and any(self.bay_can_pour(i) for i in self.bay_here()):
             point.update(verb='浇水', hidden=False)
         if k == PATCH and any(self.bay_waters(i) for i in self.bay_here()):
@@ -336,6 +344,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                 for seat in trial.seats:
                     if self.results[seat]:
                         self.results[seat]['bayStory'] = key+LOST
+            if key in SITES:
+                self.mark(trial.seats[0], TRIED+key, 1)
             return
         if key in SITES and key+WON not in self.flags:
             self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])
@@ -371,6 +381,13 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
     def bay_goal_here(self, home):
         """In the bay, while things are not settled, point at the next step here first."""
         return GYARADOS if home == BAY and (not self.bay_over() or self.bay_phase() == 'rain') else None
+
+    def bay_photo_waits(self):
+        """Whether they still have the photo that belongs to Ampharos: it opens the next road."""
+        return PHOTO in self.flags and GIVEN not in self.flags
+
+    def bay_goal_photo(self, home=None):
+        return LAMPLIGHT if self.bay_photo_waits() and home in (None, BAY, TOWN) else None
 
     def bay_goal(self):
         """The aunt at the entrance before anyone asked, then the place still to rescue, then
@@ -420,6 +437,10 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             out['save'] = save  # huts the fire brigade can still wet: a drop shows above them
         if PAIL in self.flags:
             out['pails'] = self.bay_pails()
+        wet = [[HOUSES.index(k), at[0], round(at[1], 2)] for k, at in self.bay_work.items()
+               if k in HOUSES and self.now-at[1] < 2]
+        if wet:
+            out['wet'] = wet  # water thrown on a house just now: [house, strokes, when]
         if FIRE in self.bay_work:
             out['fireWork'] = [self.bay_work[FIRE][0], round(self.bay_work[FIRE][1], 2)]
         if scene:
@@ -504,6 +525,13 @@ def view(field, i, z):
     return out
 
 
+def open_again(field, spots):
+    """Ampharos is not ticked off while the photo waits for it, however well they know each other."""
+    for s in spots:
+        if s['id'] == LAMPLIGHT and field.bay_photo_waits():
+            s['done'] = False
+
+
 def burning(field, i):
     return field.bay_phase() in ('before', 'burn')
 
@@ -527,10 +555,13 @@ EPISODE = Episode(
         AUNT: Once(first=lambda f, i, ticket: f.bay_mode[i] in ('first', 'more'), still=burning, ready=ask_aunt),
         **{key: Once(first=lambda f, i, ticket, key=key: key+WON in f.flags,
                      still=lambda f, i, key=key: key not in f.flags, mark='bayStory') for key in SITES},
-        DOWN: Once(still=lambda f, i: RAIN not in f.flags),
-        RAINED: Once(still=lambda f, i: BYE not in f.flags and f.bay_step in (None, 1)),
-        PARTING: Once(still=lambda f, i: BYE not in f.flags),
-        FAREWELL: Once(),
+        GYARADOS: Once(first=lambda f, i, ticket: f.bay_phase() == 'ready' and 'bay_tried' not in f.seen[i],
+                       still=lambda f, i: f.bay_phase() == 'ready',
+                       cast=lambda f, i: f.bay_cast(GYARADOS) if f.bay_phase() == 'ready' else None),
+        DOWN: Once(still=lambda f, i: RAIN not in f.flags, cast=lambda f, i: f.bay_cast(DOWN)),
+        RAINED: Once(still=lambda f, i: BYE not in f.flags and f.bay_step in (None, 1), cast=lambda f, i: f.bay_cast(RAINED)),
+        PARTING: Once(still=lambda f, i: BYE not in f.flags, cast=lambda f, i: f.bay_cast(PARTING)),
+        FAREWELL: Once(cast=lambda f, i: f.bay_cast(FAREWELL)),
         HOMECOMING: Once(still=lambda f, i: f.bay_offer() or JOINED in f.flags),
         LAMP: Once(),
         NORTH: Once(),
@@ -560,6 +591,7 @@ EPISODE = Episode(
     wild_walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
+    stage=lambda f, i: f.bay_stage(i),
     attends=lambda f, i: f.bay_attends(i),
     # From the win to the farewell, as long as someone is there to see it.
     playing=lambda f: (f.bay_scene or f.bay_phase() == 'rain' and f.bay_here()) and (BAY,),
@@ -569,7 +601,9 @@ EPISODE = Episode(
     dry=lambda f, z: z == BAY and f.bay_tense(),
     view=view,
     goals_over={GYARADOS: lambda f, i: f.bay_over()},
-    goal=lambda f, i, home: f.bay_goal_here(home),
+    goal=lambda f, i, home: f.bay_goal_here(home) or f.bay_goal_photo(home),
+    later_goal=lambda f, i: f.bay_goal_photo(),
+    decorate=lambda f, i, spots: open_again(f, spots),
     goal_location=goal_location,
     migrate=lambda f: f.migrate_bay(),
     cards=CARDS, eggs=EGGS)
