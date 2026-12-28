@@ -100,6 +100,8 @@ ASIDE_LINES = {
 THIN_LINE = '桥边的雾开始变薄。树与树之间，慢慢露出了一条路。'
 # Playing alone, when the two have found each other by the bells.
 FOUND_YOU = (('B', '找到你了。我一直听着铃走。'),)
+# Two players: the first time they stand beside each other again, in two small bubbles that stop nobody.
+AGAIN_HERE = '你在这儿！刚才一转身，就看不见你了。', '我也在找你。走，这回挨着走。'
 # lead: who met Weezing; comb: who met the old woman and holds the comb.
 ARGUE_LINES = (
     ('comb', '她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。',
@@ -134,6 +136,7 @@ HOLLOW_LINES = (
 PRINT0_LINES = (
     ('旁白', '水边的软泥上有一串小脚印，走到水里就断了。'),
     ('lead', '它下水了，多半在下游上的岸。得从桥的另一头绕过去。'),
+    ('旁白', '沿着脚印追下去，就不能再回头改走林子中间了。'),
 )
 PRINT1_LINES = (
     ('旁白', '下游的岸边又有了脚印，三深一浅，往南边去了。'),
@@ -196,6 +199,11 @@ LOGS = {
     DETOUR: '决定让双弹瓦斯守着幼崽，沿脚印绕过去找雾面狐。',
     WON: '双弹瓦斯把最小的瓦斯弹推到同伴身边，和最后一团雾一起不见了。',
     FOX: '找到了雾面狐，带它回湖东雾桥。',
+}
+# Said once more when it is chosen: until when it can be changed (FogStory.fog_locked).
+UNTIL = {
+    STRAIGHT: '挑战赢了之前，想改主意，还能去桥边说。',
+    DETOUR: '追上第一处脚印之前，想改主意，还能去桥边说。',
 }
 END_LOGS = {
     STRAIGHT: '雾面狐回到了栖婆婆身边。她靠着桥栏睡着了，手搭在它背上。林子中央，领头的双弹瓦斯不在了。',
