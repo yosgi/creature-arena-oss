@@ -28,6 +28,9 @@ class Once:
     ready: Hook = None  # (field, i): the panel opened again; restore what else it needs
     both: bool = True  # for both trainers (field/both.py); False: each has a part of their own, or only one is told
     near: Hook = None  # (field, i) -> whether they are close enough on the map; the others get it once they are
+    # (field, i) -> boxes in pixels of all who matter in this talk (field/staging.py): both trainers come to them, and one
+    # picture shows everybody. None once they are gone.
+    cast: Hook = None
     mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
 
 
@@ -106,6 +109,9 @@ class Episode:
     # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
     away: Hook = None  # (field, i) -> {index in the book: where it is} of partners on an errand
+    # (field, i) -> boxes in pixels of all who matter in a scene that runs by itself, from its first to its last
+    # moment, else None: the picture stays on them. f.gather_scene brings both there first (field/staging.py).
+    stage: Hook = None
     # (field, i) -> True, or words of the story's own, while this trainer takes part in something that
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
