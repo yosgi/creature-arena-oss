@@ -79,7 +79,7 @@ def later(method, hour=10, sky=None, dx=1):
     def play(s):
         f = met(s, hour=hour, sky=sky)
         x, y = NAPS[method]
-        f.flags.update({'road': '1', 'road_method': method, FLOUR: '-1'})
+        f.flags.update({'road': '卡比兽醒了，让开了路。', 'road_method': method, FLOUR: '-1'})
         s.at('windmill_meadow', x+dx, y+2)
         s.quiet()
     return play
@@ -89,14 +89,14 @@ def folk(x, y, hour, sky=None, asleep=False):
     def play(s):
         f = met(s, x=x, y=y, hour=hour, sky=sky)
         if not asleep:
-            f.flags.update({'road': '1', 'road_method': 'fight', FLOUR: '-1'})
+            f.flags.update({'road': '卡比兽醒了，让开了路。', 'road_method': 'fight', FLOUR: '-1'})
         s.quiet()
     return play
 
 
 def ranch(s):
     f = met(s)
-    f.flags.update({'road': '1', 'road_method': 'bread', FLOUR: str(f.life.day(f.now))})
+    f.flags.update({'road': '卡比兽醒了，让开了路。', 'road_method': 'bread', FLOUR: str(f.life.day(f.now))})
     s.at('ranch', 7, 24)
     s.quiet()
 
@@ -105,7 +105,7 @@ def cart_waits(hour):
     """The lane was opened in the evening: the flour leaves in the morning."""
     def play(s):
         f = met(s, x=49, y=25, hour=hour)
-        f.flags.update({'road': '1', 'road_method': 'flute', DUE: '1'})
+        f.flags.update({'road': '卡比兽醒了，让开了路。', 'road_method': 'flute', DUE: '1'})
         f.life.residents[5].z, f.life.residents[5].pos = MEADOW, center(46, 24)
         s.quiet()
     return play
