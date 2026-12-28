@@ -11,7 +11,7 @@ SOLID = {
 PROPS = [
     # The timetable stands against the wall of the station, whose cells are blocked already.
     ('mb_flap', 30, 13), ('mb_bell', 7, 22), ('mb_crumbs', 30, 19), ('mb_arch', 4, 39), ('mb_dock', 58, 28),
-    ('mb_engine', 57, 43), ('mb_books', 41, 44), ('mb_beans', 2, 40),
+    ('mb_engine', 57, 43), ('mb_books', 36, 44), ('mb_beans', 2, 40),
     # The freight wagon under its grey cover, and the end of the line at the cut in the wood.
     ('mb_wagon', 54, 12), ('mb_stop', 58, 6),
 ]
@@ -43,7 +43,7 @@ PLAY = [
          lines=dict(day='把手磨得发亮，正好是一只手的形状。往前看，铁轨早就没了，长满了草。',
                     night='车头里还留着一点太阳的热气。远处那列小火车过去了，它好像也跟着抖了一下。',
                     rain='雨敲着铁皮顶。坐在里面，像还在跑。')),
-    dict(id='maple_books', at=(41, 45), wide=(-1, 1), do='try', verb='翻一页', name='车厢书摊',
+    dict(id='maple_books', at=(36, 45), wide=(-1, 1), do='try', verb='翻一页', name='车厢书摊',
          turns=('《走遍环线》。每一页都是同一条铁路，画的季节不一样。', '《怎样和不肯进球的伙伴相处》。只有一页：「别催」。',
                 '《枫糖饼的一百种吃法》。前九十九种都是「趁热」。', '一本没有字的书，夹着一片压平的红叶。有人在旁边写：「给下一个翻到的人」。'),
          turns_rain=('雨棚底下挤着几本怕潮的书。你把它们往里推了推。',),
