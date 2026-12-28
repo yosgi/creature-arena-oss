@@ -24,13 +24,13 @@ class NorthEggs(EggCase):
         self.f.sky = '晴'
         self.f.life.offset += (hour-self.f.life.hour(self.f.now)) % 24*HOUR
         self.f.n_folk.clear()
-        self.f.order_told = self.f.order_stage()  # the news about the road came before
 
     def stand(self, key):
         x, y = SPOTS[key]['x'], SPOTS[key]['y']
         for i in (0, 1):
             self.f.players[i].update(region=WIND, pos=center(x-i, y-1 if key == SNOW else y+1))
         self.calm(self.f)
+        self.clear(self.f)  # the news about the road has been read
 
     def scene(self, key):
         f, said = self.f, []
@@ -81,7 +81,7 @@ class NorthEggs(EggCase):
         self.after(22)
         self.assertFalse(self.f.egg_open(egg))
         self.after()
-        self.f.sky = '大雨'
+        self.f.sky = '阵雨'
         self.f.n_folk.clear()
         self.assertFalse(self.f.egg_open(egg))
 
