@@ -427,6 +427,14 @@ func _touch(field: Rect2, big: float, label: String, both: bool) -> void:
 		_check(_all_tapped(ring, p.button), "%s at %s: the whole button can be tapped" % [where, at])
 		_check(p.lesson.has_area() and _all_tapped(ring, p.lesson), "%s at %s: so can the lesson that says so" % [where, at])
 		_check(ring.tapped(p.at), "%s at %s: and the ring" % [where, at])
+		var seen: Rect2 = p.button
+		var way: Vector2 = Vector2(0.0, 1.0 if at.y < 0.5 else -1.0) * 100.0
+		mine.position = sim.arena.clamp_unit(mine.position + way, mine.radius)
+		view._views["player_0"].snap_to(mine.position)
+		view._process(0.0)
+		await process_frame
+		_check(p.button.position.distance_to(seen.position) > 10.0, "%s at %s: the creature walked on" % [where, at])
+		_check(_all_tapped(ring, seen) and _all_tapped(ring, p.button), "%s at %s: the finger lands where the button just was" % [where, at])
 		var small: Vector2 = p.button.size.max(Vector2.ONE * ring.FINGER / view._phys)
 		_check(ring._reach(p.button).size >= small.min(field.size) - Vector2.ONE, "%s at %s: a finger has room" % [where, at])
 		_check(not ring.tapped(Vector2(field.get_center().x, field.end.y + 30.0)), "%s at %s: the cards below keep their taps" % [where, at])

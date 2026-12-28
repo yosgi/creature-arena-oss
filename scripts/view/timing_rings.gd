@@ -20,6 +20,7 @@ const HOLD := 0.06             # a perfect press holds the own creature this lon
 const DASHES := 10             # the second seat of a couch has a broken ring, so colour is not the only difference
 const LESSON := 3.2            # how long the first explanation stays
 const FINGER := 48.0           # least size of a place to tap, in pixels of the page
+const TRAIL := 0.4             # a finger lands where the button was seen this long ago: it follows the creature
 const SPARKS := 7
 const INK := Color(0.03, 0.06, 0.1)
 const LIGHT := Color("fff6d2")
@@ -51,6 +52,7 @@ class Prompt extends RefCounted:
 	var lesson_until := -1.0
 	var button := Rect2()   # where the button and the lesson were drawn last: both can be tapped
 	var lesson := Rect2()
+	var trail: Array = []   # [time, button] of the last moments
 	var way := 0.0          # side of the creature the button is on; it stays there, so a finger finds it
 
 var _stage: ArenaStage
@@ -112,6 +114,7 @@ func handle(ev: Dictionary) -> void:
 		p.kept = 0
 		p.guarded.clear()
 		p.button = Rect2()
+		p.trail.clear()
 		p.lesson = Rect2()
 		p.way = 0.0
 		p.grade = ""
@@ -226,8 +229,10 @@ func tapped(point: Vector2) -> bool:
 	var p: Prompt = _prompts.get(_stage.viewer_side)
 	if p == null or p.closed_at >= 0.0 or p.done_at >= 0.0 or p.stopped_at >= 0.0 or not _stage.field_rect.has_point(point):
 		return false
-	return point.distance_to(p.at) <= p.r * SPREAD * 1.15 or (p.button.has_area() and _reach(p.button).has_point(point)) \
-		or (p.lesson.has_area() and _reach(p.lesson).has_point(point))
+	for seen in p.trail:
+		if _reach(seen[1]).has_point(point):
+			return true
+	return point.distance_to(p.at) <= p.r * SPREAD * 1.15 or (p.lesson.has_area() and _reach(p.lesson).has_point(point))
 
 
 func draw(font: Font, k: float) -> void:
@@ -324,6 +329,9 @@ func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, h
 	var press := 3.0 * k if hot else 0.0
 	var box := Rect2(c.x - wide * 0.5, c.y - h * 0.5 + press, wide, h)
 	p.button = Rect2(c.x - wide * 0.5, c.y - h * 0.5, wide, h)
+	p.trail.append([_now(), p.button])
+	while _now() - float(p.trail[0][0]) > TRAIL:
+		p.trail.pop_front()
 	ci.draw_rect(Rect2(box.position + Vector2(0.0, 5.0 * k - press), box.size).grow(2.5 * k), Color(INK, 0.9 * a))
 	ci.draw_rect(box.grow(2.5 * k), Color(INK, 0.9 * a))
 	ci.draw_rect(box, Color(LIGHT if hot else color, a))
