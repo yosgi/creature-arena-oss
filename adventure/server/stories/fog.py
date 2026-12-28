@@ -32,7 +32,7 @@ from stories.fog_data import (  # some of these names are used by other modules
     FADE_LINES, FAR, FOUND, FOUND_YOU, FOX, GRANNY, GRANNY_LINES, GROOM, GROOM_LINES, HAIR, HAIR_END, HALL, HARBOR,
     HEARD, HOLLOW, HOLLOW_LINES, HOST, HOST_LOOK, KEEPER_LOOK, KNOCK, LAKE, LEAD, LEAD_LINES, LEAF, LEVEL,
     LOGS, MORE, POWER, PRINT0_LINES, PRINT1_LINES, PRINTS, ROUTE, SEA, SPOT_KEYS, START, STAY, STORY, STRAIGHT,
-    STRAIGHT_END, STRAYS, TAG, TAG_AGAIN, TAG_LINES, TANGLES, THIN, THIN_LINE, THIN_TALK, TOGETHER, TUFTS,
+    STRAIGHT_END, STRAYS, TAG, TAG_AGAIN, TAG_LINES, TANGLES, THIN, THIN_LINE, THIN_TALK, TOGETHER, TUFTS, UNTIL,
     WON, WOODS)
 from world.places import SPOTS
 from world.regions import TILE, cell, center
@@ -62,8 +62,8 @@ def register(places):
     spot(LEAD, WOODS, 30, 18, '双弹瓦斯', 'boss', 'weezing', LEVEL, terrain='neutral', power=POWER,
          no_catch=True, rec=LEVEL, transient=True)
     for key, x, y, name in ((GRANNY, 8, 11, '林边的老婆婆'), (BRIDGE, 7, 22, '湖东雾桥的桥头'),
-                            (HOLLOW, 32, 27, '树根下的雾面狐'), (PRINTS[0], 38, 12, '水边的脚印'),
-                            (PRINTS[1], 48, 35, '下游的脚印'), (DITCH, 43, 43, '陷在浅沟里的雾面狐'),
+                            (HOLLOW, 32, 27, '往南的树根那边'), (PRINTS[0], 38, 12, '水边的脚印'),
+                            (PRINTS[1], 48, 35, '下游的脚印'), (DITCH, 43, 43, '南边的浅沟'),
                             (TAG, 47, 42, '新挖的沟'), (KNOCK, 15, 30, '梳子'),
                             *((key, *at, '飘远的小瓦斯弹') for key, at in zip(STRAYS, ((25, 19), (35, 20), (30, 22)))),
                             *((key, *at, '树枝上的一撮毛') for key, at in zip(TUFTS, ((5, 14), (13, 13), (10, 18))))):
@@ -393,7 +393,8 @@ class FogStory(FogApart, FogDream):
                 other = LEAD if met == GRANNY else GRANNY
                 if self.fog_may_go(i) and HEARD[other] not in self.flags:
                     return other
-                return self.fog_task_near(i) or BELL
+                # Alone there is only one thing to do: to find the companion, who rings.
+                return not self.solo and self.fog_task_near(i) or BELL
             left = [k for k in HEARD if HEARD[k] not in self.flags]
             return (left[-1] if i else left[0]) if left else BELL
         route = self.fog_route()
@@ -425,6 +426,8 @@ class FogStory(FogApart, FogDream):
             return dict(id=ENTER, name='湖东雾桥那头的雾林', z=WOODS, x=5, y=24)
         if key == SEA:
             return dict(id=SEA, name='海边，车辙去的方向。先过桥回湖边，再往南走', z=BAY, x=SEA_AT[0], y=SEA_AT[1])
+        if key == BELL and self.fog_call:
+            return dict(id=BELL, name='走散的同伴在敲铃，循着铃声去找', z=WOODS, x=self.fog_call[1][1], y=self.fog_call[1][2])
         if key == BELL:
             return dict(id=BELL, name='路边的雾铃，敲给走散的同伴听', z=WOODS, x=BELLS[0][1], y=BELLS[0][2])
         if key not in SPOT_KEYS:
@@ -435,9 +438,9 @@ class FogStory(FogApart, FogDream):
         name = {LEAD: '守在林子中央的双弹瓦斯' if LEAD in met else '林子中央，那阵嗡嗡的声音',
                 GRANNY: '林边，有人在喊谁的名字', TAG: '林子南边，雾漏走的地方',
                 **dict.fromkeys(STRAYS, '飘远的小瓦斯弹，送它回去'), **dict.fromkeys(TUFTS, '树枝上的一撮毛，它从这儿走过'),
-                HOLLOW: '树根下的雾面狐，敲两下梳背',
+                HOLLOW: '往南的路露出来了，沿着它找雾面狐',
                 PRINTS[0]: '水边的脚印，沿着它找雾面狐', PRINTS[1]: '下游的脚印，沿着它找雾面狐',
-                DITCH: '陷在浅沟里的雾面狐，把它救出来'}.get(key, s['name'])
+                DITCH: '脚印往南去了，沿着它找雾面狐'}.get(key, s['name'])
         if key == LEAD and self.fog_route() == STRAIGHT:
             name = '守在林子中央的双弹瓦斯，向它挑战'
         if key == BRIDGE:
@@ -506,7 +509,8 @@ class FogStory(FogApart, FogDream):
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)
             elif route == STRAIGHT:
                 rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
-                        ('双弹瓦斯', '冲我们来。——后面的，不许碰。'))
+                        ('双弹瓦斯', '冲我们来。——后面的，不许碰。'),
+                        ('旁白', '赢了它，就不能再改走别的路了。'))
                 buttons = [*self.fight_buttons(i), *self.fog_switch(i)]
             elif route == DETOUR:
                 rows = (('双弹瓦斯', '狐狸往上游的水边去了。——绕着走，嘘，刚睡着。'),)
@@ -662,7 +666,7 @@ class FogStory(FogApart, FogDream):
             return
         self.flags[ROUTE] = route
         self.fog_record(LOGS[route])
-        self.announce(LOGS[route])
+        self.announce(say('{what}{until}', what=LOGS[route], until=UNTIL[route]))
         for i in self.fog_seats():
             if self.panel[i] and self.panel[i][0] in (BRIDGE, LEAD, CHANGE):
                 self.panel[i] = None
@@ -785,7 +789,7 @@ class FogStory(FogApart, FogDream):
             if self.fog_free(0):
                 self.fog_tell(0, THIN_TALK)
         if THIN in self.flags:
-            return
+            return self.fog_see_again(here)
         if not (self.solo and self.fog_met(0) and self.fog_free(0)):
             self.fog_over = None
         if self.fog_apart() and self.invite:

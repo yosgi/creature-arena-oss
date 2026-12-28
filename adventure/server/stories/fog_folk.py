@@ -21,7 +21,7 @@ LOOKS = {WICK: 20, DEWY: 13, EAR: 6}
 SIGHT = 15*TILE  # nobody moves on while a trainer is nearer than this to where they are or go
 # (from this hour, cell, what they do), the last one also before the first hour. No cell: at home.
 DAYS = {
-    WICK: ((6, (21, 25), 'bell'), (17, (8, 26), 'lamp'), (22, (17, 6), 'night')),
+    WICK: ((6, (21, 25), 'bell'), (17, (13, 22), 'lamp'), (22, (17, 6), 'night')),
     DEWY: ((5, (26, 11), 'net'), (11, (20, 7), 'noon'), (15, (30, 11), 'jar'), (20, None, '')),
     EAR: ((8, (27, 16), 'stump'), (12, (16, 36), 'echo'), (17, (50, 13), 'tree'), (20, (19, 7), 'night')),
 }

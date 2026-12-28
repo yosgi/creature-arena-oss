@@ -4,6 +4,7 @@ import unittest
 
 from stories import fog_data, fog_folk
 from stories.fog import BRIDGE, DETOUR, END, FOX, GRANNY, HEARD, LEAD, ROUTE, START, STRAIGHT, THIN, WOODS
+from stories.fog_apart import ENTRY
 from stories.fog_folk import DEWY, EAR, FOLK, WICK
 from test_fog_story import Helpers
 from test_meadow_story import clock
@@ -63,6 +64,12 @@ class Folk(Helpers):
                     if sky != '晴':
                         self.assertEqual({k: v for k, v in fog_folk.WET.items() if k in cells}, cells)
                         self.assertEqual(5 <= hour < 20, DEWY in cells)
+
+    def test_nobody_stands_where_people_come_off_the_bridge(self):
+        for key, day in fog_folk.DAYS.items():
+            for _, cell, _ in day:
+                if cell:
+                    self.assertGreater(max(abs(cell[0]-ENTRY[0]), abs(cell[1]-ENTRY[1])), 5, key)
 
     def test_nobody_moves_while_somebody_could_see_it(self):
         for spot in (fog_folk.DAYS[WICK][0][1], fog_folk.DAYS[WICK][1][1]):

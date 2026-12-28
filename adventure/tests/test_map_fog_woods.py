@@ -93,6 +93,18 @@ class Layout(unittest.TestCase):
         self.assertFalse(clear(center(32, 26), WOODS))
         self.assertTrue({(31, 27), (33, 27), (32, 28), (32, 27), (32, 25)} <= seen)
 
+    def test_nobody_on_the_road_seems_to_stand_on_the_rim_of_the_stump(self):
+        """Its upper edge lies below the lowest place on the road behind it, so ground shows between feet and wood."""
+        (x, y), = [(i, j) for kind, i, j, *_ in D.PROPS['fog_woods'] if kind == 'fw_foxstump']
+        self.assertTrue(clear(center(x, y-1), WOODS))
+        top = node(f"""
+          const {{Pix}}=await import({json.dumps((WEB/'maps/pix.js').as_uri())}), things=(await import({json.dumps((WEB/'maps/fog_woods_things.js').as_uri())})).default
+          const [w,h,ax,ay,paint]=things.fw_foxstump, p=new Pix(w,h,ax,ay); paint(p,0)
+          let top=h
+          for(let j=h-1;j>=0;j--)for(let i=ax-17;i<=ax+17;i++)if(p.data[(j*w+i)*4+3]>200)top=j
+          console.log(JSON.stringify(top-ay))""")
+        self.assertGreater(y*24+21+top, y*24)
+
     def test_no_open_ground_is_cut_off(self):
         """The terrain turns ground nobody can get to into rock, bare brown slabs in the picture. Whatever is closed
         is closed by a tree or a thing in the map's own tables."""

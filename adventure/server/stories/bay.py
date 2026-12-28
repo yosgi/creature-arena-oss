@@ -14,7 +14,7 @@ from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BUILT, BYE, CAR
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIVED_IN, LIZI,
                               LOOKED, LOOKS, LOST, LOST_LINES, MAN, MAST, MET, NIGHT_IN, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO,
                               PLACE, PROGRESS, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK, TUGS,
-                              VILLAGERS, WAIT_AT, WALLS, WATERED, WATER_REACH, WEST, WON, WORKS)
+                              VILLAGERS, WAIT_AT, WALLS, WAS_BUILT, WATERED, WATER_REACH, WEST, WON, WORKS)
 from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
 from stories.bay_ground import BayGround
 from stories.bay_scenes import BayScenes, bay_hush
@@ -193,7 +193,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                 except (TypeError, ValueError):
                     days = max(REPAIR)
                 done = HOME in self.flags and SLEPT not in self.flags
-                self.flags[BUILT] = str(max(REPAIR) if done else min(days, max(REPAIR)))
+                self.flags[BUILT] = str(max(REPAIR) if done else WAS_BUILT[min(days, len(WAS_BUILT)-1)])
             return
         if any(row.get(GYARADOS) == '胜利' or 'caught:'+GYARADOS in row for row in self.seen) or any(
                 m.get('bond') == GYARADOS for book in self.books for m in book):

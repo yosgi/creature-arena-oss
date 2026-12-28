@@ -74,6 +74,9 @@ BUILT = 'bay_built'  # flag: steps done so far
 LOOKED = 'bay_looked'  # flag: 'morning:hour' when somebody was last out of doors here
 WORKS = ('out', 'tent', 'frame', 'mend', 'fixed')
 REPAIR = (4, 5, 5, 4, 4)
+# Older saves counted the days after the rain; their houses stood after (2, 3, 4, 3, 2). By such a day, the step at which
+# every house that stood then still stands.
+WAS_BUILT = (0, 3, 4, 5)
 # So many steps are done during an absence of at least so many mornings: never the whole village at once.
 PROGRESS = ((6, 3), (3, 2), (1, 1))
 # Each rescue leaves the houses a little worse; the look changes the moment the beam passes.

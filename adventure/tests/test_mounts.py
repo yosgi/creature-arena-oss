@@ -8,6 +8,7 @@ import pickle
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from random import Random
 from unittest import mock
@@ -401,6 +402,19 @@ class Riding(Sea):
         f.act(0, 'move', goal)
         run(f, 25, until=lambda: math.dist(r['at'], goal) < 14)
         self.assertLess(math.dist(r['at'], goal), 14)
+
+    def test_no_mount_is_offered_to_whoever_watches_a_little_scene(self):
+        """The press was refused, but the key went on saying "ride" through the whole scene."""
+        f = field()
+        put(f, 0, TOWN, 5, 38)
+        self.assertIn(['on', '', 'lapras'], f.mount_view(0)['mount']['do'])
+        f.egg_scene = dict(egg=SimpleNamespace(z=TOWN, hush=''), home=None, seat=1,
+                           cast={'one': {'pos': list(f.players[0]['pos'])}})
+        self.assertEqual([], [d for d in f.mount_view(0)['mount']['do'] if d[0] in ('on', 'join')])
+        f.act(0, 'interact', {'ride': 'on'})
+        self.assertFalse(f.players[0].get('ride'))
+        f.egg_scene = None
+        self.assertIn(['on', '', 'lapras'], f.mount_view(0)['mount']['do'])
 
 
 @at_other_steps
