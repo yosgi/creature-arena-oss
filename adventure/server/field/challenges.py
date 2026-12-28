@@ -25,6 +25,7 @@ DUEL = dict(id='duel', kind='duel', name='劲敌对战')
 DUELS = {'duel': DUEL}
 DUEL_COOLDOWN = 30
 OPEN = 35  # seconds an invitation stays open
+MOMENT = 1.5  # seconds in which a press on a page the friend has just closed still counts
 AGAIN = 15  # at least this many are left when it shows again after a scene
 REFUSED = 30  # after a no, or no answer, one can go alone for so long although the friend stands there
 STEPPED = 8  # pixels the one who asked may have moved meanwhile
@@ -60,9 +61,13 @@ class Challenges:
         Having the same talk open counts as free. Not for a while after they said no, or nothing: then one can go
         alone. Nor when they put the controller down: nobody would answer.
         """
-        j = 1-i
-        if self.refused and self.refused[0] == key and self.now < self.refused[1] or dozes(self, j):
+        if self.refused and self.refused[0] == key and self.now < self.refused[1] or dozes(self, 1-i):
             return False
+        return self.at_hand(i, key)
+
+    def at_hand(self, i, key):
+        """Whether the friend is here with free hands, whatever they answered before."""
+        j = 1-i
         if (self.solo or self.offline[j] or self.invite or any(self.fights) or any(self.results)
             or self.players[j]['region'] != self.players[i]['region']
             or self.players[j].get('ride') or scenes.cuts(self, i)):
@@ -227,6 +232,9 @@ class Challenges:
             return self.notice(who, '还有邀请在等待回应。')
         self.ticket += 1
         site = SPOTS.get(key) or GYM_STAFF.get(key) or {}
+        # The pages on which the friend may be pressing the same at this moment (yes_at_once).
+        pages = {p[1] for p in (*self.panel, *self.mirror) if p and p[0] == key}
+        self.asked_on = self.ticket, pages, self.now
         self.invite = dict(host=who, before=i, id=key, ticket=self.ticket, until=self.now+OPEN, rival2=rival2,
                            rival3=rival3, name=DUELS[key]['name'] if duel
                            else say('共同挑战 · {name}', name=site.get('foe') or site['name']))
@@ -286,6 +294,19 @@ class Challenges:
         self.refused = v['id'], self.now+REFUSED
         self.notice(v['host'], text)
 
+    def yes_at_once(self, i, value):
+        """Both pressed "together" in the same moment: the first press asked and closed the page, and the second is the
+        answer. True when done."""
+        v = self.invite
+        if (not v or v['host'] == i or self.panel[i] or not isinstance(value, list) or len(value) != 2 or value[1] != 'coop'
+                or type(value[0]) is not int):
+            return False
+        ticket, pages, at = self.asked_on
+        if ticket != v['ticket'] or value[0] not in pages or self.now-at > MOMENT:
+            return False
+        self.reply(i, [v['ticket'], True])
+        return True
+
     def reply(self, i, value):
         v = self.invite
         if (not v or not isinstance(value, list) or len(value) != 2 or v['ticket'] != value[0]
@@ -304,7 +325,8 @@ class Challenges:
             if v['host'] != i:
                 self.notice(i, '你婉拒了邀请。')
                 name = self.partner_name(v['host'])
-                alone = v['id'] not in DUELS and not SPOTS.get(v['id'], {}).get('duo')
+                site = SPOTS.get(v['id'], {})
+                alone = v['id'] not in DUELS and not (site.get('duo') or site.get('coop_only'))
                 return self.notice(v['host'], say('{name}这次不来，你可以自己上。', name=name) if alone
                                    else say('{name}这次不来。', name=name))
             return self.announce('邀请已取消。')
