@@ -73,7 +73,8 @@ BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8
 BESIDE_HER = ((8, 24), (9, 24), (10, 23), (7, 24))  # where one steps to who stood on her place
 UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (16, 17, 18, 19))  # where Weezing floats, a step before and one behind
 SEA_AT = 32, 6  # where one comes out at the bay; only the way there matters
-LEAD_REACH = 62  # and so one talks to it from beside these
+LEAD_REACH = 74  # and so one talks to it from up to three cells away: that is right in front of its large picture
+LEFT_REACH = 62  # the same for the small one that is there later
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
 
@@ -268,7 +269,7 @@ class FogStory(FogApart, FogDream):
             if dream['phase'] not in ('back', 'walk'):
                 point['pet'] = 'hazefox'
         elif k == LEAD:
-            point['reach'] = LEAD_REACH
+            point['reach'] = LEFT_REACH if WON in self.flags else LEAD_REACH
             fight = self.fog_route() == STRAIGHT and WON not in self.flags
             if not fight:
                 point.update(kind='story')
