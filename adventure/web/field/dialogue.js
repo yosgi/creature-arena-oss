@@ -126,7 +126,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
   if(buttons.length<2||buttons.length>SLOTS.length)return
   if(joint)buttons.sort((a,b)=>(joint.cmds.indexOf(a.dataset.resolve)+1||9)-(joint.cmds.indexOf(b.dataset.resolve)+1||9))
   const out=buttons.length<SLOTS.length?'x':'start'
-  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty]),
+  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty,'shut' in b.dataset]),
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
@@ -144,7 +144,7 @@ export function leaveChoices(from=picks) {
 }
 function holdRow(n) {
   const now=performance.now()
-  if(!choosing()||n!=null&&(lineHeld()||picks.joint&&picks.joint.chief===1-mySeat&&n<2))n=null
+  if(!choosing()||n!=null&&(lineHeld()||picks.joint&&picks.joint.chief===1-mySeat&&n<2||picks.rows[n]?.[2]))n=null
   if((holding?.at??null)===(n??null)){
     // A held decision of both is reported again and again, so the server notices a lost page.
     if(holding&&shared(n)&&now-sentHold>=450){sentHold=now;send('pledge',[storyPoint.ticket,picks.joint.cmds[n]])}
@@ -499,9 +499,10 @@ function paintStory(quiet=false) {
       const place=state.scene.trip?.spots?.find(s=>s.id===point.id), grade=cmd==='coop'?place?.coopDifficulty:cmd==='fight'?place?.difficulty:null
       button.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
       if(grade)button.dataset.difficulty=grade
+      if(point.shut?.[cmd]){button.textContent=label+' · '+point.shut[cmd];button.dataset.shut='';button.setAttribute('aria-disabled','true')}
       button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
-      button.onclick=()=>{if(pressedEarly(several?null:button.onclick))return;if(several&&performance.now()<choiceFrom){choiceFrom=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
+      button.onclick=()=>{if('shut' in button.dataset||pressedEarly(several?null:button.onclick))return;if(several&&performance.now()<choiceFrom){choiceFrom=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
     }
     if(!choices.childElementCount){

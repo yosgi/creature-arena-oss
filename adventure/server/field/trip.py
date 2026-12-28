@@ -189,7 +189,7 @@ class Trip:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)
         if point:
-            point = self.one_way(i, point)
+            point = self.keep_places(i, self.one_way(i, point))
         joint = self.joint_view(i)
         if point:
             point = {k: v for k, v in point.items() if k != 'news'}

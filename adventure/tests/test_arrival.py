@@ -278,6 +278,17 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_the_journal_key_never_answers_an_invitation(self):
+        got = page("""
+          show(true); update()
+          let now=performance.now()+9999; performance.now=()=>now
+          el('actionDock'); const n=id=>el(id).clicked||0, seen=[]
+          for(const way of [()=>press('y'),()=>pads.padInput({x:0,y:0,held:{},press:{y:true}}),
+                            ()=>press('c'),()=>pads.padInput({x:0,y:0,held:{},press:{rt:true}})]){
+            const a=n('acceptTrip'), j=n('journalQuick'); way(); seen.push([n('acceptTrip')-a,n('journalQuick')-j]) }
+          out(seen)""")
+        self.assertEqual([[0, 1], [0, 1], [1, 0], [1, 0]], got)
+
     def test_a_new_friend_asks_first_who_makes_room(self):
         """The card told after the talk that the friend had been put into the box."""
         got = page("""

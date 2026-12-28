@@ -667,17 +667,19 @@ class Wiring(unittest.TestCase):
         self.assertIn("['B', ['declineTrip', 'passTown', 'extra']]", pad)
         self.assertIn("tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')", game)
         self.assertIn("k === 'g' && $('actionDock')", game)
-        self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
+        self.assertIn("['Y', ['journalQuick']]", pad)
+        # An invitation has its own key: the journal key accepted it when the question came just before the press.
+        self.assertIn("['RT', ['acceptTrip']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
-        y_actions = "acceptTrip() || tapIf('journalQuick')"
+        y_actions = "tapIf('journalQuick')"
         self.assertIn("acceptTrip = () => field.answerable() && tapIf('acceptTrip')", game)
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
         # The little train and the activities in town take the keys, but an invitation can still
         # be accepted.
-        self.assertIn("if (k === 'y' && !e.repeat && acceptTrip())", game)
-        self.assertIn("if (e.y && acceptTrip()) return", game)
+        self.assertIn("if (k === 'c' && !e.repeat && acceptTrip())", game)
+        self.assertIn("if (e.rt && acceptTrip()) return", game)
 
 
 if __name__ == '__main__':

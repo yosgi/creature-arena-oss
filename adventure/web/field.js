@@ -264,7 +264,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     tr('手记') + '</span></button><div id="fieldWallet"><div id="fieldMoney"><span>' + tr('金币') +
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
     tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
-    '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
+    '<small class="keyHint">C</small></button><button id="declineTrip">' + tr('婉拒') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +

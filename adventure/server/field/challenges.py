@@ -108,6 +108,32 @@ class Challenges:
             return point
         return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
 
+    def keep_places(self, i, point):
+        """The answers to a battle keep their places while the page is open. The friend comes near or goes, and a
+        press meant for one answer would hit the next: one that does not go now stays where it was, with why, and a
+        new one comes after the others. Both trainers see the same rows."""
+        rows, cmds, ticket = point['buttons'], [cmd for cmd, _ in point['buttons']], point['ticket']
+        kept = self.answer_rows.get(ticket)
+        if kept is None and not {'fight', 'coop'} & set(cmds):
+            return point
+        if kept is None:
+            for old in sorted(self.answer_rows)[:-3]:
+                del self.answer_rows[old]
+            kept = self.answer_rows[ticket] = []
+        if not {'fight', 'coop'} & set(cmds):
+            return point  # settled, or another question
+        labels = dict(map(tuple, rows))
+        kept[:] = [[cmd, labels.pop(cmd, label)] for cmd, label in kept]
+        kept += [[cmd, label] for cmd, label in rows if cmd in labels]
+        shut = {cmd: self.why_shut(i, cmd) for cmd, _ in kept if cmd not in cmds}
+        return dict(point, buttons=[list(row) for row in kept], shut=shut) if shut else dict(point, buttons=[list(row) for row in kept])
+
+    def why_shut(self, i, cmd):
+        name = self.partner_name(i)
+        if cmd == 'fight':
+            return say('{name}就在旁边', name=name)
+        return say('{name}走不开', name=name) if cmd == 'coop' else say('现在不行')
+
     def request(self, i, key, team=True, rival2=False, rival3=False, at_once=False):
         # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
         # The mark travels with the invitation into the Trial; only a marked duel counts as a
@@ -174,7 +200,7 @@ class Challenges:
         elif self.town_play[j]:
             # A town game covers the invitation bar, so say it in a notice. The client swaps in
             # the button name of that player's device.
-            self.notice(j, say('同伴邀请你：{name}。按 Y 接受。', name=self.invite['name']),
+            self.notice(j, say('同伴邀请你：{name}。按「接受」上标的键答应。', name=self.invite['name']),
                         cue='invitation')
 
     def in_scene(self, i):
