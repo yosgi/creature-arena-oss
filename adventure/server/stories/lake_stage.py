@@ -362,7 +362,7 @@ class LakeStage(LakeWalks):
             self.lake_hears = self.now+HEARS
         elif self.now >= self.lake_hears:
             # Whoever is at the spring already is the one who speaks: they see what it is.
-            there = any(self.lake_at_net(i) and self.lake_calm(i) for i in self.team(0))
+            there = any(self.lake_at_net(i) for i in self.team(0))
             self.lake_open(HEAR, HEARD, NET_CELL if there else FRONT, far=1e9)
 
     def lake_parts(self):
