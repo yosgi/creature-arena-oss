@@ -1763,10 +1763,6 @@ msgid "玻璃罩下面，每只面包都朝着门口。"
 msgstr "Under the glass, every loaf faces the door."
 
 #: server/world/rooms/tide_town.py
-msgid "柴堆"
-msgstr "Firewood"
-
-#: server/world/rooms/tide_town.py
 msgid "劈得一样长。最上面那根舍不得烧，它长得像一条鱼。"
 msgstr "All split to the same length. Nobody has the heart to burn the top one: it looks like a fish."
 
