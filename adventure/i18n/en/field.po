@@ -599,8 +599,8 @@ msgid "好友赢下了{name}，{badge}也有你一枚。"
 msgstr "Your friend won at {name}. You get the {badge}, too."
 
 #: server/field/records.py
-msgid "好友赢下了{name}。"
-msgstr "Your friend won at {name}."
+msgid "好友打赢了{name}。"
+msgstr "Your friend beat {name}."
 
 #: server/field/release.py
 msgid "初始伙伴会一直陪着你，不能放生。"

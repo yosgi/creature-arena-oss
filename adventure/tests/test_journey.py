@@ -115,7 +115,7 @@ class Journey(unittest.TestCase):
         f.close_result(0)
         self.assertEqual('胜利', f.seen[0][guard['id']])
         self.assertEqual('胜利', f.seen[1][guard['id']])  # beaten for both
-        self.assertIn('好友赢下了', f.notices[1][1])
+        self.assertIn('好友打赢了', f.notices[1][1])
         self.assertTrue(next(n for n in f.view(0)['gymStaff'] if n['id'] == guard['id'])['cleared'])
 
         f.ch4['code'][0] = True

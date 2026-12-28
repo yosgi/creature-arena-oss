@@ -7,6 +7,8 @@ from types import SimpleNamespace as Fight
 
 from battle import trainers
 from battle.encounter import Encounter
+from battle.trainers import rival_name
+from creatures.field_data import FORMS
 from i18n import Name
 from i18n.catalog import translate
 from stories import registry  # noqa: F401  (adds the places of the chapters)
@@ -21,6 +23,18 @@ def people(*names):
 
 def names(fight, players):
     return {side: t['name'] for side, t in trainers.trainers(fight, players).items()}
+
+
+class WhomOneFights(unittest.TestCase):
+    def test_no_battle_is_against_a_place(self):
+        """The guards of the nets and cages had the name of what they guarded, in the battle and on its result."""
+        got = {key: rival_name(site) for key, site in SPOTS.items() if site['kind'] in ('boss', 'gym_staff', 'elite', 'legend')}
+        self.assertEqual({'黑衣人'}, {got[k] for k in ('lake_net', 'bay_west', 'bay_mast')})
+        self.assertEqual('黑衣人头目', got['bay_east'])
+        self.assertEqual([FORMS['ninetales'], FORMS['lanternshade'], FORMS['raikou']],
+                         [got[k] for k in ('village', 'clocktower', 'raikou')])
+        for key, name in got.items():
+            self.assertNotRegex(name, '渔网|铁笼|木桶|缠住|村庄|停摆|影子|足迹|光点', key)
 
 
 class TrainerNames(unittest.TestCase):

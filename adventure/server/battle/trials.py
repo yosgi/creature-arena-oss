@@ -4,7 +4,7 @@ from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
 from battle.readiness import BATTLE_SIZE, GOALS, up_to_it
-from battle.trainers import opponents
+from battle.trainers import opponents, rival_name
 from creatures.field_data import unit, ROOT
 from creatures.growth import REQUIREMENTS
 
@@ -262,7 +262,7 @@ class Trial:
 
     def scene(self, i):
         foe = self.challenger if self.duel and i != self.host else self.foe
-        return dict(kind='wildFight', trial=self.site['name'], site=self.site.get('id'),
+        return dict(kind='wildFight', trial=rival_name(self.site), site=self.site.get('id'),
                     key=foe['form'], duel=self.duel, met=self.met(),
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
                     canRetreat=self.may_leave())
