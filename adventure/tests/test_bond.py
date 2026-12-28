@@ -104,9 +104,7 @@ class Lines(unittest.TestCase):
 class Banter(unittest.TestCase):
     def test_spaced_and_not_repeated(self):
         f = field()
-        heard = []
-        for _ in range(12):
-            heard += listen(f, 150)
+        heard = listen(f, 1800)  # in one go: a line on the screen between two of them would count twice
         firsts = {name: str(rows[0][1]) for name, (_, rows) in EXCHANGES.items()}
         starts = [(t, name) for t, _, text in heard for name, first in firsts.items()
                   if text == first]
