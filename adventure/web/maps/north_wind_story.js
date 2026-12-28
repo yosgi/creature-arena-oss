@@ -1,7 +1,7 @@
 // North Wind Mountain: who stands where in the story, scene by scene.
 import { onTop } from '../world/on_top.js'
 import { faceNear } from '../world/watcher.js'
-import { hang, posts } from './north_wind_bridge.js'
+import { hang, posts, rope } from './north_wind_bridge.js'
 import { fold, smith, tea } from './north_wind_homes.js'
 import { breath } from './north_wind_houses.js'
 import { DECK, DECK_BOTTOM, INK, PALE, PLANK, ROPE, SNOW, TILE, WOOD, at, clock, lerp, span } from './north_wind_kit.js'
@@ -189,6 +189,7 @@ export function landmarks(art, c, objects, trip, view, t, ids, players = []) {
   if (north.step === 'walk') crossing(art, c, objects, clock('walk', north.walk, t), t, ids)
   if (north.step === 'soup') supper(art, c, objects, north, t, ids, calls)
   objects.push([DECK_BOTTOM + 3, () => posts(art, DECK_BOTTOM + 3)])
+  if (north.rope) objects.push([DECK_BOTTOM + 30, () => rope(art, north, t)])
   carving(art, objects, t)
   skarmory(art, c, objects, north, t, ids, calls)
   if (sees(9, 12, 33, 24)) fold(art, c, objects, north, t, ids, calls)

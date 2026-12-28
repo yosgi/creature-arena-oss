@@ -84,15 +84,100 @@ function bridge(art, c, north, feet, t) {
   if (tied) for (const s of [-1, 1]) hang(art, DECK + s * 30, DECK_BOTTOM - 14, DECK + s * 30, DECK_TOP - 14, 7)
   c.restore()
 }
-// The thrown rope: in flight, just short, caught.
-function rope(art, north, t) {
-  const [mode, age, , good] = north.rope, k = clock('rope' + mode, age, t)
-  const from = [DECK + 10, DECK_BOTTOM + 2], to = [DECK + 10, DECK_TOP - 6]
-  if (mode === 'ready') return
-  let reach = mode === 'catch' ? 1 : mode === 'fly' ? clamp(k, 0, 1) * (good ? 1 : .55) : .55 * (1 - clamp(k, 0, 1))
-  const x = from[0] + Math.sin(reach * 9) * 3, y = lerp(from[1], to[1], reach) - (mode === 'fly' ? Math.sin(clamp(k, 0, 1) * Math.PI) * 26 : 0) + (mode === 'back' ? 14 : 0)
-  hang(art, from[0], from[1], x, y, mode === 'back' ? 26 : 10, 2.4)
-  art.oval(x, y, 5, 4, '#6b563b'); art.oval(x, y, 3.6, 2.8, ROPE)
+// ---- The rope tells who throws and who catches ----
+// It lies coiled at the southern post with a small sandbag on its end. The bag flies in an arc and draws ring after ring
+// out of the coil; its shadow shows where it comes down. Caught, it winds itself round the northern post and pulls
+// tight; too short, it drops against the rock and is hauled back in.
+const COIL = [DECK + 16, DECK_BOTTOM + 10], FAR = [DECK + 31, DECK_TOP - 9], NEAR = [DECK + 31, DECK_BOTTOM - 8]
+export const LANDING = [DECK, DECK_TOP - 12]
+const FLIGHT = 1.1
+export const TIED = 1.7
+function strand(art, points, w = 2.4) {
+  for (const [wide, color] of [[w + 1.6, '#5b4630'], [w, ROPE]])
+    for (let n = 1; n < points.length; n++) art.line(points[n - 1][0], points[n - 1][1], points[n][0], points[n][1], color, wide)
+}
+export function coil(art, x, y, left = 1) {
+  const rings = Math.max(1, Math.round(left * 5))
+  art.oval(x, y + 2, 5 + rings * 1.6, 2.6 + rings * .7, '#5c778566')
+  for (let n = 0; n < rings; n++) {
+    const r = 4.5 + (rings - n) * 1.5, v = y - n * 2.1
+    art.oval(x, v, r + 1, r * .5 + 1, '#5b4630'); art.oval(x, v - .4, r, r * .5, n % 2 ? '#c6b083' : ROPE); art.oval(x, v - .4, r - 2.4, r * .5 - 1.2, '#7a6243')
+  }
+}
+function sandbag(art, x, y, turn = 0) {
+  const lean = Math.sin(turn) * 2
+  art.oval(x, y - 4, 5.6, 5.2, INK); art.oval(x, y - 4, 4.6, 4.2, '#b9894f'); art.oval(x - 1.4, y - 5.4, 2, 1.7, '#dcb277')
+  art.rect(x - 2 + lean, y - 11, 4, 4, INK); art.rect(x - 1 + lean, y - 10, 2, 3, '#d9584c')
+}
+// The bag at part k of its flight: on the ground, and how high above it.
+const flight = (k, to) => [lerp(COIL[0], to[0], k), lerp(COIL[1], to[1], k), Math.sin(k * Math.PI) * 50 + (1 - k) * 6]
+function trail(k, to, t) {
+  const out = []
+  for (let n = 0; n <= 26; n++) {
+    const s = n / 26, [x, y, high] = flight(k * s, to), late = k * (1 - s)
+    const loose = Math.sin(s * Math.PI) * (1 - k * .55) * 7
+    out.push([x + Math.sin(s * 15 - t * 5) * loose, y - high * (1 - late * .75) + Math.cos(s * 15 - t * 5) * loose * .45])
+  }
+  return out
+}
+function sagging(a, b, drop, shake = 0, t = 0) {
+  const out = []
+  for (let n = 0; n <= 16; n++) {
+    const k = n / 16, bow = Math.sin(k * Math.PI)
+    out.push([lerp(a[0], b[0], k) + bow * (drop * .3 * wind.x + Math.sin(t * 34 + k * 9) * shake), lerp(a[1], b[1], k) + bow * drop])
+  }
+  return out
+}
+// Rings round a post, wound one after the other.
+function wound(art, x, y, rings) {
+  for (let n = 0; n < Math.ceil(rings); n++) {
+    const part = Math.min(1, rings - n), v = y - n * 3
+    art.rect(x - 6, v - 1, 12 * part, 4, '#5b4630'); art.rect(x - 6, v - .4, 12 * part, 2.2, ROPE)
+  }
+}
+export function rope(art, north, t) {
+  const [mode, age, , good, aside = 0] = north.rope, k = clock('rope' + mode, age, t)
+  const to = [LANDING[0] + aside, LANDING[1]]
+  if (mode === 'ready') { coil(art, ...COIL); sandbag(art, COIL[0] - 12, COIL[1] + 2); return }
+  if (mode === 'fly') {
+    const p = clamp(k / FLIGHT, 0, 1), end = good ? to : [to[0], DECK_TOP + 16], [x, y, high] = flight(p, end)
+    if (good) {
+      // Where it comes down: the shadow gets smaller and darker, and a ring says stand here.
+      const r = lerp(17, 8, p)
+      art.oval(to[0], to[1] + 2, r + 2, r * .45 + 1, '#fff3b8' + (p > .1 ? 'cc' : '55')); art.oval(to[0], to[1] + 2, r, r * .45, '#a9bfcd'); art.oval(to[0], to[1] + 2, r * (.4 + p * .5), r * .4 * (.4 + p * .5), '#33495d')
+    }
+    coil(art, ...COIL, 1 - p * .85)
+    strand(art, trail(p, end, t))
+    sandbag(art, x, y - high + 4, t * 9)
+    return
+  }
+  if (mode === 'catch') {
+    const thud = clamp(k / .25, 0, 1)
+    coil(art, ...COIL, .15)
+    strand(art, sagging([COIL[0], COIL[1] - 3], [to[0] + 2, to[1] - 4], 12 + thud * 12))
+    if (k < .5) for (let n = 0; n < 6; n++) art.oval(to[0] - 14 + n * 5.6, to[1] + 1 - Math.sin(k * 6) * (4 + n % 3 * 3), 2.6, 2.2, '#ffffff')
+    art.oval(to[0], to[1] + 3, 8, 3, '#a9bfcd'); sandbag(art, to[0], to[1] + 2)
+    return
+  }
+  if (mode === 'back') {
+    // It hangs over the edge, and hand over hand the coil grows again.
+    const p = clamp(k, 0, 1), y = lerp(good ? DECK_TOP + 10 : DECK_TOP + 40, DECK_BOTTOM - 4, p), x = lerp(to[0], COIL[0], p) + Math.sin(p * 9) * 5 * (1 - p)
+    coil(art, ...COIL, .15 + p * .85)
+    strand(art, sagging([COIL[0], COIL[1] - 3], [x, y - 8], 34 * (1 - p)))
+    sandbag(art, x, y, p * 8)
+    return
+  }
+  // Two turns round the post, then tight: snow shakes off along the whole rope, from here to there.
+  const turn = clamp(k / .6, 0, 1), taut = clamp((k - .6) / .25, 0, 1), calm = clamp((k - .7) / .9, 0, 1), a = turn * Math.PI * 4
+  const end = turn < 1 ? [FAR[0] + Math.cos(a) * lerp(26, 8, turn), FAR[1] + 4 + Math.sin(a) * 6] : FAR
+  coil(art, ...COIL, .15)
+  strand(art, sagging(NEAR, end, lerp(24, 6, taut), k > .6 ? (1 - calm) * 2.4 : 0, t))
+  if (turn < 1) sandbag(art, end[0], end[1] + 4, a)
+  wound(art, FAR[0], FAR[1] + 2, turn * 2); wound(art, NEAR[0], NEAR[1] + 2, 2)
+  if (k > .6) for (let n = 0; n < 12; n++) {
+    const p = n / 11, fall = k - .6 - p * .35
+    if (fall > 0 && fall < .8) for (const s of [-3, 4]) art.oval(lerp(NEAR[0], FAR[0], p) + s, lerp(NEAR[1], FAR[1], p) + 6 + fall * fall * 46, 1.8, 1.8, '#ffffff')
+  }
 }
 // After the terrain, before characters: river and mist below, then the bridge.
 export function under(art, c, trip, view, t, feet) {
@@ -118,7 +203,6 @@ export function under(art, c, trip, view, t, feet) {
   if (x > DECK + 80 || x + w < DECK - 80) return
   posts(art, DECK_TOP - 1, true)
   bridge(art, c, north, feet, t)
-  if (north.rope) rope(art, north, t)
 }
 
 // While building or crossing, the camera leans to the middle of the bridge so that the far bank
