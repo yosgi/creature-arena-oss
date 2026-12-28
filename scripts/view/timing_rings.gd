@@ -19,6 +19,7 @@ const WAIT := 1.2              # how long a stopped ring waits for the referee
 const HOLD := 0.06             # a perfect press holds the own creature this long, in the picture alone
 const DASHES := 10             # the second seat of a couch has a broken ring, so colour is not the only difference
 const LESSON := 3.2            # how long the first explanation stays
+const FINGER := 48.0           # least size of a place to tap, in pixels of the page
 const SPARKS := 7
 const INK := Color(0.03, 0.06, 0.1)
 const LIGHT := Color("fff6d2")
@@ -45,8 +46,12 @@ class Prompt extends RefCounted:
 	var word := TextLine.new()
 	var gain := TextLine.new()
 	var both := TextLine.new()
+	var guarded := TextLine.new()
 	var kept := 0           # damage a guard kept off
 	var lesson_until := -1.0
+	var button := Rect2()   # where the button and the lesson were drawn last: both can be tapped
+	var lesson := Rect2()
+	var way := 0.0          # side of the creature the button is on; it stays there, so a finger finds it
 
 var _stage: ArenaStage
 var _prompts: Dictionary = {}   # side -> Prompt
@@ -105,6 +110,10 @@ func handle(ev: Dictionary) -> void:
 		p.stopped_at = -1.0
 		p.both_at = -1.0
 		p.kept = 0
+		p.guarded.clear()
+		p.button = Rect2()
+		p.lesson = Rect2()
+		p.way = 0.0
 		p.grade = ""
 		_aim(p, ev)
 		if bool(ev.get("first", false)):
@@ -175,8 +184,8 @@ func _guarded(p: Prompt, side: String, amount: int) -> void:
 	p.kept += amount
 	var font: Font = Loc.font()
 	var px := maxi(_stage._min_px(), roundi(20.0 * _stage.view_scale / 1.5))
-	p.gain.clear()
-	p.gain.add_string(BattleText.shown(font, BattleText.t("battle.timing.guarded", {"n": p.kept})), font, px)
+	p.guarded.clear()
+	p.guarded.add_string(BattleText.shown(font, BattleText.t("battle.timing.guarded", {"n": p.kept})), font, px)
 	p.done_at = maxf(p.done_at, _now() - RESULT_LIFE * 0.3)   # leaves time to read it
 	var v = _stage._views.get(p.unit_id)
 	if v != null:
@@ -204,10 +213,21 @@ func _size(p: Prompt, now: float) -> float:
 	return clampf(1.0 + (SPREAD - 1.0) * (p.moment - now) / LEAD, 0.55, SPREAD)
 
 
-# True when a tap at this point answers the viewer's own prompt.
+# The place around something drawn where a finger counts: with a margin, and never smaller than a finger.
+func _reach(box: Rect2) -> Rect2:
+	var pixel := maxf(1.0, DisplayServer.screen_get_scale()) / _stage._phys   # one pixel of the page
+	var more := (Vector2.ONE * FINGER * pixel - box.size).max(Vector2.ONE * 16.0 * pixel) * 0.5
+	return box.grow_individual(more.x, more.y, more.x, more.y).intersection(_stage.field_rect)
+
+
+# True when a tap at this point answers the viewer's own prompt: on the ring, on its button, or on the first lesson, which
+# says "tap here". Never outside the field, where the cards are.
 func tapped(point: Vector2) -> bool:
 	var p: Prompt = _prompts.get(_stage.viewer_side)
-	return p != null and p.closed_at < 0.0 and p.done_at < 0.0 and p.stopped_at < 0.0 and point.distance_to(p.at) <= p.r * SPREAD * 1.15
+	if p == null or p.closed_at >= 0.0 or p.done_at >= 0.0 or p.stopped_at >= 0.0 or not _stage.field_rect.has_point(point):
+		return false
+	return point.distance_to(p.at) <= p.r * SPREAD * 1.15 or (p.button.has_area() and _reach(p.button).has_point(point)) \
+		or (p.lesson.has_area() and _reach(p.lesson).has_point(point))
 
 
 func draw(font: Font, k: float) -> void:
@@ -226,6 +246,7 @@ func draw(font: Font, k: float) -> void:
 			p.at = _stage._disp_to_screen(_stage._body(v))
 			p.r = maxf(38.0 * k, _stage._disp_to_screen(Vector2(v.radius * 2.0, 0.0)).x - _stage._disp_to_screen(Vector2.ZERO).x)
 		var color := TeamView.side_color(_stage.sim, _stage.viewer_side, str(side))
+		p.lesson = Rect2()
 		if p.lesson_until > now:
 			_draw_lesson(str(side), color, font, k, minf(1.0, (p.lesson_until - now) / 0.3))
 		if p.both_at >= 0.0 and now - p.both_at < RESULT_LIFE:
@@ -290,16 +311,19 @@ func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, h
 	var wide := maxf(h, size.x + 20.0 * k)
 	var field := _stage.field_rect
 	# Two creatures often stand side by side: each button is on its player's side, so neither covers the other.
-	var way := -1.0 if _keys.size() > 1 and float(_keys[side].get("x", 0.5)) < 0.5 else 1.0
 	var reach := p.r * 1.3 + wide * 0.6
-	if p.at.x + way * (reach + wide * 0.6) > field.end.x or p.at.x + way * (reach + wide * 0.6) < field.position.x:
-		way = -way
-	var c := p.at + Vector2(way * reach, -p.r * 0.55)
+	if p.way == 0.0:
+		p.way = -1.0 if _keys.size() > 1 and float(_keys[side].get("x", 0.5)) < 0.5 else 1.0
+		var end := p.at.x + p.way * (reach + wide * 0.6)
+		if end > field.end.x or end < field.position.x:
+			p.way = -p.way
+	var c := p.at + Vector2(p.way * reach, -p.r * 0.55)
 	# The page may show a title over the top of the field.
 	c.y = maxf(c.y, field.position.y + field.size.y * 0.085 + h * 0.6)
 	c.x = clampf(c.x, field.position.x + wide * 0.6, field.end.x - wide * 0.6)
 	var press := 3.0 * k if hot else 0.0
 	var box := Rect2(c.x - wide * 0.5, c.y - h * 0.5 + press, wide, h)
+	p.button = Rect2(c.x - wide * 0.5, c.y - h * 0.5, wide, h)
 	ci.draw_rect(Rect2(box.position + Vector2(0.0, 5.0 * k - press), box.size).grow(2.5 * k), Color(INK, 0.9 * a))
 	ci.draw_rect(box.grow(2.5 * k), Color(INK, 0.9 * a))
 	ci.draw_rect(box, Color(LIGHT if hot else color, a))
@@ -331,7 +355,11 @@ func _draw_result(p: Prompt, side: String, color: Color, k: float, t: float) -> 
 	var pop := 1.0 + 0.5 * maxf(0.0, 1.0 - t * 9.0)
 	var top := p.at - Vector2(0.0, p.r * 1.75 + 22.0 * k * burst)
 	_draw_line(p.word, top - Vector2(0.0, 8.0 * k * (pop - 1.0)), Color(gold, a), k)
-	_draw_line(p.gain, top + Vector2(0.0, p.word.get_size().y * 0.9), Color(color.lightened(0.45), a), k)
+	var below := p.word.get_size().y * 0.9
+	for line: TextLine in [p.gain, p.guarded]:   # a guard can give both: neither hides the other
+		if line.get_size().x > 0.0:
+			_draw_line(line, top + Vector2(0.0, below), Color(color.lightened(0.45), a), k)
+			below += line.get_size().y * 0.95
 
 
 # The gain flies to the hand of this player, where the bar or the ball fills up.
@@ -381,6 +409,7 @@ func _draw_lesson(side: String, color: Color, font: Font, k: float, a: float) ->
 	if _keys.size() > 1:
 		left = field.position.x + field.size.x * (0.25 if float(_keys[side].get("x", 0.5)) < 0.5 else 0.75) - size.x * 0.5
 	var box := Rect2(Vector2(left, field.end.y - size.y - 8.0 * k), size)
+	_prompts[side].lesson = box
 	_stage._overlay.draw_rect(box, Color(color.darkened(0.8), 0.92 * a))
 	_stage._overlay.draw_rect(box, Color(color, a), false, maxf(1.5, 2.0 * k))
 	line.draw(_stage._overlay.get_canvas_item(), box.get_center() - line.get_size() * 0.5, Color(LIGHT, a))

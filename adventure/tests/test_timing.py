@@ -159,6 +159,13 @@ class Page(unittest.TestCase):
         self.assertEqual([0], self.presses([0, 5, [self.event()]], [.5, 5.5, [moved]], at=.9))
         self.assertEqual([], self.presses([0, 5, [self.event()]], [.5, 5.5, [self.event('closed')]], at=.8))
 
+    def test_a_prompt_whose_end_got_lost_is_dropped(self):
+        # The moment is .8 s after the first state; the referee drops a prompt .17+.38 s after it.
+        states = [[0, 5, [self.event()]]]
+        self.assertEqual(1, len(self.presses(*states, at=1.3)))
+        self.assertEqual([], self.presses(*states, at=1.4))
+        self.assertEqual([], self.presses(*states, at=4))
+
     def test_a_press_is_answered_at_once_and_judged_later(self):
         opened = json.dumps(self.event())
         played, ring = self.page("""read({side:'a',state:{elapsed:5},events:[%s]}); now=.75; const ring=press()
@@ -190,7 +197,7 @@ class Page(unittest.TestCase):
         self.assertEqual(0, told[-1])
         self.assertEqual(.18, self.habit([.3]*30)['told'][-1])
         self.assertEqual(-.15, self.habit([-.2]*30)['told'][-1])
-        self.assertEqual([.6]*9, self.habit([.6]*9)['told'])
+        self.assertEqual([.5]*9, self.habit([.5]*9)['told'])
 
     def test_each_seat_and_device_has_its_own_delay_on_this_device_only(self):
         stored = self.habit([.1]*20, device='pad')['store']

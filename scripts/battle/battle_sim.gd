@@ -696,11 +696,16 @@ func training_actions_disabled(u) -> bool:
 	return training_mode and training_opponent != TrainingOpponent.FIGHT and u.side == "opponent"
 
 
-# Training preserves damage values for hit feedback, status effects and triggers.
-func take_damage_hp(u, amount: int) -> int:
+# The HP a hit of this strength would take now, after every limit. Changes nothing.
+func hp_loss(u, amount: int) -> int:
 	if story != null:
 		amount = story.limit(self, u, amount)
-	var damage := clampi(amount, 0, u.hp)
+	return clampi(amount, 0, u.hp)
+
+
+# Training preserves damage values for hit feedback, status effects and triggers.
+func take_damage_hp(u, amount: int) -> int:
+	var damage := hp_loss(u, amount)
 	if not training_mode:
 		u.hp -= damage
 	return damage

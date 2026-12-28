@@ -73,7 +73,7 @@ func _start(sim, side: String, mine, found: Dictionary) -> void:
 	var first := _is_new(side)
 	var wide := WIDE if first or trainer["mode"] == "wide" else 1.0
 	var prompt := {"id": _next, "unit_id": mine.id, "moment": sim.elapsed + float(found["left"]), "good": GOOD * wide,
-		"perfect": PERFECT * wide, "taken": 0, "flying": false, "grade": ""}
+		"perfect": PERFECT * wide, "taken": 0, "spare": {}, "flying": false, "grade": ""}
 	prompt.merge(found)
 	_next += 1
 	_open[side] = prompt
@@ -163,7 +163,8 @@ static func _travel(sim, from, to, move: Dictionary) -> float:
 
 
 # Watches the attack behind an open prompt: takes the prompt back without a word when there is nothing left to answer.
-# Once a press would count the prompt stays, even if the attack ends early or misses: the hand is already on its way.
+# Once a press would count the prompt stays, even if the attack ends early or misses: the hand is already on its way. The
+# exceptions are the trainer's creature fainting or leaving the field, a battle that stands still (a comeback, a story), and its end.
 func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	var over: float = sim.elapsed - float(prompt["moment"])
 	if String(prompt["grade"]) != "":
@@ -249,7 +250,7 @@ func press(sim, side: String, id: Variant, off: Variant) -> String:
 			var mine = sim.units[String(prompt["unit_id"])]
 			if mine.is_alive():
 				var before: int = mine.hp
-				mine.hp = mini(mine.max_hp, mine.hp + roundi(int(prompt["taken"]) * float(CUT[grade])))
+				mine.hp = mini(mine.max_hp, mine.hp + int(prompt["spare"][grade]))
 				_kept(sim, prompt, mine.hp - before)
 		_together(sim, side)
 	return grade
@@ -294,9 +295,20 @@ func soften(sim, attacker, target, move_id: String, amount: int) -> int:
 			or prompt["move"] != move_id:
 		return amount
 	if CUT.has(prompt["grade"]):
-		var left := maxi(1, roundi(amount * (1.0 - float(CUT[prompt["grade"]]))))
-		_kept(sim, prompt, mini(amount, target.hp) - mini(left, target.hp))
-		return left
+		_kept(sim, prompt, _spared(sim, target, amount, prompt["grade"]))
+		return _softer(amount, prompt["grade"])
 	if prompt["grade"] == "":
 		prompt["taken"] = int(prompt["taken"]) + mini(amount, target.hp)
+		for grade in CUT:
+			prompt["spare"][grade] = int(prompt["spare"].get(grade, 0)) + _spared(sim, target, amount, grade)
 	return amount
+
+
+static func _softer(amount: int, grade: String) -> int:
+	return maxi(1, roundi(amount * (1.0 - float(CUT[grade]))))
+
+
+# HP a guard really saves on this hit: what the hit would take without it, less what it takes with it, after every other limit
+# (a story battle, the last HP). In a story battle that can be more or less than the share, or nothing.
+static func _spared(sim, target, amount: int, grade: String) -> int:
+	return maxi(0, sim.hp_loss(target, amount) - sim.hp_loss(target, _softer(amount, grade)))

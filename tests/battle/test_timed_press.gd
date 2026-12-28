@@ -9,7 +9,9 @@ const TimedPress := preload("res://scripts/battle/timed_press.gd")
 const Comeback := preload("res://scripts/battle/comeback.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const DamageRules := preload("res://scripts/battle/damage_rules.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const StoryStand := preload("res://scripts/battle/story_stand.gd")
 
 var failures: Array[String] = []
 var checks := 0
@@ -27,12 +29,14 @@ func _run() -> void:
 	_test_claims()
 	_test_rewards()
 	_test_guard()
+	_test_told_is_true()
 	_test_quiet_ends()
 	_test_who_is_asked()
 	_test_two_seats()
 	_test_first_prompts()
 	_test_whole_battles()
 	await _test_view()
+	await _test_touch()
 	for f in failures:
 		printerr("FAIL ", f)
 	if failures.is_empty():
@@ -171,6 +175,48 @@ func _test_guard() -> void:
 	sim.elapsed += 0.6
 	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
 	_check(mine.hp == 0, "a fainted creature stays down")
+
+
+# HP lost to one real hit, and what the picture was told: when "" no press, "before" or "after" the hit.
+func _one_hit(when: String, setup: Callable) -> Dictionary:
+	var sim = _guard()
+	var mine = sim.units["player_0"]
+	var foe = sim.units["opponent_0"]
+	var prompt: Dictionary = sim.timed._open["player"]
+	setup.call(sim, mine)
+	var before: int = mine.hp
+	sim.elapsed += 0.6
+	sim.rng.seed = 5
+	if when == "before":
+		sim.timed.press(sim, "player", prompt["id"], 0.0)
+	DamageRules.apply_hit(sim, foe, mine, prompt["move"])
+	if when == "after":
+		sim.timed.press(sim, "player", prompt["id"], 0.0)
+	var told: Array = sim.drain_events().filter(func(ev): return ev.type == "timing_guarded")
+	return {"lost": before - mine.hp, "told": told.reduce(func(sum, ev): return sum + int(ev["amount"]), 0), "events": told.size(), "hp": mine.hp}
+
+
+# "Blocked, N less" is the HP really saved, whatever else limits the hit, and nothing saved is not called a block.
+func _test_told_is_true() -> void:
+	var story := func(phase: String, at: float, hp := 1.0):
+		return func(sim, mine):
+			sim.story = StoryStand.new("player", "opponent", {})
+			sim.story.phase = phase
+			sim.elapsed = at
+			sim.timed._open["player"]["moment"] = at + 0.6
+			mine.hp = maxi(1, roundi(mine.max_hp * hp))
+	var cases := {"plain": func(_sim, _mine): pass, "story hold": story.call("hold", 12.0), "story call": story.call("call", 30.0),
+		"story helper": story.call("helper", 40.0), "story helper at its floor": story.call("helper", 40.0, 0.11), "story leave": story.call("leave", 50.0),
+		"shield": func(sim, mine): sim.apply_shield(mine, 3.0, 0.4), "one HP": func(_sim, mine): mine.hp = 1, "few HP": func(_sim, mine): mine.hp = 12}
+	for name in cases:
+		var bare := _one_hit("", cases[name])
+		_check(bare["events"] == 0, "%s: nobody pressed, nothing is said" % name)
+		for when in ["before", "after"]:
+			var got := _one_hit(when, cases[name])
+			_check(got["told"] == bare["lost"] - got["lost"] and (got["events"] > 0) == (got["told"] > 0),
+				"%s, pressed %s the hit: told %d, really saved %d" % [name, when, got["told"], bare["lost"] - got["lost"]])
+		_check(_one_hit("before", cases[name])["hp"] == _one_hit("after", cases[name])["hp"] or bare["hp"] == 0, "%s: just before or just after the hit is worth the same" % name)
+	_check(_one_hit("before", cases["plain"])["told"] > 0, "an ordinary guard keeps something off")
 
 
 func _closed(sim) -> bool:
@@ -337,4 +383,62 @@ func _test_view() -> void:
 	view.handle_event({"type": "timing_together", "sides": ["player", "other"], "time": sim.elapsed})
 	await process_frame
 	_check(p.kept == 7 and p.both_at >= 0.0, "a real block and a shared moment are shown")
+	_check(p.gain.get_size().x > 0.0 and p.guarded.get_size().x > 0.0, "the block does not hide what the press gave")
 	view.queue_free()
+
+
+# Whatever says "tap here" can be tapped, all of it, wherever the creature stands and however narrow the screen is.
+func _test_touch() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED   # one unit is one pixel, as in a page of this size
+	root.size = Vector2i(1400, 1100)
+	for locale in ["zh", "en"]:
+		Loc.set_locale(locale)
+		for field in [Rect2(0, 206, 720, 758), Rect2(0, 100, 360, 420), Rect2(300, 40, 640, 640), Rect2(0, 0, 1280, 900)]:
+			for big in [1.0, 1.6]:
+				await _touch(field, big, "点这里" if locale == "zh" else "Tap here", false)
+		await _touch(Rect2(0, 206, 720, 758), 1.0, "点这里" if locale == "zh" else "Tap here", true)
+	Loc.set_locale("en")
+
+
+func _touch(field: Rect2, big: float, label: String, both: bool) -> void:
+	var view := ArenaView.new()
+	root.add_child(view)
+	var sim = _guard(0.8)
+	view.setup(sim, SpriteLibrary.new())
+	view.set_viewer_side("player")
+	view.set_field_rect(field)
+	var ring = view._timing
+	var keys := {"player": {"key": label, "tap": true, "x": 0.5, "y": 1.0}}
+	if both:   # two seats share the picture: the button leans to its player's side
+		keys = {"player": {"key": label, "tap": true, "x": 0.1, "y": 1.0, "seat": 1}, "opponent": {"key": "P", "x": 0.9, "y": 1.0, "seat": 2}}
+	ring.set_keys(keys)
+	var mine = sim.units["player_0"]
+	mine.radius *= big
+	var where := "%s %s x%.1f%s" % [label, field.size, big, " two seats" if both else ""]
+	for at in [Vector2(0.5, 0.5), Vector2(0.0, 0.5), Vector2(1.0, 0.5), Vector2(0.5, 0.0), Vector2(0.5, 1.0), Vector2(1.0, 1.0), Vector2(0.0, 0.0)]:
+		mine.position = sim.arena.clamp_unit(sim.arena.size * at, mine.radius)
+		view.handle_event({"type": "timing_open", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "left": 0.8, "good": 0.17,
+			"perfect": 0.07, "first": true, "time": sim.elapsed})
+		for n in 3:
+			view._process(0.5)
+			await process_frame
+		var p = ring._prompts["player"]
+		_check(p.button.has_area() and field.grow(1.0).encloses(p.button), "%s at %s: the button is in the field %s %s" % [where, at, p.button, ring._stage.field_rect])
+		_check(_all_tapped(ring, p.button), "%s at %s: the whole button can be tapped" % [where, at])
+		_check(p.lesson.has_area() and _all_tapped(ring, p.lesson), "%s at %s: so can the lesson that says so" % [where, at])
+		_check(ring.tapped(p.at), "%s at %s: and the ring" % [where, at])
+		var small: Vector2 = p.button.size.max(Vector2.ONE * ring.FINGER / view._phys)
+		_check(ring._reach(p.button).size >= small.min(field.size) - Vector2.ONE, "%s at %s: a finger has room" % [where, at])
+		_check(not ring.tapped(Vector2(field.get_center().x, field.end.y + 30.0)), "%s at %s: the cards below keep their taps" % [where, at])
+		ring.handle({"type": "timing_closed", "side": "player", "unit_id": "player_0", "prompt": 1, "time": sim.elapsed})
+		_check(not ring.tapped(p.button.get_center()) and not ring.tapped(p.lesson.get_center()), "%s at %s: later nothing answers" % [where, at])
+	view.queue_free()
+	await process_frame
+
+
+func _all_tapped(ring, box: Rect2) -> bool:
+	for x in [0.02, 0.5, 0.98]:
+		for y in [0.02, 0.5, 0.98]:
+			if not ring.tapped(box.position + box.size * Vector2(x, y)):
+				return false
+	return true

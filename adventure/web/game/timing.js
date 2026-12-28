@@ -11,6 +11,7 @@ import { beep } from './sound.js'
 const seconds = () => performance.now() / 1000
 const RECENT = 5 // states that tell the time of the moment
 let open = null // { prompt, at, moment } while a ring closes: at in the time of the battle, moment on this screen
+const GONE = .38 // seconds after its window until the referee drops a prompt (LATENCY + STEP there)
 let streak = 0
 
 // Two faint ticks, evenly spaced, lead to the moment. They follow it when it moves.
@@ -87,7 +88,7 @@ export function read(frame) {
     if (event.type !== 'timing_open' && event.type !== 'timing_moved') continue
     if (event.type === 'timing_moved' && open?.prompt !== event.prompt) continue
     if (event.type === 'timing_open') ticked = 0
-    open = { side: event.side, prompt: event.prompt, at: event.time + event.left, guesses: [], moment: 0 }
+    open = { side: event.side, prompt: event.prompt, at: event.time + event.left, guesses: [], moment: 0, good: event.good || open?.good || .17 }
   }
   // An event can be much older than the state it came with (rooms/sending.py collects them), and several
   // frames can arrive at once: the state that came through fastest tells the time. Only the last few
@@ -106,6 +107,8 @@ export function forget() {
 export function press(kind = device()) {
   if (!open) return null
   const off = seconds() - open.moment, { prompt, side } = open
+  // The word that took this prompt back got lost: nothing to answer any more.
+  if (off > open.good + GONE) return close(), null
   const told = Math.round((off - habit(kind).shift) * 1000) / 1000
   send('timing', { prompt, off: told })
   beep('timingPress', 0, 0)
