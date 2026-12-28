@@ -30,7 +30,7 @@ import {
   target, selected, aim, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
   aimNear, catchLabel, onCourse, promptNear
 } from './field/nearby.js'
-import { cardWaits, dismissReward, reward, rewardOpen } from './field/reward.js'
+import { cardWaits, dismissReward, joinCard, lateCard, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
 import { arriving } from './field/arriving.js'
 import { JUMP } from './world/arrival.js'
@@ -475,8 +475,8 @@ export function update(s,me) {
   keptGain=null
   if(gain && lastGain!==null && gain[0]!==lastGain) {
     const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=gain
-    reward({key,level,shiny,fresh,boxed,count,rare,source,rarity})
-  }
+    joinCard({key,level,shiny,fresh,boxed,count,rare,source,rarity})
+  } else lateCard()
   if(gain || lastGain===null) lastGain=gain?gain[0]:0
   a.events.forEach((event,i)=>{
     if (!event || effects.some(f=>f.seat===i && f.event[0]===event[0])) return
