@@ -378,6 +378,17 @@ class Riding(Sea):
         run(f, 8, axis=(1, 0))
         self.assertFalse(seas.rough(BAY, r['at']))
 
+    def test_a_place_in_the_journal_answers_a_rider(self):
+        """Pressed on the water, the entries of "nearby" did nothing and said nothing."""
+        f = field()
+        put(f, 0, TOWN, 5, 38)
+        r = ride(f)
+        for action, value in (('site', 'lake_first'), ('interact', {'talk': 'x'}), ('sign', r['z'])):
+            f.notices[0] = None
+            f.act(0, action, value)
+            self.assertIn('先靠岸', str(f.notices[0]), action)
+            self.assertTrue(f.players[0].get('ride'))
+
     def test_only_rides_when_the_partner_is_willing(self):
         f = field(bond=False)
         n = f.party[0][-1]

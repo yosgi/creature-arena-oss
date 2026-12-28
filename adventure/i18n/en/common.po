@@ -110,6 +110,10 @@ msgstr "+{qty} {qty|coin|coins}"
 msgid "伙伴"
 msgstr "Partner"
 
+#: server/activities/mounts.py server/field/way.py
+msgid "还在水上呢。先靠岸，再走过去。"
+msgstr "You're still on the water. Go ashore first, then walk there."
+
 #: server/activities/shop.py web/shop.js
 msgid "月光香"
 msgstr "Moonlight Incense"

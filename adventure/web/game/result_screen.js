@@ -56,7 +56,7 @@ export function wildResult(a) {
   // rematches) otherwise look the same whether won or lost.
   const verdict={victory:[tr('胜利！'),'★'],caught:[tr('收服成功！'),'★'],loss:[tr('落败'),'✕'],draw:[tr('平手'),'＝'],repelled:[tr('击退！'),'≈']}[result]
   const badge=a.badge
-  const loot=[a.coins?tr('金币 +{coins}', { coins: a.coins }):'',a.refill?tr('补给 +1 球'):'',a.wallet!=null?tr('余额 {wallet} 金币', { wallet: a.wallet }):''].filter(Boolean).join('　')
+  const loot=[a.coins?tr('金币 +{coins}', { coins: a.coins }):'',a.refill?tr('补给 +1 球'):'',a.coins && a.wallet!=null?tr('余额 {wallet} 金币', { wallet: a.wallet }):''].filter(Boolean).join('　')
   const rows=growthRows(a)
   const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
   const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
@@ -73,6 +73,7 @@ export function wildResult(a) {
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
+    (a.advice?'<p class="capHint">'+a.advice+'</p>':'')+
     (a.coinsLost!=null?'<p class="gymLoss">' + tr('落败扣款') + ' <strong>' + tr('−{coinsLost} 金币', { coinsLost: a.coinsLost }) + '</strong></p>':'')+
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok',tr('继续探索'),'gold'),'battle-result')
   ui.querySelector('.battle-result h3').textContent=title

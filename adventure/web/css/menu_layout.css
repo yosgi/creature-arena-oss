@@ -60,6 +60,7 @@ body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46*var(--vw),1000
 #fieldSheet .regionMapFrame .regionMap { height:100%; max-height:calc(var(--map-rows)*92px); grid-template-rows:repeat(var(--map-rows),minmax(0,1fr)) }
 #fieldSheet .map-compact .regionIcon { width:16px; height:16px }
 #fieldSheet .map-compact .regionTile small { display:none }
+#fieldSheet .map-compact .regionTile.told small { display:block }
 #fieldSheet .map-compact .regionTile strong { font-size:11px }
 #fieldSheet #prefs { margin-top:0; padding-top:0; border-top:0; gap:8px }
 #fieldSheet #prefs .prefGroup { padding:8px 12px; border:1px solid #64827d; border-radius:10px; background:#112e36 }

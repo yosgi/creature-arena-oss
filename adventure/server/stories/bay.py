@@ -538,6 +538,10 @@ def ask_aunt(field, i):
     field.bay_mode[i] = 'first'
 
 
+PIER_HEAD = frozenset((x+dx, y) for x, y in VILLAGE_PIER for dx in (-1, 0, 1)) | {
+    (VILLAGE_PIER[0][0]+dx, VILLAGE_PIER[0][1]-1) for dx in (-1, 0, 1)}
+
+
 EPISODE = Episode(
     'bay', BayStory,
     register=register,
@@ -580,6 +584,8 @@ EPISODE = Episode(
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},
     people=guards,
     walls=lambda f, z: f.bay_walls(z),
+    # "Stay off the pier": it rages there, over the head of the pier as well.
+    shuns=lambda f, z: PIER_HEAD if z == BAY and not f.bay_cleared() and not f.bay_calm() else (),
     wild_walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
