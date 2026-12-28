@@ -81,7 +81,7 @@ import { draws, shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
 import { watch, watcher, faceTo } from './world/watcher.js'
 export const onBeach=(z,[x,y])=>{ const R=regions.get(z); return !!R && !R.indoor && sandAt(R,Math.floor(x/tile),Math.floor(y/tile)) }
-export { fx, index, art, tile, ids, look, landOf } from './world/catalog.js'
+export { fx, index, art, tile, ids, battleSizes, look, landOf } from './world/catalog.js'
 export { regionStats, loadArea, roomSize, wholeRoom } from './world/regions.js'
 export { splitCamera, clipTo } from './world/camera.js'
 export { companionStep } from './world/motion.js'

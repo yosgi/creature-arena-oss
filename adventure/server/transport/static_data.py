@@ -3,6 +3,7 @@
 server.py answers with them and package_web.py writes them as files, under the same names. Chinese
 keeps the plain name; other languages add theirs: info.json and info.en.json.
 """
+from battle.sizes import SIZES
 from creatures.field_data import FORMS
 from creatures.roster import PARTNERS
 from field.wild import WORLD
@@ -27,7 +28,7 @@ def page_texts(language):
 
 
 def info(language):
-    facts = dict(field=WORLD, sprites=sprites, partners=PARTNERS)
+    facts = dict(field=WORLD, sprites=sprites, partners=PARTNERS, battleSizes=SIZES)
     if language == SOURCE:
         return facts
     shown = translate(facts, language)
