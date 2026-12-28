@@ -21,7 +21,7 @@ function lit({ art, c, dark, minutes }, u, v, panes, seed) {
   })
   c.globalAlpha = old
 }
-function hands({ art, minutes }, x, y, r) {
+function hands({ art, minutes = 720 }, x, y, r) {
   const a = minutes / 720 * TAU - TAU / 4, b = minutes / 60 * TAU - TAU / 4
   art.line(x, y, x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, INK, 2.2)
   art.line(x, y, x + Math.cos(b) * r * .86, y + Math.sin(b) * r * .86, INK, 1.3)

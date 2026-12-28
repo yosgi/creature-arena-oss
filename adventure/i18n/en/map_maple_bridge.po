@@ -1,0 +1,244 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/maple_bridge.py
+msgid "翻牌时刻板"
+msgstr "Flap timetable"
+
+#: server/world/maps/maple_bridge.py
+msgid "哗啦啦啦——牌子从头翻到尾，又翻了回来。"
+msgstr "Clatter-clatter-clatter! The flaps run through from first to last and back again."
+
+#: server/world/maps/maple_bridge.py
+msgid "「环线，每圈都停」。那块牌子的边都磨圆了。"
+msgstr "“Loop line, stops every lap.” The edges of that flap are worn round."
+
+#: server/world/maps/maple_bridge.py
+msgid "「南线，远途」。翻到一半卡住了，自己又弹了一下。"
+msgstr "“South line, long distance.” It sticks halfway, then snaps over by itself."
+
+#: server/world/maps/maple_bridge.py
+msgid "最下面一行是「往北，货运」。开车时间那格空着。"
+msgstr "The bottom row says “Northbound, freight”. The box for the time is empty."
+
+#: server/world/maps/maple_bridge.py
+msgid "你拨上面，我拨下面。整块板子哗啦啦响成一片，站长回头看了一眼。"
+msgstr "One flips the top, one the bottom. The whole board rattles, and the stationmaster looks round."
+
+#: server/world/maps/maple_bridge.py
+msgid "拉一下"
+msgstr "Pull"
+
+#: server/world/maps/maple_bridge.py
+msgid "道口的铜铃"
+msgstr "Brass bell at the crossing"
+
+#: server/world/maps/maple_bridge.py
+msgid "当。铃声顺着铁轨跑出去好远。"
+msgstr "Ding. The sound runs a long way down the rails."
+
+#: server/world/maps/maple_bridge.py
+msgid "当，当。栏杆跟着点了点头。"
+msgstr "Ding, ding. The barrier nods along."
+
+#: server/world/maps/maple_bridge.py
+msgid "当——有只伙伴在哪家窗口里应了一声。"
+msgstr "Ding... From some window a creature answers."
+
+#: server/world/maps/maple_bridge.py
+msgid "当，当，当！两个人一起拉。小火车在远处鸣了一声笛，算是答应。"
+msgstr "Ding, ding, ding! You both pull. Far away the little train whistles back."
+
+#: server/world/maps/maple_bridge.py
+msgid "广场上的波波"
+msgstr "Pidgey on the square"
+
+#: server/world/maps/maple_bridge.py
+msgid "面包屑撒出去，三只波波一起低下了头。"
+msgstr "The crumbs fly, and three Pidgey bow their heads at once."
+
+#: server/world/maps/maple_bridge.py
+msgid "最胖的那只站着没动，等你扔到它嘴边。"
+msgstr "The roundest one does not move. It waits for you to throw closer."
+
+#: server/world/maps/maple_bridge.py
+msgid "吃完了。它们歪着头看你，好像你还藏着一把。"
+msgstr "All gone. They tilt their heads as if you were hiding another handful."
+
+#: server/world/maps/maple_bridge.py
+msgid "雨把面包屑打湿了。波波不挑，照吃。"
+msgstr "The rain soaks the crumbs. The Pidgey are not fussy."
+
+#: server/world/maps/maple_bridge.py
+msgid "两边一起撒，波波不知道该先去哪边，在中间转了一圈。"
+msgstr "Crumbs from both sides! The Pidgey cannot decide and turn in a circle."
+
+#: server/world/maps/maple_bridge.py
+msgid "放一片叶子"
+msgstr "Float a leaf"
+
+#: server/world/maps/maple_bridge.py
+msgid "喷泉"
+msgstr "Fountain"
+
+#: server/world/maps/maple_bridge.py
+msgid "红叶落在水面上，绕着石头鲤鱼王转了一圈。"
+msgstr "The red leaf lands on the water and circles the stone Magikarp."
+
+#: server/world/maps/maple_bridge.py
+msgid "又一片。它追着前面那片走。"
+msgstr "Another one. It chases the first."
+
+#: server/world/maps/maple_bridge.py
+msgid "这片转得慢，停在鲤鱼王的影子里不肯走。"
+msgstr "This one is slow. It rests in the shadow of the Magikarp and will not budge."
+
+#: server/world/maps/maple_bridge.py
+msgid "两片叶子碰了一下，粘在一起，一块儿转。"
+msgstr "Two leaves bump, stick together and go round as one."
+
+#: server/world/maps/maple_bridge.py
+msgid "放叶子船"
+msgstr "Launch a leaf boat"
+
+#: server/world/maps/maple_bridge.py
+msgid "湖边"
+msgstr "Lakeside"
+
+#: server/world/maps/maple_bridge.py
+msgid "叶子船晃了两下，稳住了，往湖中间去了。"
+msgstr "The leaf boat wobbles, steadies itself and heads for the middle of the lake."
+
+#: server/world/maps/maple_bridge.py
+msgid "这一只有点歪，绕着弯也还在往前。"
+msgstr "This one leans a little. It goes in curves, but it goes."
+
+#: server/world/maps/maple_bridge.py
+msgid "风停了，船也停了。等一等，风又来了。"
+msgstr "The wind stops and so does the boat. Wait a moment... there is the wind again."
+
+#: server/world/maps/maple_bridge.py
+msgid "雨点砸在船上，叮叮咚咚的，像坐满了客人。"
+msgstr "Raindrops patter on the boat as if it were full of passengers."
+
+#: server/world/maps/maple_bridge.py
+msgid "两只一起放！左边的先到木桩。……不对，是右边的。算了，都到了。"
+msgstr "Both at once! The left one reaches the post first. ...No, the right one. Never mind, they both made it."
+
+#: server/world/maps/maple_bridge.py
+msgid "擦擦脸"
+msgstr "Wipe its face"
+
+#: server/world/maps/maple_bridge.py
+msgid "送货机器人的充电桩"
+msgstr "Charging post of the delivery robot"
+
+#: server/world/maps/maple_bridge.py
+msgid "屏幕上的灰擦掉了，露出两只弯弯的眼睛。"
+msgstr "The dust comes off the screen, and two smiling eyes appear."
+
+#: server/world/maps/maple_bridge.py
+msgid "它原地转了一圈，又转回来，把脸凑近了一点。"
+msgstr "It turns once on the spot, comes back round and holds its face a little closer."
+
+#: server/world/maps/maple_bridge.py
+msgid "「谢，谢。」它点了点头。你也点了点头。"
+msgstr "“Thank. You.” It nods. You nod too."
+
+#: server/world/maps/maple_bridge.py
+msgid "一个擦左边，一个擦右边。它转了两圈，一圈给你，一圈给他。"
+msgstr "One wipes the left, one the right. It turns twice, once for each of you."
+
+#: server/world/maps/maple_bridge.py
+msgid "爬进去"
+msgstr "Climb in"
+
+#: server/world/maps/maple_bridge.py
+msgid "退下来的老车头"
+msgstr "Retired engine"
+
+#: server/world/maps/maple_bridge.py
+msgid "把手磨得发亮，正好是一只手的形状。往前看，铁轨早就没了，长满了草。"
+msgstr "The handle is worn shiny in the shape of a hand. Ahead the rails are long gone and grass has grown over them."
+
+#: server/world/maps/maple_bridge.py
+msgid "车头里还留着一点太阳的热气。远处那列小火车过去了，它好像也跟着抖了一下。"
+msgstr "A little warmth of the sun is still in the engine. When the small train passes in the distance, it seems to tremble along."
+
+#: server/world/maps/maple_bridge.py
+msgid "雨敲着铁皮顶。坐在里面，像还在跑。"
+msgstr "Rain drums on the tin roof. Inside it feels as if she were still running."
+
+#: server/world/maps/maple_bridge.py
+msgid "翻一页"
+msgstr "Turn a page"
+
+#: server/world/maps/maple_bridge.py
+msgid "车厢书摊"
+msgstr "Book carriage"
+
+#: server/world/maps/maple_bridge.py
+msgid "《走遍环线》。每一页都是同一条铁路，画的季节不一样。"
+msgstr "“All Round the Loop”. Every page shows the same railway in another season."
+
+#: server/world/maps/maple_bridge.py
+msgid "《怎样和不肯进球的伙伴相处》。只有一页：「别催」。"
+msgstr "“Living with a Partner Who Hates Its Ball”. It has one page: “Do not rush.”"
+
+#: server/world/maps/maple_bridge.py
+msgid "《枫糖饼的一百种吃法》。前九十九种都是「趁热」。"
+msgstr "“A Hundred Ways to Eat Maple Cakes”. The first ninety-nine say “Warm.”"
+
+#: server/world/maps/maple_bridge.py
+msgid "一本没有字的书，夹着一片压平的红叶。有人在旁边写：「给下一个翻到的人」。"
+msgstr "A book without words, with a pressed red leaf inside. Somebody wrote beside it: “For whoever finds this next.”"
+
+#: server/world/maps/maple_bridge.py
+msgid "雨棚底下挤着几本怕潮的书。你把它们往里推了推。"
+msgstr "A few books that hate the damp huddle under the awning. You push them further in."
+
+#: server/world/maps/maple_bridge.py
+msgid "两个人翻同一本，你看左边，我看右边，翻得比谁都慢。"
+msgstr "Two people, one book. One reads the left page, one the right, and nobody ever turned pages more slowly."
+
+#: server/world/maps/maple_bridge.py
+msgid "公共菜地"
+msgstr "Shared vegetable patch"
+
+#: server/world/maps/maple_bridge.py
+msgid "土咕嘟咕嘟喝了下去。豆苗抖了抖叶子。"
+msgstr "The soil gulps it down. The bean plants shake their leaves."
+
+#: server/world/maps/maple_bridge.py
+msgid "再一瓢。最边上那棵直起了腰。"
+msgstr "One more ladle. The plant at the end straightens up."
+
+#: server/world/maps/maple_bridge.py
+msgid "浇透了。木牌上写着「谁路过谁浇」。"
+msgstr "Well watered. The sign says “Whoever passes by waters.”"
+
+#: server/world/maps/maple_bridge.py
+msgid "今天喝饱了，明天再来看它们长高了多少。"
+msgstr "They have had enough for today. Come back tomorrow and see how much they have grown."
+
+#: server/world/maps/maple_bridge.py
+msgid "今天有雨，天替你浇了。"
+msgstr "It is raining. The sky did the watering for you."
+
+#: server/world/maps/maple_bridge.py
+msgid "铁轨的缺口"
+msgstr "Gap in the trees"
+
+#: server/world/maps/maple_bridge.py
+msgid "停车牌后面，铁轨钻进树林，一直往北。枕木缝里长着草，中间两道却磨得发亮。"
+msgstr "Behind the stop sign the rails slip into the trees and go on north. Grass grows between the sleepers, but the rails themselves are worn bright."
+
+#: server/world/maps/maple_bridge.py
+msgid "停车牌上的红灯亮着。树林那头黑黑的，风是凉的，从北边来。"
+msgstr "The red lamp on the stop sign is lit. Beyond the trees it is dark, and a cool wind comes from the north."
+
+#: server/world/maps/maple_bridge.py
+msgid "雨水顺着铁轨往下淌，亮晶晶的两条线，拐过树林就看不见了。"
+msgstr "Rain runs along the rails, two shining lines that vanish behind the trees."

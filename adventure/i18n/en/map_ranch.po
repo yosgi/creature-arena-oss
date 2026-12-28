@@ -140,10 +140,6 @@ msgid "一人摇桶，一人撒豆子。羊把你们围在了中间。"
 msgstr "One rattles, one scatters the beans. The sheep close in all around you."
 
 #: server/world/maps/ranch.py
-msgid "拨一下"
-msgstr "Pluck it"
-
-#: server/world/maps/ranch.py
 msgid "风琴架"
 msgstr "Wind Harp"
 

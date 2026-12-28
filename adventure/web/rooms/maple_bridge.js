@@ -53,35 +53,43 @@ const things = [
   { kind: lost, x: 360, y: 215, of: 6, o: { size: [58, 54, 29, 48] } },
 ]
 const CLOCK = [204, 34]
+// Half the outline of a maple leaf, from the tip down to the stalk; the other half is its mirror.
+const HALF = [[0, -46], [7, -31], [15, -35], [14, -17], [27, -28], [30, -20], [43, -19], [36, -8], [41, -2], [24, 9], [27, 16], [9, 14], [2.4, 15], [2.4, 34]]
+const EDGE = [...HALF, ...HALF.slice(1).reverse().map(([x, y]) => [-x, y])]
+function inLeaf(x, y) {
+  let odd = false
+  EDGE.forEach(([a, b], n) => { const [i, j] = EDGE[(n + 1) % EDGE.length]; if (b > y !== j > y && x < a + (y - b) / (j - b) * (i - a)) odd = !odd })
+  return odd
+}
 export const ROOMS = {
   'room.maple_station': {
     wall: { mat: 'brick', hex: BRICK, high: 72, low: { mat: 'tiles', hex: TILE, h: 24 }, rail: SAND, beam: NAVY, posts: [28, 146, 254, 372] },
     floor: { mat: 'tiles', hex: '#e8d6b4', size: 16 }, cap: '#5a4640', sill: SAND,
-    windows: [{ x: 160, y: 6, w: 88, h: 52, shape: 'arch', view: 'street', bars: [7, 2], frame: NAVY, reach: 96 }, { x: 338, y: 14, w: 20, h: 32, shape: 'arch', view: 'street', bars: [1, 2], frame: SAND, reach: 60 }],
+    windows: [{ x: 160, y: 6, w: 88, h: 52, shape: 'arch', view: 'street', bars: [7, 2], frame: NAVY, reach: 96 }, { x: 346, y: 14, w: 20, h: 32, shape: 'arch', view: 'street', bars: [1, 2], frame: SAND, reach: 60 }],
     things,
     decor(p, { floor, W }) {
       // A maple leaf in the paving, with the four directions of the trains.
       const cx = 204, cy = 168
       for (let y = 112; y < 226; y++) for (let x = 100; x < 308; x++) {
         if (!floor[y * W + x]) continue
-        const u = (x - cx) / 1.25, v = (y - cy) * 1.25, d = Math.hypot(u, v), a = Math.atan2(u, -v), leaf = 22 + 17 * Math.abs(Math.cos(a * 2.5)) ** 2.2 - (Math.abs(a) > 2.6 ? 14 : 0), hex = d < leaf ? MAPLE : d > 50 && d < 53 ? '#b98a54' : d > 56 && d < 58 ? NAVY : null
+        const u = (x - cx) / 1.25, v = (y - cy) * 1.25, d = Math.hypot(u, v), hex = inLeaf(u, v) ? MAPLE : d > 50 && d < 53 ? '#b98a54' : d > 56 && d < 58 ? NAVY : null
         if (hex) p.set(x, y, K(hex)[hash3(x >> 2, y >> 2, 6) < .22 ? 3 : 4])
       }
       // Under the clock: the board with the fares, whose last row is empty.
       p.fill(168, 52, 72, 19, NAVY, 1); p.fill(168, 52, 72, 1, GOLD, 5); p.fill(168, 70, 72, 1, GOLD, 2); range(4, r => { p.fill(171, 54 + r * 4, 22 - (r % 2) * 5, 2, r < 3 ? CREAM : '#6d8090', 4); if (r < 3) { p.fill(205, 54 + r * 4, 11, 2, GOLD, 4); p.fill(224, 54 + r * 4, 8 + r * 2, 2, CREAM, 3) } })
       // Four frames for the drawings of the town, two on each row; the last two belong to the trainers.
-      range(4, n => { const [x, y] = FRAMES[n]; p.fill(x - 12, y - 14, 24, 28, OAK, 2); p.fill(x - 12, y - 14, 24, 1, OAK, 5); p.fill(x - 10, y - 12, 20, 24, '#fbf4e2', 4) })
+      range(4, n => { const [x, y] = FRAMES[n]; p.fill(x - 14, y - 12, 28, 24, OAK, 2); p.fill(x - 14, y - 12, 28, 1, OAK, 5); p.fill(x - 12, y - 10, 24, 20, '#fbf4e2', 4) })
       // Brass arms for the lamps, and a bell on a cord by the doors.
-      for (const x of [88, 320]) { p.fill(x - 1, 14, 2, 8, GOLD, 3); p.fill(x - 4, 21, 9, 3, GOLD, 4); p.ball(x, 27, 4, 4, '#ffe3a0', { flat: .7, lo: 3 }) } p.ball(154, 40, 3.4, 3.6, GOLD); p.fill(153, 44, 2, 8, RED, 3)
+      for (const x of [88, 330]) { p.fill(x - 1, 14, 2, 8, GOLD, 3); p.fill(x - 4, 21, 9, 3, GOLD, 4); p.ball(x, 27, 4, 4, '#ffe3a0', { flat: .7, lo: 3 }) } p.ball(154, 40, 3.4, 3.6, GOLD); p.fill(153, 44, 2, 8, RED, 3)
     },
-    lamps: [{ x: 88, y: 74, r: 92, color: [255, 214, 150] }, { x: 320, y: 74, r: 92, color: [255, 214, 150] }, { x: 204, y: 150, r: 120, color: [255, 222, 170], power: .8 }],
+    lamps: [{ x: 88, y: 74, r: 92, color: [255, 214, 150] }, { x: 330, y: 74, r: 92, color: [255, 214, 150] }, { x: 204, y: 150, r: 120, color: [255, 222, 170], power: .8 }],
     live(E) {
       const { t, c, minutes } = E, [x, y] = CLOCK
       E.put(-2, () => {
         E.art.oval(x, y, 14, 14, '#8a6a34'); E.art.oval(x, y, 12.4, 12.4, NAVY); E.art.oval(x, y, 11, 11, '#fbf4e2')
         range(12, k => { const a = k * Math.PI / 6; E.rect(Math.round(x + Math.cos(a) * 9 - .5), Math.round(y + Math.sin(a) * 9 - .5), 1, 1, '#3a2c34') })
         for (const [a, r, w] of [[minutes / 720, 5.4, 2], [minutes / 60, 8.6, 1.2]]) E.art.line(x, y, x + Math.sin(a * 6.283) * r, y - Math.cos(a * 6.283) * r, '#3a2c34', w)
-        FRAMES.forEach(([u, v], n) => { const d = n < 2 ? { seed: n * 31 + 7 } : hall.drawings[n - 2]; if (d && hall.paint) { c.save(); hall.paint(E.art, c, u - 10, v + 5, d); c.restore() } })
+        FRAMES.forEach(([u, v], n) => { const d = n < 2 ? { seed: n * 31 + 7 } : hall.drawings[n - 2]; if (d && hall.paint) { c.save(); hall.paint(E.art, c, u - 1, v + 7, d); c.restore() } })
       })
       // The small train: an engine and two carriages, faster for a moment after somebody pushed it.
       E.put(119.1, () => {
@@ -92,4 +100,4 @@ export const ROOMS = {
     },
   },
 }
-const FRAMES = [[272, 26], [297, 34], [272, 56], [297, 63]]
+const FRAMES = [[275, 27], [307, 30], [275, 54], [307, 57]]

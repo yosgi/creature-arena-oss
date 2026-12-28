@@ -236,12 +236,20 @@ msgid "{why}双胞胎把这一盒倒掉了，重新装吧。"
 msgstr "{why} The twins emptied the box. Let's pack it again."
 
 #: server/activities/gym_puzzles.py
+msgid "「四份便当，齐活！」饭厅的门推开了，香味一下子涌出来。"
+msgstr "“Four lunches, all done!” The dining room door swings open and a lovely smell pours out."
+
+#: server/activities/gym_puzzles.py
 msgid "「两份便当，齐活！」饭厅的门推开了，香味一下子涌出来。"
 msgstr "“Two lunch boxes, all done!” The dining room door opens, and a wonderful smell comes pouring out."
 
 #: server/activities/gym_puzzles.py
 msgid "第一份装好了！双胞胎又喊了一张新菜单。"
 msgstr "The first box is ready! The twins call out a new menu."
+
+#: server/activities/gym_puzzles.py
+msgid "又一份装好了！双胞胎又喊了一张新菜单。"
+msgstr "Another one packed! The twins call out a new menu."
 
 #: server/activities/gym_puzzles.py
 msgid "{mate}看不下去了，跑来帮忙装盒。"

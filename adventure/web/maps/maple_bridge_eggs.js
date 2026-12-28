@@ -34,4 +34,19 @@ export function starsOut(art, c, x, y, now) {
   }
   c.globalAlpha = 1
 }
-export default { 'maple_rogues.money': money, 'maple_dark_train.lamp': () => {} }
+// What comes to the end of the conveyor. Each new thing slides in from the left, and is gone at the mouth.
+let food = '', came = 0
+function tasting({ art, t }, x, y, state) {
+  if (state !== food || t < came) { food = state; came = t }
+  const q = (t - came) / 1.4
+  if (!state || q > 1) return
+  const u = Math.round(x - 44 + q * 74), v = y - 15 - (q > .8 ? Math.sin((q - .8) / .2 * Math.PI) * 9 : 0)
+  if (state === 'carrot') { art.oval(u, v, 6, 3.6, '#7a3f1c'); art.oval(u, v, 5, 2.7, '#f08a3c'); art.rect(u - 8, v - 2, 4, 3, '#5f9a4a') }
+  if (state === 'rice') { art.oval(u, v - 1, 6, 5, '#5a4a48'); art.oval(u, v - 1, 5, 4, '#fffaf0'); art.rect(u - 3, v, 6, 4, '#33495e') }
+  if (state === 'leaf') { art.oval(u, v, 6, 3, '#6a2a1c'); art.oval(u, v, 5, 2.2, '#d9532f'); art.line(u + 4, v, u + 8, v - 2, '#6a2a1c', 1) }
+}
+// The badge of the taster, pinned to the end of the counter until the next morning.
+function badge({ art }, x, y) { art.rect(x - 8, y - 17, 17, 13, '#5a4a48'); art.rect(x - 7, y - 16, 15, 11, '#fffaf0'); art.rect(x - 1, y - 18, 3, 3, '#e2563f'); art.rect(x - 5, y - 13, 10, 1, '#7a6a68'); art.rect(x - 5, y - 10, 7, 1, '#7a6a68'); art.oval(x + 5, y - 9, 1.6, 1.6, '#4f8f92') }
+// A small print of a nose on the glass of the photo.
+function nose({ art, t }, x, y) { const k = .5 + .2 * Math.sin(t * 1.4); art.oval(x + 3, y - 44, 2.6, 2, `rgba(255,255,255,${k})`); art.oval(x + 3, y - 47.5, 1.2, 1, `rgba(255,255,255,${k * .8})`) }
+export default { 'maple_rogues.money': money, 'maple_dark_train.lamp': () => {}, 'maple_taster.food': tasting, 'maple_taster.note': badge, 'sprout_nose.mark': nose }

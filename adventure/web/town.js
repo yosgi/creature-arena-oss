@@ -7,6 +7,7 @@
 import { lampOn, starsOut } from './maps/maple_bridge_eggs.js'
 import { hall } from './maps/maple_state.js'
 import { houses } from './maps/maple_bridge_life.js'
+import { freight } from './maps/maple_bridge_things.js'
 import { person, umbrella } from './maps/maple_bridge_people.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
@@ -274,6 +275,7 @@ function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
     if(!on(x,y)) continue
     const who=[]
     for(const p of PASSENGERS[n]||[]) {
+      if(p.id==='grandpa' && town.away) continue
       if((town.rides||[]).some((r,i)=>r?.car===n && Math.abs((n?SEAT[i]:0)-p.u)<8)) continue
       const awake=p.id==='grandpa' && (town.awake || town.says?.some(q=>q[0]==='grandpa'))
       who.push({u:p.u,draw:(u,v)=>{
@@ -414,6 +416,7 @@ function groundTile(art,R,gx,gy) {
     const ly=8*TILE+12
     g.globalAlpha=.55; rect(3*TILE,ly-14,58*TILE,28,'#a58f74'); g.globalAlpha=1
     rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]},seen)
+    freight(art,g,seen)
     for(const [x0,x1] of [[27,38],[48,54]]) { rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-2,'#8f7a6a'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-6,'#dccbb0'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,3,'#ffd36b') }
     // Platforms of the loop: yellow line and paw prints.
     for(const s of T.train.stops) { const u=s.x*TILE+12, v=s.y*TILE+12; oval(u,v,15,10,'#fff2cf'); oval(u,v,12.5,8,'#c8553a'); oval(u,v+1.5,3.6,2.8,'#fff2cf'); for(const k of [-4.5,0,4.5]) oval(u+k,v-3+Math.abs(k)*.25,1.5,1.7,'#fff2cf') }

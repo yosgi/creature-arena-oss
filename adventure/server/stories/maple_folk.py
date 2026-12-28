@@ -1,4 +1,4 @@
-"""Eight people of Maple Town and their days.
+"""Nine people of Maple Town and their days.
 
 Everyone has one place at a time: one for the day, one for the evening, their own home for the night, and
 somewhere dry when it rains. What they say follows the hour, the sky and what the two have done in the town.
@@ -7,11 +7,13 @@ Nothing here is needed for the main story.
 from math import atan2, dist, pi
 
 from field.movement import direction
+from stories.maple_story import LAPPED, RAILS
 from world.regions import TILE, Z, cell, center
 from world.sky import RAIN
 
 TOWN = Z('maple_bridge')
 HOME = 'home'
+DRIVER = 'town_driver'
 SPEED = 38
 DAY, EVENING, NIGHT = 7, 16.5, 20.5  # from these hours on
 # key: name, look in web/maple_folk_looks.js with its figure, then where they are by day, in the evening, at
@@ -25,11 +27,19 @@ PEOPLE = {
     'town_v4': ('阿律', 3, 'maple_nodder', ((48, 24), 'nod', 0), ((48, 33), 'nod', 0), HOME, HOME),
     'town_v5': ('蛾嫂', 0, 'maple_moth', HOME, ((53, 24), 'moths', 0), ((53, 24), 'moths', 0), HOME),
     'town_v6': ('小丰', 5, 'maple_third', ((33, 36), 'medal', 0), ((44, 27), 'medal', 0), HOME, ((41, 24), 'dry', 0)),
+    # Once he has told his stories he spends an hour or two beside the engine he used to drive.
+    'town_driver': ('坐过站的爷爷', 0, 'grandpa', ((59, 44), 'rest', 2), HOME, HOME, HOME),
     'town_v7': ('棉姨', 7, 'maple_quilt', ((6, 30), 'quilt', 0), ((10, 28), 'quilt', 0), HOME, ((6, 30), 'fold', 0)),
 }
 # What each says: always, then in the evening or at night, in the rain, after the badge of this trainer, and
 # after they saw the rails from the roof. The newest matter comes first.
+OUT = (15, 16.5)
 LINES = {
+    'town_driver': dict(
+        any=('这辆就是我开的。那时候她是全镇最快的。', '把手上那只手印，你把手放上去试试。……大一点吧？那是我的。', '坐一会儿就走，小火车还等着我去打瞌睡。'),
+        late=(), rain=(),
+        badge=('听说你们赢了双胞胎。他们小时候也坐过这车，一人占一边窗。',),
+        rails=('北边那条线，我年轻时替人开过一趟。冷得很，我把帽子拉到了鼻子上。',)),
     'town_v0': dict(
         any=('我数过了，镇上一共有九十九只猫。', '不对，刚才那只数过两遍。'),
         late=('晚上只数眼睛就行，两只算一只。', '有一只只睁一只眼，我不知道该怎么算。'),
@@ -89,7 +99,7 @@ def part(hour):
 def plan(key, hour, wet=False):
     """(cell, doing, face) of this person now, or HOME."""
     places, now = PEOPLE[key][3:], part(hour)
-    if places[now] == HOME:
+    if places[now] == HOME or key == DRIVER and not OUT[0] <= hour < OUT[1]:
         return HOME
     return places[3] if wet else places[now]
 
@@ -101,6 +111,8 @@ class MapleFolk:
         self.maple_folk = {}  # key -> dict(pos, goal, path, doing, face, moving)
 
     def maple_folk_plan(self, key):
+        if key == DRIVER and LAPPED not in self.flags:
+            return HOME
         return plan(key, self.life.hour(self.now), self.sky in RAIN)
 
     def maple_folk_of(self, key):
@@ -182,5 +194,5 @@ class MapleFolk:
         """What this person has to say to this trainer now, the newest first."""
         lines, hour = LINES[key], part(self.life.hour(self.now))
         return (*(lines['rain'] if self.sky in RAIN else lines['late'] if hour else ()),
-                *(lines['rails'] if self.has_read(i, 'maple_rails') else ()),
+                *(lines['rails'] if self.has_read(i, RAILS) else ()),
                 *(lines['badge'] if self.maple_badge(i) else ()), *lines['any'])

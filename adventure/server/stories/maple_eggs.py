@@ -12,6 +12,7 @@ from world.regions import TILE, Z, center
 
 TOWN = Z('maple_bridge')
 ROGUES, DARK = 'maple_rogues', 'maple_dark_train'
+TASTER, NOSE, GLOVE = 'maple_taster', 'sprout_nose', 'sprout_glove'
 SLANT, SULK, STALL = 'maple_slant', 'maple_sulk', 'town_granny'
 CARRIES = ('maple_carries0', 'maple_carries1')
 # Places of the two: (cell, name, line said in turn). They stand before the stall, and carry flour from the day after.
@@ -65,6 +66,43 @@ DARK_STEPS = (
     eggs.pose('partner', 'gaze', 3), eggs.emote('partner', 'heart'), eggs.wait(3))
 
 
+# Snorlax at the end of the conveyor. What comes along is drawn as the props `carrot`, `rice` and `leaf`.
+TASTER_STEPS = (
+    eggs.go('partner', 22, 14), eggs.face('partner', 'west'), eggs.pose('partner', 'gaze', .8),
+    eggs.line('', '它在传送带的尽头站好，张开了嘴。'),
+    eggs.prop('food', 'carrot'), eggs.wait(1.5), eggs.pose('partner', 'nod', .6), eggs.line('', '胡萝卜，进去了。'),
+    eggs.prop('food', 'rice'), eggs.wait(1.5), eggs.pose('partner', 'nod', .6), eggs.line('', '饭团，进去了。'),
+    eggs.prop('food', 'leaf'), eggs.wait(1.5), eggs.pose('partner', 'puff', 1),
+    eggs.line('', '混进来一片落叶。它嚼了嚼，吐了出来。'), eggs.prop('food', ''), eggs.pose('partner', 'shake', .8), eggs.mark(),
+    eggs.line('', '阿麦在上面喊：「它比我会挑！」'), eggs.line('', '阿穗：「装盒！你们倒是装盒啊！」'),
+    eggs.run(lambda f, scene: f.maple_taste()), eggs.prop('note', 'on'), eggs.sound('confirm'),
+    eggs.pose('partner', 'hop', .8), eggs.line('', '它肚子上多了一张纸：「试菜员，明天九点」。'), eggs.emote('partner', 'heart'))
+TASTER_AGAIN = (
+    eggs.go('partner', 22, 14), eggs.face('partner', 'west'), eggs.line('', '九点。它准时站在传送带的尽头。'),
+    eggs.prop('food', 'carrot'), eggs.wait(1.5), eggs.pose('partner', 'nod', .6), eggs.prop('food', ''), eggs.mark(),
+    eggs.run(lambda f, scene: f.maple_taste()), eggs.line('', '阿麦：「今天也合格！」'), eggs.emote('partner', 'heart'))
+
+# The photo on the ground floor of Sprout Biotech. The lady of the desk is drawn by the room itself.
+NOSE_STEPS = (
+    eggs.go('partner', 10, 3), eggs.face('partner', 'north'), eggs.pose('partner', 'gaze', 1.6),
+    eggs.line('', '它看着相框里那只菊草叶，看了好一会儿。'),
+    eggs.pose('partner', 'lean', 1.4), eggs.line('', '它伸长脖子，跟它碰了碰鼻子。'), eggs.prop('mark', 'on'), eggs.mark(),
+    eggs.line('', '前台：「欢迎来到晨芽……」'), eggs.wait(1.6),
+    eggs.line('', '她话说了一半，看着它，笑容忘了收，也忘了接着说。'),
+    eggs.face('partner', 'south'), eggs.emote('partner', 'heart'), eggs.wait(1))
+CHIN_STEPS = (
+    eggs.go('partner', 10, 3), eggs.face('partner', 'north'), eggs.pose('partner', 'gaze', 2),
+    eggs.pose('partner', 'lean', 1.6), eggs.line('', '它低下头，下巴搁在相框边上，看了照片很久。'), eggs.prop('mark', 'on'), eggs.mark(),
+    eggs.pose('partner', 'gaze', 2), eggs.line('', '前台：「……您这只，养了多久啦？」'),
+    eggs.line('A', '没多久。就是一路走过来的。', True), eggs.wait(1.2),
+    eggs.face('partner', 'south'), eggs.emote('partner', 'heart'), eggs.wait(1))
+GLOVE_STEPS = (
+    eggs.go('partner', 11, 8), eggs.face('partner', 'gardener'), eggs.face('gardener', 'partner'),
+    eggs.pose('partner', 'gaze', 1), eggs.line('', '老花匠摘下手套，摸了摸它头上的叶子。'),
+    eggs.pose('partner', 'nod', .9), eggs.mark(), eggs.line('gardener', '好久没在这儿见过菊草叶喽。'),
+    eggs.emote('partner', 'heart'), eggs.pose('partner', 'gaze', 1.6))
+
+
 def reaction(f, i):
     """What the two say to a partner that does not frighten them. It settles nothing: they come again."""
     if f.players[i]['lead'] in CUTE:
@@ -85,6 +123,20 @@ EGGS = (
         props={'lamp': (14, 32)},
         takes={'any': Take(steps=DARK_STEPS, note='灯灭了，它只点亮了最小的那一盏。',
                            picture=Picture(ground='stone', sky='night', partner=(80, 74, 'south')))}),
+    Egg(TASTER, '试菜员', 'room.maple_gym', at=(21, 14), who=eggs.forms('snorlax'), label='传送带的尽头', verb='让它试试菜',
+        again='day', grows=False, props={'food': (20, 13, 'flat'), 'note': (22, 12, 'flat')},
+        takes={'any': Take(steps=TASTER_STEPS, short=TASTER_AGAIN, note='落叶它自己吐出来了。', stays={'note': 'on'}, until='day',
+                           gift=(('lunch', 1),), picture=Picture(ground='wood', partner=(80, 78, 'west')))}),
+    Egg(NOSE, '照片里的那一只', 'room.sprout_lobby', at=(10, 3), who=eggs.family('chikorita', 'small', 'small', 'big'),
+        place='sprout_photo', verb='让它看看', props={'mark': (10, 3, 'flat')},
+        takes={'small': Take(steps=NOSE_STEPS, note='它跟相框里的那一只，碰了碰鼻子。', stays={'mark': 'on'},
+                             picture=Picture(ground='stone', partner=(80, 78, 'north'))),
+               'big': Take(steps=CHIN_STEPS, note='它把下巴搁在相框边上，看了很久。', stays={'mark': 'on'},
+                           picture=Picture(ground='stone', partner=(80, 78, 'north')))}),
+    Egg(GLOVE, '花匠的手套', 'room.sprout_roof', at=(12, 7), who=eggs.family('chikorita', 'any'), place='sprout_gardener',
+        verb='带它过去', when=lambda f: f.egg_seen(NOSE), grows=False, cast={'gardener': Cast(spot='sprout_gardener', face='south')},
+        takes={'any': Take(steps=GLOVE_STEPS, note='他说，好久没在这儿见过菊草叶喽。',
+                           picture=Picture(ground='grass', cast=(('gardener', 100, 76, 'west'),), partner=(66, 78, 'east')))}),
 )
 
 
@@ -102,6 +154,12 @@ class MapleEggs:
     def init_maple_eggs(self):
         self.rail_lag = 0  # seconds the little train is behind its timetable; it only looks at the clock
         self.rail_halt = None  # dict(at, riders): it stands on the bridge without light
+
+    def maple_taste(self):
+        """The twins cook twice as much today, if they still cook (activities/gym_puzzles.py)."""
+        room = self.gym_rooms.get(Z('room.maple_gym'))
+        if room:
+            room.taste()
 
     def rail_time(self):
         """The time by which the little train goes."""

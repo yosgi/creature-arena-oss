@@ -85,6 +85,87 @@ msgstr "Thirty years of driving, and this is the first time I’ve stopped on th
 msgid "……不急着修。"
 msgstr "...No hurry to fix it."
 
+#: server/stories/maple_eggs.py
+msgid "它在传送带的尽头站好，张开了嘴。"
+msgstr "It plants itself at the end of the conveyor and opens its mouth."
+
+#: server/stories/maple_eggs.py
+msgid "胡萝卜，进去了。"
+msgstr "The carrot goes in."
+
+#: server/stories/maple_eggs.py
+msgid "饭团，进去了。"
+msgstr "The rice ball goes in."
+
+#: server/stories/maple_eggs.py
+msgid "混进来一片落叶。它嚼了嚼，吐了出来。"
+msgstr "A fallen leaf comes along too. It chews, and spits it out."
+
+#: server/stories/maple_eggs.py
+msgid "阿麦在上面喊"
+msgstr "Rye calls down"
+
+#. said by 阿麦在上面喊
+#: server/stories/maple_eggs.py
+msgid "它比我会挑！"
+msgstr "It picks better than I do!"
+
+#. said by 阿穗
+#: server/stories/maple_eggs.py
+msgid "装盒！你们倒是装盒啊！"
+msgstr "Pack! You are supposed to pack!"
+
+#: server/stories/maple_eggs.py
+msgid "它肚子上多了一张纸：「试菜员，明天九点」。"
+msgstr "Now there is a note on its belly: “Food taster. Nine tomorrow.”"
+
+#: server/stories/maple_eggs.py
+msgid "九点。它准时站在传送带的尽头。"
+msgstr "Nine o'clock. It stands at the end of the conveyor, right on time."
+
+#. said by 阿麦
+#: server/stories/maple_eggs.py
+msgid "今天也合格！"
+msgstr "Passed again today!"
+
+#: server/stories/maple_eggs.py
+msgid "它看着相框里那只菊草叶，看了好一会儿。"
+msgstr "It looks at the Chikorita in the frame for quite a while."
+
+#: server/stories/maple_eggs.py
+msgid "它伸长脖子，跟它碰了碰鼻子。"
+msgstr "It stretches its neck and touches noses with it."
+
+#. said by 前台
+#: server/stories/maple_eggs.py
+msgid "欢迎来到晨芽……"
+msgstr "Welcome to Sprout..."
+
+#: server/stories/maple_eggs.py
+msgid "她话说了一半，看着它，笑容忘了收，也忘了接着说。"
+msgstr "She stops halfway and looks at it. She forgets to put her smile away, and forgets to go on."
+
+#: server/stories/maple_eggs.py
+msgid "它低下头，下巴搁在相框边上，看了照片很久。"
+msgstr "It lowers its head, rests its chin on the frame and looks at the photo for a long time."
+
+#. said by 前台
+#: server/stories/maple_eggs.py
+msgid "……您这只，养了多久啦？"
+msgstr "...How long has yours been with you?"
+
+#: server/stories/maple_eggs.py
+msgid "没多久。就是一路走过来的。"
+msgstr "Not long. We just walked all this way together."
+
+#: server/stories/maple_eggs.py
+msgid "老花匠摘下手套，摸了摸它头上的叶子。"
+msgstr "The old gardener takes off a glove and strokes the leaf on its head."
+
+#: server/stories/maple_eggs.py
+msgid "好久没在这儿见过菊草叶喽。"
+msgstr "It has been a long time since I saw a Chikorita here."
+
 #. said by 旁白
 #: server/stories/maple_eggs.py
 msgid "它使劲瞪着那两个人。"
@@ -133,3 +214,47 @@ msgstr "Five Minutes on the Bridge"
 #: server/stories/maple_eggs.py
 msgid "灯灭了，它只点亮了最小的那一盏。"
 msgstr "The lights went out, and it lit only the smallest one."
+
+#: server/stories/maple_eggs.py
+msgid "试菜员"
+msgstr "Food Taster"
+
+#: server/stories/maple_eggs.py
+msgid "传送带的尽头"
+msgstr "End of the conveyor"
+
+#: server/stories/maple_eggs.py
+msgid "让它试试菜"
+msgstr "Let it taste"
+
+#: server/stories/maple_eggs.py
+msgid "落叶它自己吐出来了。"
+msgstr "It spat out the leaf all by itself."
+
+#: server/stories/maple_eggs.py
+msgid "照片里的那一只"
+msgstr "The One in the Photo"
+
+#: server/stories/maple_eggs.py
+msgid "让它看看"
+msgstr "Let it look"
+
+#: server/stories/maple_eggs.py
+msgid "它跟相框里的那一只，碰了碰鼻子。"
+msgstr "It touched noses with the one in the frame."
+
+#: server/stories/maple_eggs.py
+msgid "它把下巴搁在相框边上，看了很久。"
+msgstr "It rested its chin on the frame and looked for a long time."
+
+#: server/stories/maple_eggs.py
+msgid "花匠的手套"
+msgstr "The Gardener’s Glove"
+
+#: server/stories/maple_eggs.py
+msgid "带它过去"
+msgstr "Take it over"
+
+#: server/stories/maple_eggs.py
+msgid "他说，好久没在这儿见过菊草叶喽。"
+msgstr "He said it had been a long time since he saw a Chikorita here."

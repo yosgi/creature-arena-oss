@@ -300,10 +300,6 @@ msgid "又画了一张，和上一张一样不像。"
 msgstr "Painted another one. It looks as little like us as the first."
 
 #: server/stories/maple_town.py
-msgid "坐过站的爷爷"
-msgstr "The grandpa who missed his stop"
-
-#: server/stories/maple_town.py
 msgid "在小火车上叫醒了他。他没坐过站，他就是喜欢坐。"
 msgstr "We woke him up on the little train. He hadn't missed his stop at all. He just likes the ride."
 

@@ -94,8 +94,62 @@ class Eggs(Town):
     def test_without_an_electric_partner_it_does_not_stop(self):
         self.assertFalse(self.night('charmander'))
 
+    def begin(self, zone, cell_, key, form):
+        f = self.f
+        self.lead(0, form)
+        for i in (0, 1):
+            f.players[i].update(region=zone, pos=center(*cell_))
+        f.gains = [None, None]
+        self.run_for(9)
+        f.act(0, 'site', key)
+        self.run_for(2.5)
+
+    def test_the_taster_doubles_the_lunch_and_comes_again_the_next_day(self):
+        f = self.f
+        self.begin(mt.GYM, (20, 16), 'egg.'+me.TASTER, 'snorlax')
+        self.assertIsNotNone(f.egg_scene)
+        room = f.gym_rooms[mt.GYM]
+        self.assertFalse(room.tasted())
+        self.play()
+        self.assertTrue(f.egg_seen(me.TASTER))
+        self.assertEqual(4, len(room.rounds))
+        room.taste()
+        self.assertEqual(4, len(room.rounds))
+        self.assertEqual(1, f.life.bags[0].get('lunch'))
+
+    def test_every_box_of_a_doubled_lunch_must_be_packed(self):
+        f = self.f
+        f.players[0].update(region=mt.GYM, pos=center(19, 15))
+        self.run_for(.2)
+        room = f.gym_rooms[mt.GYM]
+        room.taste()
+        for n in range(4):
+            self.assertFalse(room.open, n)
+            for kind in list(room.menu):
+                room.put(kind, room.PACK[0])
+                room.pack(room.belt[-1], [0])
+            f.now += 3
+        self.assertTrue(room.open)
+
+    def test_the_one_in_the_photo_and_the_glove_on_the_roof(self):
+        f = self.f
+        for form, take in (('chikorita', 'small'), ('meganium', 'big')):
+            self.begin(mt.LOBBY, (10, 5), 'sprout_photo', form)
+            self.assertIsNotNone(f.egg_scene, form)
+            self.play()
+            self.assertTrue(f.egg_seen(me.NOSE, take))
+        self.begin(mt.ROOF, (11, 8), 'sprout_gardener', 'meganium')
+        self.assertIsNotNone(f.egg_scene)
+        self.play()
+        self.assertTrue(f.egg_seen(me.GLOVE))
+
+    def test_no_glove_before_the_photo(self):
+        self.begin(mt.ROOF, (11, 8), 'sprout_gardener', 'chikorita')
+        self.assertIsNone(self.f.egg_scene)
+
 
 del Town
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -36,6 +36,26 @@ msgid "棉姨"
 msgstr "Auntie Cotton"
 
 #: server/stories/maple_folk.py
+msgid "这辆就是我开的。那时候她是全镇最快的。"
+msgstr "This is the one I drove. She was the fastest thing in town back then."
+
+#: server/stories/maple_folk.py
+msgid "把手上那只手印，你把手放上去试试。……大一点吧？那是我的。"
+msgstr "Put your hand where the handle is worn. ...A bit big? That was mine."
+
+#: server/stories/maple_folk.py
+msgid "坐一会儿就走，小火车还等着我去打瞌睡。"
+msgstr "I will just sit a while. The little train is waiting for me to doze in it."
+
+#: server/stories/maple_folk.py
+msgid "听说你们赢了双胞胎。他们小时候也坐过这车，一人占一边窗。"
+msgstr "I hear you beat the twins. They rode in her too when they were small, one at each window."
+
+#: server/stories/maple_folk.py
+msgid "北边那条线，我年轻时替人开过一趟。冷得很，我把帽子拉到了鼻子上。"
+msgstr "I drove the northern line once when I was young, for a friend. So cold that I pulled my cap down to my nose."
+
+#: server/stories/maple_folk.py
 msgid "我数过了，镇上一共有九十九只猫。"
 msgstr "I've counted them. There are ninety-nine cats in this town."
 

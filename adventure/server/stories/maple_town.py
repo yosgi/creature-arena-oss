@@ -21,7 +21,7 @@ from i18n import listing, say
 from stories import maple_eggs
 from stories.episode import Episode
 from stories.maple_eggs import LINES_OF, MapleEggs
-from stories.maple_folk import HOME, PEOPLE, MapleFolk
+from stories.maple_folk import DRIVER, HOME, PEOPLE, MapleFolk
 from stories.maple_story import ASKED, BOARD, GYM, HINT, HIS_CAR, LOST, ONCE, RAILING, RAILS, ROOF, TALKS, VIEW, MapleStory
 from world import town_map
 from world import town_train
@@ -761,7 +761,7 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
         elif k == 'x':
             for seat in self.town_seats(i):
                 self.town_ride[seat]['car'] = (self.town_ride[seat]['car']+1) % self.town_cars()
-        elif k == 'y' and ride['car'] == HIS_CAR:
+        elif k == 'y' and ride['car'] == HIS_CAR and not self.maple_folk_there(DRIVER):
             self.maple_wake(i)
         elif k == 'b':
             if stop is not None:
@@ -923,6 +923,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
                    card=bool(self.town_flag('maple_card', i)))
         if self.town_tale:
             out['awake'] = True  # the grandpa tells something, also between two lines
+        if self.maple_folk_there(DRIVER):
+            out['away'] = True  # he sits beside the old engine
         if CARRIAGE in self.flags:
             out['names'] = [p.get('name') or '' for p in self.players]
         if self.town_wait[i] is not None:
