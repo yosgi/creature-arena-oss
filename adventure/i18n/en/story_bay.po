@@ -455,8 +455,8 @@ msgstr "Gyarados swims up to the pier and nudges the drifting planks back with i
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "最小的那只鲤鱼王没有回去。它在你脚边的水里打转。"
-msgstr "The smallest Magikarp hasn't gone back. It's swimming in circles in the water at your feet."
+msgid "最小的那只鲤鱼王没有回去。它在栈桥边的水里打转。"
+msgstr "The smallest Magikarp hasn't gone back. It's swimming in circles in the water beside the pier."
 
 #. said by B
 #: server/stories/bay_data.py
