@@ -9,7 +9,7 @@ enough to know where to go without reading.
 from i18n import say
 from field.awake import dozes
 from stories.bay_brigade import EGGS, BayBrigade
-from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BUILT, BYE, CALLS_FROM, CARDS, CARP,
+from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BLINK, BOX, BUILT, BYE, CALLS_FROM, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIVED_IN, LIZI,
@@ -85,6 +85,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         self.bay_seen_on = None  # (day, hours) when somebody was last out of doors here
         self.bay_thirst = [0, 0]  # 1: waits beside the straw to put it out (bay_brigade.py)
         self.bay_watched = False  # whether a trainer is out of doors here
+        self.bay_blink = None  # when the picture last went black before sunrise
         self.bay_apart = 0  # mornings since the last time, for what is said on coming back
         self.bay_gather = None  # since when somebody waits by the pier for the friend
         self.bay_left = None  # when Gyarados agreed to come along
@@ -150,7 +151,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
     def bay_works(self):
         """Every night that passes is one step of the work, wherever the trainers are and whether they sleep. It is
         never done before their eyes: whoever comes back or wakes up finds it. Before somebody who is up and about it
-        is done in the dark, between NIGHT_WORK hours, while no hut is in the picture, or at the end of that time."""
+        is done in the dark, between NIGHT_WORK hours, while no hut is in the picture, or at the end of that time
+        while the whole picture is black for a moment (BLINK, drawn by overlay in web/bay.js)."""
         if self.bay_phase() != 'calm' or self.bay_legacy():
             return
         from activities.life import HOUR  # which imports the stories
@@ -167,8 +169,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         if back:
             self.bay_apart = nights
         dark = NIGHT_WORK[0] <= hour < NIGHT_WORK[1]
-        if not nights or not back and dark and any(self.bay_sees_huts(i) for i in up):
+        seen = not back and any(self.bay_sees_huts(i) for i in up)
+        if not nights or dark and seen:
             return
+        if seen and hour < MORNING_WALK and self.bay_days() < max(REPAIR):
+            if self.bay_blink is None or self.now-self.bay_blink > 5:
+                self.bay_blink = self.now
+            if self.now-self.bay_blink < BLINK:
+                return
         self.flags[LOOKED] = str(today)
         self.want_save = True
         if self.bay_days() < max(REPAIR):
@@ -464,7 +472,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             out['beam'] = dict(n=beam['n'], at=round(beam['at'], 2), charge=beam['charge'],
                                sweep=beam['sweep'], cool=COOL, a=lane['a'], b=lane['b'],
                                gx=lane['gx'], px=beam['px'], house=lane['house'])
-        for name, at in (('feed', self.bay_feed), ('pet', self.bay_pet), ('left', self.bay_left)):
+        for name, at in (('feed', self.bay_feed), ('pet', self.bay_pet), ('left', self.bay_left), ('blink', self.bay_blink)):
             if at is not None and self.now-at < 6:
                 out[name] = round(at, 2)
         if any(t is not None and self.now-t < 2 for t in self.bay_hit):

@@ -843,11 +843,15 @@ function hold(art, c, objects, b, t) {
   objects.push([px(6) + 8, () => c.drawImage(A.bell(), px(9) - 20, px(6) - 36, 40, 48)])
 }
 
+// As if the eyes fell shut before sunrise: black from .7 to 1.8 s, while the huts change (BLINK in bay_data.py).
+export const blink = age => age < 0 ? 0 : ease(age / .7) * (1 - ease((age - 1.8) / .9))
 // Drawn above the night tint: beam, roar, dark clouds, spray and letterbox bars. at[i] are the
 // player positions, null when elsewhere.
 export function overlay(art, c, stageNow, view, at, me, t) {
   if (!stageNow) return
   const { b, D, now } = stageNow, { x, y, w, h } = view, s = b.scene, age = s ? now - s.at : 0
+  const shut = b.blink === undefined ? 0 : blink(now - b.blink)
+  if (shut > 0) onTop(c, () => art.rect(x - 2, y - 2, w + 4, h + 4, `rgba(8,12,26,${shut.toFixed(3)})`)) // over the signs of the huts, too
   if (D && b.beam) shot(art, c, b.beam, D, now, t)
   if (D?.roar) roar(c, D.x - (D.face === 2 ? 26 : 0), D.y - 84, t)
   ;(b.hits || []).forEach((hit, i) => {

@@ -72,6 +72,7 @@ WAIT_AT, WATER_REACH, CARP_REACH = (45, 39), 66, 94
 # (bay_works); BUILT counts them, and each house is done after REPAIR of them.
 BUILT = 'bay_built'  # flag: steps done so far
 LOOKED = 'bay_looked'  # flag: the last night that is counted (older saves: 'morning:hour')
+BLINK = .9  # seconds until the picture is black (overlay in web/bay.js) and the huts change
 NIGHT_WORK, MORNING_WALK = (2, 5), 6  # hours in the dark when a night counts; until then people walk to their places
 WORKS = ('out', 'tent', 'frame', 'mend', 'fixed')
 REPAIR = (4, 5, 5, 4, 4)

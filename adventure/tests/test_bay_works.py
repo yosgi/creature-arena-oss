@@ -73,11 +73,34 @@ class WorksTest(test_bay_story.BayStoryTest):
         f, seen = self.f, [self.look()[0]]
         for _ in range(24*7):
             self.watch(1)
+            self.run_for(1.2)  # the picture is black for a moment
             if self.look()[0] != seen[-1]:
                 self.assertTrue(4.9 <= f.life.hour(f.now) < 6.2, f.life.hour(f.now))
                 seen.append(self.look()[0])
         self.assertEqual(6, len(seen))
         self.grows(seen)
+
+    def test_the_picture_is_black_when_a_hut_changes_before_somebody_awake(self):
+        f = self.f
+        f.pressed_at[:] = f.now, f.now
+        f.life.offset += (28.95-f.life.hour(f.now)) % 24*HOUR  # just before five
+        self.run_for(.2)
+        old, at, shown = self.look()[0], None, []
+        for _ in range(140):
+            f.pressed_at[:] = f.now, f.now
+            f.tick(.05)
+            shown.append(f.bay_view(0, BAY)['bay'].get('blink'))
+            if at is None and self.look()[0] != old:
+                at = f.now
+        self.assertIsNotNone(at)
+        self.assertIsNone(shown[0])
+        dark = at-f.bay_blink
+        self.assertTrue(.75 < dark < 1.2, dark)
+        code = "const {blink}=await import(process.argv[1]); console.log(JSON.stringify(%s.map(blink)))" % [0, .7, dark, 1.7, 2.8]
+        web = Path(test_bay_story.__file__).parents[1]/'web/bay.js'
+        k = json.loads(subprocess.run(['node', '--input-type=module', '-e', code, web.as_uri()], capture_output=True,
+                                      text=True, check=True).stdout)
+        self.assertEqual([0, 1, 1, 1, 0], k)
 
     def test_an_older_save_only_goes_forward(self):
         f = self.f
