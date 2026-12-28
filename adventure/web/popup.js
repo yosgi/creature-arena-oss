@@ -124,10 +124,13 @@ let pickerPage = 0
 // The page of the menu last shown. Lists there are rebuilt whenever something changes and return to
 // it. enterLast: the next list was reached by turning back and opens at its end.
 let menuPlace = { name: '', index: 0 }, enterLast = false
+// The newest is in front there, and it grows for ever: it opens at its front from either side.
+const NEWEST_FIRST = 'guide memory'
 const hidden = (el, yes) => el.toggleAttribute('data-page-hidden', yes)
 function show(state) {
   state.pages.forEach((page, n) => page.flat().forEach(el => hidden(el, n !== state.index)))
-  state.label.textContent = (state.index + 1) + ' / ' + state.pages.length
+  state.label.textContent = state.name === NEWEST_FIRST ? tr('第 {n} 页，共 {all} 页 · 新的在前', { n: state.index + 1, all: state.pages.length })
+    : (state.index + 1) + ' / ' + state.pages.length
   state.bar.hidden = state.pages.length <= 1
   state.root.scrollTop = 0
   state.root.scrollLeft = 0
@@ -205,7 +208,7 @@ export function paginate(root, units, anchor = root) {
     state.pages = []
     state.manual = false
     state.index = root.id === 'grid' ? pickerPage : state.name && menuPlace.name === state.name ? menuPlace.index : 0
-    last = enterLast
+    last = enterLast && section !== NEWEST_FIRST
   }
   enterLast = false
   const focused = root.querySelector('.pad-focus') || (root.contains(document.activeElement) ? document.activeElement : null)
