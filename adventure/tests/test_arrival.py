@@ -278,6 +278,19 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_presses_meant_for_a_result_do_not_read_the_talk_after_it(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          const T=await import(url+'field/dialogue.js'), box=el('storyDialogue'), at=()=>box.querySelector('small').textContent
+          const point=id=>({ticket:id,id:'t'+id,title:'甲',buttons:[],dialogue:Array.from({length:4},(_,k)=>({speaker:'甲',text:id+'短'+k}))})
+          const mash=(n,gap)=>{const seen=[];for(let k=0;k<n;k++){now+=gap;box.querySelector('p').onclick();seen.push(at()[0])}return seen.join('')}
+          T.resultClosed(); now+=80; T.updateStory(point(1)); const hurried=mash(6,180)
+          now+=500; box.querySelector('p').onclick(); now+=300; box.querySelector('p').onclick(); const calm=at()[0]
+          T.resultClosed(); now+=80; T.updateStory(point(2)); const endless=mash(14,180)
+          now+=9000; T.updateStory(point(3)); const usual=mash(6,180)
+          out([hurried,calm,endless.slice(0,7),endless.at(-1)>'1',usual.at(-1)>'1'])""")
+        self.assertEqual(['111111', '2', '1111111', True, True], got)
+
     def test_no_press_in_a_talk_is_lost_and_none_skips_a_line(self):
         got = page("""
           let now=performance.now(); performance.now=()=>now

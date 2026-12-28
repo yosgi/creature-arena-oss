@@ -21,7 +21,7 @@ from stories.lake import FIRST
 from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD, HUT, RANCH
 from stories.ranch_life import WEAVER, WOOL
 from world.places import GYM_STAFF, SPOTS
-from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, Z, cell, center, clear, counter_cell, route
+from world.regions import GATES, LAKE_ISLAND_CELLS, MAPS, OUTDOORS, REGION_IDS, Z, cell, center, clear, counter_cell, route
 
 
 class Journal(unittest.TestCase):
@@ -123,6 +123,29 @@ class Rooms(Journal):
                 with self.subTest(room=REGION_IDS[z], at=(x, y)):
                     self.assertTrue(self.go(z, dict(id='nowhere', z=z, x=x, y=y), self.starts(z)[0],
                                             lambda: dist(f.players[0]['pos'], center(x, y)) < 60))
+
+
+class Answers(Journal):
+    """"Go now" goes, or says in one line why not: on the island of the lake and in the water nothing happened."""
+    def press(self):
+        f = self.f
+        f.notices[0] = None
+        f.act(0, 'goal', None)
+        going = bool(f.walk_to[0] or f.paths[0] or f.panel[0] or f.departing[0])
+        return going, f.notices[0] and f.notices[0][1]
+
+    def test_every_press_is_answered(self):
+        f, lake = self.f, Z('starfall_lake')
+        goal = dict(id='x', z=lake, x=38, y=22, name='x')
+        with mock.patch.object(type(f), 'goal', lambda f, i, home=None: dict(goal)):
+            self.stand(lake, 36, 24)
+            self.assertEqual((True, None), self.press())
+            f.stop(0)
+            f.players[0]['pos'] = center(*sorted(LAKE_ISLAND_CELLS)[0])
+            self.assertEqual((False, '从这里走不过去。先看看怎么过这片水吧。'), self.press())
+            self.assertIsNone(f.on_way[0])
+            f.players[0]['ride'] = dict(form='lapras', ph='ride', seat=0, z=lake, at=f.players[0]['pos'], since=0)
+            self.assertEqual((False, '还在水上呢。先靠岸，再走过去。'), self.press())
 
 
 class Nearby(unittest.TestCase):

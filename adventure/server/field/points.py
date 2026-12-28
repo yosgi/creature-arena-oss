@@ -119,6 +119,9 @@ class Points:
         choices = [center(x, y) for x, y in neighbours(s['x'], s['y'])
                    if clear(center(x, y), p['region'], self.walls(i, p['region']))
                    and (x == s['x'] or y == s['y'])]
+        # stands: the cells from which something large is seen and does not hide whoever uses it.
+        choices = [q for q in (center(*c) for c in s.get('stands', ()))
+                   if clear(q, p['region'], self.walls(i, p['region']))] or choices
         if not choices and s.get('reach'):
             choices = [q for q in (center(x, y) for x in range(s['x']-2, s['x']+3)
                                    for y in range(s['y']-2, s['y']+3))

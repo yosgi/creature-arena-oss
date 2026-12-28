@@ -146,9 +146,10 @@ export function wildResult(a) {
     if (performance.now()-openedAt<RESULT_HOLD) return
     if (resultRun?.key===key) return finishAll()
     const queue=pending()
-    if (!queue.length) return ok()
+    const close=()=>{ field.resultClosed(); ok() }
+    if (!queue.length) return close()
     evolutions({id:key,growth:rows}).then(()=>{
-      if (state?.scene.kind==='wildResult' && state.scene.id===a.id) ok()
+      if (state?.scene.kind==='wildResult' && state.scene.id===a.id) close()
     })
   })
 }

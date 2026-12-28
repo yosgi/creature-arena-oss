@@ -145,8 +145,10 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         was = self.by_hand, self.hand_page
         self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself
         try:
+            told = self.notices[i]
             self.carry_out(i, action, value)
             if action == 'goal':
+                self.why_not(i, told)
                 self.set_off(i)
         finally:
             self.by_hand, self.hand_page = was

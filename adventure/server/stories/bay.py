@@ -34,7 +34,7 @@ def register(places):
     spot(GYARADOS, BAY, *VILLAGE_PIER[-2], '暴鲤龙', 'boss', 'gyarados', 11, terrain='water',
          ally='cloyster', no_catch=True, join_capped=True)
     spot(WEST, BAY, 19, 34, '西滩的渔网', 'gym_staff', 'houndour', 9, bench=['koffing'], bench_level=8,
-         prize=0, foe='黑衣人')
+         prize=0, foe='黑衣人', stands=((19, 35), (18, 35), (20, 35)))
     spot(MAST, BAY, 39, 39, '断桅下的铁笼', 'gym_staff', 'golbat', 9, bench=['ekans'], bench_level=8,
          prize=0, foe='黑衣人')
     spot(EAST, BAY, 59, 38, '东岸的木桶', 'gym_staff', 'houndoom', 10, bench=['weezing'], bench_level=9,
