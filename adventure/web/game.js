@@ -34,7 +34,7 @@ function paint() {
   const a = state.scene, k = a.kind
   if (ui.dataset.kind && ui.dataset.kind !== k && !['lobby','pick','field'].includes(ui.dataset.kind)) {
     const previous = ui.querySelector(':scope > .dialog.card, :scope > .center.card:not(#loading)')
-    if (previous) exitCopy(previous)
+    if (previous) exitCopy(previous, ui.dataset.kind === 'wildResult')
   }
   ui.dataset.kind = k
   if (k !== 'field') field.leaveTown()

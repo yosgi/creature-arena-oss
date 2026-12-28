@@ -199,6 +199,18 @@ msgid "自己上"
 msgstr "Go in alone"
 
 #: server/field/challenges.py
+msgid "能带三只上场呢。去草丛里再抓 {n} 只，一起来。"
+msgstr "You can bring three. Catch {n} more in the tall grass and come back."
+
+#: server/field/challenges.py
+msgid "先去草丛里练一练，三只都到 {level} 级再来。"
+msgstr "Train in the tall grass first. Come back when all three are level {level}."
+
+#: server/field/challenges.py
+msgid "换几只不怕它的伙伴，再来试试。"
+msgstr "Try again with partners that hold up better against it."
+
+#: server/field/challenges.py
 msgid "{name}就在旁边"
 msgstr "{name} is right here"
 
@@ -1021,10 +1033,6 @@ msgstr "The line broke, and it swam away."
 #: server/field/way.py
 msgid "就在这儿了，四处看看吧。"
 msgstr "This is the place. Have a look around."
-
-#: server/field/way.py
-msgid "还在水上呢。先靠岸，再走过去。"
-msgstr "You're still on the water. Go ashore first, then walk there."
 
 #: server/field/way.py
 msgid "从这里走不过去。先看看怎么过这片水吧。"

@@ -2631,6 +2631,10 @@ msgstr "Stone not lit"
 msgid "未解锁"
 msgstr "Locked"
 
+#: web/signs.js
+msgid "要到石碑前"
+msgstr "Go to a stone"
+
 #: web/skills.js
 msgid "砍不断"
 msgstr "Can't cut it"

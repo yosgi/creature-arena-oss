@@ -7,7 +7,7 @@ const nativeClose = HTMLDialogElement.prototype.close
 const nativeShowModal = HTMLDialogElement.prototype.showModal
 const nativeMotion = CSS.supports('overlay', 'auto') && CSS.supports('transition-behavior', 'allow-discrete')
 
-export function exitCopy(dialog) {
+export function exitCopy(dialog, still = false) {
   if (reduced() || (dialog instanceof HTMLDialogElement && !dialog.open)) return
   const rect = dialog.getBoundingClientRect()
   if (!rect.width || !rect.height) return
@@ -53,9 +53,10 @@ export function exitCopy(dialog) {
   ghost.append(face)
   document.body.append(ghost)
   const fromRight = document.documentElement.dataset.side === 'right'
+  // still: a card in the middle of the picture fades where it is; pushed to the side it seems to jump.
   const animation = ghost.animate([
     { transform: 'translateX(0)', opacity: 1 },
-    { transform: 'translateX(' + (fromRight ? 105 : -105) + '%)', opacity: 0 },
+    { transform: still ? 'scale(.98)' : 'translateX(' + (fromRight ? 105 : -105) + '%)', opacity: 0 },
   ], { duration: 240, easing: 'cubic-bezier(.4,0,.75,.35)', fill: 'forwards' })
   animation.finished.then(() => ghost.remove(), () => ghost.remove())
 }

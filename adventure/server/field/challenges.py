@@ -2,8 +2,9 @@
 from math import dist
 
 from battle.encounter import member
+from battle.readiness import BATTLE_SIZE
 from battle.trainers import player_names, rival_name
-from battle.trials import POWER, Trial
+from battle.trials import POWER, Trial, active_slots
 from creatures.field_data import FORMS, ROOT
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
 from i18n import say
@@ -127,6 +128,17 @@ class Challenges:
         kept += [[cmd, label] for cmd, label in rows if cmd in labels]
         shut = {cmd: self.why_shut(i, cmd) for cmd, _ in kept if cmd not in cmds}
         return dict(point, buttons=[list(row) for row in kept], shut=shut) if shut else dict(point, buttons=[list(row) for row in kept])
+
+    def after_loss(self, i, site):
+        """One line on where to go on after a lost battle of the story. The leaders of gyms say it themselves."""
+        if site['kind'] not in ('boss', 'gym_staff', 'legend') or site.get('stand') or site.get('starter_only'):
+            return None
+        team = [self.books[i][n] for n in active_slots(self, i)]
+        if len(team) < BATTLE_SIZE:
+            return say('能带三只上场呢。去草丛里再抓 {n} 只，一起来。', n=BATTLE_SIZE-len(team))
+        if min(mon['level'] for mon in team) < site['level']:
+            return say('先去草丛里练一练，三只都到 {level} 级再来。', level=site['level'])
+        return say('换几只不怕它的伙伴，再来试试。')
 
     def why_shut(self, i, cmd):
         name = self.partner_name(i)
@@ -473,6 +485,8 @@ class Challenges:
                                    else None, teammates=teammates, badge=badge,
                                    braved=trial.evolved.get(i, []),
                                    **self.growth_result(i, growth, rule))
+            if result == 'loss' and not trial.duel and (told := self.after_loss(i, site)):
+                self.results[i]['advice'] = told
             if captured:
                 self.results[i].update(eliteCapture=captured, joinedCard=joined)
         if outcome == 'A' and not trial.duel and not site.get('stand'):

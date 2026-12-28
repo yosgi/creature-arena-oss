@@ -299,8 +299,8 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
   board.append(svg)
   for(const p of points) {
     const here=p.z===current, open=opened.has(p.z)
-    const selectable=travel&&open&&!here
-    const tile=document.createElement(selectable?'button':'div')
+    const selectable=travel&&open&&!here, elsewhere=!travel&&open&&!here
+    const tile=document.createElement(selectable||elsewhere?'button':'div')
     tile.className='regionTile'+(here?' current':open?' unlocked':' locked')
     tile.dataset.region=p.z
     tile.dataset.terrain=p.kind
@@ -320,6 +320,11 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     label.textContent=p.name
     const status=document.createElement('small')
     status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('石碑没点亮'):tr('未解锁')
+    // On the map of the menu nobody travels: a press on a lit place says where they can.
+    if(elsewhere) {
+      tile.type='button'
+      tile.onclick=()=>{ tile.classList.add('told');status.textContent=tr('要到石碑前');tile.setAttribute('aria-label',p.name+'，'+tr('在任意已点亮的石碑前，都能快速旅行到这里')) }
+    }
     tile.append(icon,label,status)
     board.append(tile)
   }
