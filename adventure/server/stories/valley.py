@@ -17,7 +17,8 @@ matching stage, and there is never a second Ninetales.
 """
 from math import dist
 
-from field.dialogue import ALONE, JOINT
+from field.awake import has_a_say, waits_for
+from field.dialogue import ALONE, JOINT, VOTES
 from field.movement import direction
 from i18n import say
 from stories.episode import Episode, Once
@@ -134,6 +135,7 @@ CARDS = {
 # First the wish of both, then whether they step up or think again.
 JOINT[FOX] = (('stop', 'stay'), ('coop', 'undo'))
 ALONE.add(FOX)
+VOTES.add(FOX)
 
 
 def register(places):
@@ -284,7 +286,7 @@ class ValleyStory:
     def valley_parting(self):
         """The old woman still wants to see the two off herself."""
         return (self.valley_phase() == 'kept'
-                and any(SENT not in self.seen[i] for i in self.valley_here()))
+                and any(SENT not in self.seen[i] and waits_for(self, i) for i in self.valley_here()))
 
     def valley_days(self):
         """Days since the ending: one more flower per day and one more bright tail per day. Old
@@ -524,7 +526,7 @@ class ValleyStory:
         extra = self.valley_extra.get(i)
         if extra and extra[0] == ticket:
             rows, buttons = extra[1], [b for b in buttons if b[0] != 'more']
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, ticket=ticket)),
                                      buttons=buttons, form='', level=0))
 
     def valley_grave_panel(self, i, phase, claimed):
@@ -677,9 +679,9 @@ class ValleyStory:
 
     def valley_vote(self, i, cmd):
         self.valley_votes[i] = cmd
-        # Without the friend online one player decides, as in the old school and on the north
+        # With the friend offline or asleep one player decides, as in the old school and on the north
         # mountain, or this chapter would never go on.
-        if (not self.solo and not self.offline[1-i] and not self.agreed
+        if (has_a_say(self, i) and not self.agreed
             and self.valley_votes.get(1-i) != cmd):
             wish = '让它停下来' if cmd == 'stop' else '让它留在这一天'
             self.notice(1-i,
@@ -767,8 +769,7 @@ class ValleyStory:
                 self.valley_told.add(i)
                 self.valley_tell(i, FAREWELL)
         told = [i for i in near if i in self.valley_told]
-        if (told and len(told) == len(near)
-            and not any(self.attends(i, FAREWELL) for i in told)):
+        if told and not any((i not in told or self.attends(i, FAREWELL)) and waits_for(self, i) for i in near):
             self.valley_fading = self.now
             self.valley_told = set(told)
             for i in told:

@@ -120,6 +120,10 @@ msgid "恭喜！{oldName} 进化成了 {newName}！"
 msgstr "Congratulations! {oldName} evolved into {newName}!"
 
 #: web/choices.js
+msgid "{name}这会儿不在，这次你来定"
+msgstr "{name} is away just now, so this one is up to you"
+
+#: web/choices.js
 msgid "{name}想一个人玩"
 msgstr "{name} wants to play alone"
 

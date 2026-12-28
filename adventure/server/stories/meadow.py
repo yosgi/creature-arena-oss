@@ -607,9 +607,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             way = 'bread'
         # It points at whoever fed it: that one kept the promise of the battle, or fears for their face.
         ends = SNACK_ENDS[way]
-        if not self.solo and self.mead_pair(i) and i != {'fight': 0, 'lullaby': 1}.get(way, i):
+        if not self.solo and self.friend_joins(i) and i != {'fight': 0, 'lullaby': 1}.get(way, i):
             ends = swapped(ends)
-        self.tell(i, (SNACK_UP if up else SNACK)+self.mead_cast(i, ends, SNACK_ALONE[way]), '卡比兽',
+        self.tell(i, (SNACK_UP if up else SNACK)+self.cast_lines(i, ends, SNACK_ALONE[way]), '卡比兽',
                   both=self.company(i) is not None)
         self.team_take(i, 'bread', 1)  # afterwards: a note about whose bread it was comes last
 
@@ -639,7 +639,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if n < 2 and self.road_asleep() and not self.mead_react_now():
             self.mead_react = dict(kind='roll', at=self.now, seats=[])  # as it is told: it only turns over
             self.mead_effect('roll', i)
-        self.tell(i, self.mead_cast(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
+        self.tell(i, self.cast_lines(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
 
     def road_goal(self, home):
         """On the meadow the open road leads to the ranch, not yet to the gym in it: that comes after the

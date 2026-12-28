@@ -7,6 +7,7 @@ from battle.trainers import player_names, rival_name
 from battle.trials import POWER, Trial, active_slots
 from creatures.field_data import FORMS, ROOT
 from field.awake import dozes
+from field.dialogue import PRESS
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
 from i18n import say
 from stories.chapter5 import PARTNER_WAIT
@@ -95,18 +96,19 @@ class Challenges:
             self.invite['over'] = True
 
     def takes_along(self, i, key):
-        """Whether a battle that only two can fight begins without asking: the friend here has put the controller
-        down, nobody would answer, and there is no way to go alone."""
+        """Whether a battle that only two can fight begins without asking: the friend, wherever they are, has put the
+        controller down, nobody would answer, and there is no way to go alone. As for a lost connection (request)."""
         j, site = 1-i, SPOTS.get(key, {})
         return bool((site.get('duo') or site.get('coop_only')) and not self.offline[j] and dozes(self, j)
-                    and self.players[j]['region'] == self.players[i]['region'] and not self.fights[j]
+                    and not self.fights[j]
                     and not self.held(j) and not self.players[j].get('battling') and not self.town_busy(j)
-                    and not self.players[j].get('ride') and not scenes.cuts(self, i))
+                    and not scenes.cuts(self, i))
 
     def come_over(self, i):
         """The friend runs over, so that both stand at the place when the battle is over."""
         here, friend = self.players[i], self.players[1-i]
-        if dist(here['pos'], friend['pos']) > 72:
+        if (friend['region'] == here['region'] and not friend.get('ride')
+                and dist(here['pos'], friend['pos']) > 72):
             spot = self.companion_landing(here['pos'], here['region'], 1-i, back=friend['pos'])
             friend['pos'] = self.with_a_way_back(1-i, spot, here['region'])
 
@@ -238,6 +240,11 @@ class Challenges:
         self.invite = dict(host=who, before=i, id=key, ticket=self.ticket, until=self.now+OPEN, rival2=rival2,
                            rival3=rival3, name=DUELS[key]['name'] if duel
                            else say('共同挑战 · {name}', name=site.get('foe') or site['name']))
+        held = self.pressing_on[j]
+        if held and held[0] in pages and held[1] == 'coop' and self.now-held[2] < PRESS:
+            # The friend is holding down the same answer: that is a yes, and their page need not ask them again.
+            self.pressing_on[j] = None
+            return self.reply(j, [self.ticket, True])
         self.notice(who, '邀请已送到。')
         # An open dialogue hides the invitation bar. Close it when the friend is talking to the
         # same person; otherwise send a notice.

@@ -515,9 +515,9 @@ class TideStory(TideScenes, DragonPhoto):
                 self.tell(i, (('乔叔', '不急，不急。你先忙你的，得空了再来。我和它都在这儿。'),), '乔叔')
         elif key == DRAGON:
             if cmd == 'photo' and story['choice'][i]:
-                self.offer_photo(i)
+                self.photo_soon(i)
             elif cmd == 'pet' and story['choice'][i]:
-                self.pet_dragon(i)
+                self.pet_dragon(i if self.pressing is None else self.pressing)  # whoever chose it, also in the friend's talk
                 return
             elif cmd == 'meet_dragon' and story['accepted'] and not story['heard']:
                 story['met'] = True

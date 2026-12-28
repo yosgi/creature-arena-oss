@@ -20,6 +20,7 @@ class Node {
   }
   get className() { return [...this.names].join(' ') }
   set className(s) { this.names.clear(); s.split(/\s+/).filter(Boolean).forEach(k => this.names.add(k)) }
+  get ownerDocument() { return { createElement: tag => new Node(tag) } }
   get isConnected() { return this.pinned || !!this.parent?.isConnected }
   get children() { return this.kids }
   get childNodes() { return this.kids }
@@ -120,7 +121,7 @@ const seats = [], sent = [], lines = createInterface({ input: process.stdin })[S
 const fixed = JSON.parse((await lines.next()).value) // first line: the static data of the world
 for (const n of [0, 1]) {
   const page = await open(host.world), context = await page.load('field/context.js'), world = await page.load('world.js')
-  world.initWorld({ field: fixed.world, partners: [] }, {})
+  world.initWorld({ field: fixed.world, partners: [] }, { dressed: () => null, imgs: {}, loadWild: async () => {} })
   Object.assign(page, { context, talk: await page.load('field/dialogue.js') })
   page.world.document.documentElement.dataset.couch = String(n + 1)
   page.get('storyDialogue').hidden = true

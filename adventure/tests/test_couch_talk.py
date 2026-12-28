@@ -7,9 +7,14 @@ from pathlib import Path
 
 from stories import valley as V
 from stories.bay_data import CARP, FED
+from stories.fog_data import LEAD, STRAIGHT
 from test_bay_story import BayStoryTest
+from test_fog_story import Helpers as FogStory
 from test_shown_is_done import static
+from test_tide_letters import TideLettersTest
 from test_valley_story import Village
+from world.places import SPOTS
+from world.regions import TOWN, center
 
 TICK, HOLD = .075, .6  # HOLD: as in web/choices.js
 A, B, Y = 'a', 'b', 'y'  # the keys of the first three rows
@@ -49,6 +54,17 @@ class Pages:
 
     def hold(self, seat, key):
         self.keys[seat] = {key: True} if key else {}
+
+    def to_choices(self):
+        """Turn the pages of the talk until the answers are there."""
+        for _ in range(12):
+            self.run(1.5)
+            if self.now['rows']:
+                return
+            self.hold(0, A)
+            self.tick()
+            self.hold(0, None)
+        raise AssertionError('no answers')
 
 
 class Carp(BayStoryTest):
@@ -171,6 +187,106 @@ class Fox(Village):
         pages.run(HOLD+.3)
         self.assertEqual([None, None], f.panel)
         self.assertFalse(f.shared_story_claimed(V.FOX))
+
+
+class Weezing(FogStory):
+    """Going into a battle together is asked of the friend, unless they hold down the same answer."""
+
+    def pages(self, opener):
+        self.setUp()
+        self.part()
+        self.choose(STRAIGHT)
+        f = self.f
+        for i in (0, 1):
+            self.shut(i)
+            self.at(i, LEAD)
+        f.players[1]['pos'][0] += 26
+        f.pressed_at[:] = [f.now, f.now]
+        f.act(opener, 'site', LEAD)
+        pages = Pages(f)
+        self.addCleanup(pages.close)
+        pages.to_choices()
+        self.assertEqual(opener, f.listen[1-opener])
+        self.assertEqual(2, len(pages.now['rows']))  # together, or another way
+        return f, pages
+
+    def test_both_hold_it_and_the_battle_begins(self):
+        for opener, first, late in ((0, 0, 0), (0, 0, .3), (0, 1, .3), (1, 0, .3), (1, 1, .5)):
+            with self.subTest(opener=opener, first=first, late=late):
+                f, pages = self.pages(opener)
+                pages.hold(first, A)
+                if late:
+                    pages.run(late)
+                pages.hold(1-first, A)
+                pages.run(HOLD+.2)
+                self.assertIsNotNone(f.fights[0])
+                self.assertIs(f.fights[0], f.fights[1])
+                self.assertIsNone(f.invite)
+
+    def test_whoever_holds_nothing_or_let_go_or_wants_something_else_is_asked(self):
+        for theirs in ('nothing', 'let go', 'something else'):
+            with self.subTest(theirs):
+                f, pages = self.pages(0)
+                pages.hold(0, A)
+                pages.run(.2)
+                if theirs != 'nothing':
+                    pages.hold(1, A if theirs == 'let go' else B)
+                    pages.run(.2)
+                if theirs == 'let go':
+                    pages.hold(1, None)
+                pages.run(HOLD)
+                self.assertEqual([None, None], f.fights)
+                self.assertEqual((0, LEAD), (f.invite['host'], f.invite['id']))
+
+
+class Ampharos(TideLettersTest):
+    """One pets it and the other wants the picture: both happen, or whoever is left out reads why."""
+
+    def pages(self, opener):
+        self.setUp()
+        f = self.ready(photo=False)
+        x, y = SPOTS['lamplight']['x'], SPOTS['lamplight']['y']
+        for i, d in ((0, -1), (1, 1)):
+            f.players[i].update(region=TOWN, pos=center(x+d, y+1))
+        f.pressed_at[:] = [f.now, f.now]
+        f.act(opener, 'site', 'lamplight')
+        pages = Pages(f)
+        self.addCleanup(pages.close)
+        pages.to_choices()
+        self.assertEqual(['photo', 'pet'], [cmd for cmd, _ in f.actions(opener)['buttons']])
+        return f, pages
+
+    def test_both_answers_happen(self):
+        for opener in (0, 1):
+            for first, late in ((0, 0), (0, .3), (1, .3)):
+                for wish in (A, B):
+                    with self.subTest(opener=opener, first=first, late=late, first_holds=wish):
+                        f, pages = self.pages(opener)
+                        pages.hold(first, wish)
+                        if late:
+                            pages.run(late)
+                        pages.hold(1-first, B if wish == A else A)
+                        petted, photo, said = False, False, ''
+                        for _ in range(150):
+                            pages.tick()
+                            petted |= bool(f.dragon_pats)
+                            said += ''.join(str(n[1]) for n in f.notices if n)
+                            photo |= any(p and p[0] == 'dragon_photo' for p in f.panel)
+                            if not f.panel[0] and not f.panel[1]:
+                                pages.keys = [{}, {}]
+                        self.assertTrue(photo)
+                        # The talk about the picture is for both: then the hand on its head has to wait.
+                        self.assertEqual(not petted, '你选的「和它打个招呼」这次没算上' in said)
+                        if wish == B:
+                            self.assertTrue(petted)
+
+
+# Only the pages are looked at here; the stories have their own tests.
+for one, base in ((Weezing, FogStory), (Ampharos, TideLettersTest)):
+    for name in dir(base):
+        if name.startswith('test_'):
+            setattr(one, name, None)
+del one, base, name, FogStory, TideLettersTest
 
 
 if __name__ == '__main__':

@@ -199,6 +199,8 @@ class Trip:
             point = {k: v for k, v in point.items() if k != 'news'}
         if point and joint:
             point['joint'] = joint
+        if point and (away := self.own_choice(i, point['buttons'])):
+            point['own'] = away
         if point and self.reads_along(i):
             point['along'] = True
         return dict(dict(

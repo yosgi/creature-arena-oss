@@ -29,6 +29,7 @@ NEARBY = 200
 # meeting it, how far as leaving, and the pause between two greetings.
 GREET, WELCOME, PET = 'greet', 'welcome', 'pet'
 ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 3.9}
+PHOTO_WAITS = 12  # seconds the picture somebody asked for waits until nobody pets it any more
 GREET_NEAR, GREET_FAR, GREET_REST = 110, 240, 60
 # An arm is 13 pixels long, so whoever pets it walks up to its left or right, as far from its feet as
 # this: alone, when it bows to the side, or two at once, when it bows straight ahead. A little further
@@ -179,6 +180,20 @@ class DragonPhoto:
             return True
         return False
 
+    def photo_soon(self, i):
+        """Asked for at Ampharos: now, or as soon as nobody pets it any more, when the two chose differently."""
+        self.photo_asked = None
+        if not self.offer_photo(i) and PHOTO_FLAG not in self.flags:
+            self.photo_asked = i, self.now+PHOTO_WAITS
+
+    def tick_photo_asked(self):
+        i, until = self.photo_asked
+        if self.dragon_pats and self.now < until or self.panel[i]:
+            return
+        self.photo_asked = None
+        if self.near_dragon(i, GREET_FAR) and PHOTO_FLAG not in self.flags and not self.offer_photo(i):
+            self.notice(i, '现在拍不了合照，过一会儿再和电龙拍吧。')
+
     def photo_ready(self, i):
         return bool(self.tide_free_hands(i, own=True) and self.tide_ways([i]))
 
@@ -216,6 +231,7 @@ class DragonPhoto:
     # dragon_moment (web/dragon.js).
     def init_dragon(self):
         self.dragon_act = None  # {'kind', 'at'}
+        self.photo_asked = None  # (seat, until): who chose the photo while the other one was petting it
         self.dragon_pats = {}  # seat -> who walks up to pet it, and since when the hand is on its head
         self.dragon_armed = [True, True]  # someone went far away, so the next approach counts
         self.dragon_away = [False, False]  # left Tide town since the photo
@@ -239,6 +255,8 @@ class DragonPhoto:
 
     def tick_dragon(self):
         self.pet_step()
+        if self.photo_asked:
+            self.tick_photo_asked()
         act = self.dragon_act
         if act and not self.dragon_pats and self.now-act['at'] >= ACT_TIME[act['kind']]:
             self.dragon_act = act = None

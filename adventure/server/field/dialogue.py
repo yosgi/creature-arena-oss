@@ -7,10 +7,12 @@ answer too: an answer counts for the speaker, who started the talk.
 import logging
 from zlib import crc32
 
+from field.awake import has_a_say
 from field.settle import REST, SETTLE
 from field.together import AWAY, HELP
 from i18n import say
 from stories import scenes
+from world.places import SPOTS
 from world.regions import TILE, region_index
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
@@ -25,6 +27,7 @@ JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 # Those that one trainer settles alone while the friend is on another map; the others wait. On the
 # same map a plain press by one trainer does not decide them (Panels.resolve).
 ALONE = set()
+VOTES = set()  # of those, the ones where the friend elsewhere is still asked, and comes to answer
 SPENDING = {'pay'}  # answers that cost both trainers coins
 # Pages on which each trainer answers for themselves: a friend beside the place gets a page of their own.
 EACH = set()
@@ -71,7 +74,7 @@ class Dialogue:
         self.answer_rows = {}  # ticket -> the answers to a battle, in the places they had first (challenges.py)
         self.last_line = [None, None]  # ticket of the page whose last line was on the screen
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
-        self.pressing_on = [None, None]  # [ticket, cmd, since] of an answer this trainer holds for themselves
+        self.pressing_on = [None, None]  # [ticket, cmd, since, its words] of an answer this trainer holds for themselves
         self.gave = None  # the answer carried out now or last
         self.through = [None, None]  # (ticket, seat): a page kept from a talk that seat began
         self.agreed = False  # while a decision of both is carried out
@@ -252,7 +255,7 @@ class Dialogue:
             # Not into what a resident says, and what follows a battle comes before its gifts.
             if self.life.talk[i] or self.closed[i] is not None:
                 continue
-            if self.words[i] and not self.owes(i) and self.can_read(i):
+            if self.words[i] and not self.owes(i) and self.can_read(i) and not self.may_throw(i):
                 self.stop(i)
                 self.ticket += 1
                 self.panel[i] = (WORD, self.ticket)
@@ -555,6 +558,8 @@ class Dialogue:
             pass  # reading the end alone
         elif self.panel[i] and (self.panel[i] == self.mirror[j] or self.panel[i][0] not in (WORD, HELP)):
             if self.panel[i] != self.mirror[j]:
+                if self.answered[i]:
+                    self.say_lost(j, self.mirror[j])
                 self.mirror[j] = self.panel[j] = self.panel[i]
                 self.offered[i] = self.panel[i][1]
                 self.changes[j] += 1
@@ -579,6 +584,7 @@ class Dialogue:
         if (not held or held[0] != page[1] or held[1] == self.gave or self.gave in ('fight', 'coop') or held[1] in LEAVES or self.now-held[2] > PRESS
                 or self.fights[j] or self.results[j] or p.get('battling') or self.invite or self.held(j) or self.town_busy(j)
                 or self.panel[j] not in (None, page)):
+            self.say_lost(j, page)
             return False
         before = self.panel[j], self.listen[j], self.mirror[j], self.leftover[j]
         self.panel[j], self.listen[j], self.mirror[j], self.leftover[j] = page, None, None, None
@@ -588,10 +594,25 @@ class Dialogue:
             goes = False
         if not goes:
             self.panel[j], self.listen[j], self.mirror[j], self.leftover[j] = before
+            self.say_lost(j, page)
             return False
         self.offered[j], self.through[j] = page[1], host is not None and (page[1], host) or None
         self.changes[j] += 1
         return True
+
+    def say_lost(self, j, page):
+        """The friend's answer took the page away while this trainer held down another one: they read that theirs did
+        not count. Not where they see for themselves what came of it: a battle, or being asked to one."""
+        held = self.pressing_on[j]
+        if (not held or held[0] != page[1] or held[1] in LEAVES or held[1] == self.gave or self.gave in ('fight', 'coop')
+                or self.now-held[2] > PRESS or self.fights[j] or self.invite or not held[3]):
+            return
+        self.pressing_on[j] = None
+        self.notice(j, say('{name}先选好了，你选的「{choice}」这次没算上。', name=self.partner_name(j), choice=held[3]))
+
+    def reaches(self, i, key):
+        """Whether this trainer can still answer the talk `key`: beside its place, if it has one."""
+        return not SPOTS.get(key) or bool(self.beside(i, key))
 
     def answer_kept(self, i, value):
         """The answer on a page kept from the friend's talk counts where the friend began it, as it would have a
@@ -602,6 +623,15 @@ class Dialogue:
                 or not any(cmd == value[1] for cmd, _ in self.actions(i)['buttons'])):
             return False
         host, self.through[i] = kept[1], None
+        if self.players[host]['region'] != self.players[i]['region'] or not self.reaches(host, page[0]):
+            # Who began the talk has gone away meanwhile: whoever stands there answers it for themselves.
+            if self.reaches(i, page[0]):
+                return False
+            self.talk_read(i, page)
+            self.panel[i] = None
+            self.changes[i] += 1
+            self.notice(i, say('{name}已经走开了，走近一点再选吧。', name=self.partner_name(i)))
+            return True
         self.talk_read(i, page)
         self.panel[i], self.panel[host] = None, page
         self.changes[i] += 1
@@ -730,13 +760,15 @@ class Dialogue:
                     self.pressing = None
                 if not self.panel[host]:
                     self.keep_page(host, page)
+                elif self.panel[host] != page:
+                    self.say_lost(host, page)  # the talk goes on with what was chosen
                 self.tick_dialogue()
             elif (not self.leftover[i] and self.answered[host] and isinstance(value, list) and len(value) == 2
                     and self.pressing_on[i] and value == self.pressing_on[i][:2]
                     and self.keep_page(i, self.mirror[i], host)):
                 # Both rows were full in the same moment, and the speaker's answer came in first.
                 self.pressing_on[i] = None
-                self.answer_kept(i, value)
+                return self.answer_kept(i, value)
             return True
         if self.panel[i][0] == WORD:
             if action == 'dismiss':
@@ -775,6 +807,22 @@ class Dialogue:
                     split=self.split[1] if self.split[0] == self.panel[i][0] else 0,
                     here=self.reads_along(i))
 
+    def own_choice(self, i, buttons):
+        """The name of the friend who is not there, when this trainer alone answers a question for both: the page
+        says so before anything is chosen."""
+        key = self.panel[i][0]
+        cmds, pairs = {cmd for cmd, _ in buttons}, JOINT.get(key, ())
+        if self.solo or not any(cmds.issuperset(p) for p in (pairs if pairs and isinstance(pairs[0], tuple) else (pairs,)) if p):
+            return None
+        pair = self.joint(i)
+        alone = self.decides_alone(i, pair) if pair else key not in VOTES or not has_a_say(self, i)
+        return self.partner_name(i) if alone else None
+
+    def decides_alone(self, i, pair):
+        """Whether one press is enough here, because the friend has put the controller down (tick_pledges)."""
+        return (not SPENDING & set(pair) and not self.fights[1-i] and self.now-self.pressed_at[1-i] >= AWAY
+                and self.chief(self.panel[i][0]) != 1-i)
+
     def reads_along(self, i):
         """Whether the friend has the same dialogue open; the camera then makes room for both."""
         mine, theirs = self.panel[i], self.panel[1-i]
@@ -797,7 +845,8 @@ class Dialogue:
         old, self.pledges[i], self.pressing_on[i] = self.pledges[i], None, None
         if (isinstance(value, list) and len(value) == 2 and self.panel[i] and value[0] == self.panel[i][1]
                 and isinstance(value[1], str) and value[1] not in (self.joint(i) or ())):
-            self.pressing_on[i] = [*value, self.now]  # an answer of their own: see keep_page
+            label = dict(map(tuple, (self.point_now(i) or {}).get('buttons') or ())).get(value[1])
+            self.pressing_on[i] = [*value, self.now, label]  # an answer of their own: see keep_page
         if (not isinstance(value, list) or len(value) != 2 or not self.panel[i]
             or value[0] != self.panel[i][1] or value[1] not in (self.joint(i) or ())):
             self.let_go[i] = True

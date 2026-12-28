@@ -113,6 +113,8 @@ export function paintChoices(root, holds, names, hint) {
   if (small && small.textContent !== hint) small.textContent = hint
 }
 
+// One answers for both, for the friend is not there (own_choice, server/field/dialogue.py).
+export const ownHint = name => tr('{name}这会儿不在，这次你来定', { name })
 // What to say under a decision of both.
 export function jointHint(joint, holds, names) {
   const [a, b] = [0, 1].map(seat => holds.find(h => h.seat === seat))

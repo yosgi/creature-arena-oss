@@ -33,6 +33,7 @@ from field.roads import Roads
 from field.signs import Signposts
 from field.story_partners import StoryPartners
 from field.dialogue import Dialogue
+from field.cast import Cast
 from field.placing import Placing
 from field.settle import Settling
 from field.somebody import Somebody
@@ -48,7 +49,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Staging, Way, Settling, Together, Placing, Somebody, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Cast, Staging, Way, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -311,7 +312,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                     self.talk_read(seat, panel)
             self.count_heard()
 
-    def busy(self, i, include_walk=True):
+    def busy(self, i, include_walk=True, asked=True):
+        """asked: an invitation that nobody has answered counts as well."""
         p = self.players[i]
         # An open search panel, holding breath at a den and waiting for an answer count as busy,
         # so nothing attacks then.
@@ -322,7 +324,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                     or self.fights[i] or self.results[i] or p.get('battling')
                     or (include_walk and self.walk_to[i]) or self.life.talk[i]
                     or self.life.lines[i] or self.offline[i] or self.panel[i] or self.lurk[i]
-                    or self.invite or self.mate_fights(i) or any(busy(self, i) for busy in hooks('busy')))
+                    or asked and self.invite or self.mate_fights(i) or any(busy(self, i) for busy in hooks('busy')))
 
     def tick(self, dt):
         self.now += dt

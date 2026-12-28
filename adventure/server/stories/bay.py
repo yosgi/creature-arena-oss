@@ -363,6 +363,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                         self.results[seat]['bayStory'] = key+LOST
             if key in SITES:
                 self.mark(trial.seats[0], TRIED+key, 1)
+            elif key == GYARADOS:
+                self.mark(trial.seats[0], 'bay_tried', 1)
             return
         if key in SITES and key+WON not in self.flags:
             self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])
@@ -577,7 +579,7 @@ EPISODE = Episode(
         AUNT: Once(first=lambda f, i, ticket: f.bay_mode[i] in ('first', 'more'), still=burning, ready=ask_aunt),
         **{key: Once(first=lambda f, i, ticket, key=key: key+WON in f.flags,
                      still=lambda f, i, key=key: key not in f.flags, mark='bayStory') for key in SITES},
-        GYARADOS: Once(first=lambda f, i, ticket: f.bay_phase() == 'ready' and 'bay_tried' not in f.seen[i],
+        GYARADOS: Once(first=lambda f, i, ticket: f.bay_phase() == 'ready' and not {'bay_tried', 'bay_ready'} & f.seen[i].keys(),
                        still=lambda f, i: f.bay_phase() == 'ready',
                        cast=lambda f, i: f.bay_cast(GYARADOS if f.bay_phase() == 'ready' else 'plank' if f.bay_offer() else 'pet')),
         DOWN: Once(still=lambda f, i: RAIN not in f.flags, cast=lambda f, i: f.bay_cast(DOWN)),

@@ -210,8 +210,9 @@ class Gyms():
             return
         if value[1] == 'hint':
             room.said = dict(key=key, text=room.hint(), at=self.now)  # their bubble: once is enough
-        elif (value[1] in ('fight', 'coop') and key not in self.busy_sites
-              and not self.busy(i, include_walk=False)):
+        elif value[1] in ('fight', 'coop'):
+            if key in self.busy_sites or self.busy(i, include_walk=False, asked=False):
+                return self.notice(i, '现在还打不了，等这边忙完再来吧。')
             team = value[1] == 'coop'
             if team and not (self.solo or self.offline[1-i] or self.invite or self.at_hand(i, key)):
                 return self.notice(i, '好友不在这间道馆里，或者正忙着。')

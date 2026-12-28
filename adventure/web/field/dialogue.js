@@ -7,7 +7,7 @@ import { talkVoice } from '../story_music.js'
 import { $, send, beep, state, seat as mySeat, DIFFICULTY_LABEL } from './context.js'
 import { fillIcons } from './creature_card.js'
 import { dim, finish, reveal } from '../reveal.js'
-import { SLOTS, HOLD, BOTH, drawChoices, paintChoices, jointHint } from '../choices.js'
+import { SLOTS, HOLD, BOTH, drawChoices, paintChoices, jointHint, ownHint } from '../choices.js'
 import { forgetSpeaker, whoIs, speakerNow, showSpeaker, talkFace } from './speaker.js'
 
 let storyPoint=null, storyLine=0
@@ -119,7 +119,7 @@ export const choosing=()=>{
 }
 // buttons: the plain buttons of these choices, clicked once a row is full; they stay in the page,
 // out of sight. inSheet: in the card instead of the story box.
-function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
+function offerChoices(box,buttons,{joint=null,own=null,leave,inSheet=false}) {
   picks=holding=movedRow=null
   armed=false
   // More answers than keys (the floors of a lift): a grid with a cursor, here and in talk.js.
@@ -127,7 +127,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
   if(buttons.length<2||buttons.length>SLOTS.length)return
   if(joint)buttons.sort((a,b)=>(joint.cmds.indexOf(a.dataset.resolve)+1||9)-(joint.cmds.indexOf(b.dataset.resolve)+1||9))
   const out=buttons.length<SLOTS.length?'x':'start'
-  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty,'shut' in b.dataset]),
+  picks={box,buttons,joint,own,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty,'shut' in b.dataset]),
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
@@ -190,7 +190,7 @@ export function holdView() {
   if(joint)(pledges||[]).forEach((p,seat)=>p&&rows.push({seat,at:joint.cmds.indexOf(p[0]),full:Math.min(1,(p[1]+(now-pledgesAt)/1000)/BOTH)}))
   return rows
 }
-export const holdHint=(holds,both='')=>picks?.joint?jointHint(picks.joint,holds,trainers())
+export const holdHint=(holds,both='')=>picks?.own&&!both?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
   :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
 export const holdNames=()=>state?.solo?null:trainers()
 const trainers=()=>[0,1].map(n=>state.players?.[n]?.name||(n+1)+'P')
@@ -530,7 +530,7 @@ function paintStory(quiet=false) {
   // Words of the story go on to their last line; only then, and in small talk, one can leave (dialogue.py: unheard).
   if(point.keep&&!last){ back.hidden=true; back.onclick=()=>{} }
   choices.append(back)
-  if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,leave:()=>{
+  if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,own:point.own,leave:()=>{
     chooseStory(point,'dismiss')
     if(point.joint)talkDone(point.id,'dismiss')
   }})

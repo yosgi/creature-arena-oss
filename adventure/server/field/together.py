@@ -281,7 +281,11 @@ class Together:
             return False
         if self.results[j]:
             self.close_result(j)
-        if self.panel[j]:
+        if self.open_once(j):
+            self.talk_left(j)  # they have not read it: it comes back after the battle
+            self.reading[j] = self.panel[j] = self.listen[j] = self.mirror[j] = self.leftover[j] = None
+            self.changes[j] += 1
+        elif self.panel[j]:
             self.hush(j)
         return True
 

@@ -149,7 +149,7 @@ class BayTalks:
                          '暴鲤龙游到栈桥边，低下头，用鼻子轻轻碰了碰你的手。'),)
             else:
                 level = SPOTS[key]['level']
-                rows = AGAIN_LINES if 'bay_tried' in self.seen[i] else READY_LINES
+                rows = AGAIN_LINES if 'bay_tried' in self.seen[i] else READY_LINES[-1:] if 'bay_ready' in self.seen[i] else READY_LINES
                 buttons = [*self.fight_buttons(i), ['later', '再准备一下']]
         elif key == HOMECOMING:
             title, rows = '栈桥边', (SLEPT_LINES if SLEPT in self.flags else
@@ -307,7 +307,7 @@ class BayTalks:
         if cmd in ('fight', 'coop') and key in SITES and key+WON not in self.flags:
             self.story_fight(i, key, cmd == 'coop')
         elif cmd in ('fight', 'coop') and key == GYARADOS and self.bay_phase() == 'ready':
-            self.mark(i, 'bay_tried', 1)
+            self.mark(i, 'bay_ready', 1)  # heard; tried only once the battle was fought (bay_trial_result)
             self.story_fight(i, key, cmd == 'coop')
         elif cmd == 'join':
             self.bay_ride_along(i) if key == GYARADOS else self.bay_join(i)

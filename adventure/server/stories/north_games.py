@@ -6,6 +6,7 @@ through north_go and north_give.
 """
 from math import atan2, cos, dist, pi, sin
 
+from field.awake import waits_for
 from stories.north_data import (BLOW, DEN_MID, FIELD_MID, FOUND, GATE_POST, HATCH, HOME, LOGS,
                                 MACHAMP, NAILS, NEARBY, NOOKS, NORTH, NUAN, PEN_MID, QIU, QUIET,
                                 SCARE, SHEEP_START, SHIELD, SLIP, SLOPE_MID, SNATCH, SOUTH, STUDS,
@@ -472,7 +473,7 @@ class NorthGames:
         if not crew:
             self.n_walk = 0
             return
-        if self.n_walk == 0 and any(self.panel[i] for i in crew):
+        if self.n_walk == 0 and any(self.panel[i] and waits_for(self, i) for i in crew):
             return
         self.n_walk += dt
         for i in crew:

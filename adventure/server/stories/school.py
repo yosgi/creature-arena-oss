@@ -18,6 +18,7 @@ from math import dist
 from random import Random
 
 from creatures.field_data import FORMS
+from field.awake import has_a_say
 from field.dialogue import JOINT, UNKNOWN
 from i18n import say
 from stories.episode import Episode, Once
@@ -474,12 +475,12 @@ class SchoolStory:
 
     def school_choose(self, i, cmd):
         """Both have to choose the same, and can change until then. Alone or with the friend
-        disconnected, one player decides.
+        disconnected or asleep, one player decides.
         """
         self.flags[VOTES[i]] = cmd
         self.want_save = True
         j = 1-i
-        if (not self.solo and not self.offline[j] and not self.agreed
+        if (has_a_say(self, i) and not self.agreed
             and self.flags.get(VOTES[j]) != cmd):
             self.notice(j,
                         say('{name}想让阿影{choice}。去最后一间教室一起决定吧。', name=self.school_name(i),
@@ -791,7 +792,7 @@ class SchoolStory:
                     ('旁白', '背面写着「阿影和我，放学后」。'))
         elif key in DESKS:
             title, rows = '课桌', (('旁白', DESK_TEXT[DESKS.index(key)]),)
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, ticket=ticket)),
                                      buttons=buttons, form=form, level=0))
 
     def school_resolve(self, i, key, cmd):

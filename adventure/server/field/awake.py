@@ -18,6 +18,13 @@ def dozes(f, i):
     return not f.solo and awake(f, 1-i) and not awake(f, i)
 
 
+def has_a_say(f, i):
+    """Whether what trainer i answers for both waits for the friend's answer, wherever the friend is. In a battle one
+    presses nothing here and is there all the same."""
+    j = 1-i
+    return not (f.solo or f.offline[j]) and bool(f.fights[j] or awake(f, j))
+
+
 def waits_for(f, i):
     """Whether a step of the story waits until this trainer has free hands."""
     if f.offline[i] or f.solo and i:

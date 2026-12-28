@@ -151,6 +151,10 @@ msgid "月瑶"
 msgstr "Celeste"
 
 #: server/field/both.py
+msgid "先投球吧，{name}等着你，忙完就一起往下看。"
+msgstr "Throw your ball first. {name} is waiting, and you’ll go on together after that."
+
+#: server/field/both.py
 msgid "{name}在等你。合上菜单，就一起往下看。"
 msgstr "{name} is waiting. Close the menu and the story goes on for you both."
 
@@ -349,6 +353,14 @@ msgstr "Our first badge together"
 #: server/field/challenges.py
 msgid "和{mate}一起在{name}拿到。"
 msgstr "Earned with {mate} at {name}."
+
+#: server/field/dialogue.py
+msgid "{name}先选好了，你选的「{choice}」这次没算上。"
+msgstr "{name} chose first, so your “{choice}” didn’t count this time."
+
+#: server/field/dialogue.py
+msgid "{name}已经走开了，走近一点再选吧。"
+msgstr "{name} has walked away. Step closer and choose again."
 
 #: server/field/dialogue.py
 msgid "{name}，一起来玩「{title}」吧！"

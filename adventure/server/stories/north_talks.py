@@ -2,6 +2,7 @@
 from math import dist
 
 from creatures.field_data import FORMS
+from field.awake import has_a_say
 from field.dialogue import JOINT
 from i18n import listing, say
 from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING, ENDINGS, GIFT,
@@ -175,7 +176,7 @@ class NorthTalks:
                 rows = (('旁白', say('{mate}想带怪力一起走。' if vote == GO
                                      else '{mate}想让怪力留下来陪木伯。', mate=mate)),)
             buttons = [[GO, '一起走'], [STAY, '留下来陪木伯']]
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, ticket=ticket)),
                                      buttons=buttons, form=form, level=0))
 
     def north_pair(self):
@@ -240,7 +241,7 @@ class NorthTalks:
 
     def north_vote(self, i, cmd):
         self.n_votes[i] = cmd
-        if self.north_pair() and self.n_votes.get(1-i) != cmd and not self.agreed:
+        if has_a_say(self, i) and self.n_votes.get(1-i) != cmd and not self.agreed:
             self.notice(1-i, say('{name}想带怪力一起走，去茶棚商量一下吧。' if cmd == GO else
                                  '{name}想让怪力留下来，去茶棚商量一下吧。', name=self.partner_name(1-i)))
             return self.notice(i, '等同伴也选一样的才算数，之前都可以改主意。')
