@@ -27,7 +27,7 @@ from world.regions import GATES, TILE, cell, center, clear, neighbours
 WIDE, HIGH = 400, 150  # pixels: what one picture holds above a dialogue
 HERO = (14, 44, 14, 8)  # left, up, right, down of the feet, with the name (web/world/free_room.js: BODY)
 BESIDE = 26  # pixels between two trainers who are set down
-STEPS = 700  # cells looked at for a free place
+NEAR = 3  # steps: whoever comes from further away does not stop at the edge of the picture
 FACE = 34  # pixels from its top that hold the head of a large creature
 
 
@@ -97,9 +97,12 @@ class Staging:
     def bring_all(self, seats, boxes, there=()):
         """The nearest one first: the others come to them, over ground on which one can walk on."""
         a, b, c, d = union(boxes)
-        done = list(there)
+        done, near = list(there), list(there)  # near: who had been there before, and called
         for i in sorted(seats, key=lambda i: dist(self.players[i]['pos'], ((a+c)/2, (b+d)/2))):
-            self.bring(i, boxes, done)
+            found = dist(self.players[i]['pos'], ((a+c)/2, (b+d)/2)) <= WIDE
+            self.bring(i, boxes, done, any(j in near for j in done), len(seats) > 1)
+            if found:
+                near.append(i)
             done.append(i)
 
     def gather_scene(self, name, region, boxes):
@@ -130,8 +133,9 @@ class Staging:
         from field.awake import waits_for
         return waits_for(self, i) and self.now-since < WAIT
 
-    def bring(self, i, boxes, others=()):
-        """Trainer i stands where one picture holds the cast, the others who watch, and them."""
+    def bring(self, i, boxes, others=(), called=True, both=False):
+        """Trainer i stands where one picture holds the cast, the others who watch, and them. called: whether one of the
+        others was there already. both: whether the friend comes along with them."""
         p, cast = self.players[i], [main_part(b) for b in boxes]
         rest = cast+[self.hero_box(j) for j in others]
         if fits([*rest, self.hero_box(i)]) or not fits(cast):
@@ -148,8 +152,10 @@ class Staging:
         u, v = (sum(b[n]+b[n+2] for b in cast)/len(cast)/2 for n in (0, 1))
         self.look_to(i, u, v)
         self.changes[i] += 1
-        if far and others and not self.solo and not self.offline[1-i]:
+        if far and called and others and not self.solo and not self.offline[1-i]:
             self.notice(i, say('{name}喊你，你跑了过来。', name=self.partner_name(i)), 'step')
+        elif far:
+            self.notice(i, '你们一起赶了过来。' if both else '你赶了过来。', 'step')
         return True
 
     def look_to(self, i, x, y):
@@ -164,23 +170,39 @@ class Staging:
         starts = [cell(self.players[j]['pos']) for j in others if fits([self.hero_box(j), *rest])]
         # Only ground from which one can walk on: to the friend who is there, or back to where they stand now.
         own = starts[0] if starts else cell(self.players[i]['pos'])
-        far, todo = {own: 0}, [own]
-        for node in todo:
-            for q in neighbours(*node):
-                if q not in far and clear(center(*q), z, walls):
-                    far[q] = far[node]+1
-                    todo.append(q)
-        spots = [q for q in far if q not in exits]
-        # Beside the friend who is there; else as few steps as possible from where they stand, not across the water.
-        spots.sort(key=(lambda q: dist(q, starts[0])) if starts else far.get)
-        spots = [center(*q) for q in spots[:STEPS]]
-        for q in spots:
-            box = self.hero_box(i, q)
-            if (fits([*rest, box]) and not any(meets(box, b) for b in boxes)
-                    and all(dist(q, self.players[j]['pos']) >= BESIDE for j in others)
-                    and not self.hides(q, z, walking=True)):
-                return q
-        return None
+
+        def ground(todo):
+            far = dict.fromkeys(todo, 0)
+            for node in todo:
+                for q in neighbours(*node):
+                    if q not in far and clear(center(*q), z, walls):
+                        far[q] = far[node]+1
+                        todo.append(q)
+            return far
+
+        def free(q):
+            at = center(*q)
+            box = self.hero_box(i, at)
+            return (q not in exits and fits([*rest, box]) and not any(meets(box, b) for b in boxes)
+                    and all(dist(at, self.players[j]['pos']) >= BESIDE for j in others)
+                    and not self.hides(at, z, walking=True))
+        # What is in the picture at all, however far that is. From the back of a swimmer, or an island, one cannot walk
+        # there: then ground from which the exits of the map can be reached on foot.
+        far = ground([own])
+        spots, walked = [q for q in far if free(q)], True
+        if not spots:
+            spots, walked = [q for q in ground([q for g in exits for q in neighbours(*g) if clear(center(*q), z, walls)])
+                             if free(q)], False
+        if not spots:
+            return None
+        a, b, c, d = union(boxes)
+        if starts:  # beside the friend who is there
+            key = lambda q: dist(q, starts[0])
+        elif walked and min(map(far.get, spots)) <= NEAR:  # as few steps as possible, not across the water
+            key = far.get
+        else:  # from out of sight: beside the cast, not at the edge of the picture, where another camera misses them
+            key = lambda q: dist(center(*q), ((a+c)/2, d))
+        return center(*min(spots, key=key))
 
     def stage_view(self, i):
         """What the page of trainer i keeps in its picture just now, or None."""
