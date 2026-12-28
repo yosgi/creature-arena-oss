@@ -194,6 +194,23 @@ class Journey(unittest.TestCase):
         f.party[0] = [0, 1, 2]
         self.assertEqual('weak', difficulty(f, 0, 'blastoise', 12))
 
+    def test_nothing_strong_is_called_weak(self):
+        """Suicune, and a wild one of level 17 against a team of level 8."""
+        f = self.f
+
+        def label(level, form, at, site=None, coop=False):
+            for i in (0, 1):
+                f.books[i] = [member(k, level, 0) for k in ('squirtle', 'mareep', 'geodude')]
+                f.party[i] = [0, 1, 2]
+            return difficulty(f, 0, form, at, site=site, coop=coop)
+        self.assertEqual('weak', label(8, 'growlithe', 9))
+        self.assertNotEqual('weak', label(8, 'growlithe', 17))
+        for coop in (False, True):
+            lake, road = SPOTS['lake_first'], SPOTS['road']
+            self.assertEqual(['strong', 'strong', 'medium'],
+                             [label(lake['level']+d, 'suicune', lake['level'], lake, coop) for d in (-2, 1, 4)])
+            self.assertNotEqual('weak', label(road['level']-1, road['form'], road['level'], road, coop))
+
     def test_the_label_of_a_gym_follows_the_levels(self):
         """Measured: two levels below her nearly every battle was lost, whatever the types say."""
         f, gym = self.f, SPOTS['tide']

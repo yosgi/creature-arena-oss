@@ -126,6 +126,24 @@ def gym_difficulty(teams, level, places):
     return 'strong' if mean < level-1.5 else 'weak' if mean > level*1.45 else 'medium'
 
 
+ABOVE = 5  # levels above the best of a team from which nothing wild is called weak
+
+
+def told(label, own, form, level, site, places):
+    """The estimate, held to what levels alone promise. Measured with run_battles of tools/balance_report.py, teams of
+    three, nine battles each. Suicune at level 10 was called weak: teams up to one level above it won 0 to 5, three
+    levels above 5 or 6. Snorlax was called weak to two trainers: below its level they won 3 or 4. A single wild
+    partner nine levels higher lost all 72 battles, but nobody believes "weak" of it.
+    """
+    mean = sum(mon['level'] for mon in own)/places
+    if form == 'suicune' or site and site['kind'] == 'legend':
+        return 'strong' if mean < level+2 else 'medium' if label == 'weak' else label
+    if label == 'weak' and (mean < level if site and site['kind'] == 'boss'
+                            else level >= max(mon['level'] for mon in own)+ABOVE):
+        return 'medium'
+    return label
+
+
 def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
@@ -168,7 +186,9 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
     enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5
                 for m, lv, hp in foes)
     ratio = enemy / max(own, .01)
-    return 'weak' if ratio < .72 else 'strong' if ratio > 1.18 else 'medium'
+    label = 'weak' if ratio < .72 else 'strong' if ratio > 1.18 else 'medium'
+    places = len(teams) if site and site.get('starter_only') else BATTLE_SIZE*(2 if coop or ally else 1)
+    return told(label, teams, form, level, site, places)
 
 
 class Trial:
