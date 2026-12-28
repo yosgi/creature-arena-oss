@@ -11,13 +11,14 @@ from world.regions import center, route
 from world.sky import RAIN
 
 PACE = 46  # pixels per second
-HOME = {AUNTIE: (38, 36), TINDER: (39, 36)}
+# Where the list of places has them; nobody is seen there before the hour is known.
+HOME = {AUNTIE: (38, 37), TINDER: (41, 31)}
 PONY = (41, 35)
 # (from hour, what they do) and where.
 DAY = ((6, 'dry'), (11, 'sort'), (17, 'supper'), (21, 'night'))
 PLACES = {
-    AUNTIE: dict(dry=(41, 19), sort=(38, 36), supper=(37, 37), rain=(38, 36), night=(38, 36), grave=(19, 26)),
-    TINDER: dict(dry=(38, 39), sort=(42, 29), supper=(38, 37), rain=(39, 36), night=(39, 36), sow=(29, 31)),
+    AUNTIE: dict(dry=(41, 19), sort=(38, 36), supper=(38, 37), rain=(38, 36), night=(38, 36), grave=(19, 26)),
+    TINDER: dict(dry=(38, 39), sort=(42, 29), supper=(35, 37), rain=(40, 36), night=(40, 36), sow=(29, 31)),
 }
 WORDS = {
     AUNTIE: dict(

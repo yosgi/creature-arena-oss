@@ -40,7 +40,8 @@ NO_WAIT = {
     'lake_stage.lake_audience': 'those it waits for were chosen by the rule before',
     'meadow.close_road_result': 'ends after 10 seconds (tick_road_move)', 'meadow.hands_wait': 'ends after PAGE_TIME',
     'meadow_flour.tick_cart': 'ends after READING', 'meadow.crowd_watches': 'who still looks at it',
-    'meadow.tick_crowd': 'ends after CROWD_TIME'}
+    'meadow.tick_crowd': 'ends after CROWD_TIME', 'valley.valley_view': 'only drawn',
+    'valley_folk.tick_valley_folk': 'they stand still while spoken to'}
 
 
 def names(node):

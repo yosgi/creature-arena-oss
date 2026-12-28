@@ -55,9 +55,9 @@ export const PROPS = {
   rv_shell: [22, 14, 11, 9, (p, v) => { p.ball(0, -1, 6, 4, v % 2 ? '#c9b6c4' : '#e6d8c6'); for (let k = -2; k < 3; k++) p.line(0, 2, k * 3, -4, '#9a8a94', 2); p.edge(.5) }],
   // What fell off a cart that went south, long ago. Standing up it is variant 1.
   // On the ground is only a shadow; the thing itself moves (red_rock_valley_live.js).
-  rv_toy: [40, 16, 20, 8, p => { p.shadow(1, 1, 14, 4) }],
-  rv_scarepost: [40, 16, 20, 8, p => { p.shadow(3, 1, 12, 4) }],
-  rv_pony: [40, 16, 20, 8, p => { p.shadow(0, 1, 13, 4) }],
+  rv_toy: [40, 16, 20, 8, p => { for (const [x, y] of [[-13, 2], [12, 3], [15, 1]]) p.fill(x, y, 3, 2, ROCK, 3); p.shadow(1, 1, 14, 4) }],
+  rv_scarepost: [40, 16, 20, 8, p => { p.ball(0, 0, 7, 3, ROCK); p.shadow(3, 1, 12, 4) }],
+  rv_pony: [48, 18, 24, 10, p => { p.ball(17, 0, 6, 4, STRAW); for (const x of [12, 15, 19, 22]) p.fill(x, 3, 2, 1, STRAW, 4); p.shadow(0, 1, 13, 4) }],   // his hay; he is drawn alive
   rv_horse: [40, 40, 20, 32, (p, v) => {
     if (v) { p.line(-12, 1, 12, 1, DARK, 3, 3); p.line(-14, -2, -11, 1, DARK, 4, 2); p.line(14, -2, 11, 1, DARK, 2, 2); for (const x of [-7, 6]) p.post(x, -8, 3, 9, WOOD); p.ball(0, -11, 9, 5, '#c98a4e'); p.poly([[-8, -13], [-12, -23], [-6, -25], [-3, -13]], '#c98a4e', 4); p.ball(-12, -21, 5, 3, '#c98a4e'); p.set(-11, -22, K(INK)[0]); p.line(-6, -25, -2, -15, RED, 3, 3); p.line(9, -12, 14, -5, RED, 3, 2); p.plank(-4, -16, 8, 3, '#4f7f8f', 4) }
     else { p.ball(1, -5, 10, 5, '#b98050'); p.line(-12, 1, -10, -11, DARK, 3, 3); p.post(-6, -14, 3, 8, WOOD); p.post(4, -13, 3, 8, WOOD); p.poly([[8, -7], [15, -3], [13, 2], [6, -1]], '#b98050', 3); p.line(8, -1, 14, 2, RED, 2, 2); p.ball(-3, 1, 11, 2, '#d8a070', { flat: 1 }) }

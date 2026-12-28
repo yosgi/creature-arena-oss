@@ -167,9 +167,15 @@ class Story(Village):
         self.open(0, V.DOORS[0])
         self.assertEqual('live', self.f.valley_phase())
         first = self.text(0)
-        self.open(1, V.DOORS[0])
+        self.close()
+        self.open(1, V.DOORS[0])  # they were too far away to hear it the first time
+        self.assertEqual('live', self.f.valley_phase())
+        self.assertNotIn('说过一遍', self.text(1))
+        self.close()
+        self.open(0, V.DOORS[0])
         self.assertEqual('odd', self.f.valley_phase())
-        self.assertTrue(self.text(1).startswith(first))
+        self.assertTrue(self.text(0).startswith(first))
+        self.assertIn('说过一遍', self.text(0))
 
     def test_granny_walks_to_the_grave_by_herself(self):
         self.to_odd()
@@ -416,7 +422,7 @@ class Together(Village):
         f.act(0, 'dismiss', None)
         self.run_for(V.FADE_END+2)
         self.assertEqual('ruin', f.valley_phase())
-        self.assertTrue(f.owes(1, V.FAREWELL))
+        self.assertIn([V.FAREWELL, VALLEY], [row[:2] for row in f.unread[1]])
         self.assertIsNone(f.panel[1])
         self.put(1, 31, 35)
         f.act(0, 'dismiss', None)

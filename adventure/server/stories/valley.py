@@ -76,6 +76,11 @@ def inside(pos, margin=0):
     return a-margin <= x <= c+margin and b-margin <= y <= d+margin
 
 
+def in_street(pos):
+    """Down between the houses, from where one sees and hears Lou, not up on the slope behind them."""
+    return inside(pos) and cell(pos)[1] >= 29
+
+
 def house_cells(n):
     x, y = VILLAGE['houses'][n]
     return {(x+dx, y-dy) for dx in range(-2, 3) for dy in (0, 1)}
@@ -659,7 +664,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if phase in ('live', 'odd', 'choice'):
             for i in here:
                 if (ENTER not in self.seen[i] and self.valley_free(i)
-                    and inside(self.players[i]['pos'])):
+                    and in_street(self.players[i]['pos'])):
                     self.tell_team(i, ENTER, self.valley_free, self.valley_tell)
         if phase == 'farewell':
             self.valley_say_goodbye(here)
