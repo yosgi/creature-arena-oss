@@ -935,6 +935,33 @@ class PlayedOnce(Helpers):
                         self.tick(.5)
                         self.together_with_her()
 
+    def test_the_partners_know_whom_to_keep_clear_of(self):
+        """Told of nobody, a partner stepped behind its trainer, right to her side (web/world/aside.js)."""
+        for solo in (False, True):
+            with self.subTest(solo=solo):
+                self.g = self.game(solo)
+                f = self.f = self.g.field
+                self.part()
+                self.choose(DETOUR)
+                f.flags.update({FOUND[0]: '1', FOUND[1]: '1', FOX: '0', COMBED: '3'})
+                self.go_up_to_her(0)
+                self.tick(.5)
+                seats, fox = f.fog_seats(), center(8, 22)
+                self.assertEqual([fox]*len(seats), [f.attention(i) for i in seats])
+                for i in seats:
+                    f.panel[i] = None
+                    f.fog_quiet[i] = f.now+5
+                self.assertEqual([fox]*len(seats), [f.attention(i) for i in seats])  # in the quiet
+                for i in seats:
+                    f.fog_quiet[i] = 0
+                    f.panel[i] = ('word', 10**6)  # the news of the open road, still beside them
+                self.assertEqual([fox]*len(seats), [f.attention(i) for i in seats])
+                f.panel[0] = None
+                self.assertIsNone(f.attention(0))
+                f.panel[0] = ('word', 10**6)
+                self.put(0, (30, 24))
+                self.assertNotEqual(fox, f.attention(0))
+
     def test_the_ending_waits_for_the_menu_of_the_friend(self):
         f = self.bring((26, 14))
         f.act(0, 'here', ['menu', True])
