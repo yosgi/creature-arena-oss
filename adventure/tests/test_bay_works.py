@@ -1,12 +1,15 @@
 """Shipwreck Bay after the fire: the village is built up again step by step, never before anybody's eyes, and
 Gyarados comes along with everybody at the pier, told once."""
+import re
 import unittest
 from math import dist
+from pathlib import Path
 
 import test_bay_story
 from stories import bay_data
 from stories.bay_data import (AUNT, BAY, ELDER, GYARADOS, HOLD, HOMECOMING, JOINED)
-from world.regions import center
+from world import regions
+from world.regions import TOWN, Z, center
 
 
 
@@ -197,6 +200,26 @@ class WorksTest(test_bay_story.BayStoryTest):
             self.put(0, 38, 30)
             self.f.bay_after_result(0, key+bay_data.LOST)
             self.assertIn(bay_data.LOST_LINES[key][1], str(self.f.words[0]))
+
+    def test_after_the_hold_the_journal_points_at_ampharos(self):
+        f = self.f
+        f.flags.update({bay_data.PHOTO: 'x', bay_data.NORTHWARD: '1'})
+        for at in ((BAY, 45, 30), (TOWN, 30, 38), (Z('starfall_lake'), 20, 20)):
+            for i in (0, 1):
+                f.players[i].update(region=at[0], pos=center(*at[1:]))
+                f.seen[i]['lamplight'] = 'done'
+            self.assertEqual('lamplight', f.goal(0)['id'], at)
+            for s in f.view(0)['trip']['spots']:
+                self.assertFalse(s['id'] == 'lamplight' and s['done'])
+        f.flags[bay_data.GIVEN] = 'x'
+        self.assertNotEqual('lamplight', f.goal(0)['id'])
+
+    def test_every_town_that_is_named_exists(self):
+        known = {name for name in map(str, regions.NAMES) if name.endswith('镇')}
+        self.assertIn('潮汐镇', known)
+        for path in (Path(test_bay_story.__file__).parents[1]/'server').rglob('*.py'):
+            for name in re.findall('潮.镇|枫.镇', path.read_text(encoding='utf-8')):
+                self.assertIn(name, known, path)
 
     def test_villagers_go_round_whoever_stands_there(self):
         f = self.f

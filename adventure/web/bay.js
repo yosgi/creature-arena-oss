@@ -745,6 +745,13 @@ function villager(art, c, objects, b, s, now, t, people) {
 }
 
 // ---- The small fire at the crossroads ----
+// Water flying from whoever sprays or throws it.
+function spray(art, from, x, y, since, wide = 0) {
+  for (let k = 0; k < 16 + wide; k++) {
+    const q = clamp(since * 3 - k * .09 * 16 / (16 + wide)), side = (k * 7 % 9 / 4 - 1) * wide
+    if (q > 0 && q < 1) art.rect(mix(from[0], x + side, q), mix(from[1] - 12, y, q) - Math.sin(q * Math.PI) * 17, 3, 3, k % 3 ? '#9fe0f5' : '#e8f9ff')
+  }
+}
 function campfire(art, c, objects, b, now, t, people) {
   const x = px(46), y = px(32), [n, at] = b.fireWork || [0, -9], since = now - at
   if (!b.fire && b.phase === 'calm' && b.day > 0) return
@@ -760,9 +767,7 @@ function campfire(art, c, objects, b, now, t, people) {
     }
     if (since < 1.4) smoke(c, 'white', x, y - 10, t * 1.6, 5, .8 * (1 - since / 1.4), 6, 46)
     if (since < .7) {
-      // Water sprayed by a partner.
-      const from = reach(people, x, y, 90) || [x - 40, y]
-      for (let k = 0; k < 16; k++) { const q = clamp(since * 3 - k * .09); if (q > 0 && q < 1) art.rect(mix(from[0], x, q), mix(from[1] - 12, y - 6, q) - Math.sin(q * Math.PI) * 17, 3, 3, k % 3 ? '#9fe0f5' : '#e8f9ff') }
+      spray(art, reach(people, x, y, 90) || [x - 40, y], x, y - 6, since)
     }
   }])
 }
@@ -787,9 +792,13 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
     // Flames and smoke above the roof hide people too. The fire burns on: only a soft spot opens (world/reveal.js).
     if (heat(b, now, n) > .3) front?.(v, null, u - 46, v - 150, 92, 100)
     objects.push([v, () => house(art, c, b, now, t, n, u, v)])
+    const wet = b.wet?.find(w => w[0] === n)
+    if (wet && now - wet[2] < .9) objects.push([v + .1, () => onTop(c, () => spray(art, reach(people, u, v - 40, 130) || [u - 50, v], u, v - 44, now - wet[2], 22))])
   })
   if (seen(px(51), px(32))) { objects.push([px(32) + 4, () => c.drawImage(A.well(), px(51) - 24, px(32) - 42, 48, 54)]); objects.push([px(33) + 6, () => c.drawImage(A.rack(), px(54.5) - 28, px(33) - 34, 56, 46)]) }
   campfire(art, c, objects, b, now, t, people)
+  // Whoever walks behind the burning straw shows through its flames, as behind the houses.
+  if (b.fire) front?.(px(32), null, px(46) - 24, px(32) - 74, 48, 82)
   if (seen(px(19), px(34), 120)) westNet(art, c, objects, b.sites[WEST], now, t)
   const bang = b.sites[MAST].state === 'guard' ? (clubbing(t) - .16) / .62 : 9
   if (seen(px(41), px(39), 120)) mastCage(art, c, objects, b.sites[MAST], now, t, bang < 0 ? 9 : bang)
@@ -1008,6 +1017,7 @@ export function sounds(s, t, me, near, play, couch = oneScreen()) {
     if (site.work) once('work' + key, site.work[1], key === WEST ? 'ropeCut' : key === MAST ? 'cagePry' : 'stoneShift', .9)
     if (site.freed !== undefined) RELEASE[key].from.forEach((_, n) => once('in' + key + n, site.freed + n * .45 + HOP, 'splash', .9))
   }
+  for (const [n, count, at] of b.wet || []) once('wet' + n + count, at, 'splash', .8)
   if (b.fireWork) once('douse', b.fireWork[1], 'splash', .7)
   if (b.pet !== undefined) once('pet', b.pet, 'dragonPurr', .8)
   if (b.feed !== undefined) for (let n = 0; n < 4; n++) once('feed' + n, b.feed + 1.2 + n * .8, 'splash', .8)

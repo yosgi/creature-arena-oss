@@ -8,7 +8,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 from math import dist
 
 from field.give_way import give_way, in_the_way
-from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOMECOMING, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
+from stories.bay_data import COME, AFTER, AUNT, BAY, CALLS_FROM, ELDER, GYARADOS, HIDE, HOMECOMING, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
 from world.places import SPOTS
@@ -143,6 +143,8 @@ class BayFolk:
                 at = None
             elif self.bay_burning():
                 at = HIDE.get(n)
+            if n == AUNT and self.bay_next_house() is not None:
+                at = CALLS_FROM[self.bay_next_house()]
             return at or not self.bay_burning() and self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
         if part == 'mend' and self.bay_folk[n].fetch:
             return REFUGE[n]

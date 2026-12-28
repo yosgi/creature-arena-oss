@@ -95,6 +95,8 @@ class BayTalks:
             title, rows = '烧起来的渔村', INTRO_LINES if key == INTRO else ASK_LINES
         elif key == AUNT:
             rows = self.bay_pair_words(i, key) or self.bay_aunt(i)
+            if self.bay_next_house() is not None and TALK in self.flags and self.bay_mode[i] not in ('first', 'more'):
+                rows = (('海生婶', '就剩这儿了，趁它还立着！快，往屋顶上浇！'),)
             more = AUNT_MORE if rows is AUNT_LINES else ()
         elif key in KEYS:
             rows = self.bay_folk_words(i, KEYS.index(key))
@@ -335,7 +337,7 @@ class BayTalks:
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
         self.flags[NORTHWARD] = '1'
         self.bay_note(self.flags[PHOTO])
-        self.bay_note('照片上是潮声镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。')
+        self.bay_note('照片上是潮汐镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。')
         self.bay_keep_photo()
         for seat in self.bay_seats():
             self.big(seat, '旧照收进了纪念册。')

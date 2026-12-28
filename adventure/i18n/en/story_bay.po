@@ -51,10 +51,6 @@ msgstr "Pat it"
 msgid "喂"
 msgstr "Feed it"
 
-#: server/stories/bay.py
-msgid "泼水"
-msgstr "Splash"
-
 #: server/stories/bay.py server/stories/bay_brigade.py
 msgid "浇水"
 msgstr "Water"
@@ -152,12 +148,12 @@ msgid "消防队保住了{n}间屋子。"
 msgstr "Houses saved by the fire brigade: {n}."
 
 #: server/stories/bay_brigade.py
-msgid "这间保住了！还有{left}间。"
-msgstr "This one is safe! Still to go: {left}."
+msgid "这间保住了！还有{left}间。海生婶往{house}跑过去了！"
+msgstr "This one is safe! Still to go: {left}. Auntie Pearl is running ahead: {house}!"
 
 #: server/stories/bay_brigade.py
-msgid "能保的都保住了！海生婶在那边朝你们挥手。"
-msgstr "Everything that could be saved is safe! Auntie Pearl is waving at you."
+msgid "能保的都保住了！"
+msgstr "Everything that could be saved is safe!"
 
 #. said by 旁白
 #: server/stories/bay_data.py
@@ -512,7 +508,7 @@ msgstr "North. Then north it is for us, too."
 
 #. said by A
 #: server/stories/bay_data.py
-msgid "先回潮声镇一趟吧。灯塔下的电龙等的，会不会就是他？"
+msgid "先回潮汐镇一趟吧。灯塔下的电龙等的，会不会就是他？"
 msgstr "Let's go back to Tide Town first. Ampharos below the lighthouse is waiting for someone. Could it be him?"
 
 #. said by 旁白
@@ -546,8 +542,8 @@ msgid "屋顶塌了半边，梁木还在烧。屋里的人早就跑出来了。"
 msgstr "Half the roof has fallen in, and the beams are still burning. The people who live here got out long ago."
 
 #: server/stories/bay_data.py
-msgid "只剩几根烧黑的柱子，灰还是烫的。"
-msgstr "Only a few black posts are left. The ashes are still hot."
+msgid "墙和屋顶都烧黑了，灰还是烫的。"
+msgstr "Walls and roof are burnt black, and the ashes are still hot."
 
 #: server/stories/bay_data.py
 msgid "火灭了。焦黑的木板摸上去还是潮的。"
@@ -926,6 +922,11 @@ msgstr "The beams have stopped. Go to the pier and see Gyarados."
 msgid "在栈桥边喂了小鲤鱼王。"
 msgstr "We fed the little Magikarp by the pier."
 
+#. said by 海生婶
+#: server/stories/bay_talks.py
+msgid "就剩这儿了，趁它还立着！快，往屋顶上浇！"
+msgstr "This one is next, while it still stands! Quick, pour it on the roof!"
+
 #. said by 旁白
 #: server/stories/bay_talks.py
 msgid "暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。"
@@ -1148,7 +1149,7 @@ msgid "沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面�
 msgstr "An old photo from the hold of the wreck: someone with a Mareep in their arms, standing under the lighthouse."
 
 #: server/stories/bay_talks.py
-msgid "照片上是潮声镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。"
+msgid "照片上是潮汐镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。"
 msgstr "The photo shows the lighthouse of Tide Town. Show it to Ampharos below the lighthouse. It may know him."
 
 #: server/stories/bay_talks.py

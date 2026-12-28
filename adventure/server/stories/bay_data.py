@@ -47,6 +47,11 @@ BRIGADE = 'bay_brigade'  # a Water partner leads the fire brigade (bay_brigade.p
 SAVED = 'bay_saved'  # with the number of a house the brigade has saved: how it looks since then
 LIVED_IN = {'whole', 'saved', 'fixed'}  # looks of a house that has a roof and a door
 SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
+# In which order Auntie Pearl runs ahead to those that are left, and where she calls from.
+NEXT_HOUSE = (3, 1, 4)
+CALLS_FROM = {3: (41, 37), 1: (49, 30), 4: (57, 36)}
+# The walls of each of them in cells: left, top, right, bottom. Water reaches the house from every side.
+WALLS = {3: (41, 32, 46, 36), 1: (49, 26, 54, 29), 4: (57, 32, 62, 35)}
 WATERED = 'bay_watered'  # flag: the day somebody last watered the patch
 PAIL = 'bay_pail'  # flag: seats whose partner wears the bucket, until they leave the bay
 PATCH = 'bay_patch'  # the vegetable patch of the aunt
@@ -232,7 +237,7 @@ PHOTO_MORE = (('B', '这张照片，灯塔里也有一张一样的。'),)
 NORTH_LINES = (
     ('A', '头一批箱子往北运，他就跟过去了。'),
     ('B', '往北。那我们也往北。'),
-    ('A', '先回潮声镇一趟吧。灯塔下的电龙等的，会不会就是他？'),
+    ('A', '先回潮汐镇一趟吧。灯塔下的电龙等的，会不会就是他？'),
 )
 LAMP_LINES = (
     ('旁白', '电龙闻了闻照片，把它压在爪子下面，很久没有动。'),
@@ -245,7 +250,7 @@ HOUSE_LINES = {
     'saved': '保住了！屋檐熏黑了一圈，门还是好好的。',
     'burning': '火已经烧到屋顶了，门口烫得站不住人，进不去。',
     'collapsed': '屋顶塌了半边，梁木还在烧。屋里的人早就跑出来了。',
-    'charred': '只剩几根烧黑的柱子，灰还是烫的。',
+    'charred': '墙和屋顶都烧黑了，灰还是烫的。',
     'out': '火灭了。焦黑的木板摸上去还是潮的。',
     'tent': '地上扫干净了，先搭了一顶帐篷。木料码在旁边。',
     'frame': '新柱子、新房梁，都是从大船上拆下来的旧船木。还没有墙。',
