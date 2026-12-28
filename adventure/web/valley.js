@@ -74,6 +74,7 @@ export function closeness(map, [x, y]) {
 }
 // The sky for this camera, {k, sky}: k is the share of the village's evening (daylight.js mixes it
 // with the hour), and weather (rain, fog) fades by 1-k.
+const LONG = 1.8 // two long shadows on the ground, and none under the villagers
 export function mood(map, trip, centre) {
   const v = map.village && trip?.valley
   if (!v || !STANDING.has(v.phase)) return { k: 0, sky: null }
@@ -90,7 +91,7 @@ export function mood(map, trip, centre) {
     // At the end the real hour takes over.
     own = 1 - ease(clamp((e - 22.5) / (FADE_END - 22.5)))
   }
-  return { k, sky: { k: k * own, twilight: dusk[0], night: dusk[1] } }
+  return { k, sky: { k: k * own, twilight: dusk[0], night: dusk[1] }, long: mix(1, LONG, k * own) }
 }
 // During the vanishing the camera moves by itself: to the far end of the village, along with the
 // vanishing houses to the entrance, to Granny Fei, then with Ninetales to the grave, and back to

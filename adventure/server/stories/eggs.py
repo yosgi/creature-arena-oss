@@ -158,6 +158,13 @@ def wait(seconds):
     return ('wait', seconds)
 
 
+def roam(seconds, over=None):
+    """The trainers run about on this map, for so many seconds at most. over: (field, scene) -> bool, asked in every
+    step, ends it before (found, or caught); s['over'] says afterwards whether it did. Nobody has to stay near then,
+    nor for the rest of the scene. A battle, another map or a lost connection ends the scene as always."""
+    return ('roam', seconds, over)
+
+
 def hide(who):
     return ('hide', who)
 
@@ -257,6 +264,7 @@ def check(egg, undrawn=refuse):
                                    set(TRAINERS) if kind == 'emote' else set())
                 need(args[0] in allowed, name, 'unknown', kind, args[0])
             need(kind != 'pose' or args[1] in POSES, name, step)
+            need(kind != 'roam' or step in (*take.steps, *take.short), name, 'roam stands by itself, not in together')
             person = egg.cast.get(args[0]) if args else None
             need(kind != 'pose' or args[1] != 'sleep' or args[0] == PARTNER
                  or person and person.look is None and (person.form or person.spot),

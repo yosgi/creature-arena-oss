@@ -169,8 +169,11 @@ class Bond:
         return self.flags.get(MOURNED+REGION_IDS[z]) == str(self.egg_morning())
 
     def quiet_day(self, i):
-        """Whether this trainer's page sounds softer today: no fanfares (QUIET_CUES in web/story_music.js)."""
-        return self.mourning(self.players[i]['region']) or self.fog_mourns()
+        """Whether this trainer's page is softer today: no fanfares (QUIET_CUES in web/story_music.js) and a plain
+        page after a victory (web/game/result_screen.js)."""
+        from stories import registry
+        return (self.mourning(self.players[i]['region']) or self.fog_mourns()
+                or any(soft(self, i) for soft in registry.hooks('soft')))
 
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
@@ -216,6 +219,8 @@ class Bond:
 
     # ---- Speaking ----
     def speak_up(self, i, text, kind='', stay=None):
+        if not text:
+            return self.now  # nothing to say: no empty bubble, and nobody waits for it
         if not kind and dozes(self, i):
             i = 1-i  # nobody talks in their sleep: the one who plays says it
         self.speech_id += 1

@@ -26,6 +26,18 @@ class DaylightTests(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr[-1500:])
         return json.loads(run.stdout)
 
+    def test_snow_is_pale_at_night(self):
+        """A white mountain was as blue as the sea: now its ground, #e4eef1 by day, is about #a9b7ce."""
+        land, moon = self.node("const m=D.moodAt(1380,D.blank(),{look:{particles:'snow'}});console.log(JSON.stringify([m.land,m.moon]))")
+        for day, k, haze, want in zip((228, 238, 241), land, moon, (0xa9, 0xb7, 0xce)):
+            self.assertAlmostEqual(want, day*k+haze, delta=6)
+
+    def test_an_evening_of_the_map_has_its_sun_in_the_west(self):
+        early, usual = self.node("const m=o=>D.moodAt(500,D.blank(),o);console.log(JSON.stringify([m({sky:{k:1,twilight:1,night:.24}}),m({})]))")
+        self.assertFalse(early['morning'])
+        self.assertTrue(usual['morning'])
+        self.assertGreater(early['shade'], .2)
+
     def test_the_day_has_four_moods(self):
         dawn, noon, gold, rose, night = self.node('''
 console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);return {...m,plain:D.plain(m)}})))''')

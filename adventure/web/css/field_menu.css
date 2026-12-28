@@ -113,11 +113,13 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 .verdict[data-result=loss] { --ink:#ffd9d0; --edge:#a8574b; --band:#5b2a2a }
 .verdict[data-result=repelled] { --ink:#e2f6ff; --edge:#7fc4dd; --band:#245a73 }
 .verdict[data-result=draw] { --ink:#dbe8f2; --edge:#6f8ca0; --band:#2f4a5c }
+.verdict.plain { --ink:#d3dde0; --edge:#52666e; --band:#2b3d47; padding:4px 12px }
 .battle-result .verdict strong { color:inherit; font-size:clamp(28px,5cqw,40px); line-height:1.15; letter-spacing:.12em; text-indent:.12em; text-shadow:0 2px 0 #0007 }
+.battle-result .verdict.plain strong { font-size:20px; letter-spacing:.06em; text-indent:.06em }
 .verdict i { font:normal 24px/1 sans-serif; opacity:.9 }
 @media (prefers-reduced-motion:no-preference) {
-  .verdict:not(.still):is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
-  .verdict:not(.still):is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
+  .verdict:not(.still,.plain):is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
+  .verdict:not(.still,.plain):is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
   @keyframes verdictPop { from { transform:scale(1.7); opacity:0 } }
   @keyframes verdictStar { from { transform:scale(0) rotate(-180deg) } }
 }
