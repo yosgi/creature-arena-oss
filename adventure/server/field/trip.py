@@ -174,6 +174,8 @@ class Trip:
         for decorate in hooks('decorate'):
             decorate(self, i, spots)
         for s in spots:
+            if 'trainer' in s and not {s['id'], 'spoke:'+s['id'], 'spoke:'+str(s['name'])} & self.seen[i].keys():
+                s['stranger'] = True  # the journal does not know the name yet
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
                 foe = self.eased(s)
                 s['difficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,

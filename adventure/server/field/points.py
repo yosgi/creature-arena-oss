@@ -142,6 +142,8 @@ class Points:
         s = self.nearest(i, key)
         if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
             return self.notice(i, '这里已经没有动静了。')
+        if 'trainer' in s:
+            self.seen[i].setdefault('spoke:'+key, 1)
         touch = place_hook(key, 'touch')
         if touch and touch(self, i, key):
             return
