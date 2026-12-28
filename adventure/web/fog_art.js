@@ -260,6 +260,10 @@ export function trappedFox(art, c, u, v, me, t) {
   if (pull > .4) for (const n of [-1, 0, 1]) art.oval(u + 10 + n * 6, v - 3 - pull * 6 - Math.abs(n) * -2, 1.4, 1.4, '#4b3722')
 }
 
+// How far the Hazefox has come over to somebody it knows, d pixels away: all the way from wherever one can talk to it
+// (BRIDGE_REACH in server/stories/fog.py).
+export const comesOver = d => ease((104 - d) / 28)
+
 // Weezing and its young. One little one keeps drifting off and is herded back. mood: guard,
 // blocking the way with the young behind it; calm, it knows you and they come closer; left, it is
 // gone and the rest huddle around an empty place; brave, the smallest takes that place in front.
@@ -283,8 +287,11 @@ export function herd(art, c, ids, u, v, me, mood, boss, t) {
     let x = u + a, y = v + b, size = .5, bob = Math.sin(t * 1.6 + n * 2) * 2
     if (n === 3) { x += out * 26; y += out * 15 }
     if (mood === 'guard') {
-      // Behind its back, on the side away from the player.
-      x = mix(x, u - dx / d * 27 + (n - 1.5) * 19, near); y = mix(y, v - dy / d * 26 - 15 + (n % 2) * 7, near)
+      // Two at each side of it and never lower than its feet: they are seen wherever the player stands, and no
+      // dialogue box covers them. When the player stands beside it, all four are on the other side.
+      const side = n < 2 ? -1 : 1, over = side * dx > 0 ? ease(((Math.abs(dx) - Math.abs(dy)) / d - .1) / .4) : 0
+      const out = mix(n % 2 ? 28 : 42, n % 2 ? -26 : -48, over), up = mix(n % 2 ? 6 : 16, n % 2 ? 27 : 32, over)
+      x = mix(x, u + dx / d * 10 + side * out, near); y = mix(y, v + dy / d * 7 - up, near)
     } else if (mood === 'calm') {
       x = mix(x, u + dx * .55 + (n - 1.5) * 13, near * clamp(d / 40 - .4, 0, 1)); y = mix(y, v + dy * .55 - 6 + (n % 2) * 8, near * clamp(d / 40 - .4, 0, 1))
     } else if (mood === 'past') {
@@ -379,7 +386,7 @@ export function landmark(art, c, s, u, v, me, t, ids) {
   } else if (s.pet) {
     // After the long journey: the Hazefox waits at the bridge beside the comb. Hearing familiar
     // steps, it moves over and lays its chin on your shoe.
-    const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? ease((62 - d) / 26) : 0, right = me[0] > u
+    const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? comesOver(d) : 0, right = me[0] > u
     if (!s.asks) comb(art, u + (right ? -24 : 24), v + 3)
     if (s.leaf) leaf(art, u + (right ? -34 : 34), v + 5, '#8fd06a', .4, 1.3)
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)

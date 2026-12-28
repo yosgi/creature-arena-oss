@@ -88,6 +88,10 @@ msgid "湖东雾桥那头的雾林"
 msgstr "The misty wood beyond the Lake East Mist Bridge"
 
 #: server/stories/fog.py
+msgid "海边，车辙去的方向。先过桥回湖边，再往南走"
+msgstr "The sea, where the wheel tracks lead. Back over the bridge to the lake, then south"
+
+#: server/stories/fog.py
 msgid "路边的雾铃，敲给走散的同伴听"
 msgstr "Mist bells by the road: ring one for your lost friend"
 
@@ -147,14 +151,6 @@ msgstr "By the bridge: decide together which way to go"
 msgid "改主意，换一条路"
 msgstr "Change our minds"
 
-#: server/stories/fog.py
-msgid "算了，沿脚印绕过去"
-msgstr "No, let's follow the footprints instead"
-
-#: server/stories/fog.py
-msgid "还是从中间过去"
-msgstr "Let's go through the middle after all"
-
 #. said by 旁白
 #: server/stories/fog.py
 msgid "最小的那只瓦斯弹飘到了最前面，学着它的样子鼓起身子，把别的几只挡在后面。"
@@ -184,6 +180,10 @@ msgstr "You want a fight? Fight us. ...But don't touch the ones behind."
 #: server/stories/fog.py
 msgid "狐狸往上游的水边去了。——绕着走，嘘，刚睡着。"
 msgstr "The fox went upstream, to the water. ...Go round. Shh, they've only just fallen asleep."
+
+#: server/stories/fog.py
+msgid "好，我们绕着走"
+msgstr "All right, we'll go around"
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
@@ -239,6 +239,10 @@ msgid "栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。"
 msgstr "Granny Roost is leaning on the railing, resting with her eyes closed. You don't wake her."
 
 #: server/stories/fog.py
+msgid "让她歇着"
+msgstr "Let her rest"
+
+#: server/stories/fog.py
 msgid "换一条路"
 msgstr "Take the other way"
 
@@ -251,12 +255,20 @@ msgid "已经说好沿脚印绕过去。现在要改主意吗？"
 msgstr "The plan was to follow the footprints around. Change it now?"
 
 #: server/stories/fog.py
-msgid "从中间过去"
-msgstr "Through the middle"
+msgid "不改，从中间过去"
+msgstr "No, through the middle as we said"
 
 #: server/stories/fog.py
-msgid "沿脚印绕过去"
-msgstr "Around, by the footprints"
+msgid "改成沿脚印绕过去"
+msgstr "Yes, follow the footprints instead"
+
+#: server/stories/fog.py
+msgid "不改，沿脚印绕过去"
+msgstr "No, by the footprints as we said"
+
+#: server/stories/fog.py
+msgid "改成从中间过去"
+msgstr "Yes, go through the middle instead"
 
 #: server/stories/fog.py
 msgid "绕到下游去找"
@@ -285,6 +297,10 @@ msgstr "The footprints lead south, to the shallow ditch."
 #: server/stories/fog.py
 msgid "两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下了。"
 msgstr "Two soft taps. Hazefox lifts its head, shuffles a little closer to the sound and lies down again."
+
+#: server/stories/fog.py
+msgid "{name}把雾面狐带回桥边了。"
+msgstr "{name} has brought the Hazefox back to the bridge."
 
 #: server/stories/fog_data.py
 msgid "槐叔"
@@ -363,6 +379,11 @@ msgstr "Meanwhile, at the edge of the wood, {who} meets Granny Roost and promise
 #: server/stories/fog_data.py
 msgid "桥边的雾开始变薄。树与树之间，慢慢露出了一条路。"
 msgstr "The mist by the bridge grows thinner. Little by little, a path appears between the trees."
+
+#. said by B
+#: server/stories/fog_data.py
+msgid "找到你了。我一直听着铃走。"
+msgstr "There you are. I kept following the bells."
 
 #: server/stories/fog_data.py
 msgid "她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。"

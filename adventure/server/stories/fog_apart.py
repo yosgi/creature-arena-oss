@@ -26,6 +26,8 @@ SLOWER = 6  # seconds a trainer who has read it waits for the friend who still r
 CROSSING = 20  # seconds the two may read before it rises in any case
 THERE = 1.9  # playing alone: seconds until the mist has shown the other side, before anybody speaks
 LIFTED, MET = 1.7, 9  # until it has lifted again and the companion comes walking; and when they are together at the latest
+CALLS, ANSWERED, CALLED = 9, 4*TILE, 45  # playing alone: seconds between two calls of the companion's bell, how near it one has
+# come to answer it, and after how many seconds the story goes on in any case
 BESIDE = 3.4*TILE  # she stops three cells away (field/walking.py)
 AWAY_FROM = 8*TILE  # how far out of the mist she comes
 ENTRY, BY_THE_BRIDGE = (5, 24), 9*TILE  # nobody is taken from further inside, as in a save from before
@@ -40,6 +42,7 @@ class FogApart:
         self.fog_came = None  # since when the two are on the way in together
         self.fog_read = None  # since when one of them has read the talk at the bridge
         self.fog_over = None  # playing alone: since when the view goes over to the companion
+        self.fog_call = None  # playing alone: [since when the companion rings, bell, last ring]
         self.fog_meet = None  # and since when the two find each other again
         self.fog_blinked = None  # since when a friend in the woods has been without a connection
         self.fog_stood = [None, None]  # since when each trainer has been at the bridge
@@ -152,6 +155,26 @@ class FogApart:
         return i in self.fog_parting and self.now-self.fog_parting[i] < COVER+HOLD
 
     # ---- Playing alone: the other side, and the way back ----
+    def fog_listen(self):
+        """The companion rings a bell of the road. True once the player has gone there or has rung back; whoever
+        does neither is found all the same."""
+        p = self.players[0]
+        if self.fog_call is None:
+            other = GRANNY if self.fog_met(0) == LEAD else LEAD
+            far = [b for b in BELLS if dist(p['pos'], center(*b[1:])) > ANSWERED] or BELLS
+            bell = min(far, key=lambda b: dist(center(*PARTED[other]), center(*b[1:])))
+            self.fog_call = [self.now, bell, -99]
+        since, bell, last = self.fog_call
+        there = center(*bell[1:])
+        rang = any(self.play_by.get(b[0], (0, -99))[1] >= since for b in BELLS)
+        if rang or dist(p['pos'], there) <= ANSWERED or self.now-since >= CALLED:
+            return True
+        if self.now-last >= CALLS:
+            self.fog_call[2] = self.now
+            self.fog_rung = self.now, 1, bell[0]
+            self.notice(0, say(RUNG, bearing=heading(p['pos'], there)), 'shopBell')
+        return False
+
     def fog_go_over(self):
         """True once the picture has arrived where the companion is."""
         if self.fog_over is None:

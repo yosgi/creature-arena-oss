@@ -29,9 +29,9 @@ from stories.fog_dream import EGGS, FogDream
 from stories.fog_data import (  # some of these names are used by other modules
     AGAIN, ARGUE_LINES, ASIDE, ASIDE_LINES, ASK_LINES, BAY, BELL, BELLS, BRIDGE, CARDS, CHANGE, COMBED, DETOUR,
     DETOUR_END, DITCH, DITCH_LINES, END, ENDING, END_LOGS, ENTER, ENTER_ALONE, EVENING, FRONT, ENTER_LINES, FADE,
-    FADE_LINES, FAR, FOUND, FOX, GRANNY, GRANNY_LINES, GROOM, GROOM_LINES, HAIR, HAIR_END, HALL, HARBOR,
+    FADE_LINES, FAR, FOUND, FOUND_YOU, FOX, GRANNY, GRANNY_LINES, GROOM, GROOM_LINES, HAIR, HAIR_END, HALL, HARBOR,
     HEARD, HOLLOW, HOLLOW_LINES, HOST, HOST_LOOK, KEEPER_LOOK, KNOCK, LAKE, LEAD, LEAD_LINES, LEAF, LEVEL,
-    LOGS, MORE, POWER, PRINT0_LINES, PRINT1_LINES, PRINTS, ROUTE, SPOT_KEYS, START, STAY, STORY, STRAIGHT,
+    LOGS, MORE, POWER, PRINT0_LINES, PRINT1_LINES, PRINTS, ROUTE, SEA, SPOT_KEYS, START, STAY, STORY, STRAIGHT,
     STRAIGHT_END, STRAYS, TAG, TAG_AGAIN, TAG_LINES, TANGLES, THIN, THIN_LINE, THIN_TALK, TOGETHER, TUFTS,
     WON, WOODS)
 from world.places import SPOTS
@@ -72,6 +72,7 @@ def register(places):
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
 BESIDE_HER = ((8, 24), (9, 24), (10, 23), (7, 24))  # where one steps to who stood on her place
 UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (16, 17, 18, 19))  # where Weezing floats, a step before and one behind
+SEA_AT = 32, 6  # where one comes out at the bay; only the way there matters
 LEAD_REACH = 62  # and so one talks to it from beside these
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
@@ -308,6 +309,8 @@ class FogStory(FogApart, FogDream):
         places = [BEFORE_HER] if self.fog_visible(BRIDGE) else []
         if WON not in self.flags:
             places.append(UNDER_IT)
+        if self.fog_visible(HOLLOW):
+            places.append({(SPOTS[HOLLOW]['x'], SPOTS[HOLLOW]['y'])})
         return frozenset().union(*(cells for cells in places if not cells & taken))
 
     def fog_decorate(self, i, spots):
@@ -407,11 +410,17 @@ class FogStory(FogApart, FogDream):
         # What the men in black have dug is shown only while one is still in the woods, and not to somebody who has
         # gone on long ago: the way is open.
         here = self.players[i]['region'] == WOODS and BAY not in self.visited[i]
-        return self.fog_target(i) if self.fog_done() and here else None
+        if not (self.fog_done() and here):
+            return None
+        # Then the journal follows the wheel tracks to the sea. The only road there leads back over the bridge and
+        # south from the lake, so it says that.
+        return self.fog_target(i) or (SEA if self.seen[i].get(TAG) else None)
 
     def fog_goal_location(self, key):
         if key == ENTER:
             return dict(id=ENTER, name='湖东雾桥那头的雾林', z=WOODS, x=5, y=24)
+        if key == SEA:
+            return dict(id=SEA, name='海边，车辙去的方向。先过桥回湖边，再往南走', z=BAY, x=SEA_AT[0], y=SEA_AT[1])
         if key == BELL:
             return dict(id=BELL, name='路边的雾铃，敲给走散的同伴听', z=WOODS, x=BELLS[0][1], y=BELLS[0][2])
         if key not in SPOT_KEYS:
@@ -457,14 +466,10 @@ class FogStory(FogApart, FogDream):
         return self.fog_firsts[ticket]
 
     def fog_switch(self, i):
-        """Button to take the other way; none once it is final or while a battle runs. With a
-        friend it opens the question for both.
+        """Button that asks whether to take the other way, for both when a friend is there; none once it is
+        final or while a battle runs. Never the first button: the usual key must not change the way.
         """
-        if self.fog_locked() or LEAD in self.busy_sites:
-            return []
-        if self.company(i) is not None:
-            return [['change', '改主意，换一条路']]
-        return [[DETOUR, '算了，沿脚印绕过去']] if self.fog_route() == STRAIGHT else [[STRAIGHT, '还是从中间过去']]
+        return [] if self.fog_locked() or LEAD in self.busy_sites else [['change', '改主意，换一条路']]
 
     def fog_point(self, i, key, ticket):
         title, rows, buttons, form = '城外雾林', (), [], ''
@@ -477,7 +482,7 @@ class FogStory(FogApart, FogDream):
             title = '新挖的沟'
             rows = TAG_LINES if self.told_long(i, 'fog_tag', ticket) else TAG_AGAIN
         elif key == THIN_TALK:
-            rows = (('旁白', THIN_LINE),)
+            rows = (*(FOUND_YOU if self.solo else ()), ('旁白', THIN_LINE))
         elif key == ASIDE:
             # The friend's side: the place I did not go to.
             me = 1-i
@@ -501,7 +506,7 @@ class FogStory(FogApart, FogDream):
                 buttons = [*self.fight_buttons(i), *self.fog_switch(i)]
             elif route == DETOUR:
                 rows = (('双弹瓦斯', '狐狸往上游的水边去了。——绕着走，嘘，刚睡着。'),)
-                buttons = self.fog_switch(i)
+                buttons = self.fog_switch(i) and [['keep', '好，我们绕着走'], *self.fog_switch(i)]
             else:
                 rows = (('双弹瓦斯', '桥边的雾让给你们了。——再往里不行，里头是孩子。'),)
         elif key == BRIDGE:
@@ -529,13 +534,15 @@ class FogStory(FogApart, FogDream):
                              if who is not None else '同伴')),)
             else:
                 rows = (('旁白', '栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。'),)
-                buttons = self.fog_switch(i)
+                buttons = self.fog_switch(i) and [['keep', '让她歇着'], *self.fog_switch(i)]
         elif key == CHANGE:
             title = '换一条路'
             rows = (('旁白', '已经说好从林子中间过去。现在要改主意吗？' if route == STRAIGHT
                      else '已经说好沿脚印绕过去。现在要改主意吗？'),)
             if route and self.fog_switch(i):
-                buttons = [[STRAIGHT, '从中间过去'], [DETOUR, '沿脚印绕过去']]
+                buttons = [[STRAIGHT, '不改，从中间过去'], [DETOUR, '改成沿脚印绕过去']]
+                if route == DETOUR:
+                    buttons = [[DETOUR, '不改，沿脚印绕过去'], [STRAIGHT, '改成从中间过去']]
         elif key == FADE:
             title, rows = '双弹瓦斯', FADE_LINES
         elif key == HOLLOW:
@@ -559,6 +566,8 @@ class FogStory(FogApart, FogDream):
         elif key == ENDING:
             title = '湖东雾桥'
             rows = DETOUR_END if end == DETOUR else STRAIGHT_END
+            if self.fog_brought is not None and not self.solo:
+                me = self.fog_brought  # both read the same: whoever is far away did not hand over the comb
             self.told_long(i, 'fog_ending', ticket)  # so the page tells when its last words are on the screen
         if more and self.fog_more[i] == key:
             rows = MORE[more]
@@ -680,11 +689,12 @@ class FogStory(FogApart, FogDream):
         self.fog_stay, self.fog_settled = True, False
         self.fog_act('home', seat=self.fog_brought)
         self.fog_record(END_LOGS[end])
+        # Both read it together, also who stands far off in the woods; nobody is told the end before.
         for i in self.fog_seats():
-            if self.fog_near_bridge(i) and not self.fights[i] and not self.results[i]:
+            if self.players[i]['region'] == WOODS and not self.fights[i] and not self.results[i]:
                 self.fog_tell(i, ENDING)
             else:
-                self.notice(i, END_LOGS[end])
+                self.notice(i, say('{name}把雾面狐带回桥边了。', name=self.partner_name(i)))
 
     def fog_settle(self):
         """The picture follows the words: she falls asleep, or the fox lies down, on their last page."""
@@ -808,10 +818,10 @@ class FogStory(FogApart, FogDream):
                     self.notice(i, THIN_LINE)
             return
         if self.solo and self.fog_met(0) and self.fog_free(0):
-            # The companion took the other way: show what happened there.
-            if not self.fog_go_over():
+            # The companion took the other way and rings; whoever has found her by ear sees what happened there.
+            if self.fog_over is None and not self.fog_listen() or not self.fog_go_over():
                 return
-            self.fog_over = None
+            self.fog_over = self.fog_call = None
             left = next(k for k in HEARD if HEARD[k] not in self.flags)
             self.fog_tell(0, ASIDE)
             self.flags[HEARD[left]] = '1'

@@ -20,6 +20,7 @@ TAG = 'fog_tag'  # the stake at the ditch, with the orange tag
 BELL = 'fog_bell'  # goal of whoever waits: a bell of the road, which the friend hears through the mist
 # The bells of the road (activities/map_play.py) and where they stand.
 BELLS = (('fw_bell0', 15, 23), ('fw_bell1', 23, 25), ('fw_bell2', 35, 23), ('fw_bell3', 49, 23))
+SEA = 'fog_sea'  # step of the journal after the woods: along the wheel tracks
 KNOCK = 'fog_knock'  # button of whoever plays the old woman in an evening that came back
 # What whoever is done first can do until the friend is: send home the little ones who drifted off, or gather
 # the hair the fox left on the twigs.
@@ -97,6 +98,8 @@ ASIDE_LINES = {
     GRANNY: (('旁白', '另一边，{who}在林边遇见了栖婆婆，答应替她找雾面狐。'), GRANNY_LINES[0], GRANNY_LINES[2]),
 }
 THIN_LINE = '桥边的雾开始变薄。树与树之间，慢慢露出了一条路。'
+# Playing alone, when the two have found each other by the bells.
+FOUND_YOU = (('B', '找到你了。我一直听着铃走。'),)
 # lead: who met Weezing; comb: who met the old woman and holds the comb.
 ARGUE_LINES = (
     ('comb', '她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。',
