@@ -67,7 +67,7 @@ CARP_LEVEL = 8
 # Gyarados are in the water while people stand on the shore or the pier, so they can be reached
 # from more than two cells. The Magikarp's range is a little larger and includes the first plank
 # of the pier.
-WAIT_AT, WATER_REACH, CARP_REACH = (45, 38), 66, 74
+WAIT_AT, WATER_REACH, CARP_REACH = (45, 39), 66, 94
 # How a burnt house comes back, one look after the other. The work goes on while no trainer is on the map
 # (bay_works); BUILT counts its steps, and each house is done after REPAIR of them.
 BUILT = 'bay_built'  # flag: steps done so far

@@ -2,6 +2,8 @@
 Gyarados comes along with everybody at the pier, told once."""
 import json
 import re
+import shutil
+import subprocess
 import unittest
 from math import dist
 from pathlib import Path
@@ -10,7 +12,7 @@ import test_bay_story
 from stories import bay_data
 from stories.bay_data import (AUNT, BAY, ELDER, GYARADOS, HOLD, HOMECOMING, JOINED)
 from world import regions
-from world.regions import MAPS, TOWN, Z, center
+from world.regions import MAPS, TOWN, VILLAGE_PIER, Z, center
 
 
 
@@ -214,6 +216,7 @@ class WorksTest(test_bay_story.BayStoryTest):
                 self.assertFalse(s['id'] == 'lamplight' and s['done'])
         f.flags[bay_data.GIVEN] = 'x'
         self.assertNotEqual('lamplight', f.goal(0)['id'])
+        self.assertEqual('old', f.bay_panel(0, bay_data.LAMP, 1)['photo'], 'one sees what one shows')
 
     def test_every_town_that_is_named_exists(self):
         known = {name for name in map(str, regions.NAMES) if name.endswith('镇')}
@@ -221,6 +224,29 @@ class WorksTest(test_bay_story.BayStoryTest):
         for path in (Path(test_bay_story.__file__).parents[1]/'server').rglob('*.py'):
             for name in re.findall('潮.镇|枫.镇', path.read_text(encoding='utf-8')):
                 self.assertIn(name, known, path)
+
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_nobody_swims_over_the_planks_of_the_pier(self):
+        web = Path(test_bay_story.__file__).parents[1]/'web/bay.js'
+        code = '''const {roundPier} = await import(%r)
+const out = []
+for (const [from, to] of [[[52, 38], [45, 39]], [[45, 39], [52, 38]]]) {
+  const px = v => v*24+12, at = {x: px(from[0]), y: px(from[1])}, goal = to.map(px)
+  for (let n = 0; n < 900; n++) {
+    const [x, y] = roundPier(at, goal), d = Math.hypot(x-at.x, y-at.y), step = Math.min(d, 2)
+    if (d > .01) { at.x += (x-at.x)/d*step; at.y += (y-at.y)/d*step }
+    out.push([at.x/24, at.y/24])
+  }
+  out.push(['end', Math.hypot(at.x-goal[0], at.y-goal[1])])
+}
+console.log(JSON.stringify(out))''' % web.as_uri()
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, done.returncode, done.stderr[-600:])
+        for x, y in json.loads(done.stdout):
+            if x == 'end':
+                self.assertLess(y, 3)
+            else:
+                self.assertNotIn((int(x), int(y)), VILLAGE_PIER)
 
     def test_no_magikarp_leaps_over_dry_sand(self):
         text = (Path(test_bay_story.__file__).parents[1]/'web/bay.js').read_text(encoding='utf-8')
@@ -230,6 +256,7 @@ class WorksTest(test_bay_story.BayStoryTest):
         for x, y in spots:
             for up in (0, 32/24):  # as high as they leap; px() in bay.js adds half a cell
                 self.assertIn(MAPS[BAY]['rows'][int(y+.5-up)][int(x+.5)], '~+', (x, y, up))
+                self.assertGreaterEqual(y+.5-up, 38.1, 'the beach is painted down to there')
 
     def test_villagers_go_round_whoever_stands_there(self):
         f = self.f

@@ -442,7 +442,7 @@ const RELEASE = {
   [EAST]: { from: [[59.9, 37]], into: [56.3, 38.2], path: [[56.3, 38.2], [54.6, 39.4], [52.6, 40.2]], first: 5 },
 }
 const HOP = .95, SWIM = 84, LOOK = 2.4
-const WAIT = [45.5, 38.45]      // the smallest one waits in the water by the pier
+const WAIT = [45.5, 39.45]      // the smallest one waits in the water by the pier
 
 const cuts = (site, now) => site.work ? [Math.min(3, site.work[0]), now - site.work[1]] : [0, 9]
 function westNet(art, c, objects, site, now, t) {
@@ -526,8 +526,14 @@ function eastBarrel(art, c, objects, site, now, t) {
 }
 
 // ---- The six Magikarp: 0-2 west beach, 3-4 broken mast, 5 the smallest, east shore ----
+// Whoever swims from one side of the pier to the other goes round its head, not over the planks.
+export function roundPier(at, goal) {
+  const east = v => v > px(47), side = at && east(at.x)
+  if (!at || side === east(goal[0])) return goal
+  return [px(at.y < px(41.4) === side ? 48.4 : 45.6), px(41.8)]
+}
 // Where the others gather beside the pier: so far from the shore that nobody leaps over dry sand.
-const CROWD = [[45.4, 39.1], [44.3, 39.5], [45.9, 40.2], [43.6, 39], [44.8, 40.6]]
+const CROWD = [[45.4, 39.1], [44.3, 39.5], [45.9, 40.2], [43.6, 39.3], [44.8, 40.6]]
 function carps(art, c, objects, b, now, t, D, people) {
   const calm = b.phase === 'calm', fed = b.feed !== undefined ? now - b.feed : 99
   const near = people.some(([x, y]) => Math.hypot(x - px(46.4), y - px(36.6)) < (b.gone ? 190 : 100)), group = b.carp || b.gone
@@ -571,7 +577,7 @@ function carps(art, c, objects, b, now, t, D, people) {
       if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(SHALLOW[0] - 1.6), px(SHALLOW[1] + .5)]        // tucked under its chin
       else if (small && (calm || b.phase === 'rain' && b.step >= 2)) goal = [px(WAIT[0]) + Math.cos(t * 1.3) * 15, px(WAIT[1]) + Math.sin(t * 1.3) * 5]
       else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = CROWD[k].map(px)
-      const at = glide('carp' + k, ...goal, fed < 5 ? 130 : speed, t, 420)
+      const at = glide('carp' + k, ...roundPier(movers.get('carp' + k), goal), fed < 5 ? 130 : speed, t, 420)
       if (calm && (small || group)) {
         // They hop when you come near, and leap one after another when fed.
         const beat = small && near ? (t * .55 + .2) % 1 : fed < 4.6 ? ((fed - .5 - (k % 5) * .22) / 1.05) : b.gone && near && !at.moving ? (t * .4 + k * .23) % 1 : -1     // when the big one left with you, the others greet you with jumps

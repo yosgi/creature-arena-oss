@@ -170,7 +170,7 @@ class BayTalks:
         elif more:
             buttons = [*buttons, ['more', '再聊聊' if key in (AUNT, EAST) else '再看看']]
         point = dict(ticket=ticket, id=key, title=title, text=self.bay_say(i, key, ticket, rows), buttons=buttons, form=form, level=level)
-        if key == BOX and PHOTO in self.flags:
+        if key in (BOX, LAMP) and PHOTO in self.flags:
             point['photo'] = 'old'  # shown above the words (showPhoto in web/field/dialogue.js)
         return self.story_panel(point)
 
