@@ -10,6 +10,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 import try_battles  # noqa: E402
 
 
+class Page(unittest.IsolatedAsyncioTestCase):
+    async def test_the_page_opens_and_starts_a_game(self):
+        from aiohttp.test_utils import TestClient, TestServer
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+            app = try_battles.make(folder)
+            async with TestClient(TestServer(app)) as client:
+                self.assertIn('STAGE222', await (await client.get('/try')).text())
+                self.assertEqual(200, (await client.get('/')).status)
+                self.assertEqual(200, (await client.post('/try/start?solo=1')).status)
+                self.assertTrue(app['try'][1]['on'] and app['try'][0].solo)
+
+
 class TryBattles(unittest.TestCase):
     def test_a_wild_and_a_gym_battle_start_alone_and_together(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):

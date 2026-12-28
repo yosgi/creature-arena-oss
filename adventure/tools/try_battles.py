@@ -87,7 +87,11 @@ def make(folder):
     stage, state = stage_server.Stage(app), dict(on=False, wild=True)
     app['try'] = stage, state
 
-    async def page(_):
+    @web.middleware
+    async def page(request, handler):
+        # The game answers every other address with its own files, so this page comes before them.
+        if request.method != 'GET' or request.path != '/try':
+            return await handler(request)
         return web.Response(text=PAGE % dict(code=stage_server.CODE, one=stage_server.KEYS[0], two=stage_server.KEYS[1]),
                             content_type='text/html')
 
@@ -103,7 +107,7 @@ def make(folder):
         with contextlib.suppress(asyncio.CancelledError):
             await task
 
-    app.router.add_get('/try', page)
+    app.middlewares.insert(0, page)
     app.router.add_post('/try/start', start)
     app.cleanup_ctx.append(direct)
     return app
