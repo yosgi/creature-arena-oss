@@ -37,7 +37,7 @@ export const goOnFrom = (a, b) => ((a.stage > b.stage ? a : b).wentOn ? Math.min
 const TOGETHER = {
   dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
   lift: 'same', give_photo: 'same',
-  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
+  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close',
   'valley_memory:truth': 'same', 'valley_dawn:join': 'close', 'valley_dawn:later': 'same',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
@@ -64,6 +64,14 @@ export function grid(a, b, press) {
   return all
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
+// Whether each chooses alone on a page with these answers: at least one of them is for whoever picks it.
+// "Back" has no command: you only leave, so it does not count as a separate choice.
+export const eachAlone = (id, cmds) => cmds.some(cmd => cmd && !partnerMove(id, cmd))
+// What the friend's page does when cmd was picked on the page both read. Where each chooses alone, a friend
+// who is holding an answer (holds) finishes it, whoever was first. An invitation still takes the place of
+// their page: that is where they answer it.
+export const friendMove = (id, cmd, cmds, holds) =>
+  holds && cmd !== 'coop' && eachAlone(id, cmds) ? '' : partnerMove(id, cmd)
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".
 export function createTalk(press, seats = () => []) {
@@ -142,9 +150,8 @@ export function createTalk(press, seats = () => []) {
       foot.textContent = ''
       box.querySelector('.answers')?.remove()
       box.querySelector('.grid')?.remove()
-      // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
-      const own = !(a.mirror || b.mirror) && real.some(cmd => !partnerMove(a.id, cmd))
+      const own = !(a.mirror || b.mirror) && eachAlone(a.id, real)
       picking = a.picks && b.picks ? { say: own ? tr('长按按键来选，各选各的') : tr('长按按键来选，谁选都算两个人的') } : null
       box.classList.toggle('picking', !!picking)
       if (picking) {

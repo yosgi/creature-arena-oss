@@ -379,7 +379,7 @@ function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button:not(.answers button)')]:[]
   const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
-  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k==='leave'&&now.out==='start'?'start':k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
+  return {holds:!!now&&!!holding&&!shared(holding.at),picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k==='leave'&&now.out==='start'?'start':k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
     pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
 // The host says whether the dialogues are merged; while they are, hide this page's box. It
@@ -473,6 +473,8 @@ function paintStory(quiet=false) {
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
   // Whoever has not read a long talk to its end is told all of it again (heard_out in dialogue.py).
   if(last&&(point.long||point.keep)&&heardOut!==point.ticket)send('heard',heardOut=point.ticket)
+  // The same page drawn anew while an answer is held, for the friend has just given theirs: it stays held.
+  const held=last&&picks?.box===box&&holding&&!shared(holding.at)&&{ticket:picks.ticket,cmd:picks.buttons[holding.at]?.dataset.resolve,since:holding.since}
   if(picks?.box===box)picks=holding=null
   box.classList.remove('picking','many')
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
@@ -524,6 +526,14 @@ function paintStory(quiet=false) {
     chooseStory(point,'dismiss')
     if(point.joint)talkDone(point.id,'dismiss')
   }})
+  if(last&&picks?.box===box)picks.ticket=point.ticket
+  const at=held&&held.ticket===point.ticket&&picks?.box===box?picks.buttons.findIndex(b=>b.dataset.resolve===held.cmd):-1
+  if(at>=0&&!shared(at)&&!picks.rows[at][2]){
+    showLine() // read already: the line does not come once more before the answer counts
+    lineUntil=choiceFrom=performance.now()
+    holding={at,since:held.since}
+    armed=true
+  }
 }
 let quietEnd=0
 let heardOut=null // ticket of the open long talk whose last page was reported
