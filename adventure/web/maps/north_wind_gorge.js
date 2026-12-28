@@ -1,68 +1,37 @@
-// North Wind Mountain: the gorge, painted over the terrain and cached with it.
-import { DEPTH, SNOW, TILE, WIDTH, clamp, lerp } from './north_wind_kit.js'
+// North Wind Mountain: where the gorge begins and ends in every column. The ground painter, the river below and the
+// bridge all ask here. tests/test_map_north_wind.py compares the table with the drawing in
+// server/world/maps/north_wind.py.
+import { TILE, clamp } from './north_wind_kit.js'
 
-// ---- Outline of the gorge ----
-const topRow = x => x < 14 ? 6 : x < 23 ? 6 + Math.floor((x - 13) / 3) : 9
-const wave = (x, k) => Math.sin(x * .071 + k) * 2.2 + Math.sin(x * .19 + k * 2) * 1.3
-// Upper and lower edge of the gorge at world pixel x. Only drawn on impassable tiles; the banks
-// stay solid.
+// First and last row of the gorge, column by column from FIRST on.
+const FIRST = 6, LAST = 63
+export const TOP = [10, 9, 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+export const LOW = [12, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 12, 12, 12, 12, 12, 11, 11, 11, 11, 11, 10, 10, 10, 10, 10, 10, 10, 10, 10]
+export const WEST = FIRST * TILE, FALL = [14 * TILE + 2, 17 * TILE - 4]
+const wave = (x, k) => Math.sin(x * .071 + k) * 1.5 + Math.sin(x * .19 + k * 2) * 1.1 + 2.6
+const top = i => i < FIRST ? 11.5 : TOP[Math.min(i, LAST) - FIRST], low = i => i < FIRST ? 11.5 : LOW[Math.min(i, LAST) - FIRST] + 1
+const soft = k => k * k * (3 - 2 * k)
+// Upper and lower edge at world pixel x, rounded where the rows change and never outside the cells of the gorge, so
+// that nobody ever stands on air.
 export function rim(px) {
-  const i = clamp(Math.floor(px / TILE), 4, 63), k = px / TILE - i
-  const here = topRow(i), next = topRow(Math.min(63, i + 1)), last = topRow(Math.max(4, i - 1))
-  let top = lerp(here, next, k) * TILE, low = (lerp(last, here, k) + DEPTH) * TILE
-  // The west end closes in an arc.
-  const d = clamp((px - 4 * TILE) / 44, 0, 1), pinch = (1 - Math.sqrt(1 - (1 - d) ** 2)) * 54
-  top += 3 + Math.abs(wave(px, 1)) * .8 + pinch
-  low -= 3 + Math.abs(wave(px, 4)) * .8 + pinch
-  return [top, low]
+  const i = clamp(Math.floor(px / TILE), FIRST, LAST), k = clamp(px / TILE - i, 0, 1)
+  const a = top(i) + Math.max(0, top(i + 1) - top(i)) * soft(k) + Math.max(0, top(i - 1) - top(i)) * soft(1 - k)
+  const b = low(i) - Math.max(0, low(i) - low(i + 1)) * soft(k) - Math.max(0, low(i) - low(i - 1)) * soft(1 - k)
+  const [p, q] = [a * TILE + wave(px, 1), b * TILE - wave(px, 4)]
+  return p < q ? [p, q] : [(p + q) / 2, (p + q) / 2]
 }
 let chasm = null
 export function outline() {
   if (chasm) return chasm
+  const right = (LAST + 1) * TILE
   chasm = new Path2D()
-  chasm.moveTo(4 * TILE, rim(4 * TILE)[0])
-  for (let x = 4 * TILE; x <= WIDTH; x += 4) chasm.lineTo(x, rim(Math.min(x, WIDTH - 1))[0])
-  for (let x = WIDTH; x >= 4 * TILE; x -= 4) chasm.lineTo(x, rim(Math.min(x, WIDTH - 1))[1])
+  chasm.moveTo(WEST, rim(WEST)[0])
+  for (let x = WEST; x <= right; x += 4) chasm.lineTo(x, rim(Math.min(x, right - 1))[0])
+  for (let x = right; x >= WEST; x -= 4) chasm.lineTo(x, rim(Math.min(x, right - 1))[1])
   chasm.closePath()
   return chasm
 }
-// The static part of a chunk (world x0, y0, side size): walls, floor and snow ledges on both banks.
-// Drawn over the terrain and cached with it.
-export function ground(art, c, x0, y0, size) {
-  if (y0 > 15 * TILE || y0 + size < 5 * TILE) return
-  const { rect, rnd } = art
-  c.save()
-  c.beginPath(); c.rect(0, 0, size, size); c.clip()
-  c.translate(-x0, -y0)
-  for (let x = Math.max(4 * TILE, x0); x < x0 + size && x < WIDTH; x += 2) {
-    const [top, low] = rim(x), h = low - top
-    if (h < 4) continue
-    const face = Math.min(58 + wave(x, 7) * 2, h * .62)
-    // Floor: darker further down, bluish at the deepest point.
-    rect(x, top, 2, h, '#1d2f45')
-    rect(x, top + face, 2, h * .16, '#2a4159')
-    rect(x, top + h * .82, 2, h * .18, '#142335')
-    // North wall: layers of rock, snow on the ledges.
-    const shades = ['#93a8b4', '#7f96a4', '#6b8494', '#587183', '#456074', '#354e63']
-    for (let n = 0; n < 6; n++) {
-      const a = top + face * n / 6 + wave(x + n * 40, n) * .6
-      rect(x, a, 2, face / 6 + 2, shades[n])
-    }
-    const col = Math.floor(x / 14), crack = rnd(col * 7 + 3)
-    if (x % 14 < 2 && crack > .35) rect(x, top + 5, 2, face * (.3 + crack * .6), '#41586b88')
-    if (x % 14 === 2 && crack > .35) rect(x, top + 5, 2, face * (.2 + crack * .4), '#b7c8d055')
-    const shelf = Math.floor(x / 22), s = rnd(shelf * 11 + 5)
-    if (s > .45 && x % 22 > 3 && x % 22 < 19) {
-      const y = rim(shelf * 22 + 11)[0] + 58 * (.25 + s * .5)
-      rect(x, y, 2, 2, '#e6f0f4'); rect(x, y + 2, 2, 2, '#33495d')
-    }
-    // Snow ledge: lit upper edge, shadow below, icicles of uneven length.
-    rect(x, top - 3, 2, 5, SNOW); rect(x, top + 2, 2, 2, '#b9cdd8'); rect(x, top + 4, 2, 2, '#4b6376')
-    const ice = rnd(Math.floor(x / 6) * 3 + 1)
-    if (x % 6 < 2 && ice > .5) rect(x, top + 3, 2, 3 + ice * 9, '#dff1f8cc')
-    // South bank: from the player's side only the back of the ledge is visible, then nothing.
-    rect(x, low - 7, 2, 5, '#0f1c2b'); rect(x, low - 3, 2, 2, '#8fa7b5'); rect(x, low - 1, 2, 4, SNOW)
-    if (rnd(Math.floor(x / 10) * 5 + 2) > .7 && x % 10 < 6) rect(x, low - 6, 2, 4, '#dce9ef')
-  }
-  c.restore()
-}
+// How far down one sees the northern wall.
+export const wall = (x, a, b) => Math.min(100, (b - a) * .56) + Math.sin(x * .05) * 3
+// The page still asks for this once more after the ground has been painted (world/terrain_chunks.js).
+export const ground = () => {}

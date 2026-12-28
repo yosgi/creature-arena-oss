@@ -24,7 +24,7 @@ LOOKS = {
                        particles='fireflies', mist=True, detail='mushroom-purple',
                        music=dict(family='forest')),
     'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True,
-                       particles='snow', detail='snow', music=dict(family='mountain')),
+                       particles='snow', music=dict(family='mountain')),
     'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0',
                           roof=True,
                           particles='fireflies', mist=True, detail='crystal',
