@@ -287,6 +287,7 @@ export const engine = (window.prologueEngine = {
       })
   },
   sync({ fight, frame }) {
+    timing.battle(fight.id)
     if ((this.loaded || this.controlOnly) && this.started !== fight.id) {
       send('load')
       this.started = fight.id
@@ -299,6 +300,7 @@ export const engine = (window.prologueEngine = {
       frame.timing = timing.keys(fight.trainers)
       timing.read(frame)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
+      frame.quiet = !!state.quiet
       this.lastFrame = frame
       if (endsQuietly(frame, state.quiet)) {
         this.endedQuietly = fight.id

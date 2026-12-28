@@ -96,5 +96,36 @@ class ButtonInASharedBattle(unittest.TestCase):
                 self.assertNotIn('top', body)
 
 
+class InABattle(unittest.TestCase):
+    """While somebody fights, neither the button nor the picture that flies to it lies over the field."""
+    CSS = (WEB / 'css/photo.css').read_text('utf-8')
+
+    def test_the_page_knows_which_half_shows_a_battle(self):
+        source = (WEB / 'photo/split_battle.js').as_uri()
+        done = subprocess.run(['node', '--input-type=module', '-e', """
+          const { splitBattle } = await import(%s), at=(fight,shape='')=>({fight,shape})
+          console.log(JSON.stringify([
+            splitBattle('fixed',at(true,'stack'),at(false),false), splitBattle('fixed',at(true,'stack'),at(false),true),
+            splitBattle('fixed',at(true),at(true,'stack'),false), splitBattle('fixed',at(false),at(false),false),
+            splitBattle('shared-battle',at(true,'stack'),at(true,'stack'),false), splitBattle('fixed',null,at(true,'stack'),false)]))""" % json.dumps(source)],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual('', done.stderr)
+        self.assertEqual(['stack', 'right', 'other', '', '', 'right'], json.loads(done.stdout))
+
+    def test_the_button_leaves_the_field_of_the_left_half(self):
+        self.assertRegex(self.CSS, r'body\[data-split-battle=other\] #photoButton \{ visibility:hidden \}')
+        self.assertRegex(self.CSS, r'body\[data-split-battle=stack\] #photoButton \{ left:calc\(50% - \d+px\); top:auto; bottom:\d+px; transform:none \}')
+
+    def test_the_picture_is_small_and_at_the_side(self):
+        for place in ('body.shared-battle', 'body[data-split-battle=stack]', 'body[data-split-battle=other]', 'body[data-split-battle=right]',
+                      '#game.combat >', 'body[data-battle=side] #game.combat >', 'body[data-battle=stack] #game.combat >'):
+            with self.subTest(place):
+                rule = re.search(re.escape(place) + r' \.photoFly \{([^}]*)\}', self.CSS)
+                self.assertTrue(rule, 'the picture lies over the middle')
+                self.assertLessEqual(int(re.search(r'width:(?:min\([^;]*, ?)?(\d+)px', rule[1])[1]), 200)
+                self.assertIn('margin:0', rule[1])
+                self.assertNotIn('50%', rule[1].replace('left:calc(50% - ', ''))
+
+
 if __name__ == '__main__':
     unittest.main()

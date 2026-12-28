@@ -34,6 +34,21 @@ body.shared-battle #photoButton { top:76px; left:calc(var(--seatWidth) - 56px); 
 html.big-battle body.shared-battle #photoButton { top:112px }
 @media (max-height:800px) { html.big-battle body.shared-battle #photoButton { visibility:hidden } }
 body.shared-battle #photoNote { top:130px; left:10px; max-width:calc(var(--seatWidth) - 20px); box-sizing:border-box; transform:none }
+/* On a split screen with a battle in the left half: under the cards beside the field, or hidden where there is no such
+   place (a narrow half, a low window, larger panels). */
+body[data-split-battle=other] #photoButton { visibility:hidden }
+body[data-split-battle=stack] #photoButton { left:calc(50% - 58px); top:auto; bottom:100px; transform:none }
+@media (max-height:699px) { body[data-split-battle=stack] #photoButton { visibility:hidden } }
+html.big-battle body[data-split-battle=stack] :is(#photoButton, .photoFly) { bottom:120px }
+@media (max-height:849px) { html.big-battle body[data-split-battle=stack] #photoButton { visibility:hidden } }
+/* The picture of a battle is small and beside the field, where it covers no ring. */
+body.shared-battle .photoFly { left:14px; top:134px; width:min(var(--seatWidth) - 28px, 190px); margin:0; translate:none }
+body[data-split-battle=stack] .photoFly { left:calc(50% - 142px); top:auto; bottom:100px; width:130px; margin:0; translate:none }
+body[data-split-battle=other] .photoFly { left:8px; top:54px; width:90px; margin:0; translate:none }
+body[data-split-battle=right] .photoFly { left:60px; top:46%; width:160px; margin:0; translate:none }
+#game.combat > .photoFly { left:auto; right:8px; top:52px; width:90px; margin:0; translate:none }
+body[data-battle=side] #game.combat > .photoFly { left:16px; right:auto; top:44%; width:130px; margin:0; translate:none }
+body[data-battle=stack] #game.combat > .photoFly { right:14px; top:auto; bottom:100px; width:120px; margin:0; translate:none }
 
 /* The album on the title page (game/album.js). */
 dialog#album { color:#fff6dc; width:min(96*var(--vw),1040px); height:min(94*var(--vh),760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }

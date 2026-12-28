@@ -5,6 +5,8 @@ only checked for its form, and each trainer's setting and experience are passed 
 """
 from math import isfinite
 
+from field.awake import dozes
+
 MODES = ('on', 'wide', 'off')
 
 
@@ -29,11 +31,20 @@ def choose(player, mode):
 
 
 def prepare(field, fight):
-    """Before a step: the setting of each seat, in the order of the referee's seats."""
+    """Before a step: the setting of each seat, in the order of the referee's seats.
+
+    Whoever had put the controller down when the battle began is not asked until they touch anything.
+    Only then: a battle needs no press, so somebody who watches one for minutes has not gone.
+    """
+    resting = fight.game.resting
     for side, seat in enumerate(fight.seats):
-        player = field.players[seat]
-        fight.game.timing[side] = dict(mode=player.get('timing', 'on'),
-                                       known=bool(player.get('timed')))
+        player, pressed = field.players[seat], field.pressed_at[seat]
+        if seat not in resting:
+            resting[seat] = pressed if dozes(field, seat) else None
+        elif resting[seat] != pressed:
+            resting[seat] = None
+        fight.game.timing[side] = None if resting[seat] is not None else dict(
+            mode=player.get('timing', 'on'), known=bool(player.get('timed')))
 
 
 def settle(field, fight):

@@ -135,6 +135,12 @@ class Page(unittest.TestCase):
             now=n*10+.8+off; press() }
           return {told:sent.map(p=>p.off), store}""" % json.dumps(offs), **how)
 
+    def test_a_new_battle_knows_nothing_of_the_last_ring(self):
+        """The state without a battle may be lost on a slow line, and prompts are numbered anew in every battle."""
+        self.assertEqual([[], ['timingLead']], self.page("""battle('one'); now=0
+          read({side:'a',state:{elapsed:5},events:[{type:'timing_open',side:'a',prompt:1,time:5,left:.8}]})
+          battle('one'); run(.45); const first=[...played]; battle('two'); run(.9); const ring=press(); return [sent.concat(ring||[]),played]"""))
+
     def event(self, kind='open', **more):
         return dict(dict(type='timing_'+kind, side='a', prompt=1, time=5, left=.8), **more)
 
@@ -212,6 +218,72 @@ class Page(unittest.TestCase):
         for seat, sounds in ((1, 1), (2, 0)):
             self.assertEqual(sounds, len(self.page(
                 "read({side:'a',state:{elapsed:5},events:[{type:'timing_together',sides:['a','b']}]}); return played", seat=seat)))
+
+
+class Watching(unittest.TestCase):
+    """Whoever has put the controller down before a battle gets no prompts until they take it up again."""
+
+    def begin(self, idle, friend=0, solo=False):
+        """A battle for two that starts after trainer 1 pressed nothing for idle seconds."""
+        field, battle = fight(solo)
+        if not solo:
+            battle.seats = [0, 1]
+        field.now = 1000
+        field.pressed_at = [field.now-friend, field.now-idle]
+        timing.prepare(field, battle)
+        return field, battle
+
+    def asked(self, field, battle):
+        timing.prepare(field, battle)
+        return [row is not None for row in battle.game.timing]
+
+    def test_no_prompts_for_a_controller_that_lies_there(self):
+        field, battle = self.begin(idle=61)
+        self.assertEqual([True, False], self.asked(field, battle))
+        # The page loads the arena by itself: that is nobody's hand.
+        for action in ('load', 'mount'):
+            field.act(1, action, battle.id if hasattr(battle, 'id') else None)
+        field.act(1, 'timingMode', 'on')
+        self.assertEqual([True, False], self.asked(field, battle))
+
+    def test_the_first_touch_brings_them_back_at_once(self):
+        for action, value in (('here', None), ('timing', dict(prompt=1, off=0)), ('card', {})):
+            field, battle = self.begin(idle=61)
+            field.now += .1
+            field.act(1, action, value)
+            self.assertEqual([True, True], self.asked(field, battle), action)
+            field.now += 300  # and then they may just watch
+            self.assertEqual([True, True], self.asked(field, battle), action)
+
+    def test_watching_a_battle_is_not_going_away(self):
+        field, battle = self.begin(idle=5)
+        field.now += 300
+        field.pressed_at[0] = field.now
+        self.assertEqual([True, True], self.asked(field, battle))
+
+    def test_nobody_is_taken_for_gone_when_both_rest_or_one_plays_alone(self):
+        self.assertEqual([True, True], self.asked(*self.begin(idle=500, friend=500)))
+        field, battle = self.begin(idle=500, solo=True)
+        self.assertTrue(self.asked(field, battle)[0])
+
+    def test_any_key_of_this_seat_tells_the_server_in_a_battle(self):
+        web = Path(__file__).resolve().parents[1]/'web/game'
+        source = (web/'session.js').read_text('utf-8')
+        body = source[source.index('let seenAt = 0'):source.index('export function send(')].replace('export ', '')
+        script = """let now=0, state=null; const sent=[], performance={now:()=>now}, send=a=>sent.push(now)
+          %s
+          const go=(kind,...at)=>{ state={scene:{kind}}; sent.length=0; for(const t of at){ now=t; present() } return [...sent] }
+          console.log(JSON.stringify([go('wildFight',100000,101000,110000), go('field',200000), go('lobby',300000)]))""" % body
+        done = subprocess.run(['node', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', done.stderr)
+        self.assertEqual([[100000, 110000], [200000], []], json.loads(done.stdout))
+        # A held stick or button counts as well: the press that wakes a controller is taken by the couch page.
+        pad = re.search(r"\n  if \((.*)\) present\(\)", (web/'controller.js').read_text('utf-8'))[1]
+        touched = lambda p: json.loads(subprocess.run(['node', '-e', 'const p=%s; console.log(!!(%s))' % (json.dumps(p), pad)],
+                                                      capture_output=True, text=True).stdout)
+        self.assertTrue(touched(dict(x=0, y=0, held=dict(rb=True), press={})))
+        self.assertTrue(touched(dict(x=.9, y=0, held={}, press={})))
+        self.assertFalse(touched(dict(x=.05, y=-.1, held=dict(rb=False), press={})))
 
 
 class OneFrameToTheArena(unittest.TestCase):

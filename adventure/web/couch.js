@@ -10,6 +10,7 @@ import { createCouchCamera } from './photo/couch_camera.js'
 import { keepCore } from './world/couch_core.js'
 import { createSeeThrough, inPixels } from './field/see_through.js'
 import './ui_size.js'
+import { splitBattle } from './photo/split_battle.js'
 
 // Couch play: two same-origin iframes, one per seat. This page reads controllers and keyboard and
 // hands input and cameras to both every frame. In the same outdoor region the views merge,
@@ -601,6 +602,8 @@ function step(now) {
   if (document.body.className !== layout) document.body.className = layout
   const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos, useCore && hostCore.apart())
   ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
+  const beside = splitBattle(layout, one, two, swapped)
+  if ((document.body.dataset.splitBattle || '') !== beside) document.body.dataset.splitBattle = beside
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) {

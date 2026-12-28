@@ -294,7 +294,7 @@ function padMenu(root, p) {
 }
 export function padInput(p) {
   walkHint()
-  if (p.nav || Object.values(p.press || {}).some(Boolean)) present()
+  if (p.nav || [p.press, p.held].some(keys => Object.values(keys || {}).some(Boolean)) || Math.hypot(p.x || 0, p.y || 0) > .5) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
   if (couchSeat && p.press.a && field.talkHeld()) p = { ...p, press: { ...p.press, a: false } }

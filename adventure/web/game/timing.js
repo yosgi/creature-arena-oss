@@ -98,6 +98,13 @@ export function read(frame) {
   open.moment = Math.min(...open.guesses)
   lead()
 }
+// Prompts are numbered anew in every battle, and the state between two battles may be lost on a slow line.
+let fighting = null
+export function battle(id) {
+  if (fighting === id) return
+  fighting = id
+  forget()
+}
 export function forget() {
   close()
   streak = 0
