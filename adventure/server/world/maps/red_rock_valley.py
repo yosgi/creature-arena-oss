@@ -122,6 +122,10 @@ PLAY = [
     dict(id='rr_tree', at=(55, 40), do='seat', verb='坐下', name='老红花树',
          seats=[(-15, -10, 'sit', 0, 1), (15, -10, 'sit', 0, 1)],
          lines=dict(day='一片花瓣落在鼻尖上。这棵树根扎得深，它自己找到了水。', night='花瓣在黑里一片一片地落，听得见。', rain='花把雨接住了，隔一会儿才滴下来一滴。')),
+    # The long table in the street, while there is one: the bread is warm, and the dish never empties (stories/valley.py).
+    dict(id='valley_table', at=(20, 33), do='seat', verb='坐下吃饼', name='长桌', only='valley_table_laid', aim=(0, 1), wide=(-1, 1),
+         seats=[(-24, -2, 'sit', 0, -1), (24, -2, 'sit', 0, -1)],
+         lines=dict(day='刚出炉的饼，一碰就掉渣。你掰下一大块。')),
 ]
 
 

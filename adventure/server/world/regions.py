@@ -38,7 +38,7 @@ VILLAGE = dict(
     rect=(5, 24, 31, 39),
     # the cell above the middle of each doorstep, from the far end to the entrance
     houses=((9, 37), (14, 31), (20, 31), (20, 37), (26, 37), (26, 31)),
-    well=(16, 35), grave=(17, 25), bench=(30, 31), lamp=(31, 30), oven=(23, 35), rack=(23, 37),
+    well=(16, 35), grave=(17, 25), bench=(30, 31), lamp=(31, 30), oven=(23, 35), rack=(23, 37), table=(19, 34),
     stone=(11, 33), field=(29, 28, 32, 30), track=(5, 32))
 MAPS[RED_ROCK]['village'] = VILLAGE
 # No wild spawns in the village: people talk at the grave, the well and in the street.

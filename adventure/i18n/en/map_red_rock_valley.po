@@ -1,0 +1,168 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/red_rock_valley.py
+msgid "煮蛋"
+msgstr "Boil eggs"
+
+#: server/world/maps/red_rock_valley.py
+msgid "温泉篮子"
+msgstr "Hot spring basket"
+
+#: server/world/maps/red_rock_valley.py
+msgid "躺一会儿"
+msgstr "Lie down"
+
+#: server/world/maps/red_rock_valley.py
+msgid "热石板"
+msgstr "Warm slab"
+
+#: server/world/maps/red_rock_valley.py
+msgid "暖得骨头都软了。云慢慢走，你慢慢烫熟。"
+msgstr "So warm your bones go soft. The clouds drift slowly by, and slowly you're done to a turn."
+
+#: server/world/maps/red_rock_valley.py
+msgid "石板比被窝还热。星星一颗也不用数。"
+msgstr "The slab is warmer than any bed. No need to count a single star."
+
+#: server/world/maps/red_rock_valley.py
+msgid "雨一落下来就变成了白汽。背上还是暖的。"
+msgstr "The rain turns to steam as it lands. Your back is still warm."
+
+#: server/world/maps/red_rock_valley.py
+msgid "烤红薯"
+msgstr "Baked yams"
+
+#: server/world/maps/red_rock_valley.py
+msgid "地热孔"
+msgstr "Steam vent"
+
+#: server/world/maps/red_rock_valley.py
+msgid "「噗」的一声，红薯自己跳出来了！烫手，左手倒右手。"
+msgstr "“Pop!” The yam jumps out all by itself! It's so hot you toss it from hand to hand."
+
+#: server/world/maps/red_rock_valley.py
+msgid "等了一小会儿。「噗」！这一个烤得流糖了。"
+msgstr "You wait a moment. “Pop!” This one is dripping with syrup."
+
+#: server/world/maps/red_rock_valley.py
+msgid "「噗噗」！一次跳出来两个，正好分着吃。"
+msgstr "“Pop pop!” Two at once, just right for sharing."
+
+#: server/world/maps/red_rock_valley.py
+msgid "两个红薯一起跳出来，在半空碰了一下。"
+msgstr "Two yams jump out together and bump into each other in the air."
+
+#: server/world/maps/red_rock_valley.py
+msgid "扶起来"
+msgstr "Set it upright"
+
+#: server/world/maps/red_rock_valley.py
+msgid "小木马"
+msgstr "Little rocking horse"
+
+#: server/world/maps/red_rock_valley.py
+msgid "不转的水车"
+msgstr "Waterwheel that won't turn"
+
+#: server/world/maps/red_rock_valley.py
+msgid "吱——呀。转了一小格，又停了。"
+msgstr "Creeeak. It turns one notch, then stops again."
+
+#: server/world/maps/red_rock_valley.py
+msgid "掉下来一把干水草，还夹着一片小河蚌。"
+msgstr "A handful of dry waterweed falls out, with a little river clam shell in it."
+
+#: server/world/maps/red_rock_valley.py
+msgid "水斗里躺着一只蜥蜴。它翻了个身，接着睡。"
+msgstr "There's a lizard lying in one of the buckets. It rolls over and goes back to sleep."
+
+#: server/world/maps/red_rock_valley.py
+msgid "两个人一起推，水车转了整整半圈！灰扑扑地落下来，像下了一场小雨。"
+msgstr "You both push, and the wheel makes a whole half turn! Dust comes down like a little shower of rain."
+
+#: server/world/maps/red_rock_valley.py
+msgid "坡上的长椅"
+msgstr "Bench on the slope"
+
+#: server/world/maps/red_rock_valley.py
+msgid "从这儿往下看，整条街都在脚底下。"
+msgstr "From up here, the whole street lies at your feet."
+
+#: server/world/maps/red_rock_valley.py
+msgid "风里有石头的味道，暖的。"
+msgstr "The wind smells of stone, and it's warm."
+
+#: server/world/maps/red_rock_valley.py
+msgid "雨在远处的熔岩上冒白汽，像有人在烧水。"
+msgstr "Far off, the rain steams on the lava, as if someone were boiling water."
+
+#: server/world/maps/red_rock_valley.py
+msgid "装一层"
+msgstr "Add a layer"
+
+#: server/world/maps/red_rock_valley.py
+msgid "七色沙"
+msgstr "Seven-colored sand"
+
+#: server/world/maps/red_rock_valley.py
+msgid "石琴"
+msgstr "Stone chimes"
+
+#: server/world/maps/red_rock_valley.py
+msgid "牌子上写着：「枕木还没到，先别过。」后面码着一堆，已经到了一半。"
+msgstr "The sign says: “Railroad ties haven't arrived. Don't cross yet.” Half of them are already stacked behind it."
+
+#: server/world/maps/red_rock_valley.py
+msgid "风从断掉的铁轨那头吹过来，呜——，像很远的火车。"
+msgstr "The wind blows in from the far side of the broken track. Whooo... like a train a long way off."
+
+#: server/world/maps/red_rock_valley.py
+msgid "新枕木淋湿了，闻着像刚锯开的树。"
+msgstr "The new ties are wet with rain, and smell like freshly sawn wood."
+
+#: server/world/maps/red_rock_valley.py
+msgid "翻倒的货车厢"
+msgstr "Overturned freight car"
+
+#: server/world/maps/red_rock_valley.py
+msgid "车厢横过来躺着，正好当个凉棚。整条熔岩河都看得见。"
+msgstr "The freight car lies on its side and gives just enough shade. You can see the whole river of lava."
+
+#: server/world/maps/red_rock_valley.py
+msgid "熔岩把半边天照成橘红色。车厢里也是一格一格的光。"
+msgstr "The lava turns half the sky orange. Inside the car, the light falls in little squares."
+
+#: server/world/maps/red_rock_valley.py
+msgid "雨敲在铁皮上，当当当。里面一滴也没有。"
+msgstr "The rain drums on the metal, tang tang tang. Not a drop gets inside."
+
+#: server/world/maps/red_rock_valley.py
+msgid "扶正"
+msgstr "Straighten it"
+
+#: server/world/maps/red_rock_valley.py
+msgid "老红花树"
+msgstr "Old red-blossom tree"
+
+#: server/world/maps/red_rock_valley.py
+msgid "一片花瓣落在鼻尖上。这棵树根扎得深，它自己找到了水。"
+msgstr "A petal lands on the tip of your nose. This tree has deep roots, and found water all by itself."
+
+#: server/world/maps/red_rock_valley.py
+msgid "花瓣在黑里一片一片地落，听得见。"
+msgstr "The petals fall one by one in the dark. You can hear them."
+
+#: server/world/maps/red_rock_valley.py
+msgid "花把雨接住了，隔一会儿才滴下来一滴。"
+msgstr "The blossoms catch the rain, and only let a drop fall now and then."
+
+#: server/world/maps/red_rock_valley.py
+msgid "坐下吃饼"
+msgstr "Sit down and eat"
+
+#: server/world/maps/red_rock_valley.py
+msgid "刚出炉的饼，一碰就掉渣。你掰下一大块。"
+msgstr "Fresh from the oven, and so crisp it crumbles when you touch it. You break off a big piece."

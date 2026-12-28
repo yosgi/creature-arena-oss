@@ -3,6 +3,7 @@ import unittest
 from collections import deque
 from math import dist
 from pathlib import Path
+from types import SimpleNamespace
 
 from activities.life import HOUR
 from battle.encounter import member
@@ -10,11 +11,13 @@ from reading import hold
 from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
-from stories import valley as V
+from stories import valley, valley_words
+from stories import valley_folk as VF
 from test_story_order import hear
 from world.places import SPOTS, STEPS, TRACKS
 from world.regions import GATES, MAPS, SITES, Z, cell, center, clear, neighbours, sign_landing
 
+V = SimpleNamespace(**{**vars(valley_words), **vars(valley)})  # the story and its words
 VALLEY = V.VALLEY
 
 
@@ -309,10 +312,10 @@ class Story(Village):
     def test_narration_is_never_taken_for_a_speaker(self):
         self.to_choice()
         f, names = self.f, {p['name'] for p in self.f.players}
-        people = names | {'主角 A', '主角 B', '旁白', '阿禄', '绯婆婆', '孩子', '阿谷', '旅人', '屋里的人'}
+        people = names | {'主角 A', '主角 B', '旁白', '阿禄', '绯婆婆', '孩子', '阿谷', '旅人', '屋里的人', '石榴婶', '小灶'}
         for phase in ('live', 'odd', 'choice', 'kept', 'ruin', 'rest'):
             f.valley_phase = lambda phase = phase: phase
-            for key in V.STORY:
+            for key in V.STORY-{V.FAREWELL}:
                 f.panel[0] = (key, 999)
                 point = f.valley_point(0, key, 999)
                 self.assertLessEqual(len(point['dialogue']), 3, (phase, key))
@@ -367,6 +370,142 @@ class Together(Village):
         self.assertFalse(f.valley_watching(0))
         self.assertTrue(f.valley_watching(1))
         f.fights[0] = None
+
+
+    def goodbye(self):
+        """Won together, and trainer 1 has put the controller down."""
+        f = self.f
+        self.to_choice()
+        self.win()
+        f.players[1].update(region=VALLEY, pos=center(31, 35))
+        f.pressed_at[1] = f.now-1000
+        f.close_result(0)
+        self.run_for(.5)
+
+    def test_whoever_sleeps_through_the_farewell_is_told_afterwards(self):
+        f = self.f
+        self.goodbye()
+        self.assertEqual(V.FAREWELL, f.panel[0][0])
+        f.act(0, 'dismiss', None)
+        self.run_for(1)
+        self.assertEqual('fading', f.valley_phase())
+        self.run_for(V.FADE_END+1)
+        self.assertEqual('ruin', f.valley_phase())
+        self.assertEqual(V.DAWN, f.panel[0][0])
+        f.act(1, 'move', center(31, 36))
+        for _ in range(100):
+            f.act(0, 'dismiss', None)
+            self.run_for(.2)
+            if f.panel[1] and f.panel[1][0] == V.FAREWELL:
+                break
+        self.assertEqual(V.FAREWELL, f.panel[1][0])
+        self.assertIn('错过了那个傍晚', self.text(1))
+        self.assertIn(f.players[0]['name'], self.text(1))
+        f.act(1, 'dismiss', None)
+        self.run_for(20)
+        self.assertFalse(f.panel[1] and f.panel[1][0] == V.FAREWELL)
+        self.assertTrue(f.valley_visible(V.FOX))
+
+    def test_whoever_was_on_another_map_is_told_as_well(self):
+        f = self.f
+        self.to_choice()
+        self.win()
+        f.players[1].update(region=Z('tide_town'), pos=center(30, 25))
+        f.close_result(0)
+        self.run_for(.5)
+        f.act(0, 'dismiss', None)
+        self.run_for(V.FADE_END+2)
+        self.assertEqual('ruin', f.valley_phase())
+        self.assertTrue(f.owes(1, V.FAREWELL))
+        self.assertIsNone(f.panel[1])
+        self.put(1, 31, 35)
+        f.act(0, 'dismiss', None)
+        self.run_for(20)
+        self.assertEqual(V.FAREWELL, f.panel[1][0])
+
+    def test_the_friend_beside_one_has_heard_it_too(self):
+        f = self.f
+        self.enter()
+        self.open(0, V.GRANNY)
+        self.close()
+        self.put(0, 14, 32)
+        self.put(1, 14, 33)
+        self.open(0, V.DOORS[1])
+        self.assertEqual('live', f.valley_phase())
+        self.assertEqual([1, 1], [h.get(V.DOORS[1]) for h in f.valley_heard])
+
+    def test_the_dish_on_the_long_table_never_empties(self):
+        f = self.f
+        self.enter()
+        self.open(0, V.GRANNY)
+        self.close()
+        self.put(0, 20, 33)
+        f.act(0, 'interact', {'play': V.TABLE})
+        self.run_for(1)
+        self.assertIsNotNone(f.rest[0])
+        self.assertIsNone(f.panel[0])
+        self.run_for(V.BITE+.5)
+        self.assertEqual(V.MEAL, f.panel[0][0])
+        self.assertEqual('odd', f.valley_phase())
+
+
+class Locals(Village):
+    def at_hour(self, hour):
+        f = self.f
+        life = f.life
+        life.offset += ((hour-life.hour(f.now)) % 24)*HOUR
+        f.sky = 'clear'
+
+    def test_they_go_where_the_hour_wants_them(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, 45, 30)
+        for hour in (12, 18, 7):
+            self.at_hour(hour)
+            self.run_for(45)
+            for key, who in f.valley_locals.items():
+                self.assertEqual(center(*VF.PLACES[key][who.part]), tuple(who.pos), (hour, key))
+                self.assertTrue(clear(who.pos, VALLEY, f.valley_walls()))
+                self.assertTrue(f.valley_visible(key))
+        self.at_hour(22)
+        self.run_for(45)
+        self.assertFalse(f.valley_visible(V.AUNTIE))
+        self.assertEqual([], f.trip_view(0)['valley']['folk'])
+
+    def test_every_word_comes_once_in_its_turn(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, 40, 34)
+        self.at_hour(12)
+        self.run_for(1)
+        said = []
+        for _ in range(3):
+            self.open(0, V.AUNTIE)
+            said.append(self.text(0))
+            self.close()
+        self.assertEqual(3, len(set(said)))
+
+
+class Guest(Village):
+    def test_a_ghost_is_asked_to_the_table_and_the_bowl_stays(self):
+        f = self.f
+        self.enter()
+        self.open(0, V.GRANNY)
+        self.close()
+        f.add_mon(0, member('gastly', 9, VALLEY))
+        f.players[0].update(slot=len(f.books[0])-1, lead='gastly')
+        self.put(0, 20, 35)
+        self.run_for(.5)
+        f.act(0, 'site', 'egg.red_table')
+        self.run_for(1)
+        self.assertIsNotNone(f.egg_scene)
+        for _ in range(400):
+            f.tick(.1)
+            if not f.egg_scene:
+                break
+        self.assertIsNone(f.egg_scene)
+        self.assertIn(V.BOWL, f.flags)
+        self.assertEqual(1, f.trip_view(0)['valley']['cup'])
 
 
 class Alone(Village):
