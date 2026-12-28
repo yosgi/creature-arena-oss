@@ -29,6 +29,7 @@ SPENDING = {'pay'}  # answers that cost both trainers coins
 # So often a talk said only once comes back without being closed. Whatever is wrong with it, a save
 # can always be opened and played on.
 RETURNS = 5
+STUCK = 60  # seconds after which one can walk out of a page of the story that was not read to its end
 
 
 def once_talks():
@@ -61,6 +62,8 @@ class Dialogue:
         self.sat_in = [set(), set()]  # (place, long talk) both had open at once
         self.long_page = False  # whether the panel being built tells one
         self.at_end = [None, None]  # (ticket, names) of the open long talk whose last page was shown
+        self.answer_rows = {}  # ticket -> the answers to a battle, in the places they had first (challenges.py)
+        self.last_line = [None, None]  # ticket of the page whose last line was on the screen
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
         self.agreed = False  # while a decision of both is carried out
         self.resting = None  # the hour asked for
@@ -161,6 +164,8 @@ class Dialogue:
         """This trainer has the last page of a long talk on the screen. It counts for them alone: a
         friend who reads along reports their own page, also on one screen.
         """
+        if type(ticket) is int and self.panel[i] and self.panel[i][1] == ticket:
+            self.last_line[i] = ticket
         names = self.tells_long(ticket) if type(ticket) is int else None
         if names and self.panel[i] and self.panel[i][1] == ticket:
             self.count_heard()
@@ -549,6 +554,35 @@ class Dialogue:
 
     def point_of(self, i):
         """The panel to show to this trainer, their own or the one they listen to."""
+        point = self.point_now(i)
+        return dict(point, keep=True) if point and self.unheard(i) else point
+
+    def unheard(self, i):
+        """Whether the page of this trainer holds words of the story they have not read yet: it is left only
+        after its last line. `keep` on the page: "back" shows only there (web/field/dialogue.js)."""
+        panel = self.panel[i]
+        if not panel:
+            return False
+        if panel[0] == WORD:
+            return bool(self.words[i]) and len(self.words[i][0][1]) > 1
+        if panel[0] not in once_talks() or self.for_both(panel[0]) and self.has_read(i, panel[0]):
+            return False
+        return bool(self.says_once(i if self.listen[i] is None else self.listen[i], *panel))
+
+    def cuts_short(self, i, action, value):
+        """Whether this press would close such a page before its last line was on the screen. Nobody is held for
+        ever by a page that does not come: after STUCK seconds one can walk away."""
+        panel = self.panel[i]
+        if not panel or self.last_line[i] == panel[1]:
+            return False
+        if action == 'dismiss':
+            return (isinstance(value, list) and len(value) == 2 and value[0] == panel[1] and type(value[1]) is int
+                    and value[1] < len((self.point_now(i) or {}).get('dialogue') or ())-1 and self.unheard(i))
+        walks = action in ('move', 'approach') or action == 'axis' and isinstance(value, list) and any(value[:2])
+        return bool(walks and self.now >= self.title_until[i] and self.page_open[i] and self.page_open[i][0] == panel
+                    and self.now-self.page_open[i][1] < STUCK and self.unheard(i))
+
+    def point_now(self, i):
         if not self.panel[i]:
             return None
         host = self.listen[i]

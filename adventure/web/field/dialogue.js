@@ -366,7 +366,7 @@ export function talkInfo() {
   if(storyActive()&&storyPoint) {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
-    return {id:storyPoint.id,early,left:lineLeft(),hush:!!storyPoint.hush&&storyLine===last,mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify(storyPoint.buttons),
+    return {id:storyPoint.id,early,left:lineLeft(),hush:!!storyPoint.hush&&storyLine===last,mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,keep:!!storyPoint.keep&&storyLine<last,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify([storyPoint.buttons,storyPoint.shut]),
       ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
@@ -472,7 +472,7 @@ function paintStory(quiet=false) {
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
   // Whoever has not read a long talk to its end is told all of it again (heard_out in dialogue.py).
-  if(last&&point.long&&heardOut!==point.ticket)send('heard',heardOut=point.ticket)
+  if(last&&(point.long||point.keep)&&heardOut!==point.ticket)send('heard',heardOut=point.ticket)
   if(picks?.box===box)picks=holding=null
   box.classList.remove('picking','many')
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
@@ -516,6 +516,8 @@ function paintStory(quiet=false) {
   if(last&&point.hush)quietEnd=setTimeout(()=>{if(storyPoint?.ticket===point.ticket){chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}},lineLeft()+point.hush*1000*(language===SOURCE?1:1.5)) // from when the line is complete; other languages are longer
   const back=document.createElement('button')
   back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>{if(!pressedEarly(back.onclick))chooseStory(point,'dismiss')}
+  // Words of the story go on to their last line; only then, and in small talk, one can leave (dialogue.py: unheard).
+  if(point.keep&&!last){ back.hidden=true; back.onclick=()=>{} }
   choices.append(back)
   if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,leave:()=>{
     chooseStory(point,'dismiss')
