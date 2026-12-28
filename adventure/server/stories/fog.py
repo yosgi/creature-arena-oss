@@ -203,7 +203,10 @@ class FogStory(FogApart, FogDream):
         from field.placing import way_to  # it needs the stories first
         her = SPOTS[BRIDGE]['x'], SPOTS[BRIDGE]['y']
         for i, p in enumerate(self.players):
-            if (p['region'] != WOODS or cell(p['pos']) != her or self.turn[i] or self.fights[i] or p.get('ride')
+            # A step aside that is under way counts, unless it ends on the ground kept free: anybody who talks to
+            # her from her own place is sent right beside her (make_room), where the fox comes.
+            aside = self.turn[i] and cell(self.turn[i][0]) not in BEFORE_HER
+            if (p['region'] != WOODS or cell(p['pos']) != her or aside or self.fights[i] or p.get('ride')
                     or self.offline[i] and not self.solo):
                 continue
             q = self.players[1-i]
