@@ -29,7 +29,7 @@ PEOPLE = {
     'town_v5': ('蛾嫂', 0, 'maple_moth', HOME, ((53, 24), 'moths', 0), ((53, 24), 'moths', 0), HOME),
     'town_v6': ('小丰', 5, 'maple_third', ((33, 36), 'medal', 0), ((44, 27), 'medal', 0), HOME, ((41, 24), 'dry', 0)),
     # Once he has told his stories he spends an hour or two beside the engine he used to drive.
-    'town_driver': ('坐过站的爷爷', 0, 'grandpa', ((59, 44), 'rest', 2), HOME, HOME, HOME),
+    'town_driver': ('坐过站的爷爷', 0, 'grandpa', ((59, 45), 'rest', 2), HOME, HOME, HOME),
     'town_v7': ('棉姨', 7, 'maple_quilt', ((6, 30), 'quilt', 0), ((10, 28), 'quilt', 0), HOME, ((6, 30), 'fold', 0)),
 }
 # What each says: always, then in the evening or at night, in the rain, after the badge of this trainer, and
