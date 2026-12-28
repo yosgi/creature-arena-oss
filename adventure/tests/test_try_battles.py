@@ -1,5 +1,7 @@
 """tools/try_battles.py: both kinds of battle start for one and for two, and no save is touched."""
 import os
+import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,6 +22,31 @@ class Page(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(200, (await client.get('/')).status)
                 self.assertEqual(200, (await client.post('/try/start?solo=1')).status)
                 self.assertTrue(app['try'][1]['on'] and app['try'][0].solo)
+                own = 'http://127.0.0.1:%d' % client.port
+                for status, headers in ((200, {'Origin': own}), (403, {'Origin': 'http://evil.example'}), (403, {'Origin': 'null'}),
+                                        (403, {'Origin': 'http://127.0.0.1:1'}), (403, {'Host': 'evil.example'})):
+                    game = app['try'][0].f
+                    self.assertEqual(status, (await client.post('/try/start?solo=0', headers=headers)).status, headers)
+                    self.assertEqual(status == 200, app['try'][0].f is not game, headers)
+
+
+@unittest.skipUnless(hasattr(signal, 'SIGHUP'), 'no terminals to close here')
+class Closing(unittest.TestCase):
+    def test_every_way_of_ending_it_removes_its_folder(self):
+        for end in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            with self.subTest(end), tempfile.TemporaryDirectory() as folder:
+                run = subprocess.Popen([sys.executable, try_battles.__file__, '--no-browser', '--port', '0'], stdout=subprocess.PIPE,
+                                       stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=folder), text=True)
+                try:
+                    self.assertIn('Ctrl-C', run.stdout.readline())
+                    self.assertTrue(list(Path(folder).glob('try-battles-*')))
+                    run.send_signal(end)
+                    run.wait(30)
+                finally:
+                    run.kill()
+                    run.wait()
+                    run.stdout.close()
+                self.assertEqual([], list(Path(folder).glob('try-battles-*')))
 
 
 class TryBattles(unittest.TestCase):

@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import contextlib
 import os
+import signal
 import sys
 import tempfile
 import webbrowser
@@ -97,6 +98,10 @@ def make(folder):
                             content_type='text/html')
 
     async def start(request):
+        # Another page open in the same browser must not restart the game, nor reach it under another name.
+        if (request.url.host not in ('127.0.0.1', 'localhost')
+                or request.headers.get('Origin', 'http://'+request.host) != 'http://'+request.host):
+            raise web.HTTPForbidden()
         ready(stage, request.query.get('solo') == '1')
         state.update(on=True, wild=True)
         return web.Response()
@@ -125,6 +130,9 @@ def main():
         url = 'http://127.0.0.1:%d/try' % args.port
 
         async def show(_):
+            # Closing the terminal ends it like Ctrl-C, so the temporary folder goes as well.
+            if hasattr(signal, 'SIGHUP'):
+                asyncio.get_running_loop().add_signal_handler(signal.SIGHUP, os.kill, os.getpid(), signal.SIGTERM)
             print('打开 '+url+'　（Ctrl-C 结束）', flush=True)
             if not args.no_browser:
                 asyncio.get_running_loop().call_later(.5, webbrowser.open, url)
