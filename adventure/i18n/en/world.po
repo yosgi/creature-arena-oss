@@ -2188,6 +2188,10 @@ msgid "电池早就没电了。头灯里面，一颗小石头还在发光。"
 msgstr "The battery died long ago. Inside the lamp, a little stone is still glowing."
 
 #: server/world/zones.py
+msgid "红叶旅馆"
+msgstr "Red Leaf Inn"
+
+#: server/world/zones.py
 msgid "留言簿"
 msgstr "Guest book"
 
@@ -2440,6 +2444,10 @@ msgid "每一格都写着值日生的名字。最下面一格每天都是同一�
 msgstr "Every box has the name of the child on duty. The bottom one is the same every day: “Shade: in charge of hiding well”."
 
 #: server/world/zones.py
+msgid "枫糖面包店"
+msgstr "Maple Syrup Bakery"
+
+#: server/world/zones.py
 msgid "今日黑板"
 msgstr "Today's board"
 
@@ -2510,6 +2518,10 @@ msgid "一只会凉得很快。"
 msgstr "One alone soon gets cold."
 
 #: server/world/zones.py
+msgid "糖果屋"
+msgstr "SWEETS"
+
+#: server/world/zones.py
 msgid "糖果时刻表"
 msgstr "Candy Timetable"
 
@@ -2532,6 +2544,10 @@ msgstr "Language of Flowers"
 #: server/world/zones.py
 msgid "向日葵：你好呀。铃兰：回来啦。仙人掌：抱是可以抱，轻一点。"
 msgstr "Sunflower: hello there. Lily of the valley: welcome back. Cactus: you may hug me, but gently."
+
+#: server/world/zones.py
+msgid "观星台"
+msgstr "STARS"
 
 #: server/world/zones.py
 msgid "星图"
@@ -2594,6 +2610,10 @@ msgid "睡过了。全镇也睡过了。"
 msgstr "Overslept. So did the whole town."
 
 #: server/world/zones.py
+msgid "玩具店"
+msgstr "TOYS"
+
+#: server/world/zones.py
 msgid "修理单"
 msgstr "Repair Slip"
 
@@ -2613,6 +2633,10 @@ msgstr "Pins all over town, and every route goes past the sugar cake stall. Besi
 #: server/world/zones.py
 msgid "顺路，不算偷懒。"
 msgstr "It's on the way. That's not slacking."
+
+#: server/world/zones.py
+msgid "玻璃温室"
+msgstr "GREENHOUSE"
 
 #: server/world/zones.py
 msgid "植物名牌"

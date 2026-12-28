@@ -618,7 +618,7 @@ msgstr "Stationmaster"
 msgid "我知道啊，我就是喜欢坐。"
 msgstr "Oh, I know. I just like the ride."
 
-#: server/stories/maple_town.py server/world/zones.py web/town_art.js
+#: server/stories/maple_town.py server/world/zones.py
 msgid "送货站"
 msgstr "Parcel office"
 
@@ -650,19 +650,19 @@ msgstr "Painting"
 msgid "奖品架"
 msgstr "Prize shelf"
 
-#: server/stories/maple_town.py server/world/zones.py web/town_art.js
+#: server/stories/maple_town.py server/world/zones.py
 msgid "老茶屋"
 msgstr "The Old Teahouse"
 
-#: server/stories/maple_town.py server/world/zones.py web/town_art.js
+#: server/stories/maple_town.py server/world/zones.py
 msgid "灯笼铺"
 msgstr "Lantern shop"
 
-#: server/stories/maple_town.py server/world/zones.py web/town_art.js
+#: server/stories/maple_town.py server/world/zones.py
 msgid "邮局"
 msgstr "Post office"
 
-#: server/stories/maple_town.py server/world/zones.py web/town_art.js
+#: server/stories/maple_town.py server/world/zones.py
 msgid "花店"
 msgstr "Flower shop"
 
@@ -835,33 +835,9 @@ msgstr "Thunderstorm"
 msgid "海风研究所"
 msgstr "Sea Breeze Lab"
 
-#: server/world/zones.py web/town_art.js
-msgid "红叶旅馆"
-msgstr "Red Leaf Inn"
-
-#: server/world/zones.py web/town_art.js
-msgid "枫糖面包店"
-msgstr "Maple Syrup Bakery"
-
 #: server/world/zones.py web/town_rooms.js
 msgid "晨芽生物"
 msgstr "Dawnbud Labs"
-
-#: server/world/zones.py web/town_art.js
-msgid "糖果屋"
-msgstr "SWEETS"
-
-#: server/world/zones.py web/town_art.js
-msgid "观星台"
-msgstr "STARS"
-
-#: server/world/zones.py web/town_art.js
-msgid "玩具店"
-msgstr "TOYS"
-
-#: server/world/zones.py web/town_art.js
-msgid "玻璃温室"
-msgstr "GREENHOUSE"
 
 #: server/world/zones.py web/rooms/sprout.js
 msgid "1F 大厅"

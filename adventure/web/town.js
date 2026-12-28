@@ -479,7 +479,7 @@ function people() {
     for(let n=1;n<path.length;n++) { const d=Math.hypot(path[n][0]-path[n-1][0],path[n][1]-path[n-1][1]); legs.push([length,d,path[n-1],path[n]]); length+=d }
     for(let k=0;k<many;k++) {
       const n=crowd.length, pace=speed*(.8+noise(n,3)*.5)
-      crowd.push({legs,length,pace,start:noise(n,7)*length*2,lane:(noise(n,11)-.5)*14,look:Math.floor(noise(n,13)*8),outfit:CLOTHES[n%CLOTHES.length],
+      crowd.push({legs,length,pace,start:noise(n,7)*length*2,lane:(noise(n,11)-.5)*14,look:(n*5+Math.floor(n/12)*3)%8,outfit:CLOTHES[n%CLOTHES.length],
         pet:noise(n,17)>.55?PETS[n%PETS.length]:null,rest:noise(n,19)*50,bag:noise(n,23)>.75})
     }
   }
@@ -493,8 +493,12 @@ function walkerAt(p,now) {
   const dx=(b[0]-a[0])/leg[1], dy=(b[1]-a[1])/leg[1], s=back?-1:1
   return {x:a[0]+(b[0]-a[0])*q-dy*p.lane,y:a[1]+(b[1]-a[1])*q+dx*p.lane,dx:dx*s,dy:dy*s,moving:r<beat-2.4}
 }
+// What somebody in the street says who stops beside a trainer, by day, in the evening and in the rain.
+const REMARKS=()=>[[tr('今天的糖饼又多放了糖。'),tr('车来了！……不是这班。'),tr('你们也是来坐小火车的？'),tr('买完糖饼，再去看一眼喷泉。'),tr('哎，你的伙伴真精神。'),tr('借过借过，面包要凉了。')],
+  [tr('灯一亮，就不想回家了。'),tr('再走一圈就回去。……再一圈。'),tr('晚上的风里有糖味。')],[tr('雨声真好听。'),tr('伞下面还有地方！')]]
 const BROLLIES=['#c9553f','#3f7f8f','#e0a83c','#7a5aa0','#6a9a58','#e58fa8']
-function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet) {
+function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet) {
+  // quiet: somebody else speaks already.
   const [ex,ey]=carAt(now,0)
   // Fewer people late at night, most in the evening.
   const share=hour>=22||hour<6 ? .3 : wet ? .5 : hour>=17 ? 1 : .8
@@ -511,6 +515,10 @@ function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet) {
       if(wet) umbrella(art,w.x,w.y,BROLLIES[n%BROLLIES.length])
       if(p.bag) { art.rect(w.x+6,w.y-11,7,8,DARK); art.rect(w.x+7,w.y-10,5,6,n%2?'#e9b34f':'#7fb7a4') }
     }])
+    if(!w.moving && !quiet && pos.some(([a,b])=>Math.hypot(w.x-a,w.y-b)<44)) {
+      const list=REMARKS()[wet?2:hour>=17||hour<6?1:0], text=list[(n+Math.floor((now+p.rest)/9))%list.length]
+      quiet=true; bubble(g,wrap(text),w.x,w.y-38,undefined,undefined,'crowd'+n)
+    }
     if(p.pet && ids[p.pet]) {
       const q=walkerAt(p,now-.7), x=q.x-(w.moving?0:12), y=q.y+3
       // When the whistle blows, creatures nearby call too.
@@ -816,7 +824,7 @@ export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
   const play=town.play, other=town.other, race=[play,other].find(q=>q?.kind==='race'), stage=[play,other].find(q=>q?.kind==='contest'), drum=[play,other].find(q=>q?.kind==='drums')
   drawSitters(art,c,objects,view,now,ids,!!race)
   const posts=(trip.spots||[]).filter(q=>q.trainer!=null).map(q=>[q.px??q.x*TILE+12,q.py??q.y*TILE+12])
-  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot,trip.sky?.includes('雨'))
+  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot,trip.sky?.includes('雨'),!!town.says?.length)
   drawTrain(art,c,objects,s,trip,view,now,t,ids,night)
   if(race) raceScene(art,c,objects,race,s,now,t,ids)
   if(stage) stageScene(art,c,objects,stage,s,now,t,ids)
