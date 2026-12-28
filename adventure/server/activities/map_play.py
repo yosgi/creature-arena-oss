@@ -112,7 +112,7 @@ class MapPlay:
 
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
-            return lines['rain']
+            return lines.get('snow', lines['rain'])  # on the maps where it snows
         if 'dark' in lines and self.lake_black() and self.life.night(self.now):
             return lines['dark']  # no star lies on black water (stories/lake_folk.py)
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']

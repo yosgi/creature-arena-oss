@@ -971,6 +971,8 @@ EPISODE = Episode(
     busy=lambda f, i: f.valley_watching(i),
     playing=lambda f: (f.valley_parting() or f.valley_ask is not None and f.valley_here()) and (VALLEY,),
     hush=valley_hush,
+    # Whoever makes Ninetales stop has not won anything to cheer about.
+    soft=lambda f, i: f.players[i]['region'] == VALLEY and (f.valley_can_fight() or f.valley_phase() in ('farewell', 'fading')),
     view=lambda f, i, z: f.valley_view(i),
     decorate=lambda f, i, spots: f.valley_decorate(i, spots),
     # Winning is not the end: the farewell still has to be seen, and the road waits for it too.

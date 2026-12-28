@@ -463,6 +463,14 @@ msgid "在潮汐镇领到了{mon}。"
 msgstr "Received {mon} in Tide Town."
 
 #: server/field/panels.py
+msgid "下雪了，等雪停了再来吧。"
+msgstr "It’s snowing. Come back when it stops."
+
+#: server/field/panels.py
+msgid "雪停了，下次下雪再来吧。"
+msgstr "The snow has stopped. Come back when it snows again."
+
+#: server/field/panels.py
 msgid "下雨了，等雨停了再来吧。"
 msgstr "It has started to rain. Come back when it stops."
 

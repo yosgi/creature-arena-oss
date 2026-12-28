@@ -43,6 +43,9 @@
 //   ferry     true: `scene` draws the boat at the landing stage, places.js does not
 //   moving    [[prop, cell x, cell y, variant]]: pictures that `scene` and `live` draw with E.sprite, so that
 //             they are painted before somebody arrives, like the things of the map
+//   sky       (trip, [x, y] of the middle of the picture, seconds) => an evening of this map's own, or null:
+//             { k: how much of it, 0-1, sky: { k, twilight, night } as in moodAt (daylight.js), long: how much longer the shadows of
+//             everybody are, 1 as usual }. Rain and fog are weaker by k.
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'

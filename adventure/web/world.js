@@ -708,7 +708,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const [u,v]=npc.pos
     const face=faceTo(u,v)
     objects.push([v,()=>{
-      hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
+      hero(art.dressed(...[npc.look].flat()),u,v,face,npc.approach?t*8:null,.95)
       if(npc.approach) onTop(c,()=>{
         c.save()
         c.fillStyle='#ffe99c'
@@ -756,7 +756,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const trip=s.scene.trip
   // In Red Rock Valley's old village it is always evening: the nearer the camera, the more the sky
   // turns to evening and the weaker rain and fog.
-  const dusk=valley.mood(map,trip,[x+w/2,y+h/2])
+  const dusk=!indoor&&MAPS[index.regionIds?.[region]]?.sky?.(trip,[x+w/2,y+h/2],t)||valley.mood(map,trip,[x+w/2,y+h/2])
   const env=weather.sense(joined?0:me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
     near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   const clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
@@ -797,7 +797,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   fx.lighting.water(c,view,light)
   if(!indoor) groundShadows(c,R,view,sun)
   const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
-  art.sunlight(sun.shade,sun.morning?-1:1)
+  art.sunlight(sun.shade,sun.morning?-1:1,dusk.long)
   if (indoor) {
     const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),pets:[0,1].map(i=>s.players[i]?.region===region && companions.get('f'+i)?.pos).filter(Boolean),others:[...s.scene.people||[],...[s.scene.keeper,s.scene.leaving].filter(Boolean)].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)

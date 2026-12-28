@@ -1,6 +1,7 @@
 """Easter eggs (stories/eggs.py, egg_scene.py): who suits, the hints, the scene and what is kept."""
 import dataclasses
 import json
+import pickle
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,7 @@ from stories import eggs
 from stories.eggs import Cast, Picture, Take
 from stories.registry import EPISODES, hooks
 from world.places import SPOTS
-from world.regions import REGION_IDS, Z, center
+from world.regions import REGION_IDS, Z, center, clear
 
 MEADOW = Z('windmill_meadow')
 X, Y = SAMPLE.at
@@ -172,6 +173,111 @@ class Hints(EggCase):
         for word in (SAMPLE.name, SAMPLE.label(self.f), 'sample_fire'):
             self.assertNotIn(word, text)
         self.assertEqual([], view['trip']['eggs']['found'])
+
+
+class Roaming(EggCase):
+    """Hide and seek: for a while the trainers run about, and the scene goes on afterwards wherever they are."""
+    found = False
+
+    def setUp(self):
+        Roaming.found = False
+        steps = (eggs.line('keeper', '藏好了吗？'), eggs.roam(40, lambda f, s: Roaming.found), eggs.mark(),
+                 eggs.line('A', '到这儿来啦。'))
+        self.egg = dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'small': dataclasses.replace(
+            SAMPLE.takes['small'], steps=steps, short=())})
+        super().setUp()
+        self.give('charmander')
+        self.press()
+        self.calm(self.f, 4)
+        self.assertEqual('roam', self.f.egg_scene['wait'][0])
+
+    def test_one_runs_about_and_it_ends_when_the_time_is_up(self):
+        f, began = self.f, self.f.now
+        for p in f.players:
+            p['pos'] = center(X-20, Y)
+        self.calm(f, 30)
+        self.assertEqual('roam', f.egg_scene['wait'][0])
+        said = set()
+        while f.egg_scene:
+            said |= {row['text'] for row in f.egg_scene['says']}
+            over = f.egg_scene['over']
+            self.calm(f, .1)
+        self.assertLess(f.now-began, 50)
+        self.assertIn('到这儿来啦。', said)
+        self.assertFalse(over)
+        self.assertTrue(f.egg_seen('sample_fire'))
+
+    def test_one_walks_with_the_keys(self):
+        f, z = self.f, self.egg.z
+        x = next(x for x in range(X-6, X+6) if all(clear(center(x+n, Y+2), z) for n in range(3)))
+        for i in (0, 1):
+            f.players[i]['pos'] = center(x, Y+2)
+            f.act(i, 'axis', [1, 0])
+        was = [list(p['pos']) for p in f.players]
+        self.calm(f, .5)
+        for i in (0, 1):
+            self.assertGreater(f.players[i]['pos'][0], was[i][0]+8)
+
+    def test_the_game_may_end_before(self):
+        Roaming.found = True
+        self.calm(self.f, .2)
+        self.assertTrue(self.f.egg_scene['over'] and self.f.egg_scene['marked'])
+
+    def test_a_battle_another_map_or_a_lost_connection_ends_it_quietly(self):
+        for how in ('battle', 'map', 'offline'):
+            with self.subTest(how):
+                if how != 'battle':
+                    self.doCleanups()
+                    self.setUp()
+                f = self.f
+                if how == 'battle':
+                    f.fights[0] = mock.MagicMock()
+                elif how == 'map':
+                    f.players[0]['region'] = Z('tide_town')
+                else:
+                    f.set_presence([True, False])
+                f.tick_egg_scene(.05)
+                self.assertFalse(f.egg_seen('sample_fire'))
+                self.assertTrue(f.egg_scene is None or f.egg_scene['home'])
+                f.fights[0] = None
+
+    def test_the_friend_may_leave(self):
+        self.f.set_presence([False, True])
+        self.calm(self.f, 1)
+        self.assertEqual('roam', self.f.egg_scene['wait'][0])
+
+    def test_the_room_can_be_copied_meanwhile(self):
+        self.assertEqual(self.f.egg_scene['wait'], pickle.loads(pickle.dumps(self.f.egg_scene['wait'])))  # no function
+
+
+class Indoors(EggCase):
+    """An egg may be in a room."""
+    egg = dataclasses.replace(
+        SAMPLE, zone='room.maple_gym', at=(10, 12), local=(), local_at=(), cast={}, props={},
+        takes={name: dataclasses.replace(take, stays={}, steps=(eggs.go('partner', 11, 12), eggs.mark()), short=(),
+                                         picture=Picture()) for name, take in SAMPLE.takes.items()})
+
+    def test_it_plays_in_the_gym_and_in_the_lobby(self):
+        for room in ('room.maple_gym', 'room.sprout_lobby'):
+            with self.subTest(room):
+                z = Z(room)
+                x, y = next((x, y) for y in range(4, 14) for x in range(3, 20)
+                            if all(clear(center(x+a, y+b), z) for a in (0, 1, 2) for b in (0, 1)))
+                egg = dataclasses.replace(self.egg, zone=room, at=(x, y), takes={
+                    name: dataclasses.replace(take, steps=(eggs.go('partner', x+1, y), eggs.mark()))
+                    for name, take in self.egg.takes.items()})
+                eggs.TABLE.clear()
+                eggs.install((egg,))
+                self.egg, self.f.egg_log = egg, {}
+                self.give('charmander')
+                for i in (0, 1):
+                    self.f.players[i].update(region=z, pos=center(x+i, y+1))
+                self.calm(self.f, 2)
+                self.assertIn('here', self.view())
+                self.press()
+                self.assertIn('scene', self.view())
+                self.play()
+                self.assertTrue(self.f.egg_seen('sample_fire'))
 
 
 class Scene(EggCase):
