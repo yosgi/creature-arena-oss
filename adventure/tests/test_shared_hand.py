@@ -60,6 +60,28 @@ class SharedHandKeys(unittest.TestCase):
         self.assertEqual([['partner'], None], r['around'])
         self.assertEqual(['partner'], r['shrink'])
 
+    def test_a_picture_that_comes_late_fills_every_square(self):
+        """A creature that came in second had an empty square for the whole battle, and one failed load was final."""
+        script = """
+          const {SharedHand}=await import(%s)
+          const node=tag=>({tag,drawn:0,kids:[],dataset:{},style:{},classList:{add(){}},setAttribute(){},append(...a){this.kids.push(...a)},remove(){},appendChild(){},
+            replaceChildren(...a){this.kids=a},getContext(){return {drawImage:()=>{this.drawn++}}}})
+          globalThis.document={createElement:node}
+          const here=new Set(), jobs=[]
+          const hand=new SharedHand(()=>{},0,{paint:(c,k)=>here.has(k),load:k=>new Promise((ok,no)=>jobs.push([k,ok,no]))})
+          const unit=form=>({form,hp:5,max_hp:9})
+          const frame=(form,elapsed)=>({id:'f',side:'player',state:{elapsed,active:{player:'p',opponent:'o'},side_teams:{},teams:{player:['p'],opponent:['o']},units:{p:unit('x'),o:unit(form)}}})
+          const square=()=>hand.infoRows[0].row.kids.find(k=>k.tag==='canvas').drawn
+          const settle=()=>new Promise(r=>setTimeout(r)), out=[]
+          hand.renderInfo(frame('late',1)); out.push(square())
+          here.add('late'); jobs.shift()[1](); await settle(); hand.renderInfo(frame('late',2)); out.push(square())
+          hand.renderInfo(frame('lost',3)); jobs.shift()[2](Error('no net')); await settle(); out.push(square())
+          here.add('lost'); hand.renderInfo(frame('late',4)); hand.renderInfo(frame('lost',5)); out.push(square())
+          console.log(JSON.stringify([out,jobs.length]))
+        """ % json.dumps(MODULE.resolve().as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, out.returncode, out.stderr)
+        self.assertEqual([[0, 1, 0, 1], 0], json.loads(out.stdout))
 
 
 class BigBattlefield(unittest.TestCase):
