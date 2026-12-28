@@ -317,6 +317,28 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class RegionTiles(unittest.TestCase):
+    def test_every_other_place_on_the_map_of_the_menu_answers_a_press(self):
+        """Nobody travels there. A lit place said nothing, and one without a lit stone still did not."""
+        script = """
+          globalThis.window = globalThis
+          const el = tag => ({tag, kids:[], style:{setProperty(){}}, dataset:{}, classes:new Set(), attrs:{},
+            classList:{add(...c){}}, setAttribute(k,v){this.attrs[k]=v}, append(...k){this.kids.push(...k)}, replaceChildren(...k){this.kids=k}})
+          const made = tag => { const e = el(tag); e.classList = {add:c=>e.classes.add(c)}; return e }
+          globalThis.document = {createElement:made, createElementNS:(_, tag)=>made(tag), documentElement:made('html'), getElementById:()=>null, querySelector:()=>null, addEventListener(){}}
+          globalThis.addEventListener ??= () => {}; globalThis.localStorage ??= {getItem:()=>null, setItem(){}}
+          const {regionMap} = await import(%s), box = made('div'), zones = [0, 1, 2].map(n => ({name:'z'+n, title:'z'+n}))
+          const index = {zones, parents:[], links:[[0, 1], [1, 2]], map:[[0, 0], [1, 0], [2, 0]], positions:[[0, 0], [1, 0], [2, 0]]}
+          regionMap(box, {index, region:0, unlocked:[0, 1], visited:[0, 1, 2], revealed:[0, 1, 2], links:index.links, travel:false})
+          const tiles = box.kids[0].kids[0].kids.filter(k => 'region' in k.dataset)
+          console.log(JSON.stringify(tiles.map(t => { t.onclick?.(); return [t.tag, t.classes.has('told'), t.kids[2].textContent] })))
+        """ % json.dumps((Path(__file__).resolve().parents[1]/'web/signs.js').as_uri())
+        run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', run.stderr)
+        self.assertEqual([['div', False, '◆ 当前位置'], ['button', True, '要到石碑前'], ['button', True, '石碑没点亮']],
+                         json.loads(run.stdout))
+
+
 class NoGoalArrow(unittest.TestCase):
     """Quest hints are only in the journal; the arrow at the edge of the screen only points at a
     human friend who is out of view, or at the finish of a race the two agreed on.
