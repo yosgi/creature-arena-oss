@@ -182,6 +182,10 @@ class Trip:
                                              coop=bool(s.get('duo') or s.get('coop_only')))
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
+                # What the field says before anybody chooses: with the friend here they go together, one word for both.
+                j = 1-i
+                s['grade'] = s['coopDifficulty' if not self.solo and not self.offline[j]
+                               and self.players[j]['region'] == z else 'difficulty']
         # This trainer's own scene, and whether the friend is in one that a battle would end.
         hush = [bool(self.held(i) or self.hushed(i)), bool(scenes.cuts(self, i))][::-1 if i else 1]
         invitation = None if self.in_scene(i) else self.invite  # it waits (tick_invite)
