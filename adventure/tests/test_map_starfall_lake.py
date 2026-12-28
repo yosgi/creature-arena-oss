@@ -6,13 +6,15 @@ import unittest
 from math import dist
 from pathlib import Path
 
-from activities import map_play
+from activities import casting, map_play
 from activities.life import HOUR
 from activities.map_play import HANDLERS, VIEWS
 from activities.skills import OBSTACLES
 from field.wild import Field
 from rooms.session import Adventure
+from stories.lake_data import NET_CELL
 from stories.lake_folk import BOBBER, SINKER
+from stories.lake_stage import NET
 from world import seas
 from world.map_detail import footprint
 from world.maps import starfall_lake as lake
@@ -229,6 +231,37 @@ class Presses(unittest.TestCase):
             pos = f.arrival_place(LAKE, seat, back['landing'])
             self.assertTrue(clear(pos, LAKE, f.walls(seat, LAKE)), (seat, pos))
             self.assertTrue(route(list(pos), center(32, 24), LAKE, travel=True, blocked=f.walls(seat, LAKE)), (seat, pos))
+
+    def test_no_float_lands_in_the_net_of_lapras(self):
+        """From both banks of the cove the line went into the net. Freed, the water is open again."""
+        f = Field([dict(partner=0), dict(partner=1)], True, seed=3)
+        f.wild.clear()
+        f.tide_story['active'] = True
+        u, v = center(*NET_CELL)
+
+        def on_it():
+            """Casts whose float, as it is drawn, touches the net (web/maps/starfall_lake_story.js)."""
+            out, casts = set(), 0
+            for x in range(NET_CELL[0]-7, NET_CELL[0]+8):
+                for y in range(NET_CELL[1]-6, NET_CELL[1]+6):
+                    pos = center(x, y)
+                    if not clear(pos, LAKE, f.walls(0, LAKE)):
+                        continue
+                    for face in range(8):
+                        f.players[0].update(region=LAKE, pos=list(pos), face=face)
+                        spot = casting.landing(f, 0)
+                        if spot:
+                            casts += 1
+                            a, b = casting.drawn(pos, *spot)
+                            if abs(a-u) < 31+5 and v-37-4 < b < v+6+8:
+                                out.add((x, y))
+            return out, casts
+        self.assertTrue(f.lake_black())
+        caught, casts = on_it()
+        self.assertEqual(set(), caught)
+        self.assertGreater(casts, 0, 'beside the net one still fishes')
+        f.flags[NET] = '1'
+        self.assertTrue(on_it()[0], 'the net is gone')
 
     def test_no_lantern_hangs_in_front_of_a_head_in_the_hut(self):
         """Two of the three hang where one can stand below: those belong behind whoever is there."""

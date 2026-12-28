@@ -28,6 +28,8 @@ DRAGON = 'lake_dragon'  # after the battle, Ampharos before it leaves
 TIED = 'lake_tied'  # Lapras in the cove, from the battle until she lies at the landing
 STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, POCKET, HEAR, GIVEN_UP, FREED, RESCUE, WONDER, DRAGON, TIED, 'spring', WELCOME}
 SITES = {FIRST, NET, SHORE, ISLAND, TIED, *KNOT}
+# Around the net as web/maps/starfall_lake_story.js draws it, with room for a float beside it.
+NET_BOX = tuple(n+d for n, d in zip(center(*NET_CELL)*2, (-46, -46, 46, 29)))
 # The places of each talk: Lapras can be asked along in the cove and at the landing.
 SCENES = {**dict.fromkeys((FIRST, AFTERMATH, POCKET, HEAR, DRAGON), (BOARDWALK,)),
           **dict.fromkeys((NET, TIED, GIVEN_UP, FREED), (COVE,)),
@@ -626,6 +628,7 @@ EPISODE = Episode(
                                                                outcome),
     results={'lakeStory': lambda f, i, key: f.lake_told(i, key)},
     holds=lambda f, i: f.lake_held(i),
+    no_float=lambda f, z: (NET_BOX,) if z == LAKE and f.lake_black() else (),
     playing=lambda f: f.lake_playing(),
     hush=lambda f, i: f.lake_hush(i),
     # No small talk from the men in black until the net is off.
