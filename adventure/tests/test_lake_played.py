@@ -104,7 +104,11 @@ class Sides(unittest.TestCase):
     def test_after_the_battle_each_stands_on_the_side_of_the_own_half(self):
         for left in (0, 1):
             f = field(FRONT, **{SEEN: '1'})
-            f.players[left]['pos'], f.players[1-left]['pos'] = center(14, 24), center(18, 24)
+            # They come from the ranch, one behind the other: the picture has parted, one half each.
+            f.players[left]['pos'], f.players[1-left]['pos'] = center(3, 24), center(18, 24)
+            run_for(f, .3)
+            self.assertEqual(left, f.lake_side)
+            f.players[left]['pos'] = center(14, 24)
             run_for(f, .5)
             f.act(left, 'site', FIRST)
             page = f.actions(left)
@@ -120,6 +124,20 @@ class Sides(unittest.TestCase):
             while LEFT not in f.flags and f.now < end:
                 f.tick(STEP)
             self.assertEqual([center(*WATCH[0]), center(*WATCH[1])], [f.players[i]['pos'] for i in (left, 1-left)])
+
+
+class PassingBy(unittest.TestCase):
+    def test_a_few_steps_past_the_other_change_no_sides(self):
+        """As in the picture: only two seconds of walking the other way round do."""
+        f = field((20, 38), **SAFE)
+        f.lake_side = 0
+        a, b = f.players
+        a['pos'], b['pos'] = center(24, 38), center(20, 38)
+        for moving, seconds, side in ((False, 5, 0), (True, 1.5, 0), (True, .7, 1)):
+            for _ in range(round(seconds/STEP)):
+                a['moving'] = moving
+                f.tick_lake_side(STEP)
+            self.assertEqual(side, f.lake_side, (moving, seconds))
 
 
 class Island(unittest.TestCase):
