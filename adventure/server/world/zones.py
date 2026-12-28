@@ -454,7 +454,8 @@ def neighbours(x, y):
 # last tree one sees, so that nobody stands beside a road that is still in the picture. (zone, road).
 ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43),
              ('starfall_lake', '芦苇径'): (2, 24), ('starfall_lake', '温泉坡'): (32, 3),  # i18n: skip
-             ('starfall_lake', '泄洪渠'): (32, 43), ('starfall_lake', '湖东雾桥'): (61, 24)}  # i18n: skip
+             ('starfall_lake', '泄洪渠'): (32, 43), ('starfall_lake', '湖东雾桥'): (61, 24),  # i18n: skip
+             ('maple_bridge', '车站坡道'): (32, 45), ('maple_bridge', '柿子巷口'): (61, 24)}  # i18n: skip
 
 
 # Gates drawn as a jetty with a boat.
