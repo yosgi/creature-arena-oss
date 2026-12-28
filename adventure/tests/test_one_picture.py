@@ -158,8 +158,9 @@ out(res)"""
 class OnePicture(unittest.TestCase):
     def test_who_was_moved_by_a_scene_finds_the_buttons_on_their_side_with_the_first_step(self):
         """At the lake they stood crossed after a talk until they walked far away, for they were in one picture."""
-        moved, put, near = draw(game('ranch', ((40, 26), (41, 26))), MOVED)
-        self.assertEqual([[False]*4+[True]*2]*2, [moved, put])
+        moved, untold, near = draw(game('ranch', ((40, 26), (41, 26))), MOVED)
+        self.assertEqual([False]*4+[True]*2, moved)
+        self.assertEqual([False]*6, untold)  # without a talk they keep their sides until they walk on like that
         self.assertEqual([False]*6, near)  # one above the other is neither way round
 
     def test_coming_back_from_a_house_or_a_battle_keeps_the_sides(self):

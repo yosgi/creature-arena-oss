@@ -32,7 +32,7 @@ export function createSides() {
     const opens = apart && parted === false
     parted = apart
     if (opens) walked = 0
-    if (told || open && (opens || moved > .05) || moved >= STEP) owed = true
+    if (told || open && (opens || moved > .05)) owed = true
     if ((opens || owed && now - stepped < REST) && !open && !told) {
       const clear = Math.abs(dx) >= Math.max(apart ? 0 : BESIDE, TILT * Math.abs(b[1] - a[1]))
       owed &&= !apart && !clear // in one picture as soon as they stand beside one another
