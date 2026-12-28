@@ -50,6 +50,9 @@ def main_part(box):
     return (a, b, c, min(d, b+FACE)) if d-b > HIGH-60 else box
 
 
+ROUND = 8  # steps: a way of more than twice the straight one and these leads round to another side
+
+
 def walkable(todo, z, walls=()):
     """The cells that one can walk to from these, each with its steps."""
     far = dict.fromkeys(todo, 0)
@@ -227,10 +230,15 @@ class Staging:
 
     def with_a_way_back(self, i, spot, z):
         """Where trainer i is set down beside a friend at `spot`: there, or on the nearest ground from which one can
-        walk out of the map, when the friend got off a mount on an island."""
-        home, walls = from_exits(z), self.walls(i, z)
+        walk out of the map, when the friend got off a mount on an island. Across a gorge nobody is fetched at all:
+        whoever stands on the other side of it (ROUND), with a way out as well, stays there."""
+        home, walls, p = from_exits(z), self.walls(i, z), self.players[i]
         if not home or cell(spot) in home:
-            return spot
+            here = p['region'] == z and cell(p['pos'])
+            if here not in home:
+                return spot
+            straight = abs(here[0]-cell(spot)[0])+abs(here[1]-cell(spot)[1])
+            return p['pos'] if walkable([here], z, walls).get(cell(spot), 9e9) > 2*straight+ROUND else spot
         exits = {(g['x'], g['y']) for g in GATES[z]}
         fine = [center(*q) for q in home if q not in exits and clear(center(*q), z, walls)
                 and not self.hides(center(*q), z, walking=True)]
