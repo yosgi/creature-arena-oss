@@ -219,7 +219,7 @@ msgstr "Wait"
 msgid "{name}还在战斗"
 msgstr "{name} is still battling"
 
-#: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
+#: web/field/action_dock.js web/field/context.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
 msgstr "Opponent"
 

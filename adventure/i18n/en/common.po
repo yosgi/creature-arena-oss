@@ -378,6 +378,10 @@ msgstr "Clear"
 msgid "小雨"
 msgstr "Light rain"
 
+#: server/stories/bay.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py server/stories/lake_data.py
+msgid "黑衣人"
+msgstr "Stranger in black"
+
 #: server/stories/bay.py server/world/furniture.py server/world/rooms/shipwreck_bay.py
 msgid "木箱"
 msgstr "Wooden crate"
@@ -393,10 +397,6 @@ msgstr "Talk"
 #: server/stories/bay.py web/field.js
 msgid "邀请"
 msgstr "Invite"
-
-#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py server/stories/lake_data.py
-msgid "黑衣人"
-msgstr "Stranger in black"
 
 #: server/stories/bay_data.py server/stories/north_data.py
 msgid "绳子"

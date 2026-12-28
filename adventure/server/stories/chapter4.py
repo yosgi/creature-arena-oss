@@ -186,7 +186,7 @@ def register(places):
     # give a calmer arena.
     spot('clocktower', Z('clock_district'), 16, 18, '钟楼停摆', 'boss', 'lanternshade', 19,
          terrain='electric', ally='lanternwisp', bench=['xatu'], bench_level=19, power=4.0,
-         calm='neutral', rec=19)
+         calm='neutral', rec=19, foe='宫灯魂')
     spot('gear0', Z('fog_harbor'), 20, 30, '运河边的旧齿轮')
     spot('gear1', Z('fog_woods'), 24, 38, '树根下的旧齿轮')
     places.CLUES.update({

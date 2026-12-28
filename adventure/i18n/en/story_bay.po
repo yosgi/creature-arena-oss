@@ -16,6 +16,10 @@ msgid "东岸的木桶"
 msgstr "The barrel on East Shore"
 
 #: server/stories/bay.py server/stories/bay_data.py server/stories/bay_talks.py
+msgid "黑衣人头目"
+msgstr "Boss in black"
+
+#: server/stories/bay.py server/stories/bay_data.py server/stories/bay_talks.py
 msgid "海生婶"
 msgstr "Auntie Pearl"
 
@@ -250,10 +254,6 @@ msgstr "Aren't you the two who made all that trouble at Starfall Lake?"
 #: server/stories/bay_data.py
 msgid "拉普拉斯我们救了，这几只也一样。"
 msgstr "We freed Lapras, and we'll free these too."
-
-#: server/stories/bay_data.py server/stories/bay_talks.py
-msgid "黑衣人头目"
-msgstr "Boss in black"
 
 #. said by 黑衣人头目
 #: server/stories/bay_data.py

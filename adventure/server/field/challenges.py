@@ -2,7 +2,7 @@
 from math import dist
 
 from battle.encounter import member
-from battle.trainers import player_names
+from battle.trainers import player_names, rival_name
 from battle.trials import POWER, Trial
 from creatures.field_data import FORMS, ROOT
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
@@ -365,7 +365,7 @@ class Challenges:
             teammates = []
             growth = []
             rule = NO_XP['duel'] if trial.duel else NO_XP.get(result, '')
-            title = FORMS[site['form']] if site.get('kind') in ('elite', 'legend') else site['name']
+            title = rival_name(site)
             line = say('{name} · {result}', name=title,
                        result={'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
                                'repelled': '击退'}[result])

@@ -522,7 +522,7 @@ CARDS = {
 def register(places):
     places.spot(FIRST, LAKE, *FRONT, '水君', 'boss', 'suicune', 10, terrain='water',
                 stand=('ampharos', 14), prize=0)
-    places.spot(NET, LAKE, *NET_SPOT, '被网缠住的拉普拉斯', 'gym_staff', 'murkrow', 7, prize=0)
+    places.spot(NET, LAKE, *NET_SPOT, '被网缠住的拉普拉斯', 'gym_staff', 'murkrow', 7, prize=0, foe='黑衣人')
     places.spot(SHORE, LAKE, *LAKE_SHORE, '拉普拉斯渡口', 'story', 'lapras')
     places.spot(ISLAND, LAKE, *LAKE_ISLAND, '返回湖岸', 'story', 'lapras')
     for key, at in zip(KNOT, TIES):

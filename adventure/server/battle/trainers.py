@@ -3,6 +3,7 @@
 The names travel beside the battle, never into it: the referee does not know them. The page adds
 them to the packets of the arena (web/game/arena.js) and chooses the colour of each player.
 """
+from creatures.field_data import FORMS
 from i18n import Name
 from world.places import GYM_DIALOGUE
 
@@ -34,6 +35,13 @@ def opponents(site):
     if site['kind'] != 'gym':
         return []
     return list(dict.fromkeys(speaker for speaker, _ in GYM_DIALOGUE.get(site['id'], [])))
+
+
+def rival_name(site):
+    """Whom one fights there, for the battle, its result and the album. A place may be called after
+    what there is to see (a net, a cage) and says with `foe` who guards it; a hidden creature is
+    known by its own name once it is there."""
+    return site.get('foe') or (FORMS[site['form']] if site.get('kind') in ('elite', 'legend') else site['name'])
 
 
 def trainers(fight, players):

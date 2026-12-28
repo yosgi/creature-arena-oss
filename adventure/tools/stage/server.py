@@ -88,7 +88,7 @@ class Stage:
                             opening=[True, True], departure=[True, True])
         for row in f.seen:
             row.update(tide='胜利', wind='胜利')
-        f.flags.update({'road': '1', FRAUD: '1'})
+        f.flags.update({'road': '卡比兽醒了，让开了路。', FRAUD: '1'})
         for part in parts[:n]:
             f.flags.update(part)
         f.order_told = None

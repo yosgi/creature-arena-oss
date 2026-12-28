@@ -142,7 +142,7 @@ def register(places):
     """
     spot = places.spot
     spot(FOX, VALLEY, *FOX_MOUTH, '没有影子的村庄', 'boss', 'ninetales', LEVEL, terrain='lava',
-         ally='vulpix', power=POWER, no_catch=True)
+         ally='vulpix', power=POWER, no_catch=True, foe='九尾')
     spot(WELL, VALLEY, *VILLAGE['well'], '村里的水井', 'story')
     for key, at, name in ((GRAVE, VILLAGE['grave'], '屋后的小石碑'), (GRANNY, MOUTH, '绯婆婆'),
                           (ALU, (23, 34), '阿禄'), (KIDS, VILLAGE['stone'], '跑来跑去的孩子'),

@@ -93,6 +93,11 @@ const seatMark = mark => {
   node.setAttribute('aria-hidden', 'true')
   return node
 }
+const copy = (source, canvas) => {
+  const context = canvas.getContext('2d')
+  context.imageSmoothingEnabled = false
+  context.drawImage(source, 0, 0)
+}
 export class SharedHand {
   constructor(send, seat, portraits) {
     this.send = send
@@ -214,23 +219,21 @@ export class SharedHand {
     if (!entry) {
       const source = document.createElement('canvas')
       source.width = source.height = 48
-      entry = {source, ready: this.portraits.paint(source, key)}
+      entry = { source, ready: this.portraits.paint(source, key), waiting: [] }
       this.portraitCache.set(key, entry)
+      // A creature that comes in during the battle may still be on its way: every square that waits
+      // for it is filled when it is there. After a failure the next square asks again.
       if (!entry.ready) {
+        const failed = () => { if (this.portraitCache.get(key) === entry) this.portraitCache.delete(key) }
         this.portraits.load(key).then(() => {
           entry.ready = this.portraits.paint(source, key)
-          if (entry.ready && this.data) {
-            this.key = ''
-            this.render()
-          }
-        }).catch(() => {})
+          if (!entry.ready) return failed()
+          for (const one of entry.waiting.splice(0)) copy(source, one)
+        }).catch(failed)
       }
     }
-    if (entry.ready) {
-      const context = canvas.getContext('2d')
-      context.imageSmoothingEnabled = false
-      context.drawImage(entry.source, 0, 0)
-    }
+    if (entry.ready) copy(entry.source, canvas)
+    else entry.waiting.push(canvas)
     return canvas
   }
   health({ name }) {
