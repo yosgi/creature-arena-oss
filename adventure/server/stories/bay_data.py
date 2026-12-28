@@ -114,8 +114,6 @@ RAIN_FALL = 3.2
 # Where the villagers stand while they thank it for the rain: at the foot of the pier, in one picture with it.
 # The first of these places where no trainer stands in front of them.
 COME = {AUNT: ((46, 34), (48, 35), (48, 33), (45, 32)), ELDER: ((49, 34), (50, 33), (52, 33)), MAN: ((52, 31), (50, 31), (54, 31))}
-# Once someone has read a talk, wait at most this long for the other one.
-WAIT = 25
 # Hours indoors across a sunrise that count as a night, and the least absence in which any work is done.
 NIGHT_IN = 3
 # The trainers walk to the pier for the talk with Gyarados: where they stand, how fast, and at most how long.

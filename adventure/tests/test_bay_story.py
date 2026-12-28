@@ -9,6 +9,7 @@ import unittest
 from math import dist
 from pathlib import Path
 
+from field.both import WAIT
 from field.together import AWAY
 from rooms import saves
 from rooms.room import Room
@@ -515,7 +516,7 @@ class CoopTest(BayStoryTest):
         f.act(0, 'dismiss', None)
         self.run_for(1)
         self.assertIsNone(f.bay_scene)
-        self.run_for(bay_data.WAIT)
+        self.run_for(WAIT)
         self.assertEqual('rain', f.bay_scene['kind'])
 
 
