@@ -97,7 +97,7 @@ CHIN_STEPS = (
     eggs.line('A', '没多久。就是一路走过来的。', True), eggs.wait(1.2),
     eggs.face('partner', 'south'), eggs.emote('partner', 'heart'), eggs.wait(1))
 GLOVE_STEPS = (
-    eggs.go('partner', 11, 8), eggs.face('partner', 'gardener'), eggs.face('gardener', 'partner'),
+    eggs.go('partner', 12, 7), eggs.face('partner', 'gardener'), eggs.face('gardener', 'partner'),
     eggs.pose('partner', 'gaze', 1), eggs.line('', '老花匠摘下手套，摸了摸它头上的叶子。'),
     eggs.pose('partner', 'nod', .9), eggs.mark(), eggs.line('gardener', '好久没在这儿见过菊草叶喽。'),
     eggs.emote('partner', 'heart'), eggs.pose('partner', 'gaze', 1.6))
@@ -128,12 +128,12 @@ EGGS = (
         takes={'any': Take(steps=TASTER_STEPS, short=TASTER_AGAIN, note='落叶它自己吐出来了。', stays={'note': 'on'}, until='day',
                            gift=(('lunch', 1),), picture=Picture(ground='wood', partner=(80, 78, 'west')))}),
     Egg(NOSE, '照片里的那一只', 'room.sprout_lobby', at=(10, 3), who=eggs.family('chikorita', 'small', 'small', 'big'),
-        place='sprout_photo', verb='让它看看', props={'mark': (10, 3, 'flat')},
+        place='sprout_photo', verb='让它看看', front=(9, 3, 11, 4), sides=[[(12, 3), (12, 4)], [(8, 3), (8, 4)]], props={'mark': (10, 3, 'flat')},
         takes={'small': Take(steps=NOSE_STEPS, note='它跟相框里的那一只，碰了碰鼻子。', stays={'mark': 'on'},
                              picture=Picture(ground='stone', partner=(80, 78, 'north'))),
                'big': Take(steps=CHIN_STEPS, note='它把下巴搁在相框边上，看了很久。', stays={'mark': 'on'},
                            picture=Picture(ground='stone', partner=(80, 78, 'north')))}),
-    Egg(GLOVE, '花匠的手套', 'room.sprout_roof', at=(12, 7), who=eggs.family('chikorita', 'any'), place='sprout_gardener',
+    Egg(GLOVE, '花匠的手套', 'room.sprout_roof', at=(13, 6), who=eggs.family('chikorita', 'any'), place='sprout_gardener',
         verb='带它过去', when=lambda f: f.egg_seen(NOSE), grows=False, cast={'gardener': Cast(spot='sprout_gardener', face='south')},
         takes={'any': Take(steps=GLOVE_STEPS, note='他说，好久没在这儿见过菊草叶喽。',
                            picture=Picture(ground='grass', cast=(('gardener', 100, 76, 'west'),), partner=(66, 78, 'east')))}),

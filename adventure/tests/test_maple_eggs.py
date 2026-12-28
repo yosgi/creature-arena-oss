@@ -4,7 +4,7 @@ import unittest
 from stories import maple_eggs as me, maple_town as mt
 from test_maple_town import Town
 from world import town_train as tt
-from world.regions import center
+from world.regions import cell, center
 
 
 class Eggs(Town):
@@ -134,17 +134,18 @@ class Eggs(Town):
     def test_the_one_in_the_photo_and_the_glove_on_the_roof(self):
         f = self.f
         for form, take in (('chikorita', 'small'), ('meganium', 'big')):
-            self.begin(mt.LOBBY, (10, 5), 'sprout_photo', form)
+            self.begin(mt.LOBBY, (10, 3), 'sprout_photo', form)
             self.assertIsNotNone(f.egg_scene, form)
             self.play()
             self.assertTrue(f.egg_seen(me.NOSE, take))
-        self.begin(mt.ROOF, (11, 8), 'sprout_gardener', 'meganium')
+            self.assertTrue(all(cell(p['pos'])[0] not in (9, 10, 11) for p in f.players), 'they stand in front of the photo')
+        self.begin(mt.ROOF, (13, 7), 'sprout_gardener', 'meganium')
         self.assertIsNotNone(f.egg_scene)
         self.play()
         self.assertTrue(f.egg_seen(me.GLOVE))
 
     def test_no_glove_before_the_photo(self):
-        self.begin(mt.ROOF, (11, 8), 'sprout_gardener', 'chikorita')
+        self.begin(mt.ROOF, (13, 7), 'sprout_gardener', 'chikorita')
         self.assertIsNone(self.f.egg_scene)
 
 
