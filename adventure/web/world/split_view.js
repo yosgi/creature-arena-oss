@@ -12,6 +12,7 @@ const PAD = 7 // world pixels between a trainer and the line
 const TURN = .5, STAY = .35, WAIT = .2 // seconds
 const SIDE = 34 // how far a trainer stays from the edge of an upright half
 const CROSSED = .25 // how far the line has turned to the wrong side for the panels
+const OVER = 40 // how far the box of one may reach into the half of the other
 const BESIDE = 40 // room a trainer keeps beside the window of the other one, for their hint and partner
 const ease = k => k * k * (3 - 2 * k)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -102,6 +103,7 @@ function turnTo(from, left, e) {
 // parts: the natural halves; people: by seat { at, up, wide }, where they are drawn in the world;
 // corner(x, y, low): that place kept on the map, `low` pixels further down than its edge at most;
 // controls: panels, boxes: dialogue boxes, windows: [{ seat, rect }] open for one player, all in the view;
+// A box of one player has their seat.
 // speakers: by seat, where the one stands who talks to them; right: the seat whose panels are on the
 // right; can: whether the halves may be turned upright here.
 // things: by seat, [{ box, face, thing }] in the world, what the trainer talks to or handles.
@@ -128,7 +130,9 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const wrong = right === null ? 0 : right ? -ux : ux
   const crossed = upright.crossed = can && bodies && k > (upright.crossed ? 0 : .3) && wrong > (upright.crossed ? 0 : CROSSED)
   const open = can && bodies && (boxes.length || windows.length || crossed)
-  const hit = open && (crossed || seats.some(i => boxes.some(b => overlap(body(goal, i), b)) || windows.some(q => q.seat !== i && overlap(body(goal, i), [q.rect[0] - BESIDE, q.rect[1], q.rect[2] + BESIDE, q.rect[3]]))
+  // The box of one over the half of the other hides the ground they walk on, also where they do not stand.
+  const reaches = ({ seat, 0: l, 1: a, 2: r, 3: b }) => seat !== undefined && Math.max(...[[l, a], [r, a], [l, b], [r, b]].map(([x, y]) => (seat ? -1 : 1) * ((x - w / 2) * ux + (y - h / 2) * uy))) > OVER
+  const hit = open && (crossed || k > .3 && boxes.some(reaches) || seats.some(i => boxes.some(b => overlap(body(goal, i), b)) || windows.some(q => q.seat !== i && overlap(body(goal, i), [q.rect[0] - BESIDE, q.rect[1], q.rect[2] + BESIDE, q.rect[3]]))
     || k > .5 && lineOffset(seats.map(n => body(goal, n)), ux, uy, w, h).room < 2 * PAD))
   // The next line may be shorter or come a moment later: the upright halves keep to the box as it was.
   const over = heldBoxes(lying, t, boxes)
@@ -159,8 +163,10 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   // The place of the trainer in an upright half glides, so that nothing jumps when the line, the box or the
   // speaker changes; once all is closed it stays while the halves turn back.
   function beside(i, side) {
+    // Below the map there is nothing to see: the half goes no further down than the box over it is high.
+    const [low] = glide('low' + i, t, open ? [h - topBeside(side), 0] : aimed('low' + i))
     const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at
-    const [u, v] = glide('side' + i, t, open ? placeBeside(i, side) : aimed('side' + i)), [a, b] = corner(x - u, y - v, h)
+    const [u, v] = glide('side' + i, t, open ? placeBeside(i, side) : aimed('side' + i)), [a, b] = corner(x - u, y - v, low)
     // At the edge of the map the half looks past it rather than cut anybody off.
     const g = around(i, side), [before, after] = glide('margin' + i, t, open ? [Math.max(SIDE, PAD - g[0]), Math.max(SIDE, PAD + g[2])] : aimed('margin' + i))
     return [clamp(a, x - r + after, x - l - before), b]

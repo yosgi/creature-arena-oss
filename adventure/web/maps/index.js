@@ -12,6 +12,7 @@
 //               no label or bubble may cover while it is in use, such as the dial of a scale
 //               (without an entry: all of a thing up to 76 x 92; null: nobody uses it, such as the
 //               wall beside a thing, so the thing next to it is taken)
+//   sheer     [kinds]: whoever is behind shows on them already, so they never open up (world/reveal.js)
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
 //   boulders  { obstacle id: { size: [width, height, origin x, origin y], around, paint: (p, turn) => … }:
 //             what a boulder to push looks like here; `around` pixels are one turn (0 to 1)
@@ -28,7 +29,7 @@
 //   tools     { 'play id': (art, c, person, t) => draw what they hold while they work at it }
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
-//   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
+//   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture; false: paint it again, something is still loading }
 //   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
 //               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
 //   held      { id in PLAY: (person, seconds) => hands as in gestures.js }: what somebody on a seat holds
@@ -37,6 +38,8 @@
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   stone     (art, c, x, ground y, ink, open, seconds) => draw the stone for fast travel, whose
 //               engraving has the colour `ink`; its light and question mark are common to all
+//   trees     { count, paint(n) => a Pix with the ground point at 72, 128, pick(rows, i, j) => n }: own pictures
+//             for the trees of the map, one for each cell as elsewhere, at most 144 x 140
 //   ferry     true: `scene` draws the boat at the landing stage, places.js does not
 //   moving    [[prop, cell x, cell y, variant]]: pictures that `scene` and `live` draw with E.sprite, so that
 //             they are painted before somebody arrives, like the things of the map

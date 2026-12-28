@@ -925,6 +925,7 @@ class ReviewE3E4Invites(Helpers, unittest.TestCase):
         # Both accepted and stand here: the battle starts, and both get the badge.
         self.do(f, GYM, 'code', 1)
         self.do(f, GYM, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], True])
         self.assertIsInstance(f.fights[0], Trial)
         self.assertIs(f.fights[0], f.fights[1])
         f.finish(0, 'A')

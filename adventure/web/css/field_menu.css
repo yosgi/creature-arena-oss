@@ -219,6 +219,7 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
+.storyChoices .storyBack[hidden] {display:none}
 /* A photo within a dialogue: above the box, in each player's own half in couch play. Read together it is
    there once, on the left and small enough for the people in the middle to stay in sight. */
 #storyPhoto {
@@ -244,6 +245,9 @@ html[data-side=left] body[data-talk=shared] #storyPhoto { left:46%; width:min(80
    "continue". */
 #ui:has(dialog[open] .storyDialogue) :is(#stick,#actionDock,#requestBar) { visibility:hidden; pointer-events:none }
 #ui.story-talking #fieldNav {pointer-events:none}
+/* Everything is white (fog_dream.js): only a talk that is still being read stays. */
+#ui > :not(#storyDialogue,dialog), #photoButton { transition:opacity .4s }
+#ui.veiled > :not(#storyDialogue,dialog), body:has(#ui.veiled) :is(#photoButton,#toast) { opacity:0 !important; pointer-events:none }
 /* A box that reaches the buttons (dialogue.js): they give way instead of showing through. */
 #fieldNav { transition:opacity .15s }
 .talk-over #fieldNav { opacity:0 }

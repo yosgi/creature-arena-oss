@@ -5,11 +5,10 @@ from math import dist
 
 from battle.encounter import member
 from battle.trials import POWER, difficulty
-from creatures.field_data import FORMS, POOLS
+from creatures.field_data import FORMS, on_land
 from i18n import say
 from stories import people, scenes
 from stories.fog import FAR
-from stories.lake import DRAGON as LAKE_DRAGON
 from stories.registry import hooks
 from world.places import SPOTS, STEPS, TRACKS, heading
 from world.regions import OUTDOORS, cell, center, route
@@ -58,7 +57,8 @@ class Trip:
             self.next_ai = self.now+MATE_CATCH
             if len(book) <= min(5, len(self.kept(0))):
                 known = {m['key'] for m in book}
-                pool = [key for key in POOLS[z][:5] if key not in known] or POOLS[z][:5]
+                near = on_land(z)[0][:5]
+                pool = [key for key in near if key not in known] or near
                 key = self.eco.choice(pool)
                 self.add_mon(1, member(key, min(5, 1+len(book), self.mate_top()), z))
                 self.mate_news.append(['caught', key, key, self.now])
@@ -66,12 +66,11 @@ class Trip:
     def trip_action(self, i, action, value):
         if action in ('mark', 'meet', 'share') and self.fog_apart():
             return self.notice(i, FAR)
-        if self.dialogue_act(i, action, value):
+        if action == 'resolve' and self.yes_at_once(i, value) or self.dialogue_act(i, action, value):
             return
         if action == 'team':
             self.manage(i, value)
-        elif (action == 'site' and isinstance(value, str)
-              and (value in SPOTS or value == LAKE_DRAGON)):
+        elif action == 'site' and isinstance(value, str):  # also one that has just gone: visit() says so
             self.visit(i, value)
         elif action == 'resolve':
             self.resolve(i, value)
@@ -175,12 +174,18 @@ class Trip:
         for decorate in hooks('decorate'):
             decorate(self, i, spots)
         for s in spots:
+            if 'trainer' in s and not {s['id'], 'spoke:'+s['id'], 'spoke:'+str(s['name'])} & self.seen[i].keys():
+                s['stranger'] = True  # the journal does not know the name yet
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
                 foe = self.eased(s)
                 s['difficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                              coop=bool(s.get('duo') or s.get('coop_only')))
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
+                # What the field says before anybody chooses: with the friend here they go together, one word for both.
+                j = 1-i
+                s['grade'] = s['coopDifficulty' if not self.solo and not self.offline[j]
+                               and self.players[j]['region'] == z else 'difficulty']
         # This trainer's own scene, and whether the friend is in one that a battle would end.
         hush = [bool(self.held(i) or self.hushed(i)), bool(scenes.cuts(self, i))][::-1 if i else 1]
         invitation = None if self.in_scene(i) else self.invite  # it waits (tick_invite)
@@ -188,7 +193,7 @@ class Trip:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)
         if point:
-            point = self.one_way(i, point)
+            point = self.keep_places(i, self.one_way(i, point))
         joint = self.joint_view(i)
         if point:
             point = {k: v for k, v in point.items() if k != 'news'}
@@ -197,13 +202,13 @@ class Trip:
         if point and self.reads_along(i):
             point['along'] = True
         return dict(dict(
-            pledges=self.pledge_view() if joint else None,
+            pledges=self.pledge_view() if joint else None, stage=self.stage_view(i),
             hush=hush, hands=bool(scenes.hands(self, i)),
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),
-            log=self.log[i][-30:], marks=self.markers,
+            log=self.memories(i), marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
             people=people.met(self, i), invited=invitation, departing=self.departing_view(i),

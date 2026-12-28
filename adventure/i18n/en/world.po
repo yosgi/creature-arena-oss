@@ -43,7 +43,7 @@ msgstr "Camera"
 msgid "取景框正对着窗外的灯塔。"
 msgstr "The viewfinder points at the lighthouse outside."
 
-#: server/world/furniture.py server/world/gym_plans.py server/world/rooms/tide_town.py
+#: server/world/furniture.py server/world/gym_plans.py server/world/rooms/fog_woods.py server/world/rooms/tide_town.py
 msgid "长凳"
 msgstr "Bench"
 
@@ -1534,6 +1534,50 @@ msgstr "north-east"
 msgid "{name}路牌"
 msgstr "{name} signpost"
 
+#: server/world/rooms/fog_woods.py
+msgid "小炉子"
+msgstr "Little stove"
+
+#: server/world/rooms/fog_woods.py
+msgid "水壶咕嘟咕嘟的。旁边倒扣着三只杯子，都擦干了。"
+msgstr "The kettle bubbles away. Three cups stand upside down beside it, wiped dry."
+
+#: server/world/rooms/fog_woods.py
+msgid "窗台的灯"
+msgstr "Lamp at the window"
+
+#: server/world/rooms/fog_woods.py
+msgid "灯朝着林子。玻璃罩擦得比窗户还亮。"
+msgstr "The lamp faces the wood. Its glass is polished brighter than the window."
+
+#: server/world/rooms/fog_woods.py
+msgid "一罐一罐贴着纸条：「一早的」「雨后的」「泡茶最好的」。"
+msgstr "Every jar has a label: “Early morning,” “After the rain,” “Best for tea.”"
+
+#: server/world/rooms/fog_woods.py
+msgid "旧毛垫"
+msgstr "Old felt mat"
+
+#: server/world/rooms/fog_woods.py
+msgid "垫子中间睡出了一个圆圆的坑，沾着好几种颜色的毛。小碗里的水是新换的。"
+msgstr "A round hollow has been slept into the middle, with hairs of several colours on it. The water in the bowl is fresh."
+
+#: server/world/rooms/fog_woods.py
+msgid "三条毯子叠得整整齐齐。最短的那条，边上绣了一片叶子。"
+msgstr "Three blankets, neatly folded. The shortest one has a leaf stitched on its edge."
+
+#: server/world/rooms/fog_woods.py
+msgid "灯亮着，照出去一小段路。再远，就是雾了。"
+msgstr "The lamp is lit and shows a short stretch of road. Beyond that, there is only fog."
+
+#: server/world/rooms/fog_woods.py
+msgid "灯朝着林子。玻璃上全是雾，有人用手指擦出了一个圆。"
+msgstr "The lamp faces the wood. The window is all misted over, and somebody has rubbed a circle clear with a finger."
+
+#: server/world/rooms/fog_woods.py
+msgid "雨顺着玻璃往下淌，灯在里面一点也不晃。"
+msgstr "Rain runs down the glass. Inside, the lamp does not flicker at all."
+
 #: server/world/rooms/ranch.py
 msgid "毯子上沾着几根羊毛，摸着就暖和。"
 msgstr "There are bits of wool all over the blanket. It feels warm just to touch."
@@ -1613,6 +1657,106 @@ msgstr "Cheese press"
 #: server/world/rooms/ranch.py
 msgid "上面压着一块大石头。石头上画了一张使劲的脸。"
 msgstr "A big stone does the pressing. Somebody drew a very hard-working face on it."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "箱子上的绳结打得很认真，一个都没松。"
+msgstr "The knots on the crates were tied with care. Not one is loose."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "空木箱"
+msgstr "Empty crate"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "只剩一把稻草。箱板里面有几道抓痕。"
+msgstr "Only a handful of straw. There are scratches on the inside of the boards."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "水桶"
+msgstr "Bucket"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "半桶淡水，桶边搭着一只小勺子。"
+msgstr "Half a bucket of fresh water, with a small ladle over the rim."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "补过七八次的旧帆布，还是有人睡。"
+msgstr "Old sailcloth, mended seven or eight times. Somebody still sleeps in it."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "吊货的滑轮"
+msgstr "Cargo hoist"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "绳子还是新的。钩子上挂着一只黑手套，没人回来拿。"
+msgstr "The rope is still new. A black glove hangs on the hook. Nobody came back for it."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "箱板桌"
+msgstr "Crate-lid table"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "茶还剩半杯，牌才发到一半，人就走了。"
+msgstr "Half a mug of tea, half a hand of cards, and then they were gone."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "木桶"
+msgstr "Barrels"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "空的淡水桶。敲一敲，嗡嗡响。"
+msgstr "Empty water barrels. Knock on one and it hums."
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "撬开的箱子"
+msgstr "Pried-open crate"
+
+#: server/world/rooms/shipwreck_bay.py
+msgid "板子里面垫了一层软布，是后来才塞进去的。"
+msgstr "Soft cloth lines the boards. Somebody tucked it in later."
+
+#: server/world/rooms/starfall_lake.py
+msgid "织席子的架子"
+msgstr "Mat loom"
+
+#: server/world/rooms/starfall_lake.py
+msgid "席子织到一半。绿的一道，黄的一道，凑近闻，是晒过太阳的味道。"
+msgstr "A half-woven mat, one stripe green, one stripe gold. Up close it smells of sunshine."
+
+#: server/world/rooms/starfall_lake.py
+msgid "小泥炉"
+msgstr "Little clay stove"
+
+#: server/world/rooms/starfall_lake.py
+msgid "炉子上煨着一锅莲子汤。勺子有两把，一把特别长，不知道是盛汤的还是捞星星的。"
+msgstr "Lotus seed soup simmers on the stove. There are two ladles, one of them very long. For soup or for stars?"
+
+#: server/world/rooms/starfall_lake.py
+msgid "阿勺的小床"
+msgstr "Dipper's little bed"
+
+#: server/world/rooms/starfall_lake.py
+msgid "席子中间睡出一个小小的坑。枕头底下压着一张湖的地图，画满了星星。"
+msgstr "A small hollow is slept into the mat. Under the pillow lies a map of the lake, covered in stars."
+
+#: server/world/rooms/starfall_lake.py
+msgid "芦苇捆"
+msgstr "Sheaves of reed"
+
+#: server/world/rooms/starfall_lake.py
+msgid "一捆一捆顶到房梁。碰一下，整间屋子都跟着沙沙响。"
+msgstr "Sheaf upon sheaf, right up to the beams. One touch and the whole room rustles."
+
+#: server/world/rooms/starfall_lake.py
+msgid "矮桌"
+msgstr "Low table"
+
+#: server/world/rooms/starfall_lake.py
+msgid "两只碗，一只扣着盖子。盖子上搁了张纸条：「给阿勺，凉了自己热」。"
+msgstr "Two bowls, one with a lid. A note lies on the lid: “For Dipper. Warm it up if it's cold.”"
+
+#: server/world/rooms/starfall_lake.py
+msgid "被子铺好了，床是空的。这个点，他在湖上捞星星呢。"
+msgstr "The blanket is spread, the bed is empty. At this hour he is out on the lake, scooping stars."
 
 #: server/world/rooms/tide_town.py
 msgid "玻璃罩下面，每只面包都朝着门口。"
@@ -2539,6 +2683,35 @@ msgstr "Brass porthole"
 #: server/world/zones.py
 msgid "玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。"
 msgstr "A little boat cut from paper is stuck to the glass. From inside it floats exactly on the sea."
+
+#: server/world/zones.py
+msgid "候车小屋"
+msgstr "Waiting Cabin"
+
+#: server/world/zones.py
+msgid "小站的本子"
+msgstr "Book of the halt"
+
+#: server/world/zones.py
+msgid "每一页都记着几点起雾、几点点灯。今天那一行写着"
+msgstr "Every page says when the fog rose and when the lamps were lit. The line for today reads"
+
+#. said by 每一页都记着几点起雾、几点点灯。今天那一行写着
+#: server/world/zones.py
+msgid "好像有人要来，水多烧一壶。"
+msgstr "Somebody may be coming. Boil one more kettle."
+
+#: server/world/zones.py
+msgid "芦苇屋"
+msgstr "Reed hut"
+
+#: server/world/zones.py
+msgid "窗台上的草鸭子"
+msgstr "Reed ducks on the sill"
+
+#: server/world/zones.py
+msgid "苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。"
+msgstr "Eleven ducks woven from reed, all in a row. One a year, since the year those two old men stopped talking. The last one still has no beak."
 
 #: server/world/zones.py
 msgid "松针坡"

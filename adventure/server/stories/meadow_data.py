@@ -1,5 +1,5 @@
 """Places, times and words of the windmill meadow (stories/meadow.py, stories/meadow_folk.py)."""
-from world.regions import Z
+from world.regions import TILE, Z
 
 MEADOW, RANCH, MILL = Z('windmill_meadow'), Z('ranch'), Z('room.windmill')
 
@@ -16,6 +16,13 @@ NAPS = {'fight': (51, 28), 'bread': (28, 19), 'flute': (54, 13), 'lullaby': (9, 
 # them would stand inside its body. NAP_HEAD: the row of its head where it also sits up (AWAKE).
 NAP_BODY = [(dx, dy) for dy, columns in ((0, range(-3, 4)), (-1, range(-3, 3)), (-2, range(-1, 3))) for dx in columns]
 NAP_HEAD = [(dx, -3) for dx in (-1, 0, 1)]
+
+
+def painted(way=None, up=False):
+    """The box of its picture on the ground in pixels, [left, top, right, bottom]: asleep in the lane, or where it
+    has gone to (LANE and NAPS in web/maps/windmill_meadow_story.js). Whoever stands right at its edge has a button."""
+    x, y = (NAPS[way][0]*TILE+TILE/2, NAPS[way][1]*TILE+19) if way else (56.7*TILE+TILE/2, 24*TILE+19)
+    return [x-46, y-34, x+46, y] if up else [x-100, y-34, x+72, y]
 WALK_SPEED = 58  # pixels a second
 
 # Ways with something to do first: how many presses, and what each of the two does.

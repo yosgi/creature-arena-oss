@@ -278,6 +278,63 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_the_journal_key_never_answers_an_invitation(self):
+        got = page("""
+          show(true); update()
+          let now=performance.now()+9999; performance.now=()=>now
+          el('actionDock'); const n=id=>el(id).clicked||0, seen=[]
+          for(const way of [()=>press('y'),()=>pads.padInput({x:0,y:0,held:{},press:{y:true}}),
+                            ()=>press('c'),()=>pads.padInput({x:0,y:0,held:{},press:{rt:true}})]){
+            const a=n('acceptTrip'), j=n('journalQuick'); way(); seen.push([n('acceptTrip')-a,n('journalQuick')-j]) }
+          out(seen)""")
+        self.assertEqual([[0, 1], [0, 1], [1, 0], [1, 0]], got)
+
+    def test_a_new_friend_asks_first_who_makes_room(self):
+        """The card told after the talk that the friend had been put into the box."""
+        got = page("""
+          const R=await import(url+'field/reward.js'), talk=el('storyDialogue')
+          const gain={key:'pichu',level:9,boxed:true,count:7,source:'gift'}
+          talk.hidden=false; R.joinCard(gain); const during=R.rewardOpen(); R.lateCard(); const still=R.rewardOpen()
+          talk.hidden=true; R.lateCard(); const card=el('ui').children.find(e=>e.id==='catchReward')
+          const says=()=>[card.querySelector('.cr-line').textContent,card.querySelector('.cr-actions').children.map(b=>b.textContent)]
+          const asks=says(); card.open=false; R.dismissReward()
+          R.joinCard({...gain,source:'throw'}); const thrown=says()
+          out([during,still,asks,thrown])""")
+        self.assertEqual([False, False], got[:2])
+        self.assertIn('想和你一起走', got[2][0])
+        self.assertEqual(['选一位', '先让它歇着'], got[2][1])
+        self.assertIn('电脑箱', got[3][0])
+
+    def test_two_who_ask_to_join_have_a_card_each_about_themselves(self):
+        """Their number was told from the size of the book, which counts the second one as well; and the second card
+        took the place of the first."""
+        got = page("""
+          const R=await import(url+'field/reward.js'), talk=el('storyDialogue'), sent0=sent.length
+          let now=performance.now(); performance.now=()=>now
+          const gain={level:9,boxed:true,count:8,source:'gift'}, seen=[]
+          talk.hidden=false; R.joinCard({...gain,key:'pichu',n:6}); R.joinCard({...gain,key:'mareep',n:7}); talk.hidden=true
+          for(let k=0;k<3;k++){
+            R.lateCard(); const card=el('ui').children.find(e=>e.id==='catchReward')
+            if(!R.rewardOpen()){seen.push(null);continue}
+            const row=card.querySelector('.cr-actions'); seen.push(card.dataset.partner)
+            row.children[0].onclick(); card.querySelectorAll?.('x')
+            card.open=false; R.dismissReward(); now+=9999 }
+          out(seen)""")
+        self.assertEqual(['pichu', 'mareep', None], got)
+
+    def test_presses_meant_for_a_result_do_not_read_the_talk_after_it(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          const T=await import(url+'field/dialogue.js'), box=el('storyDialogue'), at=()=>box.querySelector('small').textContent
+          const point=id=>({ticket:id,id:'t'+id,title:'甲',buttons:[],dialogue:Array.from({length:4},(_,k)=>({speaker:'甲',text:id+'短'+k}))})
+          const mash=(n,gap)=>{const seen=[];for(let k=0;k<n;k++){now+=gap;box.querySelector('p').onclick();seen.push(at()[0])}return seen.join('')}
+          T.resultClosed(); now+=80; T.updateStory(point(1)); const hurried=mash(6,180)
+          now+=500; box.querySelector('p').onclick(); now+=300; box.querySelector('p').onclick(); const calm=at()[0]
+          T.resultClosed(); now+=80; T.updateStory(point(2)); const endless=mash(14,180)
+          now+=9000; T.updateStory(point(3)); const usual=mash(6,180)
+          out([hurried,calm,endless.slice(0,7),endless.at(-1)>'1',usual.at(-1)>'1'])""")
+        self.assertEqual(['111111', '2', '1111111', True, True], got)
+
     def test_no_press_in_a_talk_is_lost_and_none_skips_a_line(self):
         got = page("""
           let now=performance.now(); performance.now=()=>now

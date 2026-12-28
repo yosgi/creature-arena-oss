@@ -253,6 +253,25 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps(WEB.as_uri()+'/'))
         self.assertEqual(['wool']*4+['tree', None], r)
 
+    def test_work_of_several_presses_shows_how_many_are_left(self):
+        """Rope, cage and stones take three presses each, and players thought the first two were lost."""
+        r = self.run_node("""
+          const url=%s, I=p=>import(url+p)
+          const [W,C,n]=await Promise.all(['world.js','field/context.js','field/nearby.js'].map(I))
+          W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
+          W.enterRegion(0,{rows:Array(12).fill('.'.repeat(20)),gates:[],furniture:[]})
+          const at=spot=>{
+            C.setState({players:[{face:4,pos:[204,134],region:0},{pos:[0,0],region:1}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],
+              trip:{spots:[{id:'rope',x:8,y:4,name:'place',label:'rope',...spot}]}}},0)
+            n.promptNear(204,134)
+            return [n.interactPick.verb,n.interactPick.detail]
+          }
+          console.log(JSON.stringify([...[0,1,2,3].map(k=>at({verb:'cut',strokes:[k,3]})),at({verb:'cut'})]))
+        """ % json.dumps(WEB.as_uri()+'/'))
+        self.assertEqual(['○○○', '●○○', '●●○', '●●●'], [detail.split()[-1] for _, detail in r[:4]])
+        self.assertEqual({'cut'}, {verb for verb, _ in r})
+        self.assertNotIn('○', r[4][1])
+
     def test_a_button_nobody_has_read_yet_waits(self):
         """One thing took the place of another: a press just then was for the old one. A button that
         appears in an empty place answers at once, and so does whoever one walks to past the trees."""
@@ -648,17 +667,19 @@ class Wiring(unittest.TestCase):
         self.assertIn("['B', ['declineTrip', 'passTown', 'extra']]", pad)
         self.assertIn("tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')", game)
         self.assertIn("k === 'g' && $('actionDock')", game)
-        self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
+        self.assertIn("['Y', ['journalQuick']]", pad)
+        # An invitation has its own key: the journal key accepted it when the question came just before the press.
+        self.assertIn("['RT', ['acceptTrip']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
-        y_actions = "acceptTrip() || tapIf('journalQuick')"
+        y_actions = "tapIf('journalQuick')"
         self.assertIn("acceptTrip = () => field.answerable() && tapIf('acceptTrip')", game)
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
         # The little train and the activities in town take the keys, but an invitation can still
         # be accepted.
-        self.assertIn("if (k === 'y' && !e.repeat && acceptTrip())", game)
-        self.assertIn("if (e.y && acceptTrip()) return", game)
+        self.assertIn("if (k === 'c' && !e.repeat && acceptTrip())", game)
+        self.assertIn("if (e.rt && acceptTrip()) return", game)
 
 
 if __name__ == '__main__':

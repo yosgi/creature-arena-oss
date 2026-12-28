@@ -221,6 +221,9 @@ export function heightOf(kind, v = 0) {
 }
 // A map's own gusts, if it has some, for wind.js.
 export const gustOf = id => MAPS[id]?.gust
+// Piles and boards painted over the water below a deck, `under` pixels high (map files): the light on the water leaves
+// them out, or they shine in the colour of the evening. As [x, y, width, height].
+export const undersides = (id, rows) => !MAPS[id]?.under ? [] : rows.flatMap((r, j) => [...r].flatMap((c, i) => c === '~' && rows[j - 1]?.[i] === '+' ? [[i * 24, j * 24, 24, MAPS[id].under]] : []))
 // What labels must not cover on a thing in use: [left, top, right, bottom] around its ground point.
 const FREE = all('free')
 
@@ -286,7 +289,7 @@ export function things(E) {
     if (kind === 'cairn') shape = k ? 4 + k : E.row('rock_cairn')?.n || 0
     const p = pic(kind, shape)
     if (!p || u + p.w < x || u - p.ax > x + w || v - p.ay > y + h || v + p.h - p.ay < y) return
-    if (!FLAT.has(kind) && p.h > 24) E.front?.(v, p.canvas, u - p.ax, v - p.ay, p.w, p.h)
+    if (!FLAT.has(kind) && p.h > 24 && !MAPS[E.id]?.sheer?.includes(kind)) E.front?.(v, p.canvas, u - p.ax, v - p.ay, p.w, p.h)
     objects.push([FLAT.has(kind) ? -3 : v, () => {
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
       put(c, p, u, v - (k && kind === 'cairn' ? 0 : lift * 3))

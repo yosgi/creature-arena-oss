@@ -4,11 +4,13 @@ import {bobber} from './fishing.js'
 import {drawRod,floatAt,rodOf} from './rod.js'
 import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
+import {veil} from './maps/fog_woods_live.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import {drawAmpharos, residentAct, residentDoes, residentFace, residentHop, residentLook} from './tide.js'
 import * as north from './north.js'
 import {owns as ownsMeadow} from './maps/windmill_meadow_story.js'
+import {owns as ownsLake} from './maps/starfall_lake_story.js'
 import * as valley from './valley.js'
 import {house, houseSprite, picture} from './map_detail.js'
 import * as ranch from './ranch_people.js'
@@ -19,7 +21,7 @@ import {umbrella} from './weather.js'
 import {markedLook} from './face_marks.js'
 import {folkAct,folkSize,holdsUmbrella,isFolk} from './tide_folk.js'
 import {placeScale, personScale} from './world/place_size.js'
-import {spot as townSpot, orangeTag} from './town.js'
+import {spot as townSpot} from './town.js'
 import {prop} from './rooms/rooms.js'
 import {onTop} from './world/on_top.js'
 import {watcher,faceNear} from './world/watcher.js'
@@ -315,10 +317,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
     if(ownsMeadow(s))continue // Snorlax, the flour cart and the people of the meadow
+    if(ownsLake(s))continue // the people and creatures of Starfall Lake and the knots of the net
     if(s.north)continue // people and things on North Wind mountain are drawn by north.js
     if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
     if(ranch.owns(s.id))continue // the flock's people at the ranch are drawn by ranch_people.js
-    const v=s.y*24+12, u=s.x*24+12+(s.id==='lake_first'?ranch.broadAside(s.id,s.x*24+12,v,players,s.z,t):0)
+    // At the lake some are on the water beside the cell where one stands to talk to them.
+    const v=s.lake?s.py:s.y*24+12, u=s.lake?s.px:s.x*24+12
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     // Whom it turns to and reacts to: the same trainer in both halves of a shared picture.
     const me=watcher(u,v), d=Math.hypot(u-me[0],v-me[1])
@@ -334,28 +338,11 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
     objects.push([v,()=>{
       // ---- Chapter two ----
       if(k==='lake_shore'||k==='lake_island'){
-        const onIsland=me[0]>=39*24 && me[1]>=29*24 && me[1]<32*24
+        const onIsland=Math.abs(me[0]-768)<108 && Math.abs(me[1]-324)<72 // 28-35, 11-15
         const riding=trip.lakeRides?.some(ride=>ride &&
           Math.abs(ride[0]+(ride[2]-ride[0])*ride[4]-me[0])<22 &&
           Math.abs(ride[1]+(ride[3]-ride[1])*ride[4]-me[1])<22)
         if(!riding && !trip.mount?.out && (k==='lake_island')===onIsland)sprite(ids.lapras,u,v,2,'Idle',.9)
-        return
-      }
-      if(k==='lake_net'){
-        sprite(ids.lapras,u,v,2,'Idle',.9)
-        for(const x of [u-26,u+24]){
-          rect(x-3,v-19,6,21,'#533729')
-          rect(x-2,v-19,4,17,'#a77c52')
-        }
-        line(u-23,v-15,u+26,v-12,'#695043',5)
-        for(let j=-2;j<=2;j++){
-          line(u-23,v-17+j*4,u+23,v-13+j*4,'#dfcba5',1.5)
-          line(u+j*8-5,v-28,u+j*8+4,v-5,'#dfcba5',1.5)
-        }
-        // A small tag on the corner of the net.
-        orangeTag(art,u+21,v-12)
-        art.hero(14,u+39,v-5,face(u+39,v-5),null,.95)
-        art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
@@ -367,7 +354,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
         art.hero(art.dressed(s.trainer,s.outfit),u,v,d<40?face(u,v):6,null,.95)
         return folkAct(art,c,'fan',u,v,t)
       }
-      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
+      if(s.trainer!=null&&!s.form){art.hero(s.outfit?art.dressed(s.trainer,s.outfit):s.trainer,s.px??u,s.py??v,s.moving||d>70&&s.face!=null?s.face:face(u,v),s.moving?t*8:null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
         // The small table with the photo; after the group photo a second one stands beside it.
@@ -475,22 +462,8 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const slot=opts.slot??0
   if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
   const rescue=rescues[slot]
-  // Misty Pines: while separated, fog covers all but the surroundings; later only the patch around
-  // Weezing and its young remains.
-  if(trip.fog===2){
-    const u=x+w/2,v=y+h/2,g=c.createRadialGradient(u,v,50,u,v,Math.max(w,h)*.55)
-    g.addColorStop(0,'#dbe6ea30');g.addColorStop(.45,'#d3e0e6a0');g.addColorStop(1,'#cbdae1ee')
-    c.fillStyle=g;c.fillRect(x,y,w,h)
-    for(let i=0;i<9;i++)oval(x+(i*73+t*10)%(w+120)-60,y+((i*127)%h),92,10,'#f4fbff2e')
-  }else if(trip.fog===1){
-    const s=trip.spots.find(s=>s.id==='fog_lead')
-    if(s){
-      const u=s.x*24+12,v=s.y*24,g=c.createRadialGradient(u,v,10,u,v,170)
-      g.addColorStop(0,'#dbe6ea78');g.addColorStop(.6,'#d3e0e64a');g.addColorStop(1,'#d3e0e600')
-      c.fillStyle=g;c.fillRect(u-170,v-170,340,340)
-      for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
-    }
-  }
+  // The Misty Woods bring their own fog; trip.fog says how thick it lies.
+  if(look(z)?.veil)veil(c,trip,view,t,slot)
   // strength is how thick the weather is; Red Rock Valley's old village has no storms.
   c.save()
   c.globalAlpha*=opts.strength??1

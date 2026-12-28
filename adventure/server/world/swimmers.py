@@ -9,13 +9,13 @@ import math
 from world.regions import Z
 
 SCHOOLS = [
-    dict(form='magikarp', tier='common', x=23, y=16, rx=6, ry=2.6, n=7, speed=.22),
-    dict(form='goldeen', tier='common', x=40, y=16, rx=5, ry=2.6, n=6, speed=-.26, when='day'),
-    dict(form='poliwag', tier='common', x=16, y=27, rx=2.4, ry=1, n=4, speed=.5),
-    dict(form='horsea', tier='rare', x=26, y=32, rx=2.6, ry=.6, n=3, speed=-.4),
-    dict(form='staryu', tier='rare', x=40, y=17, rx=4.5, ry=2, n=5, speed=.16, when='night'),
-    dict(form='horsea', tier='rare', x=48, y=28, rx=1.2, ry=2, n=2, speed=.45),
-    dict(form='dratini', tier='very-rare', x=27, y=19, rx=3, ry=1.6, n=1, speed=.3),
+    dict(form='magikarp', tier='common', x=20, y=17, rx=5, ry=2.6, n=7, speed=.22),
+    dict(form='goldeen', tier='common', x=40, y=16.5, rx=3.6, ry=2.6, n=6, speed=-.26, when='day'),
+    dict(form='poliwag', tier='common', x=15, y=28, rx=2.4, ry=1, n=4, speed=.5),
+    dict(form='horsea', tier='rare', x=24.5, y=30, rx=2, ry=.5, n=3, speed=-.4),
+    dict(form='staryu', tier='rare', x=39, y=18, rx=3.5, ry=1.6, n=5, speed=.16, when='night'),
+    dict(form='horsea', tier='rare', x=48, y=28.5, rx=1.2, ry=1, n=2, speed=.45),
+    dict(form='dratini', tier='very-rare', x=25, y=19, rx=3, ry=1.4, n=1, speed=.3),
 ]
 for row in SCHOOLS:
     row['zone'] = Z('starfall_lake')

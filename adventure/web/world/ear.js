@@ -10,6 +10,13 @@ export function playsHere(s, me, couch = oneScreen()) {
   return !first || first.region !== s.players[me].region || first.onMap === false || !!first.offline
 }
 
+// The trainers whose distance from a sound counts for the page of `me`: on one screen both who are on this map, online
+// everybody hears from where they stand.
+export function ears(s, me, couch = oneScreen()) {
+  const mine = s.players[me], other = s.players[1 - me]
+  return couch && !s.solo && other && other.region === mine.region && other.onMap !== false && !other.offline ? [mine, other] : [mine]
+}
+
 // Whether this page has followed the map without a gap: false after a battle, a result, a lost
 // connection or a sleeping tab, on arriving on another map, and on the first call. What is already
 // going on then is no news: note it and play nothing. Call it once per update, also on the page that

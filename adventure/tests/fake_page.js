@@ -36,6 +36,7 @@ class El {
   hasAttribute(k) { return k in this.attrs }
   toggleAttribute(k, on) { if (on) this.attrs[k] = ''; else delete this.attrs[k] }
   addEventListener(k, f) { (this.on[k] ||= []).push(f) }
+  removeEventListener(k, f) { this.on[k] = (this.on[k] || []).filter(g => g !== f) }
   click() { this.clicked = (this.clicked || 0) + 1; this.onclick?.({}) }
   getBoundingClientRect() { return { left: 0, top: 0, right: 50, bottom: 50, width: 50, height: 50 } }
   getContext() { return new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 9 }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : /^create/.test(k) ? () => ({ addColorStop: none, data: [] }) : none, set: (o, k, v) => (o[k] = v, true) }) }

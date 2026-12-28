@@ -1,6 +1,7 @@
 // Walking: held keys and the stick become direction messages, sent every 88 ms while moving.
 // Keyboard, controller and touch all end here.
 import * as field from '../field.js'
+import { bare } from '../fog_dream.js'
 import { watchTouch } from '../pad.js'
 import { couchHost, $, pause, ui } from './page.js'
 import { state, me, send } from './session.js'
@@ -13,7 +14,8 @@ let walking = false
 let waits = false
 // Whether this player has arrived somewhere and does not see it yet: until then nothing they press
 // acts. Held directions are remembered and go on when the picture opens.
-export const inTheDark = () => state?.scene.kind === 'field' && !state.fight && field.arriving()
+// Also while the misty woods have the picture to themselves (fog_dream.js), where whoever still reads may read on.
+export const inTheDark = () => state?.scene.kind === 'field' && !state.fight && (field.arriving() || bare(state.scene.trip, me) && !field.storyActive())
 export function bindStick() {
   const pad = $('stick')
   function drag(e) {

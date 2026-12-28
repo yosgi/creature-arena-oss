@@ -42,6 +42,10 @@ class SharedStage(unittest.TestCase):
     def test_choices_open_after_the_last_line(self):
         self.check("t.sharedStage(T('xy',2,'ok'),T('xy',1,'ok'))", 2)
 
+    def test_waits_until_both_have_seen_the_card_of_a_new_partner(self):
+        self.check("[[0,true,false],[0,false,true],[2,true,true],[0,false,false],[-1,true,false]].map(a=>t.waitsForCard(...a))",
+                   [True, True, True, False, False])
+
     def test_needs_both_and_the_same_subject(self):
         self.check("[t.sharedStage(null,T('x',0)),t.sharedStage(T('x',0),null),t.sharedStage(T('x',0),T('x',0,'','b'))]", [-1, -1, -1])
 
@@ -68,6 +72,40 @@ class PartnerMove(unittest.TestCase):
         # player chooses for themselves.
         got = js("return [['lamplight','give_bread'],['lamplight','keep_bread'],['x','fight'],['x','befriend'],['x','join'],['x','pay'],['x','stay'],['lake','accept'],['x','']].map(a=>t.partnerMove(...a))")
         self.assertEqual(set(got), {''})
+
+    def test_where_each_chooses_alone_nobody_loses_the_answer_they_are_holding(self):
+        # Every page that mixes answers for both with answers of one's own (each row: the page, its answers).
+        pages = [['bay_carp', ['join', 'feed', 'later']], ['valley_dawn', ['pet', 'join', 'later']],
+                 ['bay', ['fight', 'coop', 'later']], ['lamplight', ['photo', 'pet', 'stay']],
+                 ['north_bridge', ['ball', 'more']]]
+        got = js('return '+json.dumps(pages)+""".map(([id,cmds])=>[t.eachAlone(id,cmds),
+          ...cmds.filter(c=>c!=='coop').map(c=>t.friendMove(id,c,cmds,'other'))])""")
+        for page, (alone, *moves) in zip(pages, got):
+            self.assertTrue(alone, page)
+            self.assertEqual({''}, set(moves), page)
+
+    def test_the_rest_goes_on_as_before(self):
+        got = js("""const carp=['join','feed','later'], quest=['accept','later'], fight=['fight','coop']
+          return [t.friendMove('bay_carp','join',carp,false),t.friendMove('bay_carp','feed',carp,false),
+            t.friendMove('tide_quest','later',quest,'later'),t.friendMove('tide_quest','accept',quest,'later'),
+            t.friendMove('tide_quest','later',quest,'accept'),
+            t.friendMove('x','coop',fight,'fight'),t.eachAlone('tide_quest',[...quest,'']),
+            ...['','later','pet','join'].map(held=>t.friendMove('village','pet',['join','pet','later'],held,true)),
+            t.friendMove('x','fight',fight,'coop',true)]""")
+        # Joined: settled for both. Fed: only by one. One answer for both: it counts, and
+        # a friend who holds another one gives that too, unless it only leaves. An invitation comes in the place of
+        # the page. The last five: a talk the friend reads along with (test_couch_talk.py plays it on the pages).
+        self.assertEqual(['close', '', 'same', 'close', '', 'close', False, 'mirror', 'mirror', 'mirror', '', 'mirror'], got)
+
+    def test_the_host_asks_what_the_friend_is_holding(self):
+        host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
+        self.assertIn('friendMove(id, cmd, cmds, other.talk()?.holds, heard)', host)
+        # A page that changes under the card of a new partner has its rows when the card is gone.
+        self.assertIn('drawCaps()', page[page.index('function offerChoices'):page.index('export function choiceCaps')])
+        # The friend's answer draws this page anew: what is held is found again by its command.
+        paint = page[page.index('function paintStory'):page.index('let quietEnd')]
+        self.assertLess(paint.index('const held='), paint.index('picks=holding=null'))
+        self.assertIn('holding={at,since:held.since}', paint[paint.index('offerChoices(box'):])
 
 
 CAST = """
@@ -145,10 +183,23 @@ class Wiring(unittest.TestCase):
         page = (WEB/'field/dialogue.js').read_text(encoding='utf-8')
         self.assertIn("toggle('many',buttons.length>SLOTS.length)", page)
 
+    def test_the_card_of_a_new_partner_comes_before_a_talk_for_both(self):
+        host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
+        share = host[host.index('function shareTalk'):host.index('function shareTown')]
+        # Before the box for both appears or a line goes on, and also when the other page is gone.
+        self.assertLess(share.index('if (wait) return talkBox.hide()'), share.index('goOnFrom('))
+        self.assertIn('?.talkWaits(false)', share)
+        self.assertEqual(1, page.count("dataset.talk='waits'"))
+        for start in ('function pressedEarly', 'export const choosing'):  # nothing is pressed or chosen unseen
+            self.assertIn('if(waits)', page[page.index(start):][:120])
+        keys = (WEB/'game/controller.js').read_text(encoding='utf-8')
+        card = keys[keys.index('field.rewardOpen() && field.storyActive()'):][:600]
+        self.assertLess(card.index('padBadges(false)'), card.index('return'))  # no hint for the map behind a card
+
     def test_hidden_boxes_stay_reachable_for_the_pad(self):
         # pad.js skips buttons with visibility:hidden or pointer-events:none, so the box can only
         # be hidden by transparency.
-        rule = next(l for l in (WEB/'css/scenes.css').read_text().splitlines() if l.startswith('body[data-talk=shared]'))
+        rule = next(l for l in (WEB/'css/scenes.css').read_text().splitlines() if l.startswith('body:is([data-talk=shared],[data-talk=waits])'))
         self.assertIn('opacity:0', rule)
         self.assertNotIn('visibility', rule)
         self.assertNotIn('pointer-events', rule)

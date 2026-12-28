@@ -16,11 +16,13 @@ where one can ride, how it runs and where one lands (steed_*).
 import math
 
 from activities import steeds
+from activities.casting import dry
 from activities.mount_rules import (AHEAD, BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
                                     MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, SWAP_REST,
                                     TURN_BACK, _spots, facing, flood, no_further, ready, wrap)
 from activities.sea_life import SeaLife, _dry
 from i18n import say
+from stories import scenes
 from stories.episode import Episode
 from world import seas
 from world.regions import MAPS, OUTDOORS, TILE, WIDTH, cell, center, sign_landing
@@ -369,7 +371,10 @@ class Mounts(SeaLife):
             if isinstance(value, list) and any(value[:2]):
                 self.sea_goal[i] = []
             return False
-        return action in GROUNDED or action == 'interact'
+        if action in ('site', 'sign', 'interact'):  # a place chosen in the journal
+            self.notice(i, '还在水上呢。先靠岸，再走过去。')
+            return True
+        return action in GROUNDED
 
     def steer_to(self, i, goal):
         """Swim to a clicked point, or to the water nearest to it."""
@@ -417,7 +422,7 @@ class Mounts(SeaLife):
                 if mate:
                     mate['act'] = [mate['act'][0]+1, 'look']
             return
-        if what == 'fish' and r['v'] <= 30 and not self.steed_kind(r):
+        if what == 'fish' and r['v'] <= 30 and not self.steed_kind(r) and not dry(self, r['z']):
             spot = self.fish_spot(r)
             if spot:
                 self.stop(i)
@@ -901,7 +906,7 @@ class Mounts(SeaLife):
             if self.swap_offer(i):
                 do.append(['swap', '', r['form']])
             if r['v'] <= 20:
-                do += [['fish', '', ''], ['pet', '', r['form']]]
+                do += [*([] if dry(self, r['z']) else [['fish', '', '']]), ['pet', '', r['form']]]
             elif r['seat']:
                 do.append(['wave', '', ''])
         elif not r:
@@ -909,7 +914,7 @@ class Mounts(SeaLife):
             if host is not None:
                 do.append(['join', '', self.players[host]['ride']['form']])
             offer = self.mount_offer(i)
-            if offer:
+            if offer and not self.mount_shut(i):
                 do.append(['on', '', offer[1]['form']])
             moor = p.get('moor')
             # After one pet the button disappears, so that it does not take the place of fishing.
@@ -920,6 +925,8 @@ class Mounts(SeaLife):
                 do.append(['on', 'land', steed[1]['form']])
             if pet:
                 do.append(['pet', '', moor['form']])
+        # The key shows only what a press would do: no getting on in the middle of a scene (stories/scenes.py).
+        do = [d for d in do if d[0] not in ('on', 'join') or not scenes.refuses(self, i, 'interact', {'ride': d[0]})]
         if z not in SHORE:
             return dict(mount=dict(do=do, finds=[], out=False), **extra)
         # out: Lapras is being ridden or waits at the shore, so the lake does not draw a second

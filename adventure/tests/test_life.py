@@ -9,8 +9,9 @@ from world.gym_plans import PLANS
 from world.places import GYM_STAFF
 from world.regions import (
     FURNITURE, HOME, MAPS, OUTDOORS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center,
-    clear, route,
+    clear, neighbours, route,
 )
+from world.rooms import words
 
 
 class TownTest(unittest.TestCase):
@@ -57,7 +58,9 @@ class TownTest(unittest.TestCase):
             for j, (name, x, y, w, h, note) in enumerate(props):
                 self.assertFalse(clear(center(x, y), z))
                 self.use(dict(prop=j))
-                self.assertIn(note, self.f.view(0)['notice'][1])
+                # The clock runs on meanwhile: some pieces say something else in rain, in mist or at night.
+                now = words(REGION_IDS[z], j, note, self.f.sky, self.life.night(self.f.now))
+                self.assertIn(now, self.f.view(0)['notice'][1])
             self.use('inspect')
             x, y = MAPS[z]['inspect']
             self.assertEqual(self.a['pos'], center(x, y+1))
@@ -189,7 +192,8 @@ class TownTest(unittest.TestCase):
 
     def test_piers_and_catches(self):
         # Every shore can be reached and fished from. Before the bite the float only bobs; reeling
-        # in starts a fight for the catch (see test_fishing).
+        # in starts a fight for the catch (see test_fishing). In Shipwreck Bay only after the fire.
+        self.f.flags.update(bay='x', bay_rain='x', bay_bye='x', bay_sent='x', bay_day='0')
         for z, (x, y) in PIERS.items():
             self.assertEqual(MAPS[z]['rows'][y][x], '~')
             self.assertTrue(route(HOME, center(x, y-1), z, True))
@@ -226,6 +230,26 @@ class TownTest(unittest.TestCase):
         self.assertIsNone(self.life.lines[0])
         self.assertEqual(len(self.f.books[0]), 1)
         self.assertEqual(self.life.bags[0]['balls'], 10)
+
+    def test_every_light_answers_from_both_ends(self):
+        """Some lay on open ground after a map was rebuilt: the button was offered and nothing ever happened."""
+        for n, (name, a, b, dark) in enumerate(PASSAGES):
+            for z, x, y in (a, b):
+                with self.subTest(name, region=REGION_IDS[z]):
+                    self.setUp()
+                    self.life.offset = 20*HOUR
+                    self.assertFalse(clear(center(x, y), z), 'something must stand where the light comes from')
+                    beside = next(center(*q) for q in neighbours(x, y) if clear(center(*q), z))
+                    for p in (self.a, self.b):
+                        p.update(region=z, pos=list(beside))
+                    self.assertIn([x, y], [list(q) for q in self.f.view(0)['glints']])
+                    self.use([x, y])
+                    self.assertIn(n, self.life.found)
+
+    def test_a_place_that_is_gone_says_so(self):
+        self.f.notices[0] = None
+        self.f.act(0, 'site', 'no_such_place')
+        self.assertIn('刚才的动静消失了。', str(self.f.notices[0]))
 
     def test_secret_round_trips(self):
         self.f.offline[1] = True  # or the friend would have to walk along

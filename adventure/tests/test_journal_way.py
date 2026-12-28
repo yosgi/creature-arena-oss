@@ -1,7 +1,10 @@
 """The button "go now" in the journal really takes the player there: up to the thing in the room they are
 in, or out of the door. Asked in every room of the world, from the door and from the mat itself.
 """
+import collections
+import importlib.util
 import json
+import random
 import subprocess
 import unittest
 from math import dist
@@ -10,18 +13,21 @@ from unittest import mock
 
 from battle.encounter import member
 from field.interact import GOODS
+from field.staging import walkable
 from rooms.room import Room
 from activities.gym_puzzles import LINES
 from battle.readiness import GOALS
 from battle.trials import difficulty
 from creatures.field_data import FORMS
 from stories import gym_practice
+from stories.bay_data import BRIGADE
 from stories.gym_practice import PLACES
 from stories.lake import FIRST
+from stories.registry import hooks
 from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD, HUT, RANCH
 from stories.ranch_life import WEAVER, WOOL
 from world.places import GYM_STAFF, SPOTS
-from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, Z, cell, center, clear, counter_cell, route
+from world.regions import GATES, LAKE_ISLAND_CELLS, MAPS, OUTDOORS, REGION_IDS, Z, ROOMS, cell, center, clear, counter_cell, neighbours, route
 
 
 class Journal(unittest.TestCase):
@@ -125,6 +131,131 @@ class Rooms(Journal):
                                             lambda: dist(f.players[0]['pos'], center(x, y)) < 60))
 
 
+class Answers(Journal):
+    """"Go now" goes, or says in one line why not: on the island of the lake and in the water nothing happened."""
+    def press(self):
+        f = self.f
+        f.notices[0] = None
+        f.act(0, 'goal', None)
+        going = bool(f.walk_to[0] or f.paths[0] or f.panel[0] or f.departing[0])
+        return going, f.notices[0] and f.notices[0][1]
+
+    def test_every_press_is_answered(self):
+        f, lake = self.f, Z('starfall_lake')
+        goal = dict(id='x', z=lake, x=38, y=22, name='x')
+        with mock.patch.object(type(f), 'goal', lambda f, i, home=None: dict(goal)):
+            self.stand(lake, 36, 24)
+            self.assertEqual((True, None), self.press())
+            f.stop(0)
+            # On its very cell while it is not there: a way of no length is no way.
+            self.stand(lake, 38, 22)
+            self.assertEqual('就在这儿了，四处看看吧。', self.press()[1])
+            f.stop(0)
+            f.players[0]['pos'] = center(*sorted(LAKE_ISLAND_CELLS)[0])
+            self.assertEqual((False, '从这里走不过去。先看看怎么过这片水吧。'), self.press())
+            self.assertIsNone(f.on_way[0])
+            f.players[0]['ride'] = dict(form='lapras', ph='ride', seat=0, z=lake, at=f.players[0]['pos'], since=0)
+            self.assertEqual((False, '还在水上呢。先靠岸，再走过去。'), self.press())
+
+
+class TrueReasons(unittest.TestCase):
+    """What "go now" says when nobody goes: "a way over this water" was heard on dry sand and in a gym."""
+    WATER, GYM = '从这里走不过去。先看看怎么过这片水吧。', '道馆里的机关还挡着路。先想办法打开它。'
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('stage_server', Path(__file__).resolve().parents[1]/'tools/stage/server.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.stage = module.Stage(dict(rooms={}))
+        self.stage.new(False)
+
+    def press(self, zone, at, friend=None):
+        f = self.stage.f
+        self.stage.quiet()
+        f.on_way, f.staff_approach, f.departing, f.notices = [None]*2, [None]*2, [None]*2, [None]*2
+        for i in (0, 1):
+            f.stop(i)
+            f.players[i].update(region=zone, pos=list(friend if i and friend else at))
+        f.now += .01
+        f.act(0, 'goal', None)
+        going = f.walk_to[0] or f.paths[0] or f.panel[0] or f.departing[0] or f.fights[0] or f.players[0]['region'] != zone
+        return bool(going), f.notices[0] and f.notices[0][1]
+
+    def test_a_hut_is_watered_from_its_wall_and_that_is_there(self):
+        """Seen in play: its middle is three steps away, but its wall is what one waters."""
+        self.stage.scene('bay-brigade')
+        f = self.stage.f
+        f.flags[BRIGADE] = '1'
+        house, goal = 'bay_house3', f.goal(0)
+        self.assertEqual(house, goal['id'])
+        left, top, right, bottom = f.nearest(0, house)['body']
+        said = set()
+        for x in range(left-30, right+31, 6):
+            for y in (top-20, bottom+20):
+                if clear([x, y], goal['z'], f.walls(0, goal['z'])):
+                    f.bay_work.clear()
+                    going, note = self.press(goal['z'], [x, y], friend=[left-60, bottom+40])
+                    said.add(note)
+                    self.assertTrue(going or note, (x, y))
+        self.assertTrue(any(said))
+        self.assertNotIn(self.WATER, said)
+
+    def test_a_closed_gym_names_its_devices(self):
+        f = self.stage.f
+        self.stage.station(0)
+        for key, room in (('wind', 'room.wind_gym'), ('tide', 'room.tide_gym')):
+            for row in f.seen:
+                row.pop(key, None)
+            with mock.patch.object(type(f), 'goal', lambda f, i, home=None: dict(SPOTS[key], id=key)):
+                g = GATES[Z(room)][0]
+                self.assertEqual((False, self.GYM), self.press(Z(room), center(g['x'], g['y']-1)))
+                f.gym_room(0).unlock('')
+                self.assertTrue(self.press(Z(room), center(g['x'], g['y']-1))[0])
+
+    def test_on_every_map_they_go_or_the_reason_is_true(self):
+        dice, met = random.Random(3), collections.Counter()
+        for part in range(7):
+            self.stage.new(False)
+            self.stage.station(part)
+            f = self.stage.f
+            for zone in range(len(MAPS)):
+                if (zone if zone < OUTDOORS else ROOMS[zone-OUTDOORS][0]) not in f.story_regions():
+                    continue
+                walls = f.walls(0, zone)
+                ground = sorted(walkable([q for g in GATES[zone] if (g['x'], g['y']) not in walls
+                                          for q in neighbours(g['x'], g['y']) if clear(center(*q), zone, walls)], zone, walls))
+                for at in dice.sample(ground, min(8, len(ground))):
+                    for i in (0, 1):
+                        f.players[i].update(region=zone, pos=center(*at))
+                    if not f.goal(0):
+                        continue
+                    going, note = self.press(zone, center(*at))
+                    where = part, REGION_IDS[zone], at, f.goal(0)['id'], note
+                    seated = any(sits(f, 0) for sits in hooks('seated'))
+                    self.assertTrue(going or note or seated or f.staged(0), where)
+                    self.assertNotEqual(self.WATER, note, where)  # all of this ground is joined to an exit
+                    if not going and note == self.GYM:
+                        self.assertFalse(f.gym_room(0).open, where)
+                    met[going] += 1
+        self.assertGreater(met[True], 20*met[False])
+
+
+class Warned(Journal):
+    def test_no_walk_by_itself_leads_under_the_raging_gyarados(self):
+        """"Stay off the pier!" said the people, and "go now" to the other shore led along it."""
+        f, z = self.f, SPOTS['bay_mast']['z']
+        for goes in (lambda: f.act(0, 'site', 'bay_east'), lambda: f.act(0, 'goal', None)):
+            self.stand(z, 38, 38)
+            f.flags.update(bay_met='1')
+            with mock.patch.object(f, 'travel_view', lambda i: dict(goal=dict(SPOTS['bay_east'], id='bay_east'))):
+                goes()
+            self.assertTrue(f.paths[0])
+            seen = set()
+            self.assertTrue(self.walk(lambda: seen.add(cell(f.players[0]['pos'])) or not f.paths[0]))
+            self.assertIn((58, 37), {(x+a, y+b) for x, y in seen for a in (-1, 0, 1) for b in (-1, 0, 1)})
+            self.assertFalse(seen & {(47, y) for y in range(35, 41)})
+
+
 class Nearby(unittest.TestCase):
     def test_the_list_is_short_and_begins_with_what_is_new_and_near(self):
         guide = (Path(__file__).resolve().parents[1]/'web/field/guide.js').read_text(encoding='utf-8')
@@ -198,6 +329,32 @@ class Ranch(Journal):
         f.seen[0]['wind_after'] = 1
         self.assertIn('风味道不对', reads())
         self.assertGreaterEqual(len(set(said)), 5)
+
+    def test_a_place_nobody_has_been_to_is_only_named(self):
+        """The journal told of a burning village before anybody had seen the smoke."""
+        f, bay = self.f, Z('shipwreck_bay')
+        self.stand(Z('fog_woods'), 20, 20)
+        with mock.patch.object(type(f), 'chapter_goal', lambda f, *a: 'bay_aunt'), \
+                mock.patch('field.signs.hooks', lambda kind: []):
+            self.assertEqual('沉船湾', f.goal(0)['name'])
+            f.visited[0].append(bay)
+            self.assertEqual(SPOTS['bay_aunt']['name'], f.goal(0)['name'])
+
+    def test_somebody_is_a_stranger_until_spoken_to(self):
+        f = self.f
+        self.stand(RANCH, 30, 26)
+        people = lambda: [s for s in f.trip_view(0)['spots'] if 'trainer' in s]
+        first = next(s for s in people() if s.get('stranger'))
+        f.players[0]['pos'] = center(first['x'], first['y'])
+        f.visit(0, first['id'])
+        self.assertNotIn('stranger', next(s for s in people() if s['id'] == first['id']))
+        # And whoever spoke in a scene that began by itself.
+        other = next(s for s in people() if s.get('stranger'))
+        f.panel[0] = f.panel[1] = ('scene', 1)
+        with mock.patch.object(type(f), 'point_of', lambda f, i: dict(dialogue=[dict(speaker=other['name'], text='喂！')])):
+            f.meet_speakers(0)
+        f.panel[:] = [None, None]
+        self.assertNotIn('stranger', next(s for s in people() if s['id'] == other['id']))
 
     def test_names_in_the_list_come_with_the_people(self):
         f = self.f

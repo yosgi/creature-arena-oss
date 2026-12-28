@@ -7,6 +7,28 @@ import { portrait, beep, send, toast, state, seat } from './context.js'
 let card=null, reopened=0, rewardTimer=0, rewardAt=0
 export const rewardOpen=()=>!!card?.isConnected && card.classList.contains('show')
 const REWARD_HOLD=700
+// Whether a talk for both waits for this card (couch.js). Not for ever: one that asks who makes room stays open.
+const CARD_WAIT=8000
+export const cardWaits=()=>rewardOpen() && performance.now()-rewardAt<CARD_WAIT
+// Whether the card can ask who makes room now: not over another dialogue.
+const canAsk=()=>!!state.scene.trip?.party && !document.querySelector('#ui dialog[open]:not(#catchReward)') && (document.getElementById('storyDialogue')?.hidden ?? true)
+// Somebody of the story who wants to come along while the team is full. They are asked in, and who makes room
+// is chosen first; nobody is told afterwards that their new friend was put away. So the card waits for free eyes.
+const asksIn=gain=>!!(gain.boxed && gain.source && !['throw','elite','fish'].includes(gain.source))
+// More than one may join while there is no time for them: each has a card, one after the other.
+const waiting=[]
+// Which partner of the book it is about. Another may have joined since, so the last one is a guess for throws only.
+const partnerOf=gain=>gain.n ?? gain.count-1
+export function joinCard(gain) {
+  if(!asksIn(gain) || canAsk() && !rewardOpen() && !waiting.length) return reward(gain)
+  waiting.push(gain)
+}
+// Looked at with every state: the talk or page before it has been closed.
+export function lateCard() {
+  if(!waiting.length || rewardOpen() || !canAsk()) return
+  const gain=waiting.shift()
+  reward({...gain,boxed:!state.scene.trip.party.includes(partnerOf(gain))})
+}
 // force is false for the confirm key: right after the card appears that is likely a repeated throw,
 // so it stays open and shows what was caught.
 export function dismissReward(force=true) {
@@ -23,7 +45,7 @@ export function dismissReward(force=true) {
 // it blocks nothing unless the team is full and there is a choice to make. Throws (events), invitations and
 // gifts (gain) all come here.
 const RARITY_LABELS={normal:tr('普通伙伴'),rare:tr('稀有伙伴'),'very-rare':tr('非常稀有伙伴'),legendary:tr('传说伙伴'),mythical:tr('梦幻伙伴')}
-export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
+export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity,n}){
   let box=card
   if(!box?.isConnected){
     // A dialog, so that a choice about the team takes the controls. Without a choice it opens as
@@ -42,7 +64,7 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   }
   const tier=Object.hasOwn(RARITY_LABELS,rarity)?rarity:rare?'very-rare':'normal'
   const first=count===2, big=first||fresh||shiny||tier!=='normal'
-  const name=map.forms?.[key]||map.names[key]
+  const name=map.forms?.[key]||map.names[key], asking=asksIn({boxed,source}) && canAsk()
   // With two trainers the card says whose partner it is.
   const who=state.solo?'':state.players[seat]?.name||''
   box.dataset.seat=seat
@@ -53,7 +75,7 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   box.classList.toggle('rare',tier!=='normal'||!!shiny)
   box.querySelector('.cr-kicker').textContent=RARITY_LABELS[tier]
   box.querySelector('h2').textContent=source&&source!=='throw'&&source!=='elite'?tr('得到了 {name}！', { name }):tr('收服了 {name}！', { name })
-  box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?tr('队伍已满 · 已自动送入电脑箱'):tr('加入了队伍'))
+  box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(asking?tr('想和你一起走。队伍里已经有六位了，请谁先回去歇歇？'):boxed?tr('队伍已满 · 已自动送入电脑箱'):tr('加入了队伍'))
   box.querySelector('.cr-tags').textContent=[shiny?tr('✦ 闪光伙伴 ✦'):'',first?tr('第一个加入的新伙伴！'):'',fresh?tr('伙伴册 +1'):'',coins?tr('金币 +{coins}', { coins }):''].filter(Boolean).join('　')
   const cv=box.querySelector('canvas')
   const id=ids[key]??'wild_'+key
@@ -78,8 +100,8 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   rewardAt=performance.now()
   // The team is full: the new partner can take somebody's place right here. Not over another
   // dialogue, where the team page has to do.
-  const n=count-1, choice=boxed && !!state.scene.trip?.party && !document.querySelector('#ui dialog[open]:not(#catchReward)') && (document.getElementById('storyDialogue')?.hidden ?? true)
-  actions(box,n,name,choice)
+  const choice=boxed && canAsk()
+  actions(box,partnerOf({n,count}),name,choice,asking)
   clearTimeout(rewardTimer)
   // The close event comes later, when the next card already shows.
   if(box.open){ reopened++; box.close() }
@@ -96,9 +118,13 @@ const button=(text,click,gold)=>{
   b.onclick=click
   return b
 }
-function actions(box,n,name,choice) {
+function actions(box,n,name,choice,asking=false) {
   const row=box.querySelector('.cr-actions')
   box.classList.remove('choosing')
+  if(asking) {
+    const later=button(tr('先让它歇着'),()=>{ dismissReward(); toast(tr('{name}先去歇着了。想它的时候，在队伍里叫一声就来。', { name })) })
+    return row.replaceChildren(button(tr('选一位'),()=>choose(box,n,name),true),later)
+  }
   const ok=button(tr('好'),()=>dismissReward(),true)
   if(!choice) ok.dataset.pad=pad.keyName('A')
   row.replaceChildren(ok,...(choice?[button(tr('加入队伍'),()=>choose(box,n,name))]:[]))

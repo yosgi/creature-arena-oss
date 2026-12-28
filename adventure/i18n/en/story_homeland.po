@@ -93,12 +93,20 @@ msgid "蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。"
 msgstr "The hive is full of larvae. The swarm under the tree is flying this way."
 
 #: server/stories/homeland.py
+msgid "一串空木桶用绳子连着，把一条浅水道拦住了。桶里什么也没有。"
+msgstr "A string of empty barrels, tied together, blocks a shallow way through the water. There is nothing inside."
+
+#: server/stories/homeland.py
 msgid "捞起泉眼里的废网。水底有一枚浅蓝色的脚印。"
 msgstr "You pull an old net out of the spring. At the bottom there's a pale blue footprint."
 
 #: server/stories/homeland.py
 msgid "蜂群追来了！快离开巢穴。"
 msgstr "The swarm is after you! Get away from the hive."
+
+#: server/stories/homeland.py
+msgid "木桶都推到一边了，浅水道又露出来了。"
+msgstr "The barrels are pushed aside. The shallow way is clear again."
 
 #: server/stories/homeland.py
 msgid "泉水清了，雨天再来吧。"

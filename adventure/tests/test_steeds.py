@@ -1293,6 +1293,12 @@ class Client(unittest.TestCase):
         self.assertEqual(['challenge', 'throw', []], r[9])
         self.assertEqual(['throw', 'interact', [['rideSide', '下马']]], r[10])
 
+    def test_who_walks_up_to_a_thing_at_the_shore_does_not_get_on(self):
+        r = self.node("""const pick=(d,crowded,p=null)=>{ const r={primary:p,chip:null}; M.pickRide(r,M.offers(index,{trip:{mount:{do:d}}}),p&&'fish',!!p,1e9,crowded); return [r.primary,r.chip] }
+          const on=[['on','','lapras']]
+          out([pick(on,false),pick(on,true),pick(on,true,'interact'),pick([['off','','']],true)])""")
+        self.assertEqual([['ride', None], [None, 'rideSide'], ['interact', 'rideSide'], ['ride', None]], r)
+
     def test_one_can_always_get_off_while_a_ball_can_be_thrown(self):
         # Whatever else is near: a door, the friend's battle, a partner that wants out of its ball.
         r = self.node("""const A=await import(%s), offs=M.offers(index,{trip:{mount:{do:[['wave','','land'],['off','','land']]}}}), res=[]

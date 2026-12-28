@@ -14,7 +14,7 @@ from rooms.room import Room
 from sample_egg import SAMPLE
 from stories import eggs
 from stories.eggs import Cast, Picture, Take
-from stories.registry import hooks
+from stories.registry import EPISODES, hooks
 from world.places import SPOTS
 from world.regions import REGION_IDS, Z, center
 
@@ -194,6 +194,22 @@ class Scene(EggCase):
         self.assertEqual([n+1 for n in bread], [bag['bread'] for bag in self.f.life.bags])
         self.assertTrue(self.f.egg_seen('sample_fire', 'small') and not self.f.egg_seen('sample_fire', 'big'))
 
+    def test_a_trainer_who_is_not_there_says_nothing(self):
+        """Lost connection, or far away on the same map: the other one says it where the line allows that."""
+        self.give('charmander')
+        self.press()
+        f = self.f
+        self.assertTrue(f.egg_there('A') and f.egg_there('B'))
+        for gone in ('offline', 'far'):
+            with self.subTest(gone):
+                f.offline[1] = gone == 'offline'
+                if gone == 'far':
+                    f.players[1]['pos'] = [f.players[0]['pos'][0]+2000, f.players[0]['pos'][1]]
+                f.egg_scene['says'].clear()
+                self.assertEqual(0, f.egg_say('B', '好暖和呀。'))
+                self.assertTrue(f.egg_say('B', '着了！', True))
+                self.assertEqual([('A', '着了！')], [(w['who'], w['text']) for w in f.egg_scene['says']])
+
     def test_the_friends_partner_counts_for_the_one_who_presses(self):
         self.give('charmander', seat=1)
         self.press(0)
@@ -307,6 +323,13 @@ class Scene(EggCase):
         self.f.egg_log['sample_fire'] = {'small': 1}
         self.press()
         self.assertIn('火烧得正好', self.f.point_of(0)['text'])
+
+    def test_no_line_is_lost_when_the_friend_is_away(self):
+        """What one trainer says in an egg the other one says when they are not there."""
+        lines = [(egg.id, step[2], step[3]) for story in EPISODES for egg in story.eggs or () for take in egg.takes.values()
+                 for step in eggs.flat((*take.steps, *(take.short or ()))) if step[0] == 'line' and step[1] in ('A', 'B')]
+        self.assertGreater(len(lines), 10)
+        self.assertEqual([], [row for row in lines if not row[2]])
 
 
 class Later(EggCase):

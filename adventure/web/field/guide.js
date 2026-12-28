@@ -21,7 +21,6 @@ function journalHint(goal) {
   const gym=index.spots?.[goal.id]?.kind==='gym'
   // A goal named like its own place needs no second mention of it.
   const destination=goal.z===region?tr('就在这一带。'):title(goal.z)===goal.name?'':tr('在{place}。', { place: title(goal.z) })
-  // The old school's goal is a hint in itself and needs no "you could go to".
   // On which side of the map the road leaves; a door has no side.
   const side=gate?.kind==='gate'?[tr('北边'),tr('东边'),tr('南边'),tr('西边')][heading(gate,map.rows[0].length,map.rows.length)]:''
   const stairs=gate?.kind==='stairs'||gate?.name===tr('楼梯')
@@ -29,8 +28,8 @@ function journalHint(goal) {
   if(goal.note)return joined(goal.note,goal.z===region?'':destination,way)
   // The story says itself what to do next. A goal called like the door needs no second mention of it.
   if(goal.hint)return joined(goal.hint,gate?.name===goal.name?'':way)
-  if(goal.id==='school')return joined(destination,way)
-  return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
+  // The heading above has its name already.
+  return joined(gym?tr('准备好了，就去挑战吧。'):'',destination,way)
 }
 // The few places around here worth a look: what is new comes first, and the nearest of it. The map has all of them.
 const NEARBY=4
@@ -96,7 +95,7 @@ function drawGuide(tab){
       const b=document.createElement('button')
       b.dataset.site=s.id
       const d=Math.hypot(p[0]-s.x*24-12,p[1]-s.y*24-12)
-      b.innerHTML='<i class="'+s.kind+'">'+(s.done?'✓':s.kind==='elite'?'？':tags[s.kind])+'</i><span>'+s.name+
+      b.innerHTML='<i class="'+s.kind+'">'+(s.done?'✓':s.kind==='elite'?'？':tags[s.kind])+'</i><span>'+(s.stranger?tr('还没说过话的人'):s.name)+
         (s.level && s.kind!=='elite'?'<small>Lv.'+s.level+'</small>':'')+'</span><b>'+(d<43?tr('查看'):tr('{d} 步', { d: Math.ceil(d/24) }))+' ›</b>'
       b.onclick=()=>{ $('fieldSheet').close();send('site',s.id) }
       $('discoveries').append(b)
@@ -154,8 +153,9 @@ function drawGuide(tab){
       '</div><small>' + (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>' + (a.school?.page?school.PAGE:'') +
       '<div class="keepsakes">' + (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') + '</div>' +
       '<div class="travelNotes">' +
-      // What the story keeps is often in the log as well; it is told once.
-      [...new Set([a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()])].filter(Boolean).map(line=>'<p>'+line+'</p>').join('') + '</div>'
+      // The newest first. What the story keeps is often in the log as well and is told once, in its place there; the
+      // rest is older than the log. A mark without words is no memory.
+      [...new Set([...a.log.slice().reverse(),...Object.values(a.story).reverse(),a.evolution,a.first])].filter(line=>/\p{L}/u.test(line||'')).map(line=>'<p>'+line+'</p>').join('') + '</div>'
     // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))

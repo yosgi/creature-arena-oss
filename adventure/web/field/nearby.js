@@ -78,7 +78,7 @@ export const TALK_BONUS=24
 export const KEEP_INTERACT=10
 // Grade of the battle that a press at this place leads to. A verb from the server names what the press
 // does instead, such as singing to a boss.
-export const gradeOf=s=>s.verb?undefined:s.difficulty
+export const gradeOf=s=>s.verb?undefined:s.grade??s.difficulty
 export const ROUND=44 // pixels to where a thing is used from: at its side, but not behind it
 export const REACH_KEEP=8 // pixels further away at which the button still is for the same thing
 // Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
@@ -139,6 +139,15 @@ export function playReach(open, x, y, face, p, held=0) {
   const front=facingTarget(face,...thing,held?FRONT_KEEP:undefined)
   if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36,exact:near<14}
   return d<limit[front?0:1] && near<ROUND ? {at:[i,p.y],d,front} : null
+}
+// Whether one stands right in front of something painted much larger than its cell and looks at it. body: the
+// box of its picture in pixels, [left, top, right, bottom], bottom at its feet. Measured to its nearest edge:
+// from its middle one would be told only at some of its sides.
+export const BODY_REACH=26
+export function besideBody(open, x, y, face, [a,b,c,d]) {
+  const u=clamp(x,a,c), v=clamp(y,b,d), gap=Math.hypot(u-x,v-y)
+  if(gap>=BODY_REACH || !facingTarget(face,...(gap>2 ? [u-x,v-y] : [(a+c)/2-x,(b+d)/2-y]))) return false
+  return straight(open,x,y,[Math.floor(u/24),Math.floor(v/24)])
 }
 // Whether this trainer works at one of the small things just now; whoever only looks (eye) does not.
 export const busyHands=(play,me)=>!!play?.some(p=>!p.eye && p.by?.some(q=>q[0]===me))
@@ -207,14 +216,16 @@ export function promptNear(x,y) {
   }
   const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
     const held=JSON.stringify(id)===prevKey
+    const beside=!!extra?.body && besideBody(open,x,y,face,extra.body)
     const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y,held?FRONT_KEEP:undefined) || !!extra?.home&&d<20
     if(!actions.PLAIN.includes(kind)) notice(d,front,extra?.live,a*24+12,b*24+12)
     // (standing on the mark of a thing in a house counts as facing it, not the furniture behind)
     // a number is the spot's own range (large scenes with several people), regardless of facing
-    if(Array.isArray(limit) && d>=limit[0]+24+held*slack) return
+    if(!beside && Array.isArray(limit) && d>=limit[0]+24+held*slack) return
     const most=(Array.isArray(limit) ? limit[front?0:1]+standOff(open,a,b) : limit)+held*slack
     const made=()=>({d,id,kind,talk,at:extra?.mark||[a,b],front,...actions.offerText(detail,extra)})
     if(d<most) offers.push(made())
+    else if(beside) far.push({...made(),front:true,far:true,beside})
     else if((extra?.live && limit===near && withinInteraction(d-held*slack,'somebody',indoor,front) || extra?.box && withinInteraction(d,'ahead',indoor,front) && !(friend && between(friend,x,y,a*24+12,b*24+12))) && straight(open,x,y,[a,b])) far.push({...made(),far:true})
   }
   // Riders can talk, read signs and enter doors (the steed stops and lets them off), but trees,
@@ -224,11 +235,15 @@ export function promptNear(x,y) {
   // (hands: they hold something and can only walk away, stories/scenes.py)
   if(state.scene.trip?.hands || state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   if(onCourse(state.players[seat])) return
+  // A scene at Starfall Lake leads them: nothing is offered, no fishing either (stories/lake_stage.py).
+  if(state.scene.trip?.lake?.held?.includes(seat)) return
   // The hands are on something: nothing more is offered until it is done (map_play.py).
   if(busyHands(state.scene.play,seat)) return
   if(state.scene.trip?.bond?.race) return // both only have to run (activities/bond.py)
-  const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
+  const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,g.ferry?near[0]:near,
     {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  // On the head of a pier water is on every side: where the boat is, the key is for the boat.
+  const boat=()=>offers.find(o=>o.kind==='door' && map.gates[o.id]?.ferry)
   if(justCameIn(cameIn,performance.now(),x,y) && map.gates.some(g=>g.kind!=='gate' && Math.hypot(g.x*24+12-x,g.y*24+12-y)<near[0])) { crowded=true; return }
   // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.
   const enter=()=>{
@@ -237,9 +252,16 @@ export function promptNear(x,y) {
     return !!door
   }
   // Walking away is allowed in any scene, so whoever watches still gets the door they stand in.
-  if(watching(state.scene.trip?.eggs?.scene,x,y)) { gates(); enter(); return }
+  if(watching(state.scene.trip?.eggs?.scene,x,y)) {
+    gates()
+    // A button that belongs to the scene itself (stories/scenes.py: OWN).
+    const own=!enter() && (state.scene.trip.spots||[]).find(s=>s.own)
+    if(own) { offer(own.x,own.y,{site:own.id},'spot',own.label||own.name,true,74,{verb:own.verb}); interactPick=offers.find(o=>o.id.site===own.id)||null; interact=interactPick?.id??null }
+    return
+  }
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!s.wonNow&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:gyms.leaderReach(state.scene,s.id)||near,
-    {home:s.home,mark:s.mark,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+    {home:s.home,mark:s.mark,body:s.body,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer,
+    ...(s.strokes?{detail:actions.withStrokes(actions.spotPrompt(s.label||s.name).detail,s.strokes)}:{})})
   // Whoever watches Snorlax wake up (stories/meadow.py: road_gather) has only their part in that to do.
   if(state.scene.trip?.mead?.crowd?.includes(seat)) { interactPick=offers.find(o=>o.id.site==='mead_hand')||null; interact=interactPick?.id??null; return }
   // What lies right in front of the hands comes before whatever else is around: s.first, set only close by.
@@ -270,7 +292,8 @@ export function promptNear(x,y) {
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach((f,prop)=>{
-      const [,a,b,w,h]=f
+      const [name,a,b,w,h]=f
+      if(!name) return // it only stands there; a thing of the story speaks for it
       const col=clamp(Math.floor(x/tile),a,a+w-1)
       const row=clamp(Math.floor(y/tile),b,b+h-1)
       const [i,j]=map.room?.keeper||[], shop=serves && i>=a && i<a+w && b===j+1
@@ -285,8 +308,10 @@ export function promptNear(x,y) {
   // creatures nearby come first, and while one is close by no fishing is offered, even facing
   // water: step away to cast.
   // Nor while an easter egg plays: one press too many would cast a line and end the scene.
-  if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !offers.some(o=>o.live && o.d<30)) {
+  if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !offers.some(o=>o.live && o.d<30) && !far.some(o=>o.beside)) {
     // What has just been pulled ashore lies at the water: first that, then the next cast.
+    // Nobody casts at somebody of the story who swims there (swims) and is within reach.
+    const swimmer=(state.scene.trip?.spots||[]).some(s=>s.swims && offers.some(o=>o.id?.site===s.id) && facingTarget(face,s.x*tile+tile/2-x,s.y*tile+tile/2-y))
     const ashore=(state.scene.wild||[]).some(m=>m[17]===1 && Math.hypot(m[2]-x,m[3]-y)<72)
     const things=offers.length>0, otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
     // In front of a bench, bird table or the like, trees and rocks beside it do not take the
@@ -297,13 +322,16 @@ export function promptNear(x,y) {
         const kind=map.rows[j]?.[i]
         const fishing=kind==='~' && !look(region).lava
         // The host says whether one can fish from here and where the float lands (activities/casting.py).
-        if(kind==='~' && (somebodyNear || ashore) || fishing && !state.scene.cast) continue
+        if(kind==='~' && (somebodyNear || ashore || swimmer || boat()) || fishing && !state.scene.cast) continue
         if(!fishing && (things || state.scene.spent?.some(([a,b])=>a===i && b===j))) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,fishing?'cast':[i,j],kind==='T'?'tree':kind==='R'?'rock':fishing?'fish':'lava',
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
   if(enter()) return
+  // The boat comes before the water around it and a ride on it, not before somebody or something nearer.
+  const ferry=boat()
+  if(ferry && !offers.some(o=>o!==ferry && !actions.PLAIN.includes(o.kind) && o.d<ferry.d)) ferry.front=true
   // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
   for(const o of offers) if(o.kind==='fish') o.at=state.scene.cast
   // Whoever neither walks nor turns keeps what the button is for as long as it is there, also when

@@ -420,7 +420,9 @@ class Placing:
             if at and dist(at, p['pos']) < 4*TILE:
                 return at
             speaker = self.listen[i]
-            if speaker is not None and speaker != i and self.panel[speaker] and not self.fog_apart():
+            # Two who read the same page listen to each other: then neither can say where to look.
+            if (speaker is not None and speaker != i and self.listen[speaker] != i and self.panel[speaker]
+                    and not self.fog_apart()):
                 return self.attention(speaker)
             # A talk without a place of its own: with whoever stands beside, or the face at least.
             teller = self.life.teller(self, i)

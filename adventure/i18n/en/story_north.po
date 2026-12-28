@@ -192,10 +192,6 @@ msgid "扶一把"
 msgstr "Steady it"
 
 #: server/stories/north.py
-msgid "敲一下"
-msgstr "Hammer"
-
-#: server/stories/north.py
 msgid "铁锅放好了。退远一点，等它自己过来。"
 msgstr "The pot is down. Step well back and let it come to you."
 

@@ -4,7 +4,7 @@ from math import dist
 from field.movement import INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP
 from stories.registry import hooks
 from world.regions import (GATES, HEIGHT, OUTDOORS, ROOMS, TILE, TOWN, WIDTH, Z, cell, center,
-                           clear, neighbours, visible)
+                           clear, neighbours, route, visible)
 
 LANDING = 6  # cells: how far around a crowded leader the companion is set down
 DOORSTEP = 46  # pixels: nearer than this to a door or an exit nobody is set down if there is other ground
@@ -62,14 +62,22 @@ class Roads:
             gates = [g for g in GATES[z] if g['kind'] == 'gate']
             walls.update((g['x'], g['y']) for g in gates
                          if not self.gate_open(z, g['to'], revealed))
-            # The roadwork fence is three cells wide, so there is no way around it.
-            walls.update((g['x']+n, g['y']) for g in gates if self.under_works(z, g['to'])
-                         for n in (-1, 1))
+            for g in gates:
+                if self.under_works(z, g['to']):
+                    walls.update(g.get('fence', ()))  # regions.fence
         people, p = self.people_cells(z), self.players[i]
         if people:
             # Whoever is in the cell of somebody who came to them can still leave it.
             walls |= people - {cell(p['pos'])} if p['region'] == z else people
         return walls
+
+    def guide(self, i, dest, z):
+        """The way of a walk by itself ("go now", a place chosen in the journal). Unlike walls, what the story warns
+        of can be entered by one's own steps, and by this walk as well if nothing else leads there."""
+        at, walls = self.players[i]['pos'], self.walls(i, z)
+        shunned = {q for shuns in hooks('shuns') for q in shuns(self, z)}-{cell(at), cell(dest)}
+        return (shunned and route(at, dest, z, travel=True, blocked=walls | shunned)
+                or route(at, dest, z, travel=True, blocked=walls))
 
     def wild_walls(self, z):
         """Cells wild partners cannot enter: cut trees and rocks count as free ground again."""

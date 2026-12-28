@@ -14,6 +14,7 @@ from field.trails import TRAILS
 from field.wild import Field
 from rooms import saves
 from rooms.room import Room
+from stories.lake_folk import FENCE
 from stories.valley import VALLEY
 from world.places import SPOTS
 from world.regions import (
@@ -185,6 +186,27 @@ class Rules(unittest.TestCase):
     def first(self, kind, purpose=None):
         return next(o for o in OBSTACLES if o['kind'] == kind
                     and (purpose is None or o['purpose'] == purpose))
+
+    def test_nobody_is_sent_through_a_hedge(self):
+        """The nearest cell beside the bush was one behind the next row: the walk never began."""
+        f, asked = self.f, 0
+        for o in OBSTACLES:
+            p, z = f.players[0], o['z']
+            p['region'] = z
+            x, y = f.boulder(o)
+            walls = f.walls(0, z)
+            for a in range(x-2, x+3):
+                for b in range(y-2, y+3):
+                    if not clear(center(a, b), z, walls):
+                        continue
+                    p['pos'], f.notices[0] = center(a, b), None
+                    found = f.skill_target(0, o['id'])
+                    if found:
+                        self.assertTrue(route(p['pos'], found[0], z, True, walls), (o['id'], a, b))
+                    else:
+                        asked += 1
+                        self.assertIn('够不着', f.notices[0][1])
+        self.assertTrue(asked)
 
     def test_eligibility(self):
         self.assertTrue(able('charmander', 'cut'))  # claws
@@ -584,13 +606,14 @@ class Saves(unittest.TestCase):
             self.assertEqual({}, ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in sorted(set(range(OUTDOORS))-ff.roadworks):
-                works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate'
-                         and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
+                # The fence across a road that is not built yet (regions.fence).
+                works = {at for g in GATES[z] if g['kind'] == 'gate' and ff.under_works(z, g['to']) for at in g['fence']}
                 village = ff.valley_walls() if z == VALLEY else set()
+                fence = {FENCE} if z == Z('starfall_lake') else set()  # between the brothers' gardens
                 # The broken bridge and the low gate of the sheep pen on the north mountain also
                 # block the way (stories/north.py), separately from obstacles; so do people who stand there.
                 self.assertEqual(len(BY_ZONE[z]),
-                                 len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))
+                                 len(ff.walls(0, z)-works-village-fence-ff.bay_walls(z)-set(ff.north_walls(z))
                                      -ff.people_cells(z)))
             ff.tick(.075)
 

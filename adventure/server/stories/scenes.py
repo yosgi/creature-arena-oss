@@ -13,6 +13,7 @@ from world.regions import MAPS, TILE
 # What a trainer hears who wants a wild battle in the middle of a scene without words of its own.
 HUSH = '嘘，先把这会儿看完。'
 BUSY = '好友那边正忙着。'  # it is the friend's scene that has to end first
+OWN = set()  # buttons that are part of a scene itself (keys of places); a story adds its own
 told = set()  # what has been logged already: (story, what)
 
 
@@ -200,7 +201,7 @@ def handy(kind, action, value):
 
 def refuses(field, i, action, value):
     """What to say when this action has to wait for the end of a scene, or ''."""
-    kind = part(field, i, action, value) if action in PARTS else (
+    kind = GOES_ON if action == 'site' and isinstance(value, str) and value in OWN else part(field, i, action, value) if action in PARTS else (
         WAITS if action in WAITS else TALKS if action in TALKS else GOES_ON)
     if handy(kind, action, value) and (words := hands(field, i)):
         return words

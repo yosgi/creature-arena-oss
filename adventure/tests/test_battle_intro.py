@@ -55,6 +55,22 @@ class Pure(unittest.TestCase):
         self.assertEqual(['sand', 'indoor', 'grass'],
                          node('return [m.sceneryFor({},false,true),m.sceneryFor({},true,true),m.sceneryFor({},false,false)]'))
 
+    def test_the_ground_of_the_battle_lies_there_from_the_first_picture(self):
+        """A sunny beach before a fight in the water, and before one between burning houses."""
+        ask = 'm.sceneryFor({detail:"shells"},%s,true,%s)'
+        self.assertEqual(['water', 'grass', 'sand', 'sand', 'indoor', 'snow'], node('return [%s]' % ','.join((
+            ask % ('false', '"water"'), ask % ('false', '"grass"'), ask % ('false', '"sand"'),
+            ask % ('false', '"neutral"'), ask % ('true', '"water"'), 'm.sceneryFor({frost:1},false,false,"neutral")'))))
+
+    def test_smoke_hangs_over_burning_houses_day_and_night(self):
+        for minute in (12*60, 23*60):
+            over, clear = node(f'const o=m.skyOver({minute});return [m.smoky(o),o]')
+            top, low = (tuple(int(over['bands'][n][k:k+2], 16) for k in (1, 3, 5)) for n in (0, 4))
+            self.assertTrue(low[0] > low[1] > low[2] and sum(low) > sum(top), over['bands'])
+            self.assertLess(sum(top), 200)
+            self.assertEqual((0, False), (over['stars'], over['clouds']))
+            self.assertLess(sum(over['tint']), sum(clear['tint']))
+
     def sky(self, *asked):
         return node('return %s.map(a=>m.skyOver(...a))' % json.dumps(asked))
 
@@ -163,6 +179,15 @@ class Lifecycle(unittest.TestCase):
         got = node(FAKE_PAGE + "const it=make();begin(it);run(2000);it.ready(3);run(500);it.open(null);run(500);"
                    "const gone=nodes.every(n=>n.gone);begin(it,{id:'f2'});return [gone,it.busy,it.id]")
         self.assertEqual(got, [True, True, 'f2'])
+
+    def test_the_bar_takes_its_place_while_the_ball_is_closed(self):
+        """It lay on the field until the ball had gone, and jumped to the side a second into the countdown."""
+        got = node(FAKE_PAGE + "globalThis.getComputedStyle=()=>({});const it=make();begin(it);run(2000);it.ready(3);"
+                   "const before='opening' in nodes[0].dataset;run(500);it.open(null);return [before,'opening' in nodes[0].dataset,!!nodes[0].gone]")
+        self.assertEqual([False, True, False], got)
+        for name in ('battle', 'ui_size'):
+            for rule in re.findall(r'#game:has\(\.battleIntro.*', (WEB / f'css/{name}.css').read_text()):
+                self.assertIn('.battleIntro:not([data-opening])', rule)
 
     def test_every_scene_is_built(self):
         looks = [dict(), dict(particles='snow', detail='snow'), dict(roof=1), dict(crystal=1)]

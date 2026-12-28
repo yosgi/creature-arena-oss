@@ -3,6 +3,8 @@
 // on time and positions, with no state kept.
 
 import { onTop } from './world/on_top.js'
+import { combing } from './fog_dream.js'
+import { aside } from './maps/fog_woods_aside.js'
 
 const INK = { 0: '#3a2b38', 1: '#f1eeee', 2: '#c3bcc8', 3: '#f4cba6', 4: '#d9a07e', 5: '#8a5674', 6: '#64405c', 7: '#f8edd0', 8: '#d9c49c', 9: '#c58536', a: '#4f8f8c', b: '#376a6d', c: '#ec9d8c', d: '#54382f' }
 const HEAD = [
@@ -116,7 +118,14 @@ function stamp(art, c, name, rows, ink, x, y, { k = 1, flip = false, lean = 0 } 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k
 const ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) }
 
-function comb(art, x, y) {
+// A leaf in the air or beside the comb.
+export function leaf(art, x, y, color = '#7fb85a', turn = 0, size = 1) {
+  // Seen from the side it is narrow, from above it is wide.
+  const flat = Math.abs(Math.sin(turn)), w = (2.2 + 2 * (1 - flat)) * size, h = (1.2 + 1.6 * flat) * size
+  art.oval(x, y, w + 1, h + 1, '#3a2b2088'); art.oval(x, y, w, h, color)
+  art.line(x - w * .7, y + h * .3, x + w * 1.2, y - h * .5, '#fff3c077', .7 * size)
+}
+export function comb(art, x, y) {
   const { rect } = art
   rect(x - 5, y - 1, 10, 2, '#7a4b22'); rect(x - 4, y - 1, 8, 1, '#c58536')
   for (let n = -4; n < 5; n += 2) rect(x + n, y + 1, 1, 3, '#c58536')
@@ -189,7 +198,8 @@ export function lyingFox(art, c, x, y, right = false, t = 0) {
   stamp(art, c, 'lying', LYING, LYING_INK, u, y + 1 + Math.sin(t * 1.7) * .4, { k: 1.25, flip: right })
 }
 // The Hazefox following a player. When the player stops it walks to their feet and lies down; mud
-// and leaves in its fur come off tuft by tuft with each combing. Positions are per seat (heel) and
+// and leaves in its fur come off tuft by tuft with each combing. It lies half a step off at first and comes
+// nearer with each stroke, until its chin is on the shoes; combed, it stands up. Positions are per seat (heel) and
 // advance once per instant even with two cameras. trail is the follower position, at the player's
 // feet, moving whether the player walks.
 const heels = new Map()
@@ -208,11 +218,16 @@ export function heel(seat, trail, at, moving, t) {
   return s
 }
 export function followFox(art, c, id, s, care, t) {
-  const { x, y, lying } = s
-  if (lying) lyingFox(art, c, x + (s.right ? 13 : -13), y, s.right, t)
+  const { y, lying } = s, up = lying && care?.up, dt = clamp(t - (s.seen ?? t), 0, .1)
+  s.off ??= 0
+  s.off += clamp((up ? 9 : lying && care ? Math.max(0, care.left - 1) * 9 : 0) - s.off, -26 * dt, 26 * dt)
+  s.seen = t
+  const x = s.x + (s.right ? -s.off : s.off)
+  if (up) art.sprite(id, x, y, s.right ? 6 : 2, 'Idle', 1.15, t, false, true)
+  else if (lying) lyingFox(art, c, x + (s.right ? 13 : -13), y, s.right, t)
   else art.sprite(id, x, y, s.face, 'Walk', 1.15, t, false, true)
   if (!care) return
-  const back = lying ? y - 8 : y - 14
+  const back = lying && !up ? y - 8 : y - 14
   for (let n = 0; n < care.left; n++) {
     const a = x - 7 + n * 7, b = back + (n % 2) * 3
     art.oval(a, b, 2.8, 2.2, '#5a4128'); art.line(a - 2, b - 1, a + 3, b - 4, n % 2 ? '#a8713a' : '#6f7f3c', 1.6)
@@ -247,38 +262,72 @@ export function trappedFox(art, c, u, v, me, t) {
   c.beginPath(); c.rect(u - 40, v - 50, 80, 52); c.clip()
   stamp(art, c, 'trapped', TRAPPED, TRAPPED_INK, u + 2 + shy * 3 * Math.sign(u - me[0] || 1) - pull * 1.5, v + 9 - pull * 1.5, { k: 1.35, lean: .16 - pull * .05 })
   c.restore()
-  // Mud in front covers the sunken legs.
-  art.oval(u + 5, v + 5, 15, 4.6, '#5b4229'); art.oval(u + 5, v + 6.5, 14, 3.4, '#7a5c39')
+  // Its legs are covered by the front wall of the ditch (maps/fog_woods_live.js).
   if (pull > .4) for (const n of [-1, 0, 1]) art.oval(u + 10 + n * 6, v - 3 - pull * 6 - Math.abs(n) * -2, 1.4, 1.4, '#4b3722')
 }
+
+// How far the Hazefox has come over to somebody it knows, d pixels away: all the way from wherever one can talk to it
+// (BRIDGE_REACH in server/stories/fog.py).
+export const comesOver = d => ease((104 - d) / 28)
 
 // Weezing and its young. One little one keeps drifting off and is herded back. mood: guard,
 // blocking the way with the young behind it; calm, it knows you and they come closer; left, it is
 // gone and the rest huddle around an empty place; brave, the smallest takes that place in front.
 const NEST = [[-20, -13], [18, -15], [-2, -22], [27, -3]]
-export function herd(art, ids, u, v, me, mood, boss, t) {
+const fadeAt = { t: null, seen: 0 }
+// Seconds since it was first seen to go.
+function fading(u, t) {
+  if (fadeAt.t === null || t - fadeAt.seen > 2 || t < fadeAt.t) fadeAt.t = t
+  fadeAt.seen = t
+  return t - fadeAt.t
+}
+export function herd(art, c, ids, u, v, me, mood, boss, t) {
   const dx = me[0] - u, dy = me[1] - v, d = Math.hypot(dx, dy) || 1, near = clamp((112 - d) / 36, 0, 1)
   const look = (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
   const alone = mood === 'left' || mood === 'brave', cycle = (t % 7) / 7
   // The stray (no. 3) drifts out for 0-.35, is reached by .5 and brought back by .75.
   const out = mood === 'guard' ? (cycle < .35 ? ease(cycle / .35) : cycle < .5 ? 1 : 1 - ease((cycle - .5) / .25)) * (1 - near) : 0
   const fetch = mood === 'guard' ? (cycle < .3 ? 0 : cycle < .5 ? ease((cycle - .3) / .2) : cycle < .75 ? 1 - ease((cycle - .5) / .25) : 0) * (1 - near) : 0
-  const items = []
+  const items = [], gone = mood === 'fade' ? fading(u, t) : 0
   NEST.forEach(([a, b], n) => {
     let x = u + a, y = v + b, size = .5, bob = Math.sin(t * 1.6 + n * 2) * 2
     if (n === 3) { x += out * 26; y += out * 15 }
     if (mood === 'guard') {
-      // Behind its back, on the side away from the player.
-      x = mix(x, u - dx / d * 27 + (n - 1.5) * 19, near); y = mix(y, v - dy / d * 26 - 15 + (n % 2) * 7, near)
+      // Two at each side of it and never lower than its feet: they are seen wherever the player stands, and no
+      // dialogue box covers them. When the player stands beside it, all four are on the other side.
+      const side = n < 2 ? -1 : 1, over = side * dx > 0 ? ease(((Math.abs(dx) - Math.abs(dy)) / d - .1) / .4) : 0
+      const out = mix(n % 2 ? 28 : 42, n % 2 ? -26 : -48, over), up = mix(n % 2 ? 6 : 16, n % 2 ? 27 : 32, over)
+      x = mix(x, u + dx / d * 10 + side * out, near); y = mix(y, v + dy / d * 7 - up, near)
     } else if (mood === 'calm') {
       x = mix(x, u + dx * .55 + (n - 1.5) * 13, near * clamp(d / 40 - .4, 0, 1)); y = mix(y, v + dy * .55 - 6 + (n % 2) * 8, near * clamp(d / 40 - .4, 0, 1))
+    } else if (mood === 'past') {
+      if (n === 3) return // it is a trainer just now
+      // They make room for the smallest, who comes from behind.
+      x = u + a * 1.25; y = v + b * 1.1
+    } else if (mood === 'fade') {
+      // It nudges the smallest over to the others; then they are on their own.
+      const k = n === 3 ? ease((gone - 1.2) / 1.2) : 1
+      x = mix(u + a, u + a * .62, k); y = mix(v + b, v + b * .8, k)
     } else {
       x = u + a * .62; y = v + b * .8; bob = Math.sin(t * 9 + n) * .5
       if (mood === 'brave' && n === 3) { x = u; y = v + 6; size = .56 + Math.max(0, Math.sin(t * 2.2)) * .09; bob = 0 }
     }
     items.push([y, () => art.sprite(ids.koffing, x, y + bob, mood === 'left' ? (a < 0 ? 2 : 6) : near || mood === 'brave' ? look : n % 2 ? 6 : 2, 'Idle', size)])
   })
-  if (!alone) {
+  if (mood === 'fade') {
+    const push = ease((gone - .6) / .8) * (1 - ease((gone - 2.4) / 1)), left = ease((gone - 3.4) / 2.4)
+    if (left < 1) items.push([v, () => {
+      const size = art.imgs[ids.weezing + 'Idle']?.bounds
+      c.save(); c.globalAlpha *= 1 - left
+      art.sprite(ids.weezing, u + push * 13, v - left * 10 + Math.sin(t * 2) * 2, gone < 2.6 ? 6 : 4, 'Idle', size ? Math.min(2, 50 / Math.max(size.width, size.height)) : 1.4)
+      c.restore()
+    }])
+    // The last of the mist gathers round it and goes with it.
+    for (let n = 0; n < 7; n++) {
+      const k = clamp((gone - 1.6 - n * .15) / 4), a = n * .9 + gone * .5, spread = 40 * (1 - ease(k * 1.4)) + 8
+      if (k > 0 && k < 1) items.push([v + 8, () => art.oval(u + Math.cos(a) * spread, v - 8 - k * 34 + Math.sin(a) * spread * .3, 20, 7, '#eef6f6' + Math.round(Math.sin(k * Math.PI) * 120).toString(16).padStart(2, '0'))])
+    }
+  } else if (!alone && mood !== 'past') {
     const x = mix(u + fetch * 66, u + dx / d * 10, mood === 'guard' ? near : 0), y = mix(v + fetch * 16, v + dy / d * 7, mood === 'guard' ? near : 0)
     items.push([y, () => {
       if (boss) art.glow(x, y - 12, 35, '#ffb05755')
@@ -309,27 +358,49 @@ export function callMark(art, u, y, t) {
   const v = y - Math.abs(Math.sin(t * 4)) * 5
   art.rect(u - 4, v - 2, 8, 17, '#253342'); art.rect(u - 3, v - 1, 6, 15, '#ffda4a'); art.rect(u - 3, v + 8, 6, 2, '#253342')
 }
+const d8 = (me, u, v) => (Math.round(Math.atan2(u - me[0], me[1] - v) * 4 / Math.PI) + 8) % 8
 // Asked for each story spot by life.landmarks; true means it was drawn here.
 export function landmark(art, c, s, u, v, me, t, ids) {
-  if (s.young) herd(art, ids, u, v, me, s.mood, s.kind === 'boss', t)
+  if (s.id.startsWith('fog_stray')) {
+    // Drifted off and a little lost: it circles, and comes closer to whoever is near.
+    const near = clamp((90 - Math.hypot(me[0] - u, me[1] - v)) / 60, 0, 1), x = u + Math.sin(t * .8) * 9 * (1 - near) + (me[0] - u) * near * .25
+    art.oval(x, v + 2, 7, 2.4, '#14263440')
+    art.sprite(ids.koffing, x, v - 5 + Math.sin(t * 2) * 2.5, me[0] < x ? 2 : 6, 'Idle', .5)
+  } else if (s.id.startsWith('fog_tuft')) {
+    // A tuft of pale hair on a twig, stirring in the wind.
+    const a = Math.sin(t * 1.6 + u) * 1.5
+    art.line(u - 7, v + 3, u - 1, v - 12, '#4f3727', 2.4); art.line(u - 4, v - 5, u + 7, v - 10, '#4f3727', 1.8)
+    art.oval(u + 6 + a * .4, v - 7, 5, 3.6, '#3a2b38'); art.oval(u + 6 + a * .4, v - 7.4, 4.2, 2.8, '#d8cdf1'); art.oval(u + 9 + a, v - 5, 2.4, 1.8, '#f2f4f8')
+  } else if (s.young) herd(art, c, ids, u, v, me, s.mood, s.kind === 'boss', t)
   else if (s.id === 'fog_ditch') trappedFox(art, c, u, v, me, t)
   else if (s.id === 'fog_hollow') lyingFox(art, c, u - 12, v + 3, false, t)
+  else if (s.id === 'hall_keeper' && s.pet && !s.pose) {
+    art.hero(s.trainer, u, v, d8(me, u, v), null, .95)
+    lyingFox(art, c, u + 12, v + 1, false, t)
+  } else if (s.pose === 'comb') combing(art, c, u, v, t)
   else if (s.pose) {
     const beside = s.pet && s.pose === 'stand'
     if (beside) lyingFox(art, c, u + 12, v + 1, false, t)
     granny(art, c, u, v, { pose: s.pose, tool: s.tool, pet: beside }, t)
-    if (s.pet && !beside) {
+    if (s.waits && !beside) {
+      // It stands before her with its head low and listens for the comb.
+      art.sprite(ids.hazefox, u + 27, v + 4, 2, 'Idle', 1.15, 0, false, true)
+    } else if (s.pet && !beside) {
       lyingFox(art, c, u + (s.pose === 'gone' ? 8 : 6), v + (s.pose === 'gone' ? 5 : 0), false, t)
       if (s.pose === 'sleep') restingHand(art, u, v)
     }
   } else if (s.pet) {
     // After the long journey: the Hazefox waits at the bridge beside the comb. Hearing familiar
     // steps, it moves over and lays its chin on your shoe.
-    const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? ease((62 - d) / 26) : 0, right = me[0] > u
-    comb(art, u + (right ? -24 : 24), v + 3)
+    const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? comesOver(d) : 0, right = me[0] > u
+    if (!s.asks) comb(art, u + (right ? -24 : 24), v + 3)
+    if (s.leaf) leaf(art, u + (right ? -34 : 34), v + 5, '#8fd06a', .4, 1.3)
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)
+    if (s.asks) comb(art, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k) + (right ? 12 : -12), mix(v, me[1] + 1, k) + 3) // pushed forward with its nose
   } else return false
-  if (s.call && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))
+  // No mark over an empty place while the picture of the creature is still on its way.
+  const there = !s.form || ids[s.form] == null || art.imgs[ids[s.form] + 'Idle']
+  if (s.call && there && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))
   return true
 }
 
@@ -378,16 +449,26 @@ export function scenery(art, objects, list, view, t) {
 // ---- The other side: in solo play, cut to where the partner is ----
 // Mist covers the view, the place changes under full cover, and it clears; the same on the way
 // back.
-const COVER = .45, asides = new Map()
+const COVER = .8, CLEAR = 1, asides = new Map()
 export function asideCamera(trip, me, cx, cy, t) {
   const want = trip?.aside || null
   let a = asides.get(me)
   if (!a) { if (!want) return [cx, cy]; asides.set(me, a = { at: null, next: want, since: t }) }
   if (String(want) !== String(a.next)) { a.next = want; a.since = t }
   if (a.at !== a.next && t - a.since >= COVER) { a.at = a.next; a.since = t; }
-  a.k = a.at === a.next ? Math.max(0, 1 - (t - a.since) / .7) : Math.min(1, (t - a.since) / COVER)
+  a.k = a.at === a.next ? Math.max(0, 1 - (t - a.since) / CLEAR) : Math.min(1, (t - a.since) / COVER)
   if (!a.at && !a.next && !a.k) { asides.delete(me); return [cx, cy] }
   return a.at ? [a.at[0] * 24 + 26, a.at[1] * 24 + 34, true] : [cx, cy] // true: the story leads the camera
+}
+// Where the fog of the map has to open for it (maps/fog_woods_live.js).
+export const asideSpot = me => { const at = asides.get(me)?.at; return at && [at[0] * 24 + 26, at[1] * 24 + 12] }
+aside.spot = asideSpot // handed over, for the terrain worker loads the map without this file
+// While the two are apart: whether (x, y) lies in the closed fog, where nobody sees a mark either.
+const SEEN = 112
+export function lostInFog(trip, me, x, y, pos, players, region) {
+  if (trip?.fog !== 2) return false
+  const near = q => q && Math.hypot(q[0] - x, q[1] - y) < SEEN
+  return !near(asideSpot(me)) && !pos.some((q, i) => players[i]?.region === region && near(q))
 }
 // The separated partner is masked in this state; show them standing there, listening.
 export function asidePartner(art, objects, me, look, t) {

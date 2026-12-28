@@ -188,6 +188,10 @@ msgid "星星落在湖里，难怪叫星落湖。"
 msgstr "The stars have fallen into the lake. No wonder it's called Starfall Lake."
 
 #: server/activities/map_play.py
+msgid "天上有星星，湖里一颗也没有。水黑沉沉的。"
+msgstr "There are stars in the sky and not one in the lake. The water lies there, black and still."
+
+#: server/activities/map_play.py
 msgid "耳朵贴上去，里面有一整片海。"
 msgstr "Put your ear to it, and there's a whole sea inside."
 

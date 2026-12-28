@@ -1,6 +1,7 @@
 """What a rider meets at sea: finds, islets, and wild partners swimming beside the mount."""
 import math
 
+from activities.casting import hidden
 from activities.fishing import HOOK_STAY
 from activities.mount_rules import ELBOW, LIFE_COUNT, RIDES, SHORE, facing, roomy
 from i18n import say
@@ -9,6 +10,11 @@ from world.regions import MAPS, TILE, Z, cell, center
 
 _field = {}
 _dry = {}
+
+
+def called(m):
+    """Whether somebody brought this one here, by a habitat or the moonlight scent: it stays, also in the water."""
+    return bool(m.get('lured')) or m.get('habitat') is not None
 
 
 class SeaLife:
@@ -22,7 +28,7 @@ class SeaLife:
             a = r['a']+turn*math.pi/4
             for far in (3, 2):
                 u, v = x+round(math.cos(a)*far), y+round(math.sin(a)*far)
-                if 0 <= v < len(rows) and 0 <= u < len(rows[0]) and rows[v][u] == '~':
+                if 0 <= v < len(rows) and 0 <= u < len(rows[0]) and rows[v][u] == '~' and not hidden(r['z'], r['at'], u, v):
                     return u, v
         return None
 
@@ -71,7 +77,7 @@ class SeaLife:
             text = (say('{item} +{qty}，装不下的换成金币 +{coins}', item=name, qty=got, coins=left*3)
                     if got else say('装不下的换成金币 +{coins}', coins=left*3))
         self.life.hauls_serial += 1
-        self.life.hauls[i] = [self.life.hauls_serial, self.now, 'loot', f['item'], f['count'], text]
+        self.life.hauls[i] = [self.life.hauls_serial, self.now, 'found', f['item'], f['count'], text]
         if f['page']:
             self.keep(i, 'sea_'+f['id'], f['page'], f['text'])
         self.record(i, f['page'] or say('在水上找到了{name}', name=name))
@@ -127,7 +133,7 @@ class SeaLife:
             if not riders:
                 if swim and self.sea_empty.setdefault(z, self.now+20) < self.now:
                     for m in swim:
-                        if m['down'] <= self.now:
+                        if m['down'] <= self.now and not called(m):
                             self.take(m)
                     self.sea_empty.pop(z)
                 continue
@@ -147,9 +153,32 @@ class SeaLife:
                 else:
                     self.sea_next[z] = self.now+1
 
+    def sea_awaits(self, rid, key):
+        """Whether the story keeps this species out of this sea for now."""
+        return (rid, key) in seas.AWAITED and not getattr(self, seas.AWAITED[rid, key])()
+
+    def into_the_water(self, m):
+        """Move a partner that only swims from the land to the nearest free water of its map. False when there is
+        no such place, or when the story keeps it out."""
+        z = m['region']
+        rid = seas.sea(z)
+        if rid is None or self.sea_awaits(rid, m['key']):
+            return False
+        others = [q['pos'] for q in self.local[z].values() if q.get('water')]
+        free = [p for p in map(seas.node_pos, sorted(seas.nodes(z)))
+                if roomy(z, p) and all(math.dist(p, q) >= 90 for q in others)]
+        if not free:
+            return False
+        at = min(free, key=lambda p: math.dist(p, m['pos']))
+        manner = next((row[6] for row in seas.LIFE[rid] if row[0] == m['key']), 'drift')
+        m.update(pos=at, home=list(at), water=True, manner=manner, hour='any', wind=6, velocity=(0, 0))
+        return True
+
     def sea_spawn(self, z, riders, first=False):
         night = self.life.night(self.now)
-        rows = [r for r in seas.LIFE[seas.sea(z)] if r[4] == 'any' or (r[4] == 'night') == night]
+        rid = seas.sea(z)
+        rows = [r for r in seas.LIFE[rid] if (r[4] == 'any' or (r[4] == 'night') == night)
+                and not self.sea_awaits(rid, r[0])]
         form, _, (low, high), deep, hour, rank, manner = self.eco.choices(
             rows, [r[1] for r in rows])[0]
         field = sorted(seas.nodes(z)) if z not in _field else _field[z]
@@ -260,6 +289,7 @@ class SeaLife:
         spots = [seas.node_pos(n) for n in seas.nodes(z)
                  if 40 < math.dist(seas.node_pos(n), p['pos']) < 66
                  and not seas.rough(z, seas.node_pos(n))]
+        spots = [s for s in spots if seas.clear_water(z, s)] or spots
         spot = max(spots, key=lambda s: (abs(s[0]-p['pos'][0]), s[1])) if spots else list(p['pos'])
         m = self.spawn(z, spot, key)
         m.update(key=key, level=level, rank=rank, hooked=self.now+HOOK_STAY, owner=i,

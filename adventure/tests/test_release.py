@@ -235,7 +235,8 @@ class Batch(unittest.TestCase):
         self.assertTrue(all(r['gained'] > 0 for r in res['growth']))
         self.assertTrue(res['id'])
         self.assertEqual(3, f.stats[0]['released'])
-        self.assertEqual(3, sum('回到了 风车草原的原野' in line for line in f.log[0]))
+        # Three of one kind are one memory; the number of them is counted above.
+        self.assertEqual(1, sum('回到了 风车草原的原野' in line for line in f.log[0]))
         f.act(0, 'team', ['release', [8], f.party[0].copy()])
         self.assertEqual([6, 7, 8, 9], released(f))
         self.assertNotEqual(res['id'], f.releases[0]['id'])

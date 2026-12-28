@@ -20,9 +20,9 @@ html.big-battle body[data-battle=side] :is(#encounterBar, #battleInfo, #sharedCo
 html.big-battle body[data-battle=stack] #sharedControls > * { zoom:var(--ui-battle) }
 html.big-battle body[data-battle] { --col:calc(144px + (var(--ui-battle) - 1)*184px); --strip:calc(158px + (var(--ui-battle) - 1)*188px) }
 /* Over the opening picture the bar has its own size and stays one line. */
-html.big-battle #game:has(.battleIntro) #encounterBar { flex-wrap:nowrap }
-html.big-battle #game:has(.battleIntro) #encounterBar > * { zoom:1 }
-html.big-battle #game:has(.battleIntro) #encounterBar > div { flex:1 1 0 }
+html.big-battle #game:has(.battleIntro:not([data-opening])) #encounterBar { flex-wrap:nowrap }
+html.big-battle #game:has(.battleIntro:not([data-opening])) #encounterBar > * { zoom:1 }
+html.big-battle #game:has(.battleIntro:not([data-opening])) #encounterBar > div { flex:1 1 0 }
 /* On half a screen the four cards are stacked, and must shrink a little to fit. */
 html.big-battle body[data-battle=stack] #sharedControls .shared-card:not(.shared-swap-target,[data-kind="signature"]) {
   display:grid; grid-template-columns:auto minmax(0,1fr); min-height:62px; padding:6px 8px; gap:2px 6px;

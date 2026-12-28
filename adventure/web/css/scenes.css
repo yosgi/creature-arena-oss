@@ -31,7 +31,7 @@
 /* When both couch players read the same dialogue the host shows one (#sharedTalk in couch.html) and
    hides their own boxes, which still work. Only opacity will do: choosing buttons skips
    visibility:hidden and pointer-events:none (visible in pad.js). field.js blocks the mouse. */
-body[data-talk=shared] :is(#storyDialogue, #fieldSheet:has(.storyDialogue)) { opacity:0 !important }
+body:is([data-talk=shared],[data-talk=waits]) :is(#storyDialogue, #fieldSheet:has(.storyDialogue)) { opacity:0 !important }
 
 /* Dialogue with a controller: A and B are on the buttons, A following the cursor and B fixed on
    "back". Couch seats using the keyboard get its keys (COUCH_KEYS in pad.js). One in each corner,

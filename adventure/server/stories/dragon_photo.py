@@ -9,6 +9,7 @@ picture.
 """
 from math import dist
 
+from field.awake import waits_for
 from stories.tide_scenes import along, heading, length, walk_way
 from world.places import SPOTS
 from world.regions import OUTDOORS, TOWN, center, clear
@@ -247,7 +248,8 @@ class DragonPhoto:
         seats = [0] if self.solo else [0, 1]
         # Someone nearby is reading a dialogue: do not greet, and stop a greeting that is running.
         # With its mouth full it greets nobody either; whoever is still there is greeted afterwards.
-        talking = bool(self.tide_scene) or self.tide_eating() or any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
+        talking = bool(self.tide_scene) or self.tide_eating() or any(
+            self.panel[i] and self.near_dragon(i, GREET_FAR) and waits_for(self, i) for i in seats)
         if talking and act and act['kind'] != PET:
             self.dragon_act = act = None
         for i in seats:

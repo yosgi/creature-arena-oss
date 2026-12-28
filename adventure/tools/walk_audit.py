@@ -111,10 +111,12 @@ def audit(z):
                     cut.append((a, b))
                 elif r:
                     stuck[r] += 1
-    # Islets in the water can only be reached by riding and are not dead ends.
+    # Islets in the water, and the island of Starfall Lake, can only be reached by riding and are not dead ends.
     from world import seas
+    from world.regions import LAKE_ISLAND_CELLS
+    island = LAKE_ISLAND_CELLS if REGION_IDS[z] == 'starfall_lake' else ()
     return [h for h in pockets(rows, doors)
-            if not all(seas.islet(z, x, y) for x, y in h)], stuck, cut
+            if not all(seas.islet(z, x, y) or (x, y) in island for x, y in h)], stuck, cut
 
 
 def sea_field():

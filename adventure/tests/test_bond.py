@@ -104,9 +104,7 @@ class Lines(unittest.TestCase):
 class Banter(unittest.TestCase):
     def test_spaced_and_not_repeated(self):
         f = field()
-        heard = []
-        for _ in range(12):
-            heard += listen(f, 150)
+        heard = listen(f, 1800)  # in one go: a line on the screen between two of them would count twice
         firsts = {name: str(rows[0][1]) for name, (_, rows) in EXCHANGES.items()}
         starts = [(t, name) for t, _, text in heard for name, first in firsts.items()
                   if text == first]
@@ -154,6 +152,39 @@ class Banter(unittest.TestCase):
                         f.players[1]['pos'] = [*f.players[0]['pos']]
                     f.tick(.5)
                     self.assertEqual([None, None], f.speech)
+
+    def test_nobody_jokes_on_a_sad_day(self):
+        """A few seconds after an old woman had died the friend began a guessing game beside her."""
+        f = field(solo=True)
+        z = f.players[0]['region']
+        while not any(f.speech):
+            f.tick(.1)
+        f.mourn(z)
+        self.assertEqual(([None, None], []), (f.speech, f.banter))
+        for _ in range(300):
+            f.tick(.5)
+            self.assertEqual([None, None], f.speech)
+        self.assertEqual([True, False], [f.mourning(z), f.mourning(z+1)])  # only there
+        f.now += 24*HOUR
+        self.assertFalse(f.mourning(z))  # and until the next sunrise
+        f.banter_from = f.now
+        for _ in range(300):
+            f.tick(.5)
+            if any(f.speech):
+                break
+        self.assertTrue(any(f.speech))
+
+    def test_it_ends_when_one_of_them_falls_asleep_over_it(self):
+        for seat in (0, 1):
+            f = field()
+            f.now = 1000
+            f.pressed_at = [f.now, f.now]
+            while not f.banter:
+                f.tick(.1)
+                f.pressed_at = [f.now, f.now]
+            f.pressed_at[seat] = f.now-100
+            f.tick(.1)
+            self.assertEqual(([None, None], []), (f.speech, f.banter))
 
     def test_a_dialogue_ends_it(self):
         f = field()

@@ -39,7 +39,7 @@ LOOKS = {
                             straight=[(41, 12, 41, 13)],  # below the gate of the sluice
                             music=dict(family='meadow')),
     'ranch': dict(land='#93bc61', maple='some', wind=True, music=dict(family='meadow')),
-    'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily',
+    'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily', pine=True,
                           music=dict(family='sea')),
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',
                         music=dict(family='sea')),
@@ -86,6 +86,8 @@ LOOKS = {
                        music=dict(family='cave', variant='sandglass')),
     # Chapter four: the misty harbour, the clock district and the misty woods outside.
     # fog    a thin veil over the whole view, lighter than the ground mist of `mist`
+    # veil   the map brings its own fog; its evening is violet and damp, never golden
+    # dirt   the colour of its roads
     'fog_harbor': dict(land='#8fa89a', water='#3d6f7f', rock='#6f7a7c', boulder='#7c8584',
                        particles='spray', tufts=True,
                        mist=True, fog=True, decor='canals', detail='pebbles',
@@ -96,9 +98,9 @@ LOOKS = {
                            detail='cracks', music=dict(family='town', variant='belfry')),
     'fog_woods': dict(land='#5f8670', water='#35675f', boulder='#6a7064', pine=True,
                       particles='fireflies',
-                      mist=True, fog=True, detail='mushroom-purple',
+                      mist=True, fog=True, veil=True, dirt='#a4937c',
                       music=dict(family='forest', variant='fogwood'),
-                      scenery=[('bridge', 0, 6, 23, 26), ('ditch', 43, 43), ('roots', 32, 27)]),
+                      scenery=[('bridge', 0, 6, 23, 26)]),
     # Chapter five: mountains in a thunderstorm, a high wind pass, and the industrial research
     # yard.
     'thunder_gorge': dict(land='#8e8c7c', rock='#5c5866', boulder='#6c6676', particles='dust',

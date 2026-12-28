@@ -4,12 +4,15 @@ from battle.encounter import member
 from reading import read_all
 from rooms.session import Adventure
 from stories.lake import (
-    AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE,
-    RIDE_TIME, SHORE,
+    AFTERMATH, DRAGON, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE,
+    CLEAR, RIDE_TIME, SHORE,
 )
 from world.places import SPOTS
 from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
 
+import lake_steps
+from stories.lake_data import DRAGON_SPOT, DRAGON_SPOTS
+from stories.lake_stage import AFTER, ASKED, CAME, GIVEN_UP, HEARD, HOME, POCKET, SEEN, SWUM
 from test_coop_boss import referee
 
 
@@ -26,6 +29,8 @@ class Starfall(unittest.TestCase):
     def open(self, i, key):
         f=self.f
         s=SPOTS[key]
+        if key==FIRST:f.flags[SEEN]='1'  # these tests begin when it stands there
+        if key==NET:f.flags.setdefault(CAME,'out')
         f.players[i].update(region=LAKE,pos=center(s['x'],s['y']))
         f.act(i,'site',key)
         return f.actions(i)
@@ -51,7 +56,9 @@ class Starfall(unittest.TestCase):
         f.flags[FRAUD]='rescued'
         f.seen[1]['wind']='胜利'
         f.cross(0,next(g for g in GATES[ranch] if g['to']==LAKE))
-        self.assertEqual(FIRST,f.actions(0)['id'])
+        # They see the lake first; Suicune comes when they are out on the boardwalk.
+        self.assertIsNone(f.panel[0])
+        self.assertEqual(FIRST,lake_steps.meet(f)['id'])
         for _ in range(2):
             f.add_mon(0,member('lapras',7,LAKE))
         self.select(0,'accept')
@@ -82,6 +89,9 @@ class Starfall(unittest.TestCase):
         result=f.results[0]
         self.assertEqual(('repelled','水君 · 击退',0,[]),(result['result'],result['trial'],result['coins'],result['growth']))
         f.close_result(0)
+        # First they see Ampharos come and Suicune go.
+        self.assertIsNone(f.panel[0])
+        lake_steps.wait(f,lambda:f.panel[0])
         self.assertEqual(AFTERMATH,f.actions(0)['id'])
         self.assertNotIn('胜利',f.seen[0].values())
         self.assertEqual(30,f.life.coins[0])
@@ -97,33 +107,52 @@ class Starfall(unittest.TestCase):
         lamp=SPOTS['lamplight']
         def at_home():return any(s['id']=='lamplight' for s in f.locations(lamp['z']))
         def at_lake():return any(s['id']==DRAGON for s in f.locations(LAKE))
-        self.assertTrue(clear(center(*DRAGON_SPOT),LAKE))
+        for at in DRAGON_SPOTS.items():
+            for q in at:self.assertTrue(clear(center(*q),LAKE))
         for photo in (False,True):
-            f.flags.pop(FIRST,None)
+            for flag in (FIRST,*AFTER,HEARD):f.flags.pop(flag,None)
+            for row in f.seen:
+                for key in [k for k in row if k.startswith('once:')]:row.pop(key)
             if photo:f.flags['tide_photo']='灯塔下的合照'
             self.open(0,FIRST)
             self.select(0,'accept')
             self.assertEqual((True,False),(at_home(),at_lake()))
             f.finish_trial(f.fights[0],'A')
             f.close_result(0)
+            lake_steps.wait(f,lambda:f.panel[0])
+            self.assertEqual(AFTERMATH,f.actions(0)['id'])
+            self.assertEqual((False,True),(at_home(),at_lake()))
+            f.act(0,'dismiss',None)
+            lake_steps.wait(f,lambda:f.panel[0])  # it has come a step closer
+            self.assertEqual(POCKET,f.actions(0)['id'])
             text=''.join(line['text'] for line in f.actions(0)['dialogue'])
             self.assertEqual(photo,'合照' in text)
-            self.assertIn(FAREWELL[0][1],text)
-            self.assertEqual((False,True),(at_home(),at_lake()))
+            self.assertNotIn(FAREWELL[1][1],text)  # that comes while Ampharos walks home
             # The other player looks at Ampharos now: there is something to see and no error.
             f.players[1].update(region=LAKE,pos=center(*DRAGON_SPOT))
             f.act(1,'site',DRAGON)
             self.assertEqual('电龙',f.actions(1)['title'])
             f.act(1,'dismiss',None)
-            f.act(0,'dismiss',None)
-            self.assertEqual((True,False),(at_home(),at_lake()))
             f.players[1].update(region=Z('ranch'))
+            f.act(0,'dismiss',None)
+            lake_steps.wait(f,lambda:HEARD in f.flags and f.panel[0])
+            self.assertFalse(at_home())  # nobody sees it vanish
+            self.assertFalse(at_lake())  # and nobody holds it up
+            self.assertTrue(f.lake_walks)
+            self.assertIn(FAREWELL[0][1],''.join(line['text'] for line in f.actions(0)['dialogue']))
+            f.act(0,'dismiss',None)
+            f.players[0].update(pos=center(8,24))
+            lake_steps.wait(f,lambda:HOME in f.flags)
+            self.assertEqual((True,False),(at_home(),at_lake()))
 
     def test_both_trainers_at_the_lake_fight_together(self):
         f=self.f
         self.open(1,FIRST)
         self.open(0,FIRST)
         self.select(0,'accept')
+        # The friend beside is asked first, nobody is pulled into a battle.
+        self.assertEqual([None,None],f.fights)
+        f.act(1,'reply',[f.invite['ticket'],True])
         trial=f.fights[0]
         self.assertIs(trial,f.fights[1])
         self.assertEqual([0,1],sorted(trial.seats))
@@ -134,7 +163,7 @@ class Starfall(unittest.TestCase):
         f.close_result(0)
         self.assertEqual([None,None],f.panel)
         f.close_result(1)
-        f.tick(.075)
+        lake_steps.wait(f,lambda:all(f.point_of(i) for i in (0,1)))
         for i in (0,1):
             self.assertEqual(AFTERMATH,f.point_of(i)['id'])
         f.act(0,'dismiss',None)
@@ -165,12 +194,18 @@ class Starfall(unittest.TestCase):
         self.select(1,'fight')
         f.finish_trial(f.fights[1],'A')
         f.close_result(1)
+        self.assertEqual(GIVEN_UP,f.actions(1)['id'])
+        self.assertNotIn(NET,f.flags)  # she is still tied up
+        f.players[0].update(region=Z('ranch'))
+        lake_steps.untie(f,1)
+        lake_steps.wait(f,lambda:SWUM in f.flags or lake_steps.close(f))
         self.assertEqual(RESCUE,f.actions(1)['id'])
         self.select(1,'join')
         self.assertEqual(1,sum(m['form']=='lapras' for m in f.books[1]))
         self.assertNotIn(NET,[s['id'] for s in f.spots_for(0,LAKE)])
         self.assertFalse(route(center(*LAKE_SHORE),center(*LAKE_ISLAND),LAKE,True))
         # It travels with the team now, so it no longer waits at the boardwalk.
+        f.panel=[None,None]  # the welcome is read: until then she lies there
         for i in (0,1):
             self.assertFalse({SHORE,ISLAND}&{s['id'] for s in f.spots_for(i,LAKE)})
             self.assertEqual(1,sum(m.get('bond')==LAPRAS for m in f.books[i]))
@@ -195,15 +230,12 @@ class Starfall(unittest.TestCase):
         self.assertTrue(any(m['form']=='suicune' for m in f.books[0]))
         f.now+=9  # the cards of Lapras are read by now
         f.tick_cards()
-        self.assertEqual(['legendary']*2, [g[-1] for g in f.gains])
-        self.assertIsNotNone(f.nearest(0,LEGEND))
-        self.assertIsNotNone(f.nearest(1,LEGEND))
-        f.seen[1][LEGEND]='胜利'
+        self.assertEqual(['legendary']*2, [g[-2] for g in f.gains])
         for i in (0,1):
-            self.assertNotIn('befriend',dict(self.open(i,LEGEND)['buttons']))
+            self.assertIsNone(f.nearest(i,LEGEND))  # it goes with them, so the island is empty
             self.assertEqual(1,sum(m['form']=='suicune' for m in f.books[i]))
 
-    def test_suicune_appears_in_rain_and_remains_visible_after_shared_capture(self):
+    def test_suicune_waits_on_its_island_until_it_joins(self):
         f=self.f
         f.flags[FIRST]='first defeat'
         f.flags[NET]='rescued'
@@ -211,40 +243,20 @@ class Starfall(unittest.TestCase):
         p=SPOTS[LEGEND]
         for player in f.players:
             player.update(region=LAKE,pos=center(p['x'],p['y']))
-        f.sky='晴'
-        self.assertFalse(any(s['id']==LEGEND for s in f.locations(LAKE)))
-        f.act(0,'site',LEGEND)
-        self.assertIsNone(f.panel[0])
-        f.begin_trial(0,LEGEND,False)
-        self.assertIsNone(f.fights[0])
+        for weather in ('晴','阴'):
+            f.sky=weather
+            self.assertTrue(any(s['id']==LEGEND for s in f.locations(LAKE)),'one comes to an empty island')
         for weather in ('小雨','阵雨','雷雨'):
             f.sky=weather
             self.assertIsNotNone(f.nearest(0,LEGEND))
             self.assertIsNotNone(f.nearest(1,LEGEND))
         f.seen[0][LEGEND]='胜利'
-        panel=self.open(0,LEGEND)
-        ticket=panel['ticket']
-        f.sky='晴'
-        # A stale invitation cannot consume a ball even before the next tick.
-        f.act(0,'resolve',[ticket,'befriend'])
-        self.assertEqual(10,f.life.bags[0]['balls'])
-        f.tick_lake()
-        self.assertIsNone(f.panel[0])
-        self.assertIsNone(f.nearest(0,LEGEND))
-        f.sky='小雨'
-        self.assertIsNotNone(f.nearest(0,LEGEND))
         self.open(0,LEGEND)
         self.select(0,'befriend')
         self.assertEqual(9,f.life.bags[0]['balls'])
-        self.assertIsNotNone(f.nearest(0,LEGEND))
-        self.assertIsNotNone(f.nearest(1,LEGEND))
-        self.assertNotIn('befriend',dict(self.open(1,LEGEND)['buttons']))
-        f.sky='阴'
-        self.assertIsNone(f.nearest(1,LEGEND))
-        f.sky='阵雨'
-        self.assertIsNotNone(f.nearest(0,LEGEND))
-        self.assertIsNotNone(f.nearest(1,LEGEND))
-        self.assertNotIn('befriend',dict(self.open(0,LEGEND)['buttons']))
+        for weather in ('阵雨','阴','晴'):
+            f.sky=weather
+            for i in (0,1):self.assertIsNone(f.nearest(i,LEGEND),weather)
 
     def test_rain_waits_for_the_players_until_suicune_joins(self):
         """Once Lapras is saved the road is open and it rains at the lake. Fighting Suicune is
@@ -253,11 +265,14 @@ class Starfall(unittest.TestCase):
         f=self.f
         woods=Z('fog_woods')
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
-        f.flags.update({'ranch_fraud':'done',FIRST:'met'})
+        f.flags.update({'ranch_fraud':'done',FIRST:'met',HOME:'1',HEARD:'1'})
         f.tick(.05)
         self.assertEqual('晴',f.sky)
         self.assertEqual(NET,f.goal(0)['id'])
-        f.flags.update({NET:'free','spring':'clear',LAPRAS:'joined'})
+        f.flags.update({NET:'free','spring':'clear',LAPRAS:'joined',SWUM:'1',ASKED:'1'})
+        f.tick(.05)
+        self.assertEqual('晴',f.sky,'no time to look at the lake on a clear day')
+        f.lake_dry-=CLEAR
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.assertNotIn(f.goal(0)['id'],(SHORE,LEGEND))
@@ -292,6 +307,7 @@ class Starfall(unittest.TestCase):
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
         self.assertFalse(bow())
+        f.lake_dry=f.now-CLEAR
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.assertTrue(bow())
@@ -308,11 +324,14 @@ class Starfall(unittest.TestCase):
         """
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
-        def sky(x):
-            for p in f.players:p.update(region=LAKE,pos=center(x,29))
+        def sky(x,y):
+            for p in f.players:p.update(region=LAKE,pos=center(x,y))
             f.tick(.05)
             return f.sky
-        self.assertEqual(['晴','晴','小雨','小雨','晴','晴'],[sky(x) for x in (12,21,25,21,12,21)])
+        # From the west to the dock, a step back, and on to where the two brothers fish; then the island itself.
+        f.lake_dry=f.now-CLEAR
+        way=((11,23),(27,22),(32,21),(33,23),(38,22),(33,23),(34,15),(28,13),(43,22))
+        self.assertEqual(['晴','晴','小雨','小雨','晴','晴','小雨','小雨','晴'],[sky(*at) for at in way])
 
     def test_rainbow_fades_after_a_few_seconds(self):
         import json,subprocess
@@ -337,7 +356,7 @@ class Starfall(unittest.TestCase):
         for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
         f.tick(.05)
         self.assertEqual('晴',f.sky)
-        f.players[0].update(region=LAKE,pos=center(*LAKE_SHORE))
+        f.players[0].update(region=LAKE,pos=center(*LAKE_ISLAND))
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.open(0,LEGEND)
@@ -350,9 +369,11 @@ class Starfall(unittest.TestCase):
         exit it points to is open, all the way to chapter one.
         """
         from world.places import STEPS
+        from stories.bay_data import GIVEN
         from stories.valley import STORY as VALLEY_STORY
         f=self.f
-        f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'])
+        f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'],
+                            departure=[True,True])  # said when they left the town, long before
         f.flags.update({'ranch_fraud':'done','road':'clear',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
         for row in f.seen:row.update(tide='胜利',wind='胜利')
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
@@ -369,6 +390,10 @@ class Starfall(unittest.TestCase):
                 f.flags.update(fog_started='1',fog_thinned='1',fog_end='straight')
                 for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
                 continue
+            if goal['id']=='lamplight' and goal['z']==z:
+                order.append('photo')  # found in the bay, brought to Ampharos
+                f.flags[GIVEN]='1'
+                continue
             if goal['z']==z:
                 key='village' if goal['id'] in VALLEY_STORY else 'bay' if goal['id']=='bay_aunt' else 'bridge' if goal['id'].startswith('north_') else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
                 order.append(key)
@@ -383,7 +408,7 @@ class Starfall(unittest.TestCase):
             f.cross(0,gate)
             self.assertEqual(gate['to'],f.players[0]['region'])
         else:self.fail(order)
-        self.assertEqual(['fog','bay','village','school','bridge'],order)
+        self.assertEqual(['fog','bay','photo','village','school','bridge'],order)
 
     def test_goal_points_at_suicune_once_on_the_island(self):
         f=self.f
@@ -408,22 +433,28 @@ class Starfall(unittest.TestCase):
         self.open(0,NET)
         self.select(0,'fight')
         f.finish_trial(f.fights[0],'A')
-        self.assertIn('撤走了',f.notices[0][1])
-        self.assertIn('撤走了',f.notices[1][1])
+        f.close_result(0)
+        self.assertEqual(GIVEN_UP,f.actions(0)['id'])
+        self.assertFalse(f.gate_open(LAKE,woods))  # first Lapras, then the road
+        self.assertEqual(NET,f.goal(0)['id'])
+        lake_steps.untie(f)
         self.assertTrue(f.gate_open(LAKE,woods))
         self.assertFalse(any(f.gate_open(LAKE,z) for z in later),'the bay and the valley come later')
         self.assertFalse(f.lake_cleared())
         # Before Lapras is invited the signpost points at it, afterwards at the next part of the
         # main story.
         self.assertEqual(SHORE,f.goal(0)['id'])
-        f.close_result(0)
+        lake_steps.wait(f,lambda:SWUM in f.flags or lake_steps.close(f))
         self.select(0,'join')
         self.assertNotIn(f.goal(0)['id'],(FIRST,NET,SHORE,LEGEND))
+        # The friend comes over, and they hear the rest together before they go on.
+        f.players[1].update(region=LAKE,pos=list(f.players[0]['pos']))
+        lake_steps.wait(f,lambda:ASKED in f.flags and not any(f.panel) and not any(f.unread) or lake_steps.close(f))
         read_all(f)
         f.cross(0,next(g for g in GATES[LAKE] if g['to']==woods))
         self.assertEqual(woods,f.players[0]['region'])
         # Being there does not open the roads farther out.
-        self.assertFalse(any(f.gate_open(woods,g['to']) for g in GATES[woods] if g['to']!=LAKE))
+        self.assertFalse(any(f.gate_open(woods,g['to']) for g in GATES[woods] if g['kind']=='gate' and g['to']!=LAKE))
 
     def test_suicune_visibility_after_reload(self):
         from tempfile import TemporaryDirectory
@@ -439,12 +470,10 @@ class Starfall(unittest.TestCase):
             f.add_mon(0,dict(member(LEGEND,10,LAKE),bond=LEGEND),source='throw')
             r.save()
             back=restored(r.path).game.field
-            back.sky='阵雨'
-            for i in (0,1):
-                self.assertTrue(any(s['id']==LEGEND for s in back.spots_for(i,LAKE)))
             self.assertTrue(back.shared_story_claimed(LEGEND))
-            back.sky='晴'
-            self.assertFalse(any(s['id']==LEGEND for s in back.spots_for(1,LAKE)))
+            for back.sky in ('阵雨','晴'):
+                for i in (0,1):
+                    self.assertFalse(any(s['id']==LEGEND for s in back.spots_for(i,LAKE)))
 
     def test_rain_returns_after_reload_until_suicune_joins(self):
         from tempfile import TemporaryDirectory
@@ -496,13 +525,17 @@ class Starfall(unittest.TestCase):
         f=self.f
         f.flags[FIRST]='first defeat'
         f.flags[NET]='rescued'
+        f.flags[SWUM]='1'
         tickets=[self.open(i,SHORE)['ticket'] for i in (0,1)]
         f.act(1,'resolve',[tickets[1],'join'])
         f.act(0,'resolve',[tickets[0],'join'])
         self.assertTrue(f.shared_story_claimed(LAPRAS))
         for i in (0,1):
             self.assertEqual(1,sum(m.get('bond')==LAPRAS for m in f.books[i]))
-            self.assertFalse(f.lake_visible(SHORE))
+        self.assertTrue(f.lake_visible(SHORE))  # until both have read how she comes along
+        f.panel,f.unread=[None,None],[[],[]]
+        self.assertFalse(f.lake_visible(SHORE))
+
     def test_generic_story_boss_claim_is_shared(self):
         f=self.f
         key='stele'

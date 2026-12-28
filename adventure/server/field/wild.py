@@ -19,6 +19,7 @@ from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
 from creatures.roster import PARTNERS
 from field.both import Both
+from field.staging import Staging
 from field.capture import Capture, Captures
 from field.catalog import WORLD  # noqa: F401  (the transport reads it from here)
 from field.cues import cue_for
@@ -47,7 +48,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Way, Settling, Together, Placing, Somebody, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Staging, Way, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -78,6 +79,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.dash = [False, False]
         self.init_dialogue()
         self.init_both()
+        self.init_staging()
         self.init_way()
         self.init_story_partners()
         self.init_settle()
@@ -145,8 +147,12 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         was = self.by_hand, self.hand_page
         self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself
         try:
+            told = self.notices[i]
             self.carry_out(i, action, value)
             if action == 'goal':
+                if self.paths[i]:
+                    self.paths[i] = self.guide(i, self.paths[i][0], self.players[i]['region']) or self.paths[i]
+                self.why_not(i, told)
                 self.set_off(i)
         finally:
             self.by_hand, self.hand_page = was
@@ -185,7 +191,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)
-        if self.presses_past(i, action):
+        if self.presses_past(i, action) or self.cuts_short(i, action, value):
             return
         action, value = self.bookmark(i, action, value)
         if any(act(self, i, action, value) for act in hooks('act')):
@@ -327,6 +333,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_players(dt)
         self.tick_placing()
         self.tick_dialogue()
+        self.tick_staging()
         self.tick_cards()
         self.tick_caught()
         # At rest avoid streaming the whole landscape at LAN movement rates.
@@ -348,7 +355,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return dict(f.scene(i) if isinstance(f, Trial) else f.scene(),
                         wallet=self.life.coins[i])
         if self.results[i]:
-            return dict(self.results[i], wallet=self.life.coins[i])
+            return dict(self.results[i], wallet=self.life.coins[i], asked=self.asked_meanwhile(i))
         x, y = self.players[i]['pos']
         z = self.players[i]['region']
         self.ensure_wild_day(z)

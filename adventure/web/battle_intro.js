@@ -36,11 +36,19 @@ export function nextExpected(previous, measured) {
   const v = Number.isFinite(previous) && previous > 0 ? (previous + measured) / 2 : measured
   return Math.round(Math.max(600, Math.min(12000, v)))
 }
-// Region look to scenery set.
-export function sceneryFor(look = {}, indoor = false, beach = false) {
+// Screen pixels for one pixel of a creature that the battle draws at its plain size. All get the same, so that they
+// are as large against each other as in the battle; the largest decides whether everybody fits.
+export function castScale(team, foe, unit, w, h) {
+  const fits = (mon, high, wide) => (mon?.sheet ? Math.min(h * high / mon.sheet.tall, w * wide / mon.sheet.w) / (mon.size || 1) : Infinity)
+  return Math.min(unit * 2, ...team.map(mon => fits(mon, .17, .3)), fits(foe, .34, .5))
+}
+// Region look to scenery set. floor: the ground the battle will stand on (battle/scenery.py): the same one lies here.
+export function sceneryFor(look = {}, indoor = false, beach = false, floor = '') {
   if (indoor) return 'indoor'
+  if (floor === 'water') return 'water'
   if (look.frost || look.detail === 'snow') return 'snow'
   if (look.music?.family === 'cave' || look.crystal) return 'cave'
+  if (floor === 'sand' || floor === 'grass') return floor
   if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles' || beach) return 'sand'
   return 'grass'
 }
@@ -99,6 +107,12 @@ export function skyOver(minutes = 720, weather = '', look = {}) {
   })
   return { bands, tint: moodAt(minutes, undefined, { clear: 1 - grey, rain: wet ? 1 : 0, look }).land.slice(),
     stars: grey ? 0 : Math.max(0, night * 2 - 1), clouds: !grey && night < .5, fall: wet ? snow ? 'snow' : 'rain' : '' }
+}
+// Houses burn: smoke hangs over everything, red from below. By night it stays dark.
+export function smoky(over) {
+  const glow = [[52, 34, 40], [72, 42, 42], [104, 56, 44], [146, 76, 46], [186, 104, 54]], dark = .55 + .45 * Math.min(1, over.tint[1])
+  return { ...over, stars: 0, clouds: false, tint: over.tint.map((v, i) => v * [.86, .66, .6][i]),
+    bands: over.bands.map((hex, i) => toHex(blend(parseHex(hex).map(v => v * .4), glow[i].map(v => v * dark), .8))) }
 }
 export const tinted = (hex, tint) => toHex(parseHex(hex).map((v, i) => v * tint[i]))
 function sky(w, h, bands, stars, unit) {
@@ -169,16 +183,17 @@ function ground(w, h, unit, kind, r) {
     }
     // track: a pale path under the partners
     g.fillStyle = r[4]
-    for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
+    if (kind !== 'water') for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
     for (let i = 0; i < Math.ceil(h / 2); i++) {
       const x = Math.floor(noise(i + 3) * (tile - 4)), y = 4 + Math.floor(noise(i + 47) * (h - 6)), lit = i % 3
       g.fillStyle = lit ? r[2] : r[5]
       if (kind === 'grass') { g.fillRect(x, y - 2, 1, 3); g.fillRect(x + 2, y - 1, 1, 2) }
       else if (kind === 'snow') g.fillRect(x, y, 3, 1)
+      else if (kind === 'water') g.fillRect(x, y, 5 + i % 4, 1)
       else if (kind === 'cave') { g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y - 1, 1, 1) }
       else g.fillRect(x, y, 2, 1)
     }
-    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'] }[kind]
+    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], water: ['#e9fbff', '#bfeaf5'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'] }[kind]
     for (let i = 0; i < 9; i++) {
       g.fillStyle = specks[i % specks.length]
       g.fillRect(Math.floor(noise(i + 200) * (tile - 2)), 20 + Math.floor(noise(i + 260) * Math.max(1, h - 24)), 2, 1)
@@ -187,7 +202,7 @@ function ground(w, h, unit, kind, r) {
 }
 // Cover the opponent hides behind: bush, snow, rocks, or a curtain box in gyms.
 function bush(unit, kind, r, tint = [1, 1, 1]) {
-  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
+  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', water: '#8fd0e0', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
   const el = canvas(46, 26, unit, 'biBush'), g = el.getContext('2d')
   for (const [cx, cy, rr] of [[10, 17, 9], [22, 13, 12], [36, 17, 9]]) for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) {
     if (x * x + y * y > rr * rr || cy + y > 25) continue
@@ -234,13 +249,13 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
     built = w + 'x' + h
-    const { look, indoor, beach, minutes, weather, team, foe, side } = opts
-    const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach)
+    const { look, indoor, beach, floor: under, smoke, minutes, weather, team, foe, side } = opts
+    const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach, under)
     const unit = Math.max(2, Math.min(5, Math.round(h / 210)))
     const uw = Math.ceil(W / unit), uh = Math.ceil(h / unit), horizon = Math.round(uh * .56)
-    const open = !indoor && kind !== 'cave' && !look.roof, over = open ? skyOver(minutes, weather, look) : null
+    const open = !indoor && kind !== 'cave' && !look.roof, clear = open ? skyOver(minutes, weather, look) : null, over = clear && smoke ? smoky(clear) : clear
     const lit = hex => ramp(over ? tinted(hex, over.tint) : hex)
-    const land = lit(indoor ? '#a9774f' : beach ? '#e6cd92' : look.land || '#9cc76e')
+    const land = lit(indoor ? '#a9774f' : kind === 'water' ? '#5fa9c9' : kind === 'sand' && (beach || under) ? '#e6cd92' : look.land || '#9cc76e')
     const far = lit(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : '#86bfa0')
     const scene = parts.scene = box('biScene')
     parts.stage.prepend(scene) // text and footprints stay on top
@@ -265,9 +280,10 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
 
     const line = (horizon + 14) * unit // the line the partners walk on
     const place = (node, x, bottom) => { node.style.left = Math.round(x) + 'px'; node.style.bottom = Math.round(h - bottom) + 'px' }
+    const plain = castScale(team, foe, unit, W, h)
     team.forEach((mon, i) => {
       if (!mon.sheet) return
-      const m = sprite(mon.sheet, unit, h, .17)
+      const m = sprite(mon.sheet, plain * (mon.size || 1))
       const x = W * .3 - (i ? Math.min(W * .16, m.w * .8) : 0)
       place(m.wrap, x - m.w / 2, line + i * 3 * unit)
       m.wrap.style.zIndex = 3 + i
@@ -281,7 +297,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     wrap.style.width = bw + 'px'
     place(wrap, W * .74 - bw / 2, line + 2 * unit)
     if (foe?.sheet) {
-      const m = sprite(foe.sheet, unit, h, .16)
+      const m = sprite(foe.sheet, plain * (foe.size || 1))
       place(m.wrap, W * (wild ? .74 : .7) - m.w / 2, line)
       m.wrap.style.zIndex = 2
       scene.append(m.wrap)
@@ -311,8 +327,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     }
   }
   // A walk or idle strip inside a window one frame wide.
-  function sprite(sheet, unit, h, share) {
-    const s = Math.max(1, Math.round(Math.min(unit * 2, h * share / sheet.tall) * 2) / 2)
+  function sprite(sheet, scale) {
+    const s = Math.max(1, Math.round(scale * 2) / 2)
     const wrap = box('biMon'), hop = box('biHop', wrap), view = box('biView', hop), copy = document.createElement('canvas')
     copy.width = sheet.canvas.width; copy.height = sheet.canvas.height
     copy.getContext('2d').drawImage(sheet.canvas, 0, 0)
@@ -348,7 +364,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     /* start({ id, width, height, shot, look, indoor, minutes, weather, team, foe, side, line, expected })
          shot       canvas with the field as the fight began, optional
          kind       'wild' (hides behind cover) or who else is met, see introLine
-         team, foe  { sheet } from art.walkStrip; sheet may be null */
+         team, foe  { sheet, size }: sheet from art.walkStrip, may be null; size: how large the battle draws it */
     start(o) {
       api.stop()
       opts = o; id = o.id; began = performance.now()
@@ -449,6 +465,9 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     open(arena, button = true) {
       if (!el || phase !== 'done') return
       const node = el, old = loops
+      // The ball still covers everything: what lies above the field takes its place for the battle now, not when
+      // the ball is gone (css/battle.css).
+      node.dataset.opening = ''
       el = null; loops = []
       clear()
       const gone = () => { old.forEach(a => a.cancel()); node.remove() }

@@ -23,6 +23,10 @@ export function sharedStage(a, b) {
   return sameEnd || stage < Math.min(same, short - 1) ? stage : -1
 }
 
+// Whether a talk both read waits, because one of them still looks at the card of a new partner: the box for
+// both lies over the lower half of both cards.
+export const waitsForCard = (stage, ...cards) => stage >= 0 && cards.some(Boolean)
+
 // A talk that just went on where it was left (dialogue.js) must not carry along a friend who has not
 // read so far: both then go on where that one is. Else the later page counts, as always.
 export const goOnFrom = (a, b) => ((a.stage > b.stage ? a : b).wentOn ? Math.min : Math.max)(a.stage, b.stage)
@@ -33,7 +37,7 @@ export const goOnFrom = (a, b) => ((a.stage > b.stage ? a : b).wentOn ? Math.min
 const TOGETHER = {
   dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
   lift: 'same', give_photo: 'same',
-  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
+  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close',
   'valley_memory:truth': 'same', 'valley_dawn:join': 'close', 'valley_dawn:later': 'same',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
@@ -60,6 +64,17 @@ export function grid(a, b, press) {
   return all
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
+// Whether each chooses alone on a page with these answers: at least one of them is for whoever picks it.
+// "Back" has no command: you only leave, so it does not count as a separate choice.
+export const eachAlone = (id, cmds) => cmds.some(cmd => cmd && !partnerMove(id, cmd))
+// What the friend's page does when cmd was picked on the page both read. Where each chooses alone, a friend
+// who is holding an answer (holds: which) finishes it, whoever was first; where one answer counts for both, too,
+// unless it is the same one or only leaves. An invitation still takes the place of their page: that is where
+// they answer it. heard: one of them began the talk and the other reads along (dialogue.py: keep_page).
+const LEAVES = /^(later|dismiss|awake|leave|no|bye)$/
+export const friendMove = (id, cmd, cmds, holds, heard) =>
+  holds && cmd !== 'coop' && (!heard && eachAlone(id, cmds) || holds !== cmd && cmd !== 'fight' && !LEAVES.test(holds)) ? ''
+    : heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".
 export function createTalk(press, seats = () => []) {
@@ -109,12 +124,13 @@ export function createTalk(press, seats = () => []) {
         ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: { ...own, leave: one.picks.out === 'start' ? 'Start' : 'X' } } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.keep, b.keep, a.hush, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
       if (key === drawn) {
         if ((a.early || b.early) && performance.now() < litAt) finish(box), litAt = 0
         return
       }
       drawn = key
+      box.classList.toggle('hushed', !!a.hush)
       const by = a.speaker || { kind: 'person', name: who, color: '' }
       dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
       spoke = by.kind + by.name
@@ -137,10 +153,9 @@ export function createTalk(press, seats = () => []) {
       foot.textContent = ''
       box.querySelector('.answers')?.remove()
       box.querySelector('.grid')?.remove()
-      // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
-      const own = !(a.mirror || b.mirror) && real.some(cmd => !partnerMove(a.id, cmd))
-      picking = a.picks && b.picks ? { say: own ? tr('长按按键来选，各选各的') : tr('长按按键来选，谁选都算两个人的') } : null
+      const own = !(a.mirror || b.mirror) && eachAlone(a.id, real)
+      picking = a.picks && b.picks ? { say: own ? tr('长按按键来选，各选各的') : real.includes('coop') ? tr('长按按键来选，一起上会先问好友') : tr('长按按键来选，谁选都算两个人的') } : null
       box.classList.toggle('picking', !!picking)
       if (picking) {
         const keys = slot => [...new Set([a, b].map(one => one.picks.keys[slot === a.picks.out ? 'leave' : slot]))]
@@ -161,7 +176,7 @@ export function createTalk(press, seats = () => []) {
       if (many) foot.before(grid(a, b, press))
       if (many) button(tr('确认'), a.focus, true, 'a', keys('A'))
       else button(go < 0 ? tr('继续　›') : a.choices[go], go, true, 'a', keys('A'))
-      button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
+      if (!(a.keep || b.keep)) button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
       if (many) {
         foot.lastChild.classList.toggle('at1', a.onBack)
         foot.lastChild.classList.toggle('at2', b.onBack)
@@ -298,7 +313,9 @@ export function speakerMarks(art, t, talks, cast) {
     const key = at && at.map(Math.round).join()
     if (!at || done.has(key)) continue
     done.add(key)
-    const x = at[0], y = at[1] - 13 + Math.sin(t * 5) * 1.2
+    // Whoever stands just behind the speaker keeps their face free: the mark goes beside the head.
+    const top = at[1] - 13, hidden = talk.who && (cast.faces || []).find(([u, v]) => Math.abs(u - at[0]) < 11 && v - 30 < top + 14 && v - 8 > top)
+    const x = at[0] + (hidden ? hidden[0] > at[0] ? -13 : 13 : 0), y = top + (hidden ? 12 : 0) + Math.sin(t * 5) * 1.2
     art.rect(x - 3, y, 6, 13, '#253342')
     // Same colour as the name tag.
     art.rect(x - 2, y + 1, 4, 7, talk.color || '#ffda4a')

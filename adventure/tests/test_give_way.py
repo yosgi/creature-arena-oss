@@ -154,6 +154,20 @@ class GiveWay(unittest.TestCase):
         self.assertEqual(center(x+8, y), r.pos)
         self.assertGreater(near, ROOM-2)
 
+    def test_nobody_stops_inside_a_trainer(self):
+        """They waited a little and then went on to their place, into whoever stood there."""
+        f = self.field()
+        x, y = self.row(f, 7)
+        goal = center(x+5, y)
+        f.players[0]['pos'] = list(goal)
+        r = self.send(f, (x, y), (x+5, y))
+        near = min(self.run_(f, r, .075, 1, lambda: [goal])[0] for _ in range(30))
+        self.assertGreater(near, ROOM-2)
+        f.players[0]['pos'] = center(3, 3)
+        for _ in range(100):
+            f.tick(.075)
+        self.assertLess(math.dist(r.pos, goal), 1)
+
     def test_a_day_in_town(self):
         """Two trainers walk about for a while: everybody arrives, and hardly anybody touches."""
         rng = Random(3)

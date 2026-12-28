@@ -29,16 +29,17 @@ export function caps(keys, slot) {
   return box
 }
 
-// rows: [label, difficulty]; keys(slot) lists the labels of a key; press(n or null) is a pointer
+// rows: [label, difficulty, whether it does not go now]; keys(slot) lists the labels of a key; press(n or null) is a pointer
 // held on row n; leave: [label, function, slot] or null.
 export function drawChoices(root, rows, keys, press, leave) {
   root.querySelector('.answers')?.remove()
   const box = document.createElement('div')
   box.className = 'answers'
-  rows.forEach(([label, grade], n) => {
+  rows.forEach(([label, grade, shut], n) => {
     const b = button('pick', '')
     b.dataset.pick = n
     if (grade) b.dataset.difficulty = grade
+    if (shut) { b.classList.add('shut'); b.setAttribute('aria-disabled', 'true') }
     const text = document.createElement('b'), who = document.createElement('span')
     text.textContent = label
     who.className = 'pickWho'

@@ -7,7 +7,7 @@ const nativeClose = HTMLDialogElement.prototype.close
 const nativeShowModal = HTMLDialogElement.prototype.showModal
 const nativeMotion = CSS.supports('overlay', 'auto') && CSS.supports('transition-behavior', 'allow-discrete')
 
-export function exitCopy(dialog) {
+export function exitCopy(dialog, still = false) {
   if (reduced() || (dialog instanceof HTMLDialogElement && !dialog.open)) return
   const rect = dialog.getBoundingClientRect()
   if (!rect.width || !rect.height) return
@@ -53,9 +53,10 @@ export function exitCopy(dialog) {
   ghost.append(face)
   document.body.append(ghost)
   const fromRight = document.documentElement.dataset.side === 'right'
+  // still: a card in the middle of the picture fades where it is; pushed to the side it seems to jump.
   const animation = ghost.animate([
     { transform: 'translateX(0)', opacity: 1 },
-    { transform: 'translateX(' + (fromRight ? 105 : -105) + '%)', opacity: 0 },
+    { transform: still ? 'scale(.98)' : 'translateX(' + (fromRight ? 105 : -105) + '%)', opacity: 0 },
   ], { duration: 240, easing: 'cubic-bezier(.4,0,.75,.35)', fill: 'forwards' })
   animation.finished.then(() => ghost.remove(), () => ghost.remove())
 }
@@ -123,10 +124,13 @@ let pickerPage = 0
 // The page of the menu last shown. Lists there are rebuilt whenever something changes and return to
 // it. enterLast: the next list was reached by turning back and opens at its end.
 let menuPlace = { name: '', index: 0 }, enterLast = false
+// The newest is in front there, and it grows for ever: it opens at its front from either side.
+const NEWEST_FIRST = 'guide memory'
 const hidden = (el, yes) => el.toggleAttribute('data-page-hidden', yes)
 function show(state) {
   state.pages.forEach((page, n) => page.flat().forEach(el => hidden(el, n !== state.index)))
-  state.label.textContent = (state.index + 1) + ' / ' + state.pages.length
+  state.label.textContent = state.name === NEWEST_FIRST ? tr('第 {n} 页，共 {all} 页 · 新的在前', { n: state.index + 1, all: state.pages.length })
+    : (state.index + 1) + ' / ' + state.pages.length
   state.bar.hidden = state.pages.length <= 1
   state.root.scrollTop = 0
   state.root.scrollLeft = 0
@@ -204,7 +208,7 @@ export function paginate(root, units, anchor = root) {
     state.pages = []
     state.manual = false
     state.index = root.id === 'grid' ? pickerPage : state.name && menuPlace.name === state.name ? menuPlace.index : 0
-    last = enterLast
+    last = enterLast && section !== NEWEST_FIRST
   }
   enterLast = false
   const focused = root.querySelector('.pad-focus') || (root.contains(document.activeElement) ? document.activeElement : null)

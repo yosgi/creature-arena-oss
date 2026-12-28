@@ -75,6 +75,15 @@ out([P.turnPopup(r,-1,true),shown(r),P.turnPopup(r,-1),shown(r),P.turnPopup(r,1,
         # the same list drawn again keeps its page, another one starts at its first
         self.assertEqual([[2], [2], [0]], r)
 
+    def test_the_album_opens_at_the_newest_from_either_side(self):
+        """Turned back to from the first tab it showed its oldest page, the eighth of eight."""
+        tab = re.search(r"tr\('纪念册'\)", (WEB / 'field/guide.js').read_text(encoding='utf-8'))
+        tab = re.findall(r'id="(\w+)Page"', (WEB / 'field/guide.js').read_text(encoding='utf-8')[:tab.start()])[-1]  # its name on the real page
+        r = self.node(self.LIST + '''const book=(tab)=>{const r=make([60,60,60]);r.id='guideBody';const at=r.closest;r.closest=s=>s==='#guide'?{dataset:{tab}}:at(s);return r}
+P.openAtEnd(true);const a=book('%s');fill(a);const first=shown(a);P.turnPopup(a,1,true);const older=shown(a)
+P.openAtEnd(true);const b=book('people');fill(b);out([first,older,shown(b)])''' % tab)
+        self.assertEqual([[0], [1], [2]], r)
+
     def test_a_short_list_reached_backwards_does_not_change_the_next(self):
         r = self.node(self.LIST + 'P.openAtEnd(true);fill(make([10]));const s=make([60,60]);fill(s);out(shown(s))')
         self.assertEqual([0], r)

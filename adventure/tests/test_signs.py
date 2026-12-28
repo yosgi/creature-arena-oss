@@ -176,7 +176,7 @@ class SignTest(unittest.TestCase):
             f.seen[0][k] = 'done' if k == 'lamplight' else '胜利'
         # The old school depends on the ending after class, not on a win (stories/school.py).
         f.flags['school_end'] = 'stay'
-        f.flags['bay'] = f.flags['bay_photo'] = '1'  # the bay also needs the old photo
+        f.flags['bay'] = f.flags['bay_photo'] = f.flags['bay_photo_given'] = '1'  # the bay also needs the old photo, brought to Ampharos
         f.flags['village'] = '散去幻境'  # the red rock valley only depends on the final decision
         f.flags['bridge'] = '1'  # the broken bridge is over once it has been crossed
         # All home goals are done: point on to the twin gym of Maple Bridge.
@@ -197,6 +197,10 @@ class SignTest(unittest.TestCase):
         f.seen[0]['tide'] = '胜利'
         order = []
         while (g := f.goal(0)) and len(order) < 9 and g['id'] != 'maple':
+            if g['id'] == 'lamplight':
+                order.append('photo')  # found in the bay, brought to Ampharos
+                f.flags['bay_photo_given'] = '1'
+                continue
             k = next(k for k in GOALS if not f.goal_done(0, k))
             order.append(k)
             f.seen[0][k] = '胜利'
@@ -204,9 +208,9 @@ class SignTest(unittest.TestCase):
             if k == 'bay': f.flags['bay_photo'] = '1'
             f.flags['school_end'] = 'stay' if k == 'school' else f.flags.get('school_end')
             if f.flags['school_end'] is None: f.flags.pop('school_end')
-        self.assertEqual(['wind', 'bay', 'village', 'school', 'bridge'], order)
+        self.assertEqual(['wind', 'bay', 'photo', 'village', 'school', 'bridge'], order)
         self.assertEqual('maple', f.goal(0)['id'])
-        levels = [SPOTS[k]['level'] for k in order+['maple']]
+        levels = [SPOTS[k]['level'] for k in order+['maple'] if k != 'photo']
         self.assertEqual(sorted(levels), levels)
 
     def test_next_gate_reaches(self):
@@ -315,6 +319,28 @@ class RegionMapNames(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RegionTiles(unittest.TestCase):
+    def test_every_other_place_on_the_map_of_the_menu_answers_a_press(self):
+        """Nobody travels there. A lit place said nothing, and one without a lit stone still did not."""
+        script = """
+          globalThis.window = globalThis
+          const el = tag => ({tag, kids:[], style:{setProperty(){}}, dataset:{}, classes:new Set(), attrs:{},
+            classList:{add(...c){}}, setAttribute(k,v){this.attrs[k]=v}, append(...k){this.kids.push(...k)}, replaceChildren(...k){this.kids=k}})
+          const made = tag => { const e = el(tag); e.classList = {add:c=>e.classes.add(c)}; return e }
+          globalThis.document = {createElement:made, createElementNS:(_, tag)=>made(tag), documentElement:made('html'), getElementById:()=>null, querySelector:()=>null, addEventListener(){}}
+          globalThis.addEventListener ??= () => {}; globalThis.localStorage ??= {getItem:()=>null, setItem(){}}
+          const {regionMap} = await import(%s), box = made('div'), zones = [0, 1, 2].map(n => ({name:'z'+n, title:'z'+n}))
+          const index = {zones, parents:[], links:[[0, 1], [1, 2]], map:[[0, 0], [1, 0], [2, 0]], positions:[[0, 0], [1, 0], [2, 0]]}
+          regionMap(box, {index, region:0, unlocked:[0, 1], visited:[0, 1, 2], revealed:[0, 1, 2], links:index.links, travel:false})
+          const tiles = box.kids[0].kids[0].kids.filter(k => 'region' in k.dataset)
+          console.log(JSON.stringify(tiles.map(t => { t.onclick?.(); return [t.tag, t.classes.has('told'), t.kids[2].textContent] })))
+        """ % json.dumps((Path(__file__).resolve().parents[1]/'web/signs.js').as_uri())
+        run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', run.stderr)
+        self.assertEqual([['div', False, '◆ 当前位置'], ['button', True, '要到石碑前'], ['button', True, '石碑没点亮']],
+                         json.loads(run.stdout))
 
 
 class NoGoalArrow(unittest.TestCase):

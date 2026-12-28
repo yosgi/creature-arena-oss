@@ -633,10 +633,6 @@ msgid "贝壳风铃"
 msgstr "Shell Chime"
 
 #: server/stories/homes_data.py
-msgid "碰一碰"
-msgstr "Touch it"
-
-#: server/stories/homes_data.py
 msgid "叮——像早上的第一个浪。"
 msgstr "Ting! Like the first wave of the morning."
 

@@ -25,8 +25,19 @@ class Party(Release):
                  nature=self.eco.choice(TEMPER), shiny=self.eco.randrange(128) == 0)
 
     def record(self, i, line):
-        self.log[i].append(line)
-        self.log[i] = self.log[i][-100:]
+        """A memory for the album. It stays for ever and is told once; whatever happens again and again without
+        a story (a wild one beaten or caught, a lost battle) is none."""
+        if line not in self.log[i]:
+            self.log[i].append(line)
+
+    def memories(self, i):
+        """All of them while a menu is open, else only the last: this goes out with every state."""
+        return self.log[i] if self.in_menu(i) else self.log[i][-30:]
+
+    def clean_log(self):
+        """Older saves kept the last hundred lines, wild battles among them, which pushed the story out."""
+        wild = {str(say('击败了{mon}', mon=name)) for name in FORMS.values()}
+        self.log = [[line for line in dict.fromkeys(log) if str(line) not in wild] for log in self.log]
 
     def keep(self, i, key, title, text, **extra):
         """Write a keepsake page. The same id keeps its position and is overwritten. Return the
@@ -89,7 +100,8 @@ class Party(Release):
             self.party[i].append(n)
         joined = '{mon}加入队伍' if n in self.party[i] else '{mon}传送到电脑箱'
         shiny = '异色 · {mon}加入队伍' if n in self.party[i] else '异色 · {mon}传送到电脑箱'
-        self.record(i, say(shiny if m.get('shiny') else joined, mon=FORMS[m['form']]))
+        if source not in ('throw', 'fish') or m.get('shiny'):
+            self.record(i, say(shiny if m.get('shiny') else joined, mon=FORMS[m['form']]))
         if card and source != 'throw' and hasattr(self, 'gains'):
             self.show_gain(i, n, source, rare)
 
@@ -98,11 +110,12 @@ class Party(Release):
         self.gain_serial += 1
         book = self.books[i]
         m = book[n]
-        # [serial, time, form, level, shiny, new species, sent to the box, book size, source, rare]
+        # [serial, time, form, level, shiny, new species, sent to the box, book size then, source, rare,
+        # rarity, number of this partner]
         self.gains[i] = [self.gain_serial, self.now, m['form'], m['level'], bool(m.get('shiny')),
                          sum(b['key'] == m['key'] for b in book) == 1, n not in self.party[i],
                          len(book), source, bool(rare),
-                         partner_rarity(m['form'], 5 if rare else None)]
+                         partner_rarity(m['form'], 5 if rare else None), n]
 
     # How many partner indexes each operation takes: [op, n], or [op, a, b] for a swap or a
     # replacement.
@@ -199,6 +212,7 @@ class Party(Release):
         """
         for migrate in hooks('migrate'):
             migrate(self)
+        self.clean_log()
         self.clean_release()
         for i in range(2):
             book, away = self.books[i], self.away(i)

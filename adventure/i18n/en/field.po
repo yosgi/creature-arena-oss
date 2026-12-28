@@ -199,16 +199,40 @@ msgid "自己上"
 msgstr "Go in alone"
 
 #: server/field/challenges.py
+msgid "能带三只上场呢。电脑箱里还有伙伴，在「队伍」里带上它们，一起来。"
+msgstr "You can bring three. There are more partners in your box: add them under “Team” and come back."
+
+#: server/field/challenges.py
+msgid "能带三只上场呢。去草丛里再抓 {n} 只，一起来。"
+msgstr "You can bring three. Catch {n} more in the tall grass and come back."
+
+#: server/field/challenges.py
+msgid "先去草丛里练一练，三只都到 {level} 级再来。"
+msgstr "Train in the tall grass first. Come back when all three are level {level}."
+
+#: server/field/challenges.py
+msgid "换几只不怕它的伙伴，再来试试。"
+msgstr "Try again with partners that hold up better against it."
+
+#: server/field/challenges.py
+msgid "{name}就在旁边"
+msgstr "{name} is right here"
+
+#: server/field/challenges.py
+msgid "{name}走不开"
+msgstr "{name} can't come now"
+
+#: server/field/challenges.py
+msgid "现在不行"
+msgstr "not now"
+
+#: server/field/challenges.py
 msgid "{name}去峡谷练习了，过一阵才回来。"
 msgstr "{name} went to train in the gorge and will be back in a while."
 
 #: server/field/challenges.py
 msgid "同伴还没结束对战。"
 msgstr "Your friend is still in a battle."
-
-#: server/field/challenges.py
-msgid "等同伴看完上场战果吧。"
-msgstr "Give your friend a moment to see how the battle went."
 
 #: server/field/challenges.py
 msgid "等好友回来再约战吧。"
@@ -227,8 +251,12 @@ msgid "同伴邀请你：{name}。说完话就能回应。"
 msgstr "Your friend invites you: {name}. You can answer when you've finished talking."
 
 #: server/field/challenges.py
-msgid "同伴邀请你：{name}。按 Y 接受。"
-msgstr "Your friend invites you: {name}. Press Y to accept."
+msgid "同伴邀请你：{name}。按「接受」上标的键答应。"
+msgstr "Your friend invites you: {name}. Press the key shown on Accept to say yes."
+
+#: server/field/challenges.py
+msgid "{name}邀请你：{what}。看完战果就能回应。"
+msgstr "{name} invites you: {what}. Answer once you have seen the result."
 
 #: server/field/challenges.py
 msgid "{name}那边还没忙完，过一会儿再邀请吧。"
@@ -251,6 +279,18 @@ msgid "现在还去不了，等这边忙完再接受吧。"
 msgstr "You can't go just yet. Accept once things settle here."
 
 #: server/field/challenges.py
+msgid "你婉拒了邀请。"
+msgstr "You said no this time."
+
+#: server/field/challenges.py
+msgid "{name}这次不来，你可以自己上。"
+msgstr "{name} is not coming this time. You can go alone."
+
+#: server/field/challenges.py
+msgid "{name}这次不来。"
+msgstr "{name} is not coming this time."
+
+#: server/field/challenges.py
 msgid "邀请已取消。"
 msgstr "The invitation was cancelled."
 
@@ -263,12 +303,20 @@ msgid "发起人离开了挑战地点。"
 msgstr "The one who asked has walked away."
 
 #: server/field/challenges.py
+msgid "{name}自己先上了。"
+msgstr "{name} went ahead alone."
+
+#: server/field/challenges.py
 msgid "{name}开始对战了。"
 msgstr "{name} has started a battle."
 
 #: server/field/challenges.py
 msgid "对战已结束，双方回到原处。"
 msgstr "The battle is over, and you're both back where you were."
+
+#: server/field/challenges.py
+msgid "先不打了，你回到了原处。"
+msgstr "You called it off and are back where you were."
 
 #: server/field/challenges.py
 msgid "连接中断"
@@ -333,10 +381,6 @@ msgstr "Look around more"
 #: server/field/encounters.py
 msgid "战斗已结束。"
 msgstr "The battle is over."
-
-#: server/field/encounters.py
-msgid "击败了{mon}"
-msgstr "Beat {mon}"
 
 #: server/field/gym_staff.py
 msgid "挑战馆主前，请先战胜馆员：{names}。靠近馆员就能开始。"
@@ -543,6 +587,10 @@ msgid "活泼"
 msgstr "Lively"
 
 #: server/field/party.py
+msgid "击败了{mon}"
+msgstr "Beat {mon}"
+
+#: server/field/party.py
 msgid "{mon}加入队伍"
 msgstr "{mon} joined the team"
 
@@ -599,8 +647,8 @@ msgid "好友赢下了{name}，{badge}也有你一枚。"
 msgstr "Your friend won at {name}. You get the {badge}, too."
 
 #: server/field/records.py
-msgid "好友赢下了{name}。"
-msgstr "Your friend won at {name}."
+msgid "好友打赢了{name}。"
+msgstr "Your friend beat {name}."
 
 #: server/field/release.py
 msgid "初始伙伴会一直陪着你，不能放生。"
@@ -798,6 +846,18 @@ msgstr "Stand by an unlocked stone to travel fast."
 msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
 
+#: server/field/staging.py
+msgid "{name}喊你，你跑了过来。"
+msgstr "{name} calls you, and you come running."
+
+#: server/field/staging.py
+msgid "你们一起赶了过来。"
+msgstr "You both hurried over."
+
+#: server/field/staging.py
+msgid "你赶了过来。"
+msgstr "You hurried over."
+
 #: server/field/together.py
 msgid "{name}在钓鱼呢，等收了竿再一起走吧。"
 msgstr "{name} is fishing. Leave together once the line is in."
@@ -871,16 +931,16 @@ msgid "{name}回来了，就在你身边。"
 msgstr "{name} is back, right beside you."
 
 #: server/field/together.py
+msgid "等{name}看完战果，这里才接着往下讲。"
+msgstr "What follows here is told once {name} has seen the result."
+
+#: server/field/together.py
 msgid "{name}还在战斗呢，我去帮忙吧！"
 msgstr "{name} is still battling. I'll go and help!"
 
 #: server/field/together.py
 msgid "{name}还在战斗呢，等打完再说吧。"
 msgstr "{name} is still battling. This can wait until it's over."
-
-#: server/field/together.py
-msgid "等{name}收拾好，再一起来吧。"
-msgstr "Let's wait until {name} is ready and come back together."
 
 #: server/field/trails.py
 msgid "痕迹往{direction}去了。"
@@ -1001,6 +1061,26 @@ msgstr "You've seen all the tracks around here."
 #: server/field/walking.py
 msgid "钓线断了，它游走了。"
 msgstr "The line broke, and it swam away."
+
+#: server/field/way.py
+msgid "就在这儿了，四处看看吧。"
+msgstr "This is the place. Have a look around."
+
+#: server/field/way.py
+msgid "先下来，再走过去。"
+msgstr "Get off first, then walk there."
+
+#: server/field/way.py
+msgid "从这里走不过去。先看看怎么过这片水吧。"
+msgstr "You can't walk there from here. Find a way across the water first."
+
+#: server/field/way.py
+msgid "道馆里的机关还挡着路。先想办法打开它。"
+msgstr "The gym's devices still block the way. Find out how to open it first."
+
+#: server/field/way.py
+msgid "现在还走不到那儿。先看看附近还有什么没做完。"
+msgstr "You cannot get there yet. See what is left to do nearby first."
 
 #: server/field/wild_moves.py
 msgid "{mon}扑了过来！"

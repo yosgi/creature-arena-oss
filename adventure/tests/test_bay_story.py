@@ -1,11 +1,16 @@
 """Shipwreck bay, "The burning village": every step of the story, the beam, two trainers apart,
 loading and old saves.
 """
+import itertools
+import json
+import subprocess
 import tempfile
 import unittest
 from math import dist
 from pathlib import Path
 
+from field.both import WAIT
+from field.together import AWAY
 from rooms import saves
 from rooms.room import Room
 from stories import bay, bay_data
@@ -75,7 +80,7 @@ class BayStoryTest(unittest.TestCase):
         for i in seats or (0,):
             self.assertEqual(INTRO, self.f.panel[i][0])
             self.f.act(i, 'dismiss', None)
-        self.run_for(2.6)
+        self.run_for(bay_data.SCENES['guard']+.4)
         for i in seats or (0,):
             self.assertEqual(ASK, self.f.panel[i][0])
             self.f.act(i, 'dismiss', None)
@@ -150,8 +155,8 @@ class StoryTest(BayStoryTest):
         self.assertEqual(INTRO, f.panel[0][0])
         f.act(0, 'dismiss', None)
         self.run_for(.2)
-        self.assertEqual('pier', f.bay_beam['lane'])
-        self.run_for(2.6)
+        self.assertEqual(('guard', 'pier'), (f.bay_scene['kind'], f.bay_beam['lane']))
+        self.run_for(bay_data.SCENES['guard']+.2)
         self.assertEqual(ASK, f.panel[0][0])
         f.act(0, 'dismiss', None)
         self.assertEqual(AUNT, f.goal(0)['id'])
@@ -182,6 +187,46 @@ class StoryTest(BayStoryTest):
             self.assertEqual(n, self.f.bay_rescued())
         self.assertEqual(GYARADOS, self.f.goal(0)['id'])
         self.assertEqual(6, self.f.stats[0]['rescues'])
+
+    def test_the_rescues_can_be_shared_out_in_any_order(self):
+        for order in itertools.permutations(SITES):
+            for seats in ((0, 1, 0), (0, 1, 1), (0, 0, 1)):
+                with self.subTest(order=order, seats=seats):
+                    self.start(False)
+                    self.enter(0, 1)
+                    for n, (seat, key) in enumerate(zip(seats, order), 1):
+                        self.rescue(seat, key)
+                        self.assertEqual(n, self.f.bay_rescued())
+                    self.assertEqual([GYARADOS]*2, [self.f.goal(i)['id'] for i in (0, 1)])
+
+    def test_two_rescues_side_by_side(self):
+        """Battles take turns, as everywhere in the game. Freeing the Magikarp does not."""
+        for one, two in itertools.permutations(SITES, 2):
+            with self.subTest(one=one, two=two):
+                self.start(False)
+                f = self.f
+                self.enter(0, 1)
+                self.open(0, one)
+                self.choose(0, 'fight')
+                self.open(1, two)
+                self.assertEqual('help_friend', f.panel[1][0])
+                f.act(1, 'dismiss', None)
+                f.finish_trial(f.fights[0], 'A')
+                f.close_result(0)
+                self.beat(1, two)
+                f.close_result(1)
+                for _ in range(8):
+                    for i in (0, 1):
+                        if f.panel[i]:
+                            f.act(i, 'dismiss', None)
+                    self.run_for(.3)
+                for _ in range(TUGS):
+                    for i, key in enumerate((one, two)):
+                        self.at(i, key)
+                        f.act(i, 'site', key)
+                    self.run_for(.4)
+                self.assertEqual(['free']*2, [f.bay_site(k)['state'] for k in (one, two)])
+                self.assertEqual(2, f.bay_rescued())
 
     def test_grunt_talks_then_walks_off(self):
         self.enter()
@@ -275,6 +320,28 @@ class StoryTest(BayStoryTest):
         self.assertTrue(f.shared_story_claimed(CARP))
         self.assertTrue(f.bonded(0, len(f.books[0])-1))
 
+    def test_one_feeds_the_carp_while_the_friend_invites_it(self):
+        """Each has a page of their own open; both answers count, whoever is first."""
+        for order in (('join', 'feed'), ('feed', 'join')):
+            with self.subTest(order=order):
+                self.setUp()
+                f = self.f
+                self.enter(0, 1)
+                self.calm()
+                self.finish()
+                self.run_for(.2)
+                f.panel[:], f.listen[:] = [None, None], [None, None]
+                f.flags.pop(bay_data.FED, None)
+                f.bay_feed = None
+                for i in (0, 1):
+                    self.at(i, CARP)
+                    f.panel[i] = (CARP, 900+i)
+                for i, cmd in enumerate(order):
+                    f.act(i, 'resolve', [900+i, cmd])
+                self.assertTrue(f.shared_story_claimed(CARP), order)
+                self.assertIn(bay_data.FED, f.flags, order)
+                self.assertIsNotNone(f.bay_feed, order)
+
     def test_carp_can_be_reached_from_the_shore_and_the_pier(self):
         """It can be used wherever it is drawn: in reach from the shore and the pier, and choosing
         it walks there.
@@ -317,10 +384,10 @@ class StoryTest(BayStoryTest):
         self.enter()
         self.calm()
         self.finish()
-        day = int(f.flags[bay_data.DAY])
-        for passed, want in ((1, ['mend', 'out', 'out', 'out', 'mend']), (2, ['fixed', 'mend', 'out', 'mend', 'fixed']),
-                             (4, ['fixed']*5)):
-            f.flags[bay_data.DAY] = str(day-passed)
+        for steps, want in ((1, ['tent', 'out', 'out', 'tent', 'tent']), (2, ['frame', 'tent', 'tent', 'frame', 'frame']),
+                            (3, ['mend', 'frame', 'frame', 'mend', 'mend']), (4, ['fixed', 'mend', 'mend', 'fixed', 'fixed']),
+                            (5, ['fixed']*5)):
+            f.flags[bay_data.BUILT] = str(steps)
             self.assertEqual(want, f.bay_target())
             self.assertEqual({'state': 'gone'}, f.bay_site(WEST))
 
@@ -354,7 +421,7 @@ class StoryTest(BayStoryTest):
         self.enter()
         self.calm()
         self.finish()
-        self.put(0, 37, 30)
+        self.put(0, 34, 28)
         f.tick(.05)
         self.assertEqual('sendoff', f.bay_scene['kind'])
         self.run_for(bay_data.SCENES['sendoff']+.1)
@@ -368,11 +435,12 @@ class StoryTest(BayStoryTest):
         f.players[0]['lead'] = 'bulbasaur'
         self.assertIn('水系的伙伴', self.open(0, FIRE)['text'])
         f.act(0, 'dismiss', None)
-        f.players[0]['lead'] = 'squirtle'
-        for _ in range(TUGS):
-            self.at(0, FIRE)
-            f.act(0, 'site', FIRE)
-            self.run_for(.4)
+        p = f.players[0]
+        f.books[0][p['slot']]['form'] = p['lead'] = 'squirtle'
+        f.grace = [f.now+1e6]*2
+        self.put(0, 45, 32)
+        f.act(0, 'site', FIRE)
+        self.run_for(20)
         self.assertIn(bay_data.DOUSED, f.flags)
         self.assertIsNone(f.nearest(0, FIRE))
 
@@ -384,6 +452,25 @@ class StoryTest(BayStoryTest):
 
 
 class CoopTest(BayStoryTest):
+    def test_a_friend_who_is_away_says_nothing(self):
+        names = [p.update(name=n) or n for p, n in zip(self.f.players, ('小岚', '小青'))]
+        speakers = lambda point: {row['speaker'] for row in point['dialogue']} & set(names)
+        far, near = (25, 12), (42, 32)
+        for place, offline, key, said in (
+                (near, False, AUNT, {'小青'}), (far, False, AUNT, {'小岚'}), (near, True, AUNT, {'小岚'}),
+                (far, False, INTRO, {'小岚', '小青'}), (far, True, INTRO, {'小岚'})):
+            with self.subTest(key, place=place, offline=offline):
+                f = self.f
+                f.bay_mode[0], f.offline[1] = 'first', offline
+                self.put(0, 42, 31)
+                self.put(1, *place)
+                f.ticket += 1
+                f.panel[0] = (key, f.ticket)
+                self.assertEqual(said, speakers(f.bay_panel(0, key, f.ticket)))
+                self.put(1, *(near if place == far else far))
+                f.offline[1] = not offline
+                self.assertEqual(said, speakers(f.bay_panel(0, key, f.ticket)))  # not while they read
+
     def test_grunts_are_fought_one_battle_at_a_time(self):
         f = self.f
         self.enter(0, 1)
@@ -403,6 +490,31 @@ class CoopTest(BayStoryTest):
         f.act(0, 'dismiss', None)  # then both hear the next one
         f.tick(.05)
         self.assertEqual([MAST, MAST], [p[0] for p in f.panel])
+
+    def test_after_a_lost_battle_the_talk_before_it_is_short(self):
+        f = self.f
+        self.enter(0, 1)
+        for key in SITES:
+            self.open(0, key)
+            told = self.lines(0)
+            self.assertGreater(len(told), 1, key)
+            self.choose(0, 'fight')
+            f.finish_trial(f.fights[0], 'B')
+            for i in (0, 1):
+                if f.results[i]:
+                    f.close_result(i)
+            self.run_for(.5)
+            for _ in range(4):
+                for i in (0, 1):
+                    if f.panel[i]:
+                        f.act(i, 'dismiss', None)
+                self.run_for(.2)
+            self.open(0, key)
+            self.assertEqual(1, len(self.lines(0)), key)
+            self.assertNotIn(self.lines(0)[0], told)
+            self.assertIn('fight', [cmd for cmd, _ in f.actions(0)['buttons']])
+            f.act(0, 'dismiss', None)
+            self.run_for(.2)
 
     def test_one_site_only_holds_one_fight(self):
         f = self.f
@@ -426,8 +538,77 @@ class CoopTest(BayStoryTest):
         f.act(0, 'dismiss', None)
         self.run_for(1)
         self.assertIsNone(f.bay_scene)
-        self.run_for(bay_data.WAIT)
+        self.run_for(WAIT)
         self.assertEqual('rain', f.bay_scene['kind'])
+
+
+class AsleepTest(BayStoryTest):
+    """Seat 1 has put the controller down; seat 0 goes on and closes every page a second after it opens."""
+
+    def awake_alone(self, seconds, done=lambda: False):
+        f, seen, end = self.f, [], self.f.now+seconds
+        while f.now < end and not done():
+            f.pressed_at[0] = f.now
+            self.run_for(1)
+            if f.bay_scene:
+                seen.append(f.bay_scene['kind'])
+            if f.panel[0]:
+                seen.append(f.panel[0][0])
+                f.act(0, 'dismiss', None)
+        return list(dict.fromkeys(seen))
+
+    def test_the_fire_goes_on_over_the_first_page_of_a_sleeper(self):
+        for i in (0, 1):
+            self.put(i, 41+i, 31)
+        self.run_for(bay_data.SCENES['intro']+.2)
+        self.assertEqual([INTRO]*2, [p[0] for p in self.f.panel])
+        self.f.act(0, 'dismiss', None)
+        self.assertEqual([], self.awake_alone(AWAY-15))
+        self.assertEqual(['guard', ASK], self.awake_alone(40))
+        self.assertTrue(self.f.bay_beam)
+        self.assertEqual(INTRO, self.f.panel[1][0])  # theirs stays open
+
+    def test_the_beaten_man_walks_off_beside_a_sleeper(self):
+        for held in ('panel', 'results'):
+            with self.subTest(held):
+                f = self.f
+                f.bay_leave, f.panel[1], f.results[1] = {WEST: None}, None, None
+                if held == 'panel':
+                    f.panel[1] = (WEST, 1)
+                else:
+                    f.results[1] = dict(bayStory=WEST)
+                f.pressed_at = [f.now, f.now]
+                f.tick_bay()
+                self.assertIsNone(f.bay_leave[WEST])
+                f.pressed_at[1] = f.now-AWAY-1
+                f.tick_bay()
+                self.assertIsNotNone(f.bay_leave[WEST])
+
+    def test_the_farewell_waits_no_longer_than_the_rule(self):
+        f = self.f
+        self.enter(0, 1)
+        self.calm()
+        self.run_for(.2)
+        self.assertEqual([DOWN]*2, [p[0] for p in f.panel])
+        begun = f.pressed_at[1] = f.now
+        seen = self.awake_alone(200, lambda: bay_data.BYE in f.flags)
+        self.assertEqual(FAREWELL, seen[-1])
+        self.assertLess(f.now-begun, AWAY+sum(bay_data.SCENES[k] for k in ('rain', 'plank', 'part'))+5)
+
+    def test_the_goal_is_the_farewell_until_it_is_over(self):
+        f = self.f
+        self.enter(0, 1)
+        self.calm()
+        f.flags[bay_data.PHOTO] = '1'  # they were in the hold already
+        for _ in range(3):
+            self.assertEqual([GYARADOS]*2, [f.goal(i)['id'] for i in (0, 1)])
+            self.assertIsNotNone(f.goal_way(0))
+            self.run_for(1)
+        self.put(0, *next((x, y) for y, row in enumerate(MAPS[HOLD]['rows']) for x, c in enumerate(row) if c in PASSABLE), z=HOLD)
+        self.assertEqual(GYARADOS, f.goal(0)['id'])
+        del f.flags[bay_data.PHOTO]
+        f.flags[bay_data.BYE] = '1'
+        self.assertEqual(BOX, f.goal(0)['id'])
 
 
 class BeamTest(BayStoryTest):
@@ -537,7 +718,7 @@ class PartnerTest(BayStoryTest):
         self.assertFalse(f.bay_back(0))
         self.travel(0, 1)
         self.assertIn(HOME, f.flags)
-        self.assertEqual({'fixed'}, {f.bay_state(n) for n in range(5)})
+        self.assertEqual({'out'}, {f.bay_state(n) for n in range(5)})  # so soon nothing is mended
         self.assertEqual(('home', [0, 1]), (f.bay_scene['kind'], f.bay_scene['seats']))
         self.run_for(bay_data.SCENES['home']+.2)
         for i in range(2):
@@ -554,9 +735,7 @@ class PartnerTest(BayStoryTest):
         self.back()
         fights = f.fights[:]
         self.choose(1, 'join')
-        # the other player still has this page open and cannot accept again
-        self.assertEqual([], f.actions(0)['buttons'])
-        self.choose(0, 'join')
+        self.assertEqual([None, None], f.panel)  # one yes counts for both, and nobody reads it again
         self.assertEqual((1, 1), (len(self.mine(0)), len(self.mine(1))))
         self.assertEqual(fights, f.fights)
         mon = self.mine(1)[0]
@@ -644,7 +823,9 @@ class HoldTest(BayStoryTest):
         self.assertIn('他们往北去了', f.actions(0)['text'])
         for i in range(2):
             self.assertIsNotNone(f.keepsake(i, 'bay_photo'))
-        f.panel[0] = None
+        self.run_for(.2)
+        self.assertIn('纪念册', f.actions(1)['text'])  # the friend is told as well
+        f.panel[:], f.words[:] = [None, None], [[], []]
         for active in (True, False):
             f.tide_story['active'] = active
             self.put(0, 30, 34, z=TOWN)
@@ -657,6 +838,60 @@ class HoldTest(BayStoryTest):
         self.choose(0, 'give_photo')
         self.assertEqual(bay_data.LAMP, f.panel[0][0])
         self.assertTrue(f.bay_view(0, TOWN)['lampNorth'])
+
+    def test_both_may_choose_to_show_the_photo(self):
+        """Both read the same page: the answer of the second one leads to the same next page, too."""
+        f = self.f
+        f.flags[bay_data.PHOTO] = 'x'
+        f.tide_story['active'] = True
+        for i in range(2):
+            self.put(i, 21+i, 38, z=TOWN)
+            self.assertEqual('lamplight', f.nearest(i, 'lamplight') and 'lamplight')
+            f.panel[i] = ('lamplight', 900+i)
+            self.assertIn('give_photo', [c for c, _ in f.actions(i)['buttons']])
+        for i in range(2):
+            f.act(i, 'resolve', [900+i, 'give_photo'])
+        self.run_for(1)
+        self.assertEqual([bay_data.LAMP]*2, [p and p[0] for p in f.panel])
+
+    def find_photo(self, *seats):
+        f = self.f
+        for key in SITES:
+            f.flags[key] = 'x'
+        f.flags[GYARADOS] = 'x'
+        for i in seats:
+            self.at(i, BOX)
+        self.open(0, BOX)
+        self.choose(0, 'lift')
+        return f
+
+    def test_the_way_north_is_said_once_after_the_photo(self):
+        f = self.find_photo(0)
+        self.run_for(1)
+        self.assertEqual(BOX, f.panel[0][0])  # not while the photo is still being read
+        f.act(0, 'dismiss', None)
+        self.run_for(.2)
+        self.assertEqual(bay_data.NORTH, f.panel[0][0])
+        self.assertEqual([text for _, text in bay_data.NORTH_LINES], self.lines(0))
+        for _ in range(20):  # the news of the open road may follow, these words do not come again
+            f.act(0, 'dismiss', None)
+            self.run_for(.1)
+            self.assertNotEqual(bay_data.NORTH, (f.panel[0] or [None])[0])
+
+    def test_a_save_with_the_photo_hears_nothing_new(self):
+        f = self.f
+        f.flags.update({GYARADOS: 'x', bay_data.PHOTO: 'x'})
+        self.at(0, BOX)
+        self.run_for(1)
+        self.assertIsNone(f.panel[0])
+
+    def test_the_way_north_comes_back_after_a_restart(self):
+        self.find_photo(0)
+        f = self.restore()
+        f.panel = [None, None]
+        self.put(0, SPOTS[BELL]['x'], SPOTS[BELL]['y']+1, z=HOLD)
+        self.run_for(.2)
+        self.assertEqual(bay_data.NORTH, f.panel[0][0])
 
     def test_shared_photo_flag_is_mentioned(self):
         f = self.f
@@ -673,6 +908,37 @@ class HoldTest(BayStoryTest):
         for i in range(2):
             self.assertIn('合照', f.keepsake(i, 'bay_photo')['text'])
         self.assertTrue(f.trip_view(0)['bayPhoto'])
+
+
+class SoundTest(unittest.TestCase):
+    """On one screen two pages receive the same scene, and it must be heard once."""
+
+    def heard(self, couch, seat, friend_here=True):
+        script = """
+          const url='file://'+process.argv[1]+'/'
+          globalThis.document={documentElement:{hasAttribute:()=>false,lang:'zh',dataset:{}},createElement:()=>({getContext:()=>null,style:{}}),
+            querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>null,addEventListener(){}}
+          globalThis.addEventListener=()=>{}
+          const bay=await import(url+'bay.js'), [couch,me,here]=JSON.parse(process.argv[2]), out=[]
+          const state=now=>({players:[{region:here?3:4},{region:3}],scene:{trip:{bay:{phase:'rain',now,houses:[],houseAt:[],sites:{},
+            hits:[null,51],scene:{kind:'rain',at:50,seats:[0,1]}}}}})
+          for(let k=0;k<30;k++) bay.sounds(state(49.5+k*.1),100+k*.1,me,1,cue=>out.push(cue),couch)
+          console.log(JSON.stringify(out))"""
+        run = subprocess.run(['node', '--input-type=module', '-e', script, str(Path(bay.__file__).parents[2]/'web'),
+                              json.dumps([couch, seat, friend_here])], capture_output=True, text=True)
+        self.assertEqual('', run.stderr)
+        return sorted(json.loads(run.stdout))
+
+    def test_one_of_two_pages_plays_on_one_screen(self):
+        self.assertEqual(['dragonRoar', 'splash'], self.heard(True, 0))
+        self.assertEqual([], self.heard(True, 1))
+
+    def test_the_second_page_plays_what_the_first_does_not_get(self):
+        self.assertEqual(['dragonRoar', 'splash'], self.heard(True, 1, friend_here=False))
+
+    def test_online_everybody_hears_it(self):
+        self.assertEqual(['dragonRoar'], self.heard(False, 0))
+        self.assertEqual(['dragonRoar', 'splash'], self.heard(False, 1))
 
 
 class SaveTest(BayStoryTest):

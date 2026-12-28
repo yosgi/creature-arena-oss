@@ -3,6 +3,7 @@ from bisect import bisect_right
 import math
 from secrets import randbelow
 
+from battle import scenery
 from battle.bridge import Match
 from creatures.growth import CURVES, MAX_LEVEL, REQUIREMENTS, SPECIES, scaled_xp, requirements
 
@@ -83,6 +84,8 @@ def gain(partner, amount, line, cap=MAX_LEVEL, one_level=True):
             roll = partner.get('evolution_roll', 0)
             # 27% Vaporeon, 27% Jolteon, 26% Flareon, 10% Espeon, 10% Umbreon.
             form = EEVEE_EVOLUTIONS[bisect_right((27, 54, 80, 90), roll)]
+    if partner.get('stays') is not None:  # a little one of a story that grows when the story says so
+        form = partner['form']
     return dict(partner, xp=new_xp, level=new_level, form=form,
                 floor=levels[new_level-1], next=levels[new_level] if new_level < cap else None)
 
@@ -158,7 +161,7 @@ class Encounter:
     def scene(self):
         # The AI companion is there from the start and has nothing to load, so it is a two-trainer
         # battle at once and no text says "waiting for your friend".
-        return dict(kind='wildFight', key=self.target['key'], level=self.target['level'],
+        return dict(kind='wildFight', **scenery.opening(self.game.look), key=self.target['key'], level=self.target['level'],
                     hp=math.ceil(self.health()*100), ending=self.outcome,
                     coop=self.game.joined or self.ai_ally,
                     joining=len(self.seats) > 1 and not self.ai_ally

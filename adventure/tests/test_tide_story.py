@@ -15,6 +15,7 @@ from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
 from stories import gym_practice, scenes
+from field.together import AWAY
 from stories.tide import PRACTISED, WON, WON_ASK, WON_CALLED, WON_GYM
 from stories.registry import hooks
 from world.places import SPOTS
@@ -506,6 +507,7 @@ class TideStoryTest(unittest.TestCase):
         self.look(0, 'lamplight')
         self.resolve(0, 'photo')
         self.resolve(0, 'shoot')
+        f.act(0, 'dismiss', None)  # told once: only reading it closes it
         after = self.look(0, 'old_photo')
         self.assertIn('它在等的人', after['text'])
         self.assertNotIn('白川', before['text']+after['text'])
@@ -516,6 +518,7 @@ class TideStoryTest(unittest.TestCase):
         f = self.to_outcome(solo=True)
         self.resolve(0, 'continue')
         self.resolve(0, 'shoot')
+        f.act(0, 'dismiss', None)  # told once: only reading it closes it
         said = [self.look(0, 'lamplight')['text']]
         for key in ('ranch_fraud', 'lake_net'):
             f.flags[key] = 'x'
@@ -990,9 +993,14 @@ class TideStoryTest(unittest.TestCase):
             f.resolve(0, [f.panel[0][1], 'continue'])
             self.assertNotIn(CLUE[1], self.alone(0, 'lamplight'))
             self.assertIn(CLUE[1], self.alone(1, 'lamplight'))
-            # With the friend there it is said again, for the one who has missed it.
+            # Far away in the town they do not read along, and are told at Ampharos themselves (above).
             f.panel = [None, None]
+            self.assertNotIn(CLUE[1], self.words(0, 'lamplight'))
+            # With the friend there it is said again, for the one who has missed it.
+            f.panel, away = [None, None], f.players[1]['pos']
+            f.players[1]['pos'] = center(23, 38)
             self.assertIn(CLUE[1], self.words(0, 'lamplight'))
+            f.players[1]['pos'] = away
 
     def test_two_who_read_along_are_counted_one_by_one(self):
         for reads in (False, True):
@@ -1523,6 +1531,17 @@ class TideStoryTest(unittest.TestCase):
             if ROOMS[z-OUTDOORS][0] == TOWN:
                 f.players[0].update(region=z, pos=center(5, 6))
                 self.assertEqual('tide_quest', f.goal(0)['id'], ROOMS[z-OUTDOORS][1])
+
+    def test_nobody_cheers_in_their_sleep(self):
+        """With the friend's controller on the table the line stood in a bubble over the one who slept."""
+        f = self.setup_game(False)
+        f.panel = [None, None]
+        f.pressed_at = [f.now, f.now-AWAY-1]
+        f.books[0][0]['xp'] = 5
+        f.tick(.05)
+        self.assertIn(PRACTISED, f.flags)
+        self.assertIsNone(f.speech[1])
+        self.assertEqual(WON_CALLED, f.speech[0][0])
 
     def test_the_first_victory_is_cheered_with_what_comes_next(self):
         """Uncle Qiao only calls while nobody has spoken to him."""

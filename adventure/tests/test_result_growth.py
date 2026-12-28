@@ -8,6 +8,8 @@ from creatures.field_data import LINES
 from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
 from field.rewards import NO_XP, share_rule
 from field.wild import Field
+from world.places import SPOTS
+from world.regions import center
 
 
 def party(f, i, mons):
@@ -32,6 +34,21 @@ class ResultGrowth(unittest.TestCase):
         self.assertTrue(f.fights[i])
         f.finish(i, 'victory')
         return foe, f.results[i]
+
+    def test_a_lost_story_battle_says_where_to_go_on(self):
+        f = self.f
+        site = SPOTS['bay_west']
+        for level, count, words in ((4, 1, '再抓 2 只'), (4, 3, '到 9 级'), (30, 3, '换几只')):
+            for i in (0, 1):
+                party(f, i, [member(k, level, 0) for k in ('squirtle', 'mareep', 'geodude')[:count]])
+                f.players[i].update(region=site['z'], pos=center(site['x'], site['y']))
+            f.begin_trial(0, 'bay_west', False)
+            f.finish(0, 'B')
+            self.assertIn(words, str(f.results[0]['advice']))
+            f.results[0] = None
+        f.begin_trial(0, 'bay_west', False)
+        f.finish(0, 'A')
+        self.assertNotIn('advice', f.results[0])
 
     def test_wild_rows_bench_cap_and_evolution(self):
         f = self.f

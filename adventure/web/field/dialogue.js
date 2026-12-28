@@ -50,6 +50,11 @@ const CHOICE_HOLD=450
 // Two who read together both need the time to read: a line stays a little after all of it is there.
 // A press meanwhile is kept, only the latest, and turns the page then.
 const FIRST_HOLD=450, SHOWN_HOLD=120, SHARED_HOLD=700, LAST_PHRASE=450
+// Whoever hurries through the result of a battle still presses when the next talk is there. Those presses
+// belong to the result until they pause for a moment, but no longer than CALM.
+const PAUSE=350, CALM=1500
+let resultAt=-Infinity
+export const resultClosed=()=>{ resultAt=performance.now() }
 let lineUntil=0, readAt=0, firstUntil=0, lineBox=null, early=false
 let restUntil=0, choiceFrom=0, kept=null
 export const lineHeld=()=>performance.now()<lineUntil
@@ -67,8 +72,12 @@ function showLine() {
 // Before anything a press does here: true when it only showed the rest of the line, or came too soon.
 // again: what the press does, for one that is kept.
 function pressedEarly(again=null) {
+  if(waits)return true
   const now=performance.now()
-  if(now<firstUntil)return true
+  if(now<firstUntil){
+    if(now-resultAt<CALM)firstUntil=Math.max(firstUntil,Math.min(now+PAUSE,resultAt+CALM))
+    return true
+  }
   if(lineHeld()&&!early){showLine();return true}
   if(again&&together&&now<restUntil){kept={box:lineBox,again};return true}
   return lineHeld()
@@ -98,9 +107,11 @@ export const talkShown=showLine
 // the state of the two trainers from the server.
 let picks=null, holding=null, pointed=false, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
 const later=/^(later|dismiss|awake|leave)$/
+let movedRow=null // {from, at}: a held key whose answer has another place since the page was drawn anew
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
 export const choosing=()=>{
   if(!picks)return null
+  if(waits){ holding=null; armed=false; return null }
   // A reward card covers the page: nothing is chosen behind it, and afterwards only by a new press.
   if($('catchReward')?.classList.contains('show')&&!(picks.inSheet&&!$('catchReward').open)){ holding=null; armed=false; return null }
   if(!picks.box.isConnected||picks.box.hidden||picks.inSheet&&!$('fieldSheet')?.open)picks=holding=null
@@ -109,23 +120,25 @@ export const choosing=()=>{
 // buttons: the plain buttons of these choices, clicked once a row is full; they stay in the page,
 // out of sight. inSheet: in the card instead of the story box.
 function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
-  picks=holding=null
+  picks=holding=movedRow=null
   armed=false
   // More answers than keys (the floors of a lift): a grid with a cursor, here and in talk.js.
   box.classList.toggle('many',buttons.length>SLOTS.length)
   if(buttons.length<2||buttons.length>SLOTS.length)return
   if(joint)buttons.sort((a,b)=>(joint.cmds.indexOf(a.dataset.resolve)+1||9)-(joint.cmds.indexOf(b.dataset.resolve)+1||9))
   const out=buttons.length<SLOTS.length?'x':'start'
-  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty]),
+  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty,'shut' in b.dataset]),
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
-  choiceCaps()
+  drawCaps() // also under a reward card, or the page has no rows once that is gone
 }
 // Draws the rows, with the keys of the device in use. Again after a change between controller,
 // keyboard and touch; what a finger holds stays held.
 export function choiceCaps() {
-  if(!choosing())return
+  if(choosing())drawCaps()
+}
+function drawCaps() {
   const {box,rows,way,out,leave}=picks
   drawChoices(box,rows,slot=>[pad.choiceKey(slot===out&&out!=='start'?'leave':slot)],holdChoice,way?[way,()=>leaveChoices(),out]:null)
 }
@@ -134,7 +147,7 @@ export function leaveChoices(from=picks) {
 }
 function holdRow(n) {
   const now=performance.now()
-  if(!choosing()||n!=null&&(lineHeld()||picks.joint&&picks.joint.chief===1-mySeat&&n<2))n=null
+  if(!choosing()||n!=null&&(lineHeld()||picks.joint&&picks.joint.chief===1-mySeat&&n<2||picks.rows[n]?.[2]))n=null
   if((holding?.at??null)===(n??null)){
     // A held decision of both is reported again and again, so the server notices a lost page.
     if(holding&&shared(n)&&now-sentHold>=450){sentHold=now;send('pledge',[storyPoint.ticket,picks.joint.cmds[n]])}
@@ -145,6 +158,8 @@ function holdRow(n) {
   holding=n==null?null:{at:n,since:now}
   if(n!=null)beep('click')
   if(picks?.joint&&(shared(n)||was&&shared(was.at))){sentHold=now;send('pledge',[storyPoint.ticket,shared(n)?picks.joint.cmds[n]:null])}
+  // An answer of one's own as well: the friend's may count first, and then the page waits for this one.
+  else if(picks&&!picks.inSheet&&storyPoint&&!state.solo)send('pledge',[storyPoint.ticket,n==null?null:picks.buttons[n].dataset.resolve])
 }
 const shared=n=>n!=null&&!!picks?.joint&&n<picks.joint.cmds.length
 // A finger or mouse on row n, or null once it is gone. The keys, read in every frame, do not end it.
@@ -162,6 +177,9 @@ export function choiceKeys({fresh,leave,start,...held}) {
   if(leave||(now.out==='start'?start:fresh&&held.x)){leaveChoices(now);return true}
   if(fresh&&down.length&&pressedEarly())return true // the key may stay down: its row fills afterwards
   if(down.length)pointed=false
+  // The rows moved up under a key that is held (paintStory): it goes on filling the answer it began with.
+  if(movedRow&&(fresh||!held[SLOTS[movedRow.from]]))movedRow=null
+  if(movedRow){holdRow(movedRow.at);return true}
   if(!pointed)holdRow(armed&&down.length===1?SLOTS.indexOf(down[0]):null)
   return true
 }
@@ -356,7 +374,7 @@ export function talkInfo() {
   if(storyActive()&&storyPoint) {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
-    return {id:storyPoint.id,early,left:lineLeft(),mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify(storyPoint.buttons),
+    return {id:storyPoint.id,early,left:lineLeft(),hush:!!storyPoint.hush&&storyLine===last,mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,keep:!!storyPoint.keep&&storyLine<last,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify([storyPoint.buttons,storyPoint.shut]),
       ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
@@ -369,7 +387,7 @@ function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button:not(.answers button)')]:[]
   const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
-  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k==='leave'&&now.out==='start'?'start':k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
+  return {holds:now&&holding&&!shared(holding.at)&&now.buttons[holding.at]?.dataset.resolve||'',picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k==='leave'&&now.out==='start'?'start':k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
     pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
 // The host says whether the dialogues are merged; while they are, hide this page's box. It
@@ -378,6 +396,16 @@ export function talkTogether(picked) {
   together=picked
   if(picked)document.body.dataset.talk='shared'
   else if(document.body.dataset.talk&&(talkInfo()||performance.now()>heldUntil))delete document.body.dataset.talk
+}
+// On one screen a talk for both waits until neither of them has the card of a new partner before them
+// (couch.js), as the own page hides it under its own card. Then its line comes from the beginning.
+let waits=false
+export function talkWaits(on) {
+  if(on===waits)return
+  waits=on
+  if(on){ kept=null; document.body.dataset.talk='waits'; return }
+  delete document.body.dataset.talk
+  if(storyActive()&&storyPoint)paintStory()
 }
 // Not while a line is still coming: a press then only shows the rest of it, and the next one is kept.
 export const talkHeld=()=>performance.now()<heldUntil&&!lineHeld()&&!(early&&together)
@@ -452,7 +480,9 @@ function paintStory(quiet=false) {
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
   // Whoever has not read a long talk to its end is told all of it again (heard_out in dialogue.py).
-  if(last&&point.long&&heardOut!==point.ticket)send('heard',heardOut=point.ticket)
+  if(last&&(point.long||point.keep)&&heardOut!==point.ticket)send('heard',heardOut=point.ticket)
+  // The same page drawn anew while an answer is held, for the friend has just given theirs: it stays held.
+  const held=last&&picks?.box===box&&holding&&!shared(holding.at)&&{ticket:picks.ticket,cmd:picks.buttons[holding.at]?.dataset.resolve,since:holding.since,from:movedRow?.from??holding.at}
   if(picks?.box===box)picks=holding=null
   box.classList.remove('picking','many')
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
@@ -479,9 +509,10 @@ function paintStory(quiet=false) {
       const place=state.scene.trip?.spots?.find(s=>s.id===point.id), grade=cmd==='coop'?place?.coopDifficulty:cmd==='fight'?place?.difficulty:null
       button.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
       if(grade)button.dataset.difficulty=grade
+      if(point.shut?.[cmd]){button.textContent=label+' · '+point.shut[cmd];button.dataset.shut='';button.setAttribute('aria-disabled','true')}
       button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
-      button.onclick=()=>{if(pressedEarly(several?null:button.onclick))return;if(several&&performance.now()<choiceFrom){choiceFrom=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
+      button.onclick=()=>{if('shut' in button.dataset||pressedEarly(several?null:button.onclick))return;if(several&&performance.now()<choiceFrom){choiceFrom=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
     }
     if(!choices.childElementCount){
@@ -490,14 +521,30 @@ function paintStory(quiet=false) {
       choices.append(button)
     }
   }
+  // The quiet at the end of a story: nothing to choose, the box goes by itself. A key still closes it.
+  box.classList.toggle('hushed',!!(last&&point.hush))
+  clearTimeout(quietEnd)
+  if(last&&point.hush)quietEnd=setTimeout(()=>{if(storyPoint?.ticket===point.ticket){chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}},lineLeft()+point.hush*1000*(language===SOURCE?1:1.5)) // from when the line is complete; other languages are longer
   const back=document.createElement('button')
   back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>{if(!pressedEarly(back.onclick))chooseStory(point,'dismiss')}
+  // Words of the story go on to their last line; only then, and in small talk, one can leave (dialogue.py: unheard).
+  if(point.keep&&!last){ back.hidden=true; back.onclick=()=>{} }
   choices.append(back)
   if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,leave:()=>{
     chooseStory(point,'dismiss')
     if(point.joint)talkDone(point.id,'dismiss')
   }})
+  if(last&&picks?.box===box)picks.ticket=point.ticket
+  const at=held&&held.ticket===point.ticket&&picks?.box===box?picks.buttons.findIndex(b=>b.dataset.resolve===held.cmd):-1
+  if(at>=0&&!shared(at)&&!picks.rows[at][2]){
+    showLine() // read already: the line does not come once more before the answer counts
+    lineUntil=choiceFrom=performance.now()
+    holding={at,since:held.since}
+    movedRow=held.from!==at&&!pointed?{from:held.from,at}:null
+    armed=true
+  }
 }
+let quietEnd=0
 let heardOut=null // ticket of the open long talk whose last page was reported
 export function updateStory(point) {
   const box=$('storyDialogue')

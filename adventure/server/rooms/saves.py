@@ -10,9 +10,10 @@ import secrets
 from activities import shop
 from activities.fishing import HOOK_STAY
 from activities.life import HOUR
+from activities.sea_life import called
 from battle.bridge import PROJECT
 from battle.trials import Trial
-from creatures.field_data import DOWN_SECONDS
+from creatures.field_data import DOWN_SECONDS, walker_like
 from field.signs import migrate_signs
 from field.wild import Field
 from i18n import Name
@@ -21,6 +22,7 @@ from rooms.session import Adventure
 from stories import registry
 from stories.valley import VALLEY, inside as in_village
 from world.rooms import ROOMS as OWN_ROOMS
+from world.seas import SWIMMERS
 from world.regions import (outside, REGION_IDS, Z, OUTDOORS, TOWN, HOME, GATES, ZONES, GYM_ROOMS,
                            MAPS, PASSABLE, center, clear, region_id, region_index)
 
@@ -215,10 +217,10 @@ def checkpoint(r):
 
 # Field.gym_restore places players in the three rebuilt gyms (those with a plan).
 EXPANDED_GYMS = {Z(r) for r, gym in GYM_ROOMS.items() if 'plan' not in gym}
-REMODELED_REGIONS = {TOWN, *(Z(r) for r in OWN_ROOMS if r in REGION_IDS), *(Z(r) for r in ('fog_harbor', 'clock_district', 'maple_bridge', 'ranch',
+REMODELED_REGIONS = {TOWN, *(Z(r) for r in OWN_ROOMS if r in REGION_IDS), *(Z(r) for r in ('fog_harbor', 'fog_woods', 'clock_district', 'maple_bridge', 'ranch',
                                             'wind_stones', 'deepwood', 'thunder_gorge',
                                             'mist_pines', 'shipwreck_bay', 'north_wind',
-                                            'windmill_meadow',
+                                            'windmill_meadow', 'starfall_lake',
                                             'maple_wood', 'room.homing_tent',
                                             'room.maple_station', 'room.sprout_lobby'))}
 
@@ -314,10 +316,7 @@ def restore(r, key):
         p.update(first[i])
     for k, x in v['data'].items():
         setattr(f, k, x)
-    f.clean_party()
-    # Keepsakes were added within v2; bad data counts as an empty book.
-    f.keepsakes = clean_keepsakes(v['data'].get('keepsakes'))
-    f.tries = clean_tries(v['data'].get('tries'))
+    # The clock first: stories correct old flags by the day (the hook `migrate` in clean_party).
     for k, x in v['life'].items():
         setattr(f.life, k, x)
     # A game hour took 20 seconds before saves said how long it is: the same day and hour go on.
@@ -325,6 +324,10 @@ def restore(r, key):
     if type(length) in (int, float) and length > 0 and length != HOUR:
         f.life.offset = (f.life.offset+f.now)*HOUR/length-f.now
         f.life.deals = [{}, {}]  # the days of the shops have other numbers now
+    f.clean_party()
+    # Keepsakes were added within v2; bad data counts as an empty book.
+    f.keepsakes = clean_keepsakes(v['data'].get('keepsakes'))
+    f.tries = clean_tries(v['data'].get('tries'))
     f.life.found = set(v['found'])
     f.finds = list(map(set, v['finds']))
     f.harvest = {tuple(k): t for k, t in v['harvest']}
@@ -359,9 +362,15 @@ def restore(r, key):
             continue
         # A hooked partner belongs to its angler. Drop it when owner is not exactly 0 or 1, or the
         # view and tick_hooked would raise on every broadcast and tick.
-        # Partners in the water are not kept; new ones come with the next ride.
-        if m.get('water'):
+        # Partners in the water are not kept, except one that somebody called; new ones come with the next ride.
+        if m.get('water') and not called(m):
             continue
+        # Species that only swim used to stand on land as well. One that was called goes into the nearest water.
+        # Of the others, and where there is no room, one that walks and is about as rare takes the place. One
+        # that was just beaten stays for the ball.
+        if (m.get('key') in SWIMMERS and not m.get('water') and not m.get('hooked')
+            and not m.get('down', 0) > f.now and not (called(m) and f.into_the_water(m))):
+            m['key'], m['rank'] = walker_like(m['region'], m.get('rank', 0))
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0, 1)):
             continue
         # No wild partners live in the old village any more, so do not restore those that stood
@@ -379,7 +388,7 @@ def restore(r, key):
         if (len(f.local[m['region']]) >= ZONES[m['region']].get('population', 999)
             and not m.get('hooked')):
             continue
-        if m['region'] in REMODELED_REGIONS:
+        if m['region'] in REMODELED_REGIONS and not m.get('water'):
             m['pos'] = town_walkable(m['pos'], m['region'])
             m['home'] = town_walkable(m['home'], m['region'])
         f.wild[m['id']] = f.local[m['region']][m['id']] = m

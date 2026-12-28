@@ -49,6 +49,8 @@ export function curtain(seat, place, from, jumped, lacking, t) {
     // (Or starts to fade at once, with no time left to wait.)
     if (d.open !== null && (lacking || pair && (other.open === null || other.open === t))) { d.since = begin(d, t); d.open = null }
     if (pair && lacking && other.open !== null) { other.since = begin(other, t); other.open = null }
+    // All is painted there already: it fades in all the same, or the picture would jump without a word.
+    if (d.open !== null) d.open = d.shown = t
   }
   d.lacking = lacking
   d.seen = t

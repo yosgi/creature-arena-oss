@@ -4,7 +4,8 @@
 // - Locally (Mac app, local server) a loading screen covers everything on entering the adventure,
 //   and nothing stalls afterwards.
 // - Online, tens of MB take long and must not hold the player up. After the download it waits until
-//   the player has been idle for 1.5 s, at most 20 s, or starts at once when a battle begins.
+//   the player has been idle for 1.5 s, at most 20 s, or starts at once when a battle begins. The same
+//   screen covers only the first arrival there, until the place can be seen; it never waits for the engine.
 //
 // The loading animation uses only transform / opacity, which the compositor runs while the main
 // thread is blocked (as in battle_intro.js).
@@ -29,6 +30,9 @@ export function nextStep(s, T = TIMING) {
   }
   return { boot: s.phase === 'files' && s.held && (s.idleFor >= T.idle || s.heldFor >= T.patience), uncover: false, done: false }
 }
+// Whether the screen over the first arrival online goes away: once the place can be seen, in a battle, or
+// when it takes too long.
+export const lifts = ({ shown, fighting, since }, T = TIMING) => fighting || shown && since >= T.paint || since >= T.giveUp
 export const isLocal = host => host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
 
 // A 16x16 ball, shown enlarged.
@@ -93,10 +97,11 @@ export function pairWarmup(list) {
 
 /* createWarmup(engine, { local }) engine: { open(), held(), go(), loaded(), failed(), fighting() }.
    open downloads and compiles but stops before the last step, go releases it. begin() is called on
-   entering the adventure, repeats are harmless; touch() on player input. While covered is true,
+   entering the adventure, repeats are harmless; touch() on player input; arrive(shown) with the first
+   place online, shown() telling whether it can be seen yet. While covered is true,
    callers must not pass keys or controllers to the game. */
 export function createWarmup(engine, { local = isLocal(location.hostname), longest = TIMING.longest } = {}) {
-  let phase = '', el = null, timer = 0, began = 0, heldAt = 0, touched = 0
+  let phase = '', el = null, timer = 0, began = 0, heldAt = 0, touched = 0, arrived = false, arriving = 0
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   // While covered, key presses must not reach the page below. Releases pass, or direction keys
   // would stay held. System and browser shortcuts with Cmd / Ctrl / Alt pass too.
@@ -117,6 +122,7 @@ export function createWarmup(engine, { local = isLocal(location.hostname), longe
     setTimeout(() => old.remove(), 260)
   }
   function tick() {
+    if (arriving) return // the engine would hold up the picture everybody waits for
     const now = performance.now(), held = engine.held()
     if (held && !heldAt) heldAt = now
     const step = nextStep({ phase, covered: !!el, held, loaded: engine.loaded(), failed: engine.failed(), fighting: engine.fighting(),
@@ -129,6 +135,21 @@ export function createWarmup(engine, { local = isLocal(location.hostname), longe
     get covered() { return !!el },
     get started() { return !!phase },
     touch() { touched = performance.now() },
+    arrive(shown) {
+      if (arrived) return
+      arrived = true
+      if (local || el || engine.fighting()) return
+      const from = performance.now()
+      el = curtain(reduced)
+      arriving = setInterval(() => {
+        const now = performance.now()
+        if (!lifts({ shown: shown(), fighting: engine.fighting(), since: now - from })) return
+        clearInterval(arriving)
+        arriving = 0
+        touched = now
+        uncover()
+      }, 50)
+    },
     begin() {
       if (phase) return
       phase = 'files'

@@ -1,7 +1,7 @@
 import { tr, translatePage } from './i18n.js'
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
-import { createTalk, goOnFrom, partnerMove, sharedStage } from './talk.js'
+import { createTalk, friendMove, goOnFrom, sharedStage, waitsForCard } from './talk.js'
 import { boxPlace } from './world/box_place.js'
 import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
@@ -427,7 +427,7 @@ function sharedLayout(a, b, one, two, now) {
 }
 
 // Both players in the same conversation: merge it (talk.js). Turning a page moves both; after a
-// choice, partnerMove decides whether the other follows.
+// choice, friendMove decides whether the other follows.
 const sharedBox = boxPlace(() => { const el = document.getElementById('sharedTalk'); return el?.hidden ? null : el })
 const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
 let oneTalk = false // both read the same lines now
@@ -435,20 +435,26 @@ function shareTalk(a, b, one, two) {
   oneTalk = false
   if (!a || !b) {
     // The other page is gone (reloaded, not loaded): show this side's own box again.
-    (a || b)?.talkTogether(null)
+    (a || b)?.talkWaits(false)
+    ;(a || b)?.talkTogether(null)
     return talkBox.hide()
   }
   const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   let stage = pair ? sharedStage(a.talk(), b.talk()) : -1
+  const wait = waitsForCard(stage, a.cardWaits(), b.cardWaits())
+  a.talkWaits(wait)
+  b.talkWaits(wait)
+  if (wait) return talkBox.hide()
   const from = stage < 0 ? stage : goOnFrom(a.talk(), b.talk())
   if (stage > from) {
     for (const seat of [a, b]) if (seat.talk().stage > from) seat.talkGo(from)
     stage = from
   }
+  const cmds = a.talk()?.cmds || [] // now: the page of whoever picks is gone when they tell it
   const picked = other => (id, cmd) => {
     // A talk one started and the other listens to: a single answer counts for both.
     const heard = a.talk()?.mirror || b.talk()?.mirror
-    const move = heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
+    const move = friendMove(id, cmd, cmds, other.talk()?.holds, heard)
     if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : move === 'mirror' ? move : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))
@@ -483,7 +489,7 @@ let swapped = false // 1P is on the right
 function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
   const both = [one, two]
-  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }
@@ -633,8 +639,9 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
   // The dialogue boxes on it, for the camera: the one for both, or each page's own.
   const boxesOf = (list, left, width) => view => {
     const k = view.w / width, both = sharedBox()
-    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap(x => x && guard(() => x.talkBox()) || [])
-    return rects.map(([l, t, r, b]) => [view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k])
+    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap((x, i) => (x && guard(() => x.talkBox()) || []).map(q => Object.assign([...q], { seat: ss[i]?.me })))
+    // seat: whose own box it is; one for both has none.
+    return rects.map(({ seat, 0: l, 1: t, 2: r, 3: b }) => Object.assign([view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k], { seat }))
   }
   // What is open for one player: the halves make room for the other one.
   const windowsOf = view => apis.flatMap((x, i) => (x && guard(() => x.windows()) || []).map(r => ({ seat: ss[i].me, rect: r.map(v => v * view.w / innerWidth) })))
@@ -644,7 +651,7 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk],
-      ...merged && { talkers: both('talk', null), oneTalk, targets: [ss[0].target, ss[1].target] } }
+      ...merged && { talkers: both('talk', null), oneTalk, stages: both('stage', null), targets: [ss[0].target, ss[1].target] } }
     if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), windows: windowsOf, right: ss[right]?.me, split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }

@@ -8,6 +8,7 @@ How a room looks is in web/rooms/<zone>.js. A room is a dict:
 - furniture: [(name, column, row, columns, rows, text)]: cells that block, and what is said about
   them. The number of a piece in this list is its id for the browser and for the saves of a story:
   append, never reorder. A piece whose picture is taller than its cells covers who walks behind it.
+  Without a name a piece only blocks: something of the story lies there and speaks for it.
 - other: {number of a piece: {'rain' | 'mist' | 'night': text}}, said instead of its text in that weather
   (first) or by night, for whatever shows the sky.
 - inspect: the cell of the thing named in zones.ROOM_TABLE. It blocks; one stands below it.

@@ -42,6 +42,7 @@ DETOUR = 1.5
 # Places where a battle can start: bosses, gyms, elites (at their den), legends and rival duels.
 BATTLE_KINDS = ('boss', 'gym', 'elite', 'legend')
 DUEL_SPOTS = ('rival2', 'rival3')
+APART, STARTS = 3*TILE, 6  # pixels between two wild partners at the start of a game, and how often it is tried
 
 
 @lru_cache(None)
@@ -132,8 +133,21 @@ def spread(z, n, rng):
     """Choose n spawn cells in zone z by farthest-point sampling on the lattice.
     Each one lands as far as possible from the earlier ones. This keeps both the largest gap and
     the closest pair good without luck; picking from 24 random candidates crowded two partners in
-    about 40% of seeds.
+    about 40% of seeds. In a small town one start in a hundred still leaves two too close: then
+    another start is tried, and the best one counts.
     """
+    best, most = None, -1
+    for _ in range(STARTS):
+        chosen = _spread(z, n, rng)
+        apart = min((math.dist(a, b) for k, a in enumerate(chosen) for b in chosen[:k]), default=APART)
+        if apart > most:
+            best, most = chosen, apart
+        if apart >= APART:
+            break
+    return best
+
+
+def _spread(z, n, rng):
     grid = lattice(z, rng.randrange(2), rng.randrange(2))
     first = rng.choice(grid)
     # Squared distances. A little noise (under half a cell) breaks ties so that games differ.

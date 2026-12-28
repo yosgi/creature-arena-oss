@@ -6,6 +6,7 @@ format), so everything that belongs to the story is written through the helpers 
 the second seat is the AI companion; it keeps its own record.
 """
 from activities.life import ITEMS
+from battle.trainers import rival_name
 from field.interact import CLUE_HALVES
 from i18n import say
 from world import seas
@@ -14,7 +15,7 @@ from world.places import AFTER, SPOTS
 # Entries of `seen` that stay with one trainer: their own partners, talks, tips and presents.
 PERSONAL = {'firstDuel', 'evolution', 'shared', 'chestnut', 'north_more', 'north_ball',
             'valley_flower'}
-PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:', 'met:')
+PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:', 'met:', 'spoke:')
 WON = '胜利'
 
 
@@ -97,9 +98,9 @@ class Records:
                 or self.ch5_partner_blocked(trial.host, key)):
                 continue
             self.seen[j][key] = WON
-            name, badge = trial.site['name'], trial.site.get('badge')
+            name, badge = rival_name(trial.site), trial.site.get('badge')
             line = (say('好友赢下了{name}，{badge}也有你一枚。', name=name, badge=badge) if badge
-                    else say('好友赢下了{name}。', name=name))
+                    else say('好友打赢了{name}。', name=name))
             if badge:
                 self.refresh_caps(j)
             self.record(j, line)

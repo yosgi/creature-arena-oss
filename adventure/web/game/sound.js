@@ -3,7 +3,7 @@
 // audio.js and story_music.js.
 import { tr } from '../i18n.js'
 import { createAudio, chapterMusic, musicPlayer } from '../audio.js'
-import { storyScene, fightSting, townSound, villageSound } from '../story_music.js'
+import { cueToday, storyScene, fightSting, townSound, villageSound } from '../story_music.js'
 import { couchSeat, couchHost, storePrefix, $, remember } from './page.js'
 import { outdoorCount, zoneLooks, zoneMusic, regionIds, state, me } from './session.js'
 
@@ -39,8 +39,9 @@ export function unlockSound() {
 export function beep(hz = 580, sec = 0.1, delay = 0, opts) {
   if (!enabled) return
   const o = typeof hz === 'string' ? { delay, ...(opts || {}) } : { delay, pitch: Math.round(12 * Math.log2(hz / 580)) }
-  const cue = typeof hz === 'string' ? hz : 'ui', h = hostSound()
-  return h ? h.play(couchSeat, cue, o, audio.getVolumes()) : audio.play(cue, o)
+  const today = cueToday(typeof hz === 'string' ? hz : 'ui', o, state?.quiet), h = hostSound()
+  if (!today) return
+  return h ? h.play(couchSeat, ...today, audio.getVolumes()) : audio.play(...today)
 }
 // Field, rooms, fishing, wild battles and their results use synthesised music; the prologue and
 // gyms use mp3 files.
@@ -97,6 +98,7 @@ export function music() {
   // While 2P fights and 1P is in the field the battle music plays, but the story state is still
   // recorded, so that 1P's own battle does not miss its sting.
   const story = storyScene(fieldScene(), state, me, regionIds), scene = sharedBattle ? null : story
+  if (!scene && !sharedBattle && state?.quiet && state.scene.kind === 'wildResult') return apply({})
   if (scene) return apply({ scene, rest: !!state.resting })
   const volumes = audio.getVolumes()
   apply({ track: current, cut: !!sharedBattle, volume: sharedBattle ? volumes.master * volumes.music * .5 :

@@ -1,19 +1,25 @@
 """What the people of shipwreck bay say and what their buttons do."""
 from math import dist
 
-from creatures.field_data import FORMS, ability
+from field.dialogue import EACH
 from i18n import listing, say
-from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
+from stories.bay_folk import KEYS
+from stories.bay_data import (TABLE_DAY, AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
                               BELL, BOX, BOX_LINES, BYE, CARP, DOUSED, DOWN,
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
-                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, PARTING, PARTING_LINES,
+                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH, WATERED,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
-                              READY_LINES, REPAIR, SITES, SITE_LINES, TALK, TUGS, TUG_REST, WEST,
+                              READY_LINES, REPAIR, SITES, SITE_AGAIN, SITE_LINES, TRIED, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
 from world.places import SPOTS
-from world.regions import center
+from world.regions import center, clear
+
+SEEN_BY_ALL = {INTRO, ASK, GYARADOS, DOWN, RAINED, PARTING, FAREWELL, HOMECOMING}
+NEAR = 300  # pixels, as far as talks open for both
+EACH.add(CARP)  # one may feed it while the other invites it
+
 
 class BayTalks:
     """Mixed into BayStory."""
@@ -21,9 +27,20 @@ class BayTalks:
     def bay_inspect(self, i, key):
         """Work by hand starts at once without a dialogue; everything else opens one."""
         self.bay_mode[i] = None
+        if key in KEYS:
+            self.bay_folk_heard(i, KEYS.index(key))
+        elif key in (AUNT, MAN, ELDER):
+            self.bay_folk_heard(i, key)
         if key in SITES and key+WON in self.flags and key not in self.flags:
             return self.bay_tug(i, key)
-        if key == FIRE and ability(self.players[i]['lead']) == '渡水':
+        if key == FIRE and self.bay_can_pour(i):
+            return self.bay_wait_fire(i)
+        if key in HOUSES:
+            if self.bay_can_save(HOUSES.index(key)):
+                return self.bay_tug(i, key)
+            if self.now-self.bay_work.get(key, (0, -9))[1] < 1.5:
+                return  # the friend was a moment faster
+        if key == PATCH and self.bay_waters(i):
             return self.bay_tug(i, key)
         if key == CARP and self.shared_story_claimed(CARP):
             return self.bay_feed_carp(i)
@@ -34,6 +51,29 @@ class BayTalks:
         if key == GYARADOS and self.bay_calm():
             self.bay_pet = self.now
         self.tide_open(i, key)
+
+    def bay_visit(self, i, key, s):
+        """"Go now" in the journal only leads there. Work by hand is done by a press of their own: water is thrown and
+        a rope cut by nothing else. A hut is reached at its door, where the button shows, from behind it as well."""
+        hut = key in HOUSES and self.bay_can_save(HOUSES.index(key))
+        if not s or not self.on_way[i] or not hut and not (key in SITES and key+WON in self.flags and key not in self.flags):
+            return False
+        door = center(s['x'], s['y'])
+        if self.stands_at(i, s) and (not hut or dist(self.players[i]['pos'], door) < 36):
+            self.end_way(i)
+            self.notice(i, '到了！选「浇水」，按三下就能浇灭。' if hut else '到了！一下一下来，三下就能放开它们。')
+            return True
+        self.stop(i)
+        cells = ((0, 0), (-1, 0), (1, 0), (0, 1)) if hut else [(a, b) for a in range(-2, 3) for b in range(-2, 3)]
+        beside = [q for q in (center(s['x']+a, s['y']+b) for a, b in cells)
+                  if clear(q, BAY, self.walls(i, BAY)) and dist(q, door) <= s.get('reach', 46)-6]
+        if not beside:
+            return False
+        friend = self.taken(i)
+        free = [q for q in beside if not friend or dist(q, friend) > 22] or beside  # on a cell, where the button shows
+        # Only the way: with an errand the arrival would count as a press (arrive_at in field/interact.py).
+        self.paths[i] = self.guide(i, min(free, key=lambda q: dist(q, self.players[i]['pos'])), BAY)
+        return True
 
     def bay_tug(self, i, key):
         """Cut ropes, open the cage, move stones, spray water: each press shows, and TUGS presses
@@ -47,11 +87,14 @@ class BayTalks:
         self.changes[i] += 1
         if count < TUGS:
             return
-        if key == FIRE:
-            self.flags[DOUSED] = '扑灭了路口的小火。'
-            self.stats[i]['rescues'] += 1
-            self.bay_note(self.flags[DOUSED])
-            return self.announce(say('{mon}把路口的小火浇灭了。', mon=FORMS[self.players[i]['lead']]))
+        if key in HOUSES:
+            return self.bay_save_house(i, HOUSES.index(key))
+        if key == PATCH:
+            del self.bay_work[key]
+            self.flags[WATERED] = str(self.life.day(self.now))
+            self.bay_wear(i)
+            return self.tell(i, (('旁白', '秆子喝饱了水，一根一根直了起来。' if self.bay_days() < 2 else '叶子一片一片精神起来，水珠往下滚。'),
+                                 ('旁白', '地头搁着海生婶的空水桶，先借给它玩。走的时候再还。')), '菜地')
         _, _, _, text, n = FREE[key]
         self.flags[key] = text
         self.bay_freed[key] = self.now
@@ -76,19 +119,25 @@ class BayTalks:
         if key in (INTRO, ASK):
             title, rows = '烧起来的渔村', INTRO_LINES if key == INTRO else ASK_LINES
         elif key == AUNT:
-            rows = self.bay_aunt(i)
+            rows = self.bay_pair_words(i, key) or self.bay_aunt(i)
+            if self.bay_days() >= TABLE_DAY and self.bay_calm() and not self.bay_supper():
+                rows = (*rows, ('海生婶', '晚饭摆在东边的长桌上，天黑前后都有热汤。你们一定要来！'))
+            if self.bay_next_house() is not None and TALK in self.flags and self.bay_mode[i] not in ('first', 'more'):
+                rows = self.bay_calls()
             more = AUNT_MORE if rows is AUNT_LINES else ()
+        elif key in KEYS:
+            rows = self.bay_folk_words(i, KEYS.index(key))
         elif key == MAN:
-            rows = self.bay_man(i)
+            rows = self.bay_pair_words(i, key) or self.bay_man(i)
         elif key == ELDER:
-            rows = self.bay_elder(i)
+            rows = self.bay_pair_words(i, key) or self.bay_elder(i)
         elif key in SITES:
             title = '黑衣人头目' if key == EAST else '黑衣人'
             if key+WON in self.flags:
                 rows = WON_LINES[key]
             else:
-                rows = self.bay_guard(key)
-                more = EAST_MORE if key == EAST else ()
+                rows = self.bay_guard(i, key)
+                more = EAST_MORE if key == EAST and len(rows) > 1 else ()
                 buttons = self.fight_buttons(i)
         elif key == GYARADOS:
             if self.bay_offer():
@@ -103,7 +152,8 @@ class BayTalks:
                 rows = AGAIN_LINES if 'bay_tried' in self.seen[i] else READY_LINES
                 buttons = [*self.fight_buttons(i), ['later', '再准备一下']]
         elif key == HOMECOMING:
-            title, rows = '栈桥边', HOME_LINES
+            title, rows = '栈桥边', (SLEPT_LINES if SLEPT in self.flags else
+                                      HOME_LINES if self.bay_apart > 1 or self.bay_legacy() else SOON_LINES)
             if self.bay_offer():
                 buttons = [['join', '一起走吧'], ['later', '再陪陪村子']]
         elif key == DOWN:
@@ -120,10 +170,17 @@ class BayTalks:
                 buttons = [['join', '邀请小鲤鱼王同行'], ['later', '以后再说']]
                 if key == CARP:
                     buttons.insert(1, ['feed', '喂它吃点东西'])
+            elif key == CARP:  # the friend invited it while this page was open: whoever wants to feed it still can
+                rows = (('旁白', '最小的那只鲤鱼王要跟你们一起走了。它绕着栈桥转圈，张着嘴等吃的。'),)
+                buttons = [['feed', '喂它吃点东西'], ['later', '以后再说']]
         elif key == FIRE:
             rows = (('旁白', '路口的草垛烧着了。让水系的伙伴走在最前面，也许能把它浇灭。'),)
+        elif key == PATCH:
+            rows = (('旁白', '叶子都烧没了，秆子还立着。海生婶说，根活着就行。' if self.bay_days() < 2 else
+                     '一垄豆子，一垄卷心菜，一垄葱。海生婶每天都来数一遍。'),)
         elif key in HOUSES:
-            rows = (('旁白', HOUSE_LINES[self.bay_state(HOUSES.index(key))]),)
+            n = HOUSES.index(key)
+            rows = (('旁白', HOUSE_LINES['wet' if self.bay_saved(n) == 'whole' else self.bay_state(n)]),)
         elif key == BELL:
             rows = (('旁白', '钟舌用布裹住了，布还是新的。有人不想让它响。'),)
         elif key == BOX:
@@ -131,6 +188,8 @@ class BayTalks:
             rows, more = (PHOTO_LINES, PHOTO_MORE) if found else (BOX_LINES, ())
             if not found:
                 buttons = [['lift', '掀开毯子']]
+        elif key == NORTH:
+            title, rows = '沉船底舱', NORTH_LINES
         elif key == LAMP:
             title, rows = '电龙', LAMP_LINES
         elif key == LIZI:
@@ -140,11 +199,28 @@ class BayTalks:
             rows = more
         elif more:
             buttons = [*buttons, ['more', '再聊聊' if key in (AUNT, EAST) else '再看看']]
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
-                                     buttons=buttons, form=form, level=level))
+        point = dict(ticket=ticket, id=key, title=title, text=self.bay_say(i, key, ticket, rows), buttons=buttons, form=form, level=level)
+        if key in (BOX, LAMP) and PHOTO in self.flags:
+            point['photo'] = 'old'  # shown above the words (showPhoto in web/field/dialogue.js)
+        return self.story_panel(point)
 
-    def bay_guard(self, key):
+    def bay_say(self, i, key, ticket, rows):
+        """The words as they fit who is there: without the friend whoever reads says the lines of both."""
+        if not self.page(ticket, lambda: self.bay_with(i, key), 'both'):
+            rows = [('AB'[i] if row[0] in ('A', 'B') else row[0], *row[1:]) for row in rows]
+        return self.tide_lines(rows)
+
+    def bay_with(self, i, key):
+        """Whether the friend takes part: anywhere in the bay in what the whole bay sees, else beside this trainer."""
+        if self.solo:
+            return True
+        j = self.company(i)
+        return j is not None and (key in SEEN_BY_ALL or dist(self.players[i]['pos'], self.players[j]['pos']) <= NEAR)
+
+    def bay_guard(self, i, key):
         from stories.lake import NET
+        if TRIED+key in self.seen[i]:
+            return SITE_AGAIN[key]
         if key == MAST and NET not in self.flags:
             return MAST_STRANGER
         rows = SITE_LINES[key]
@@ -175,7 +251,7 @@ class BayTalks:
             return (('海生婶', '你们回来啦！屋子都修好了，进来坐坐，汤一直温着。' if self.bay_back(i) else
                      '屋子都修好了。它天天在栈桥外头转，孩子们喂它小鱼干。'),)
         if self.bay_back(i):
-            return (('海生婶', '你们回来啦！早上它又推回来两块木板，正好拿来补屋顶。'),)
+            return (('海生婶', '你们回来啦！刚才它又推回来两块木板，正好留着补屋顶。'),)
         return (('海生婶', '房子还能再盖，人都在就好。谢谢你们。'),)
 
     def bay_man(self, i):
@@ -186,11 +262,13 @@ class BayTalks:
             return (('阿满', '它不往屋子上打了。你们是怎么做到的？'),)
         if self.shared_story_claimed(GYARADOS):
             return (('阿满', '它不在，漂走的船得我自己追。嗨，正好练练腿！'),)
-        if self.bay_offer():
+        if self.bay_offer() and self.bay_days() >= max(REPAIR):
             return (('阿满', '屋顶全补好了！它驮木板，我钉钉子，没几天就干完了。'),)
         if self.bay_days() >= max(REPAIR):
             return (('阿满', '井水又满了。上回路口那堆火是你们浇灭的，我都记着呢。' if DOUSED in self.flags else
                      '井水又满了。下回真着了火，我可不怕。'),)
+        if self.bay_back(i) and 'mend' not in (self.bay_state(n) for n in range(5)):
+            return (('阿满', '又来帮忙啦？先搭个棚子遮雨，梁和柱子一根一根来，急不得。'),)
         return (('阿满', '又来帮忙啦？这块板子钉好，今晚就能住人了。' if self.bay_back(i) else
                  '火灭了，剩下的就是力气活。'),)
 
@@ -205,10 +283,12 @@ class BayTalks:
         if self.bay_offer():
             return (('老船工', '去吧，去跟它说一声。它脸皮薄，不会先开口。'),)
         if self.shared_story_claimed(CARP) and self.bay_back(i):
-            return (('老船工', '最小的那只跟着你们，长高了没有？那只大的天天朝你们走的那条路看。'),)
+            return (('老船工', '最小的那只跟着你们，长高了没有？那只大的老朝你们走的那条路看。'),)
         if self.bay_back(i):
-            return (('老船工', '昨天我的船没拴牢，又是它推回来的。跟从前一样。'),)
-        return (('老船工', '我就说，它心里清楚。'),)
+            return (('老船工', '刚才我的船没拴牢，又是它推回来的。跟从前一样。'),)
+        if self.shared_story_claimed(CARP):
+            return (('老船工', '五只小的，一只大的，都在湾里。最小的那只跟着你们，我放心。'),)
+        return (('老船工', '六只小的，一只大的，都在湾里。今晚我睡得着了。'),)
 
     def bay_resolve(self, i, key, cmd):
         if cmd == 'more':
@@ -255,12 +335,24 @@ class BayTalks:
         self.bay_left = self.now
         self.join_team(i, GYARADOS, wait=LEAVE)
         self.bay_note(self.flags[JOINED])
+        # Whoever has the page open is not told it again. A friend who was away hears it once they are back.
         for n in range(2):
+            if n == i or self.panel[n] and self.panel[n][0] in (HOMECOMING, GYARADOS):
+                self.note_read(n, HOMECOMING)
+                self.panel[n] = None
             self.changes[n] += 1
 
     def bay_farewell(self, i, cmd):
         if cmd == 'join':
             self.bay_join(i)
+        # What one of them decides, both have decided: whoever is in this talk, too, is not told it from
+        # the start again. A friend who is away hears it once they are back (field/both.py).
+        for j in self.bay_here():
+            if j == i or self.attends(j, FAREWELL):
+                self.note_read(j, FAREWELL)
+                if j != i and self.panel[j] and self.panel[j][0] == FAREWELL:
+                    self.panel[j] = None
+                    self.changes[j] += 1
         if BYE not in self.flags:
             self.flags[BYE] = '暴鲤龙留在沉船湾，守着渔村。'
             self.bay_note(self.flags[BYE])
@@ -275,9 +367,12 @@ class BayTalks:
 
     def bay_find_photo(self, i):
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
+        self.flags[NORTHWARD] = '1'
         self.bay_note(self.flags[PHOTO])
+        self.bay_note('照片上是潮汐镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。')
         self.bay_keep_photo()
-        self.big(i, '旧照收进了纪念册。')
+        for seat in self.bay_seats():
+            self.big(seat, '旧照收进了纪念册。')
         self.bay_mode[i] = None
         self.tide_open(i, BOX)
 
@@ -296,7 +391,8 @@ class BayTalks:
         """Ampharos at the lighthouse: one more option for whoever holds the old photo. The panels
         of both kinds of journeys pass through here.
         """
-        if PHOTO in self.flags and GIVEN not in self.flags:
+        # It stays on a page that is open already: the friend may choose it a moment earlier.
+        if self.page(point['ticket'], lambda: PHOTO in self.flags and GIVEN not in self.flags, 'photo'):
             point['buttons'] = [*point['buttons'], ['give_photo', '把旧照拿给电龙看']]
         return point
 

@@ -13,10 +13,12 @@ from pathlib import Path
 
 from activities.life import HOUR, ITEMS
 from activities.shop import equipped, OUTFITS
-from creatures.field_data import CATALOG, FORMS, POOLS
+from creatures.field_data import CATALOG, FORMS, POOLS, on_land
 from field.movement import direction
+from field.placing import length, way_to
 from i18n import say
 from world.regions import OUTDOORS, REGION_INDEX, SITES, center, cell
+from world.seas import SWIMMERS
 
 DATA = json.loads(
     (Path(__file__).resolve().parents[2]/'data/field_skills.json').read_text(encoding='utf-8'))
@@ -48,6 +50,7 @@ for _o in OBSTACLES:
 DAY = 24*HOUR*DATA['regrow_days']
 # The skill works from the cells next to the obstacle, diagonals included.
 REACH = DATA['reach']
+ROUND = 240  # pixels of a way round to the other side of a hedge that still count as walking up to it
 BY_ZONE = [[o for o in OBSTACLES if o['z'] == z] for z in range(OUTDOORS)]
 DONE_TEXT = {'cut': '{name}用居合斩砍倒了小树！', 'smash': '{name}用碎岩打碎了岩石！',
              'strength': '{name}用怪力推开了大石头！'}
@@ -159,7 +162,11 @@ class FieldSkills:
         landing = tuple(o.get('to') or ())
         choices = [center(*q) for q in neighbours(x, y) if q != landing
                    and clear(center(*q), z, walls)]
+        # Only from where one can walk to, without a long way round: through a hedge nobody cuts anything.
+        ways = {tuple(q): way_to(p['pos'], q, z, walls) for q in choices}
+        choices = [q for q in choices if q == p['pos'] or ways[tuple(q)] and length(p['pos'], ways[tuple(q)]) < math.dist(p['pos'], q)+ROUND]
         if not choices:
+            self.notice(i, '从这边够不着，绕过去再试试。')
             return None
         never = [landing] if landing else ()
         return self.own_place(i, [center(x, y)], choices, reach=REACH-4, never=never), ('skill', oid)
@@ -285,7 +292,8 @@ class FieldSkills:
         if any(m.get('habitat') == oid for m in self.wild.values()):
             return
         self.habitats[oid] = self.now
-        key = self.rng.choice(POOLS[o['z']][4:6])
+        rare = POOLS[o['z']][4:6]
+        key = self.rng.choice([k for k in rare if k not in SWIMMERS] or on_land(o['z'])[0][-2:])
         m = self.spawn(o['z'], home, key)
         if isinstance(m, dict):
             m['habitat'] = oid

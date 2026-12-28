@@ -5,6 +5,7 @@ import * as north from '../north.js'
 import * as gyms from '../gyms.js'
 import { station, signal, elderTree, clocktower, cityFacade } from '../places.js'
 import { treeSprite, pineSprite, rockSprite } from '../flora.js'
+import { MAPS } from '../maps/index.js'
 import { art, index, look, landOf } from './catalog.js'
 
 // Source rectangles follow each silhouette, including spires above the row boundary.
@@ -83,6 +84,8 @@ function scenery(c,kind,z,n) {
   return true
 }
 
+// A map may bring its own trees (`trees` in maps/index.js).
+export const ownTrees=z=>MAPS[index.regionIds?.[z]]?.trees
 export function prop(R,kind,n) {
   const {z,props}=R, key = kind+'-'+z+'-'+n
   if (props.has(key)) return props.get(key)
@@ -92,6 +95,12 @@ export function prop(R,kind,n) {
     c.translate(72,128)
     if(gyms.facade(art,c,kind)) return
     if(north.house(art,c,kind))return
+    const own=kind==='T' && ownTrees(z)
+    if(own) {
+      const p=own.paint(n), sprite=art.bake(p.w,p.h,ctx=>ctx.putImageData(new ImageData(p.data,p.w,p.h),0,0))
+      c.drawImage(sprite,-p.ax,-p.ay)
+      return
+    }
     const painted=scenery(c,kind,z,n)
     if(painted){
       if(kind==='red'||kind==='blue'){

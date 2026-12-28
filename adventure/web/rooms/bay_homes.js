@@ -1,7 +1,16 @@
 // The five huts of the fishing village after the fire: new planks, mended things, the sea in every
 // window. Same form as town_homes.js.
 import { shell, shade, noise, mod, clamp, steam, PI, DARK, CREAM, GOLD } from './kit.js'
+import { skyNow } from './daylight.js'
 const SEA='#5fb0c8'
+// The hour in a window [x, y, w, h] painted for the day: warm in the evening, dark with stars at night.
+const outside=({g,s,now},x,y,w,h)=>{
+  const S=skyNow(s.scene.minutes??720), early=clamp(1-Math.abs(S.h-6)/1.2,0,1), warm=Math.max(S.dusk,early)
+  const wash=(a,c,v=h)=>{ if(a>.02) { g.globalAlpha=a; g.fillStyle=c; g.fillRect(x,y,w,v) } }
+  g.save(); wash(.42*warm,'#f08a5a',h*.55); wash(.24*warm,'#c86a7a'); wash(.8*S.night,'#18204c')
+  if(S.night>.3) { g.fillStyle='#fff6d8'; for(let n=0;n<8;n++) { g.globalAlpha=S.night*(.6+.3*Math.sin(now*1.4+n*2)); g.fillRect(Math.round(x+1+noise(n,2)*(w-3)),Math.round(y+1+noise(2,n)*h*.36),1,1) } }
+  g.restore()
+}
 // The bay through a window: water, the wreck's mast and, now and then, a big friendly shape.
 const bay=(k,boat)=>(x,y,w,h)=>{ const {r,o,l,poly}=k; r(x,y,w,h*.5,'#bfe6ee'); r(x,y+h*.5,w,h*.5,SEA); r(x,y+h*.5,w,1,'#d8f4f4'); for(let n=0;n<4;n++) r(x+noise(n,x)*w*.8,y+h*(.62+n*.09),5,1,'#a8dce4'); if(boat) { poly([[x+w*.6,y+h*.5],[x+w*.6,y+h*.12],[x+w*.84,y+h*.46]],'#fffaf0'); r(x+w*.5,y+h*.5,w*.36,3,'#8a5638') } else { l(x+w*.7,y+h*.55,x+w*.78,y+h*.16,'#5a4a4a',1.6); l(x+w*.66,y+h*.3,x+w*.86,y+h*.34,'#5a4a4a',1) } }
 // New wood among the old: some planks of the wall are fresh and pale.
@@ -31,7 +40,8 @@ export const BAY_HOMES={
     tall:[
       [167,17,112,64,58,k=>{ const {r,o,l}=k; k.shadow(25,167,46); for(const u of [26,68]) { l(u,166,u+3,118,DARK,4); l(u,166,u+3,118,'#a9744c',2.4) } r(25,121,48,4,DARK); r(25,121,48,2.6,'#c8965a'); for(let n=0;n<5;n++) { const u=34+n*8.2; l(u,124,u,128,'#fff2d8',1); fish(k,u,127,['#8fb0c4','#e8a07a','#8fb0c4','#c8b08a','#8fb0c4'][n]); if(n===4) { o(u+3,137,3,3,'#d0a06c') } } }]],
     over:{home_soup:64},
-    live({art,g,k,now,pet,put,since}) {
+    live({art,g,k,now,s,pet,put,since}) {
+      outside({g,s,now},158,18,26,24)
       const {r,o,l}=k, age=since('home_soup'), a=now*.6+(age<3?age*5:0)
       for(let n=0;n<4;n++) { const f=Math.sin(now*9+n*2); o(52+n*5.4,93-Math.abs(f)*2,3,4+f,'#ff8a3a'); o(52+n*5.4,94,1.7,2.4,'#ffe08a') } art.glow(60,90,24+Math.sin(now*7)*2,'#ff9a4a66')
       o(60,63,19,5,DARK); r(42,50,36,14,DARK); o(60,63,17.6,4.2,'#4a5a66'); r(43,50,34,13,'#4a5a66'); r(43,50,5,12,'#7a8c98'); o(60,50,18.4,6,DARK); o(60,50,17,5,'#7a8c98'); o(60,50.4,15,4,'#f0b860'); for(let n=0;n<6;n++) { const q=a+n*1.05; o(60+Math.cos(q)*(5+n%3*3.4),50.4+Math.sin(q)*(1.4+n%3*.8),1.6,1.1,['#e8703a','#7fae5a','#fffaf0'][n%3]) } l(60+Math.cos(a)*8,50+Math.sin(a)*2,68+Math.cos(a)*3,30,DARK,3.6); l(60+Math.cos(a)*8,50+Math.sin(a)*2,68+Math.cos(a)*3,30,'#d8a868',2); for(const s of [-1,1]) o(60+s*20,56,2.6,3,DARK)
@@ -55,7 +65,8 @@ export const BAY_HOMES={
     },
     tall:[[190,166,152,54,42,k=>{ const {r,o}=k; k.shadow(169,191,46); r(168,158,48,32,DARK); r(169,159,46,30,'#a9744c'); r(171,163,42,23,'#fffaf0'); r(173,164,10,20,'#f4ead0'); r(173,164,10,2,'#fff'); r(185,163,28,23,'#5a9ab0'); for(let j=0;j<3;j++) for(let n=0;n<4;n++) r(186+n*7,164+j*7.4,6,6.4,['#e8907a','#f0c060','#7fb8c8','#a8c08a','#fffaf0'][(n+j*3)%5]); r(168,186,48,4,DARK); r(169,186,46,2.4,'#c8965a'); for(let n=0;n<4;n++) float(k,176+n*11,159,['#f0b84a','#e8604e','#7fae7a','#e8604e'][n]) }]],
     over:{home_net:70},
-    live({art,g,k,now,pet,put,since}) {
+    live({art,g,k,now,s,pet,put,since}) {
+      outside({g,s,now},160,17,28,22)
       const {r,o,l}=k, age=since('home_net'), sway=Math.sin(now*1.2)*1.4
       net(g,[[60,68],[88,68],[86+sway,82],[70+sway,86],[58+sway*.6,80]],'#f0dca8')
       if(age<2.6) { const q=age/2.6, a=q*9; put(97,()=>{ const x=70+Math.cos(a)*9*(1-q*.5), y=72+Math.sin(a)*6; l(60,60,x,y,'#fffaf0',1.2); r(x-5,y-2,10,4,DARK); r(x-4,y-1,8,2,'#e8b05a'); if(q>.8) { art.glow(70,72,14,'#ffe9a8cc'); o(70,72,2.2,2,'#d8483c') } }) }
@@ -84,7 +95,8 @@ export const BAY_HOMES={
     },
     tall:[[190,165,148,54,46,k=>{ const {r,o,l,poly}=k; k.chest(169,170,46,20,'#c8925a',12); for(const [u,s] of [[176,1],[187,.8]]) { o(u,170,6*s,3*s,DARK); r(u-6*s,164-3*s,12*s,8*s,DARK); r(u-5*s,165-3*s,10*s,6*s,s===1?'#5a6a78':'#c8785a'); o(u,164-2.6*s,6*s,2*s,DARK); o(u,164-3*s,5*s,1.4*s,'#a8b4bc') } o(204,172,8,4,DARK); o(204,171.6,7,3,'#7fb8c8'); o(202,170,5,2,'#e8a07a'); o(206,169,5,2,'#8fb0c4'); poly([[210,171],[214,168],[214,173]],'#e8a07a'); r(195,155,12,2,DARK); r(196,176,8,6,'#fffaf0'); poly([[208,178],[212,175],[212,181]],'#d8483c'); poly([[208,178],[204,175],[204,181]],'#d8483c') }]],
     over:{home_print:66},
-    live({art,g,k,now,h,pet,put,since,by}) {
+    live({art,g,k,now,s,h,pet,put,since,by}) {
+      outside({g,s,now},78,18,24,24)
       const {r,o,l}=k, age=since('home_print')
       // Handprints of the two, and a small paw beside them.
       const hand=(x,y,c,s=1)=>{ o(x,y,4.4*s,4.6*s,c); for(let n=0;n<4;n++) l(x-3.4*s+n*2.3*s,y-3*s,x-4.4*s+n*3*s,y-(9.4-Math.abs(n-1.5)*1.2)*s,c,1.9*s); l(x+3.6*s,y+1*s,x+8*s,y-2.6*s,c,2*s) }
@@ -117,7 +129,8 @@ export const BAY_HOMES={
       [190,21,158,54,34,k=>{ const {r,o,poly}=k; k.chest(25,176,46,14,'#c89a6a',7); for(let n=0;n<5;n++) { const u=30+n*9, c=['#8fd0b8','#a8d8e8','#d8e8b0','#c8c0e8','#ffd8c0'][n]; r(u-3.6,166,7.4,13,DARK); r(u-1.8,161,3.8,6,DARK); r(u-2.8,167,5.6,11,c); r(u-1.2,162,2.4,5,c); r(u-1.4,160,3,3,'#a9744c'); r(u-1.4,169,3,7,'#fffaf0'); r(u-2.6,168,1,8,'#ffffffaa') } }],
       [190,163,150,56,44,k=>{ const {r,o,poly}=k; k.shadow(169,191,46); r(168,168,48,22,DARK); r(169,169,46,20,'#a9744c'); r(171,171,42,15,'#f0dcaa'); poly([[195,171],[213,171],[213,186],[201,186]],'#7fd0dc'); poly([[193,171],[196,171],[202,186],[199,186]],'#fffaf0'); for(const [u,v,c] of [[175,176,'#e8806a'],[183,174,'#6fb0c8'],[190,178,'#f0c050'],[178,182,'#8fba78'],[188,184,'#d89ac0']]) { r(u-2,v-1,5,4,DARK); r(u-1.4,v-.6,3.8,3,'#fffaf0'); poly([[u-3,v],[u+.5,v-4],[u+4,v]],c) } o(206,180,2.4,1.6,'#4a7ab0'); r(171,171,42,1.4,'#d8bc84') }]],
     over:{home_shell:52},
-    live({art,g,k,now,pet,put,since,count}) {
+    live({art,g,k,now,s,pet,put,since,count}) {
+      outside({g,s,now},28,18,30,26)
       const {r,o,l,poly}=k, age=since('home_shell')
       const spit=mod(now,7); pet('corsola',48,78+Math.sin(now*1.6)*.8,{scale:.84,sort:93}); put(94,()=>{ o(48,75.4,21,3,'#a8e8ec'); o(40+Math.sin(now)*3,75,6,1,'#fff'); if(spit<1.1) for(let n=0;n<6;n++) { const q=clamp(spit*1.2-n*.04,0,1); if(q<1) { g.globalAlpha=1-q*.6; o(56+q*30,62-Math.sin(q*PI)*18+q*26,1.8,1.8,'#a8e8f8') } } g.globalAlpha=1 })
       // Hammock.
@@ -134,7 +147,7 @@ export const BAY_HOMES={
       // Old photograph.
       k.frame(119,19,26,23,'#8a5a3a',()=>{ r(119,19,26,23,'#e8d8b4'); r(119,33,26,9,'#b8a47c'); poly([[124,34],[138,34],[135,38],[127,38]],'#7a644a'); o(138,27,5,4,'#a08a64'); r(136,28,4,8,'#a08a64'); o(136.6,26,.8,.8,'#4a3a2a'); r(141,22,2,3,'#a08a64'); for(const u of [128,132]) { o(u,31,1.6,1.8,'#5a4a38') } })
       // Broad window over the bay with a deep sill.
-      k.pane(27,17,42,38,'#e8dcb8',{sky:'#4a6a9a',view:(x,y,w,h)=>{ r(x,y,w,h*.55,'#44608e'); r(x,y+h*.38,w,h*.18,'#c88a7a'); r(x,y+h*.55,w,h*.45,'#33587a'); for(let n=0;n<8;n++) r(x+noise(n,2)*w,y+noise(2,n)*h*.3,1,1,'#fff6d8'); poly([[x,y+h*.58],[x+13,y+h*.48],[x+16,y+h*.58]],'#2a3a52') }})
+      k.pane(27,17,42,38,'#e8dcb8',{view:(x,y,w,h)=>{ r(x,y,w,h*.55,'#a8daea'); r(x,y+h*.4,w,h*.15,'#e4f3ee'); r(x,y+h*.55,w,h*.45,SEA); r(x,y+h*.55,w,1,'#d8f4f4'); for(let n=0;n<5;n++) r(x+noise(n,x)*w*.8,y+h*(.64+n*.07),6,1,'#a8dce4'); poly([[x,y+h*.58],[x+13,y+h*.46],[x+17,y+h*.58]],'#6f8f86') }})
       k.chest(25,68,46,26,'#8a5a3a',10); k.doors(27,81,42,11,2,'#8a5a3a')
       // Ship model on its shelf.
       k.chest(145,72,46,22,'#8a5a3a',7); k.books(147,92,40,8,10); poly([[149,58],[187,58],[181,69],[155,69]],DARK); poly([[150.6,59],[185.4,59],[180,68],[156,68]],'#b06a44'); r(152,61,32,1.6,'#fff2d8'); for(const u of [160,174]) { l(u,58,u,28,DARK,2.4); l(u,58,u,29,'#d8a878',1.2) } poly([[150,54],[158.6,32],[158.6,54]],DARK); poly([[151.6,53],[157.8,35],[157.8,53]],'#fffaf0'); poly([[162,54],[162,31],[173,54]],DARK); poly([[163,53],[163,34],[171.4,53]],'#fff2dc'); poly([[176,54],[176,32],[186,54]],DARK); poly([[177,53],[177,35],[184.4,53]],'#fffaf0'); o(180,49,2.2,1.4,'#e2483c'); poly([[177.6,49],[176.8,47.4],[176.8,50.6]],'#e2483c'); r(160,69,18,3,DARK)
@@ -145,7 +158,8 @@ export const BAY_HOMES={
       [190,20,134,34,58,k=>{ const {r,o}=k; o(36,191,14,3.4,'#1a122840'); r(32,134,8,20,DARK); r(33,134,6,20,'#4a5058'); r(24,152,24,34,DARK); r(25,153,22,32,'#4a5058'); r(25,153,22,3,'#7a848c'); r(28,162,16,14,DARK); r(29,163,14,12,'#5a2222'); for(const u of [26,43]) r(u,185,4,5,DARK); r(22,150,28,4,DARK); r(23,150.6,26,2,'#7a848c'); r(27,179,18,3,'#5a636c') }],
       [190,142,152,54,42,k=>{ const {r,o,l,g}=k; k.chest(145,164,46,26,'#a9744c',16); r(147,166,40,13,'#f4e6c0'); r(147,166,40,1,'#fffaf0'); r(147,174,40,5,'#b8d8d8'); l(150,170,162,172,'#a8906a',1); l(162,172,180,169,'#a8906a',1); g.strokeStyle='#3f7fb8'; g.lineWidth=2.4; g.beginPath(); for(let n=0;n<22;n++) g.lineTo(158+n,171.4+Math.sin(n*.55)*2.4); g.stroke(); o(181,170,3,2.6,'#3f7fb8'); o(181.6,169.4,.7,.7,'#fff'); r(180,171.4,2.4,.8,'#fffaf0'); r(185,160,4,8,DARK); r(186,161,2,6,'#c8a45a'); o(151,164,4,2.6,DARK); o(151,163.6,3,1.8,GOLD); l(151,163.6,152,162,'#d8483c',1) }]],
     over:{home_lamp:78},
-    live({art,g,k,now,h,pet,put,since}) {
+    live({art,g,k,now,s,h,pet,put,since}) {
+      outside({g,s,now},27,17,42,38)
       const {r,o,l,poly}=k, on=h.lamp, age=since('home_lamp'), f=on?.9+.1*Math.sin(now*6):0
       // A boat far out, a golden road on the water once the lamp burns.
       g.save(); g.beginPath(); g.rect(27,17,42,38); g.clip(); if(on) for(let n=0;n<7;n++) { g.globalAlpha=.55+.3*Math.sin(now*2+n); r(47-(3+n)+Math.sin(now*1.6+n)*1.6,39+n*2.2,6+n*2,1.2,'#ffd98a') } g.globalAlpha=1; const x=32+mod(now*.8,44), y=39+Math.sin(now*1.3)*.6; poly([[x-4,y],[x+4,y],[x+2.6,y+2.4],[x-2.6,y+2.4]],'#2a2438'); l(x,y,x,y-7,'#2a2438',1); if(on) o(x,y-7,1.2,1.2,'#ffe9a8'); g.restore()

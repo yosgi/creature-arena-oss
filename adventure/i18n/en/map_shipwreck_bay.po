@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "耙盐"
+msgstr "Rake salt"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "盐田"
+msgstr "Salt pans"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "摇绳轮"
+msgstr "Turn the wheel"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "绳道"
+msgstr "Rope walk"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "船骨秋千"
+msgstr "Swing in the old ribs"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "这些船骨比大船还老。村里的孩子都在这儿学会数数。"
+msgstr "These ribs are older than the big ship. Every child in the village learns to count here."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "船骨中间全是星星。"
+msgstr "Between the ribs it is all stars."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "雨顺着船骨往下流，木头闻起来像海。"
+msgstr "Rain runs down the ribs. The wood smells of the sea."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "船名墙"
+msgstr "Wall of boats"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "每条船一块板子，记号都不一样。大船沉了，船上的人一个都没少。"
+msgstr "One board for each boat, each with its own mark. The big ship was lost, but not one person aboard her."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "最上面那块擦得最亮，夜里也看得见。"
+msgstr "The top one is polished brightest. You can see it even at night."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "雨把板子洗得干干净净。有一块还空着，留给下一条船。"
+msgstr "The rain washes the boards clean. One is still blank, for the next boat."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "望海坡的长椅"
+msgstr "Bench on Lookout Hill"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "从这儿数得清湾里每一条船。"
+msgstr "From here you can count every boat in the bay."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "火篮亮着，晚归的船就认得路。"
+msgstr "While the fire basket burns, late boats know the way."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "海和天连成一片，只有栈道还看得见。"
+msgstr "Sea and sky are one. Only the boardwalk still shows."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "洗衣池"
+msgstr "Washing pool"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "山上下来的水，凉得脚趾头都缩起来了。"
+msgstr "Water straight from the hills. So cold your toes curl up."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "水里有一整池星星，一动就碎，一停又拼好。"
+msgstr "A whole pool of stars. They break when you move and mend when you stop."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "上面下雨，下面泡脚，哪儿都是湿的。"
+msgstr "Rain above, water below. Wet all over."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "挖一挖"
+msgstr "Dig"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "退潮的泥滩"
+msgstr "Flat at low tide"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "敲敲船板"
+msgstr "Knock on the hull"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "大船"
+msgstr "The big ship"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "转舵轮"
+msgstr "Turn the wheel"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "大船的舵轮"
+msgstr "The ship’s wheel"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "漂流瓶架"
+msgstr "Shelf of drift bottles"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "补一针"
+msgstr "Sew a patch"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "晒帆场"
+msgstr "Sail yard"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "倒扣的小船"
+msgstr "Upturned boat"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "船底有个小洞，漏下来一粒阳光。"
+msgstr "There is a small hole in the hull. One speck of sun drips through."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "里面留着一块旧毯子，还是暖的。"
+msgstr "Somebody left an old blanket in here. It is still warm."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "雨在头顶敲，一滴也进不来。"
+msgstr "Rain drums overhead, and not a drop gets in."

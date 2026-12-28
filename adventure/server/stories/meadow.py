@@ -15,7 +15,7 @@ from stories.meadow_data import (ASIDE, AWAKE, AWAY, BACK, BODY, CART_CELLS, CAR
                                  HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, NAP_BODY,
                                  NAP_HEAD, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, SNACK_UP, STEPS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED,
-                                 swapped)
+                                 painted, swapped)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, PINES_TOLD, MeadowFlour, SLEEPS, SLEEPS_HER, TROUBLE, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, FOLK_TOLD, PU, MeadowFolk
@@ -526,7 +526,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                 return None  # it travels with the team
             x, y = NAPS[self.road_way()]
             point.update(x=x-1, y=y, name='卡比兽')
-        return point
+            return dict(point, body=painted(self.road_way(), self.road_awake()))
+        return dict(point, body=painted())
 
     def road_decorate(self, i, spots):
         """While someone pushes, the friend only sees "push together", and during the song nobody is

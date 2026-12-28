@@ -1,6 +1,7 @@
 """The field uses real combat forms and their actual move sets."""
 from creatures.growth import stat_multiplier, FAMILY_REQUIREMENTS
 from creatures.roster import PARTNERS, read
+from world.seas import SWIMMERS
 
 HABITATS = [
     ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
@@ -275,8 +276,27 @@ ROAMING_AGGRESSIVE |= CHAPTER5_AGGRESSIVE
 LAKE_SPECIES = {'goldeen', 'poliwag', 'horsea', 'staryu'}
 # Species only met while riding at sea (seas.LIFE).
 LAKE_SPECIES |= {'tentacool', 'chinchou', 'corsola', 'qwilfish', 'mantine'}
-EXTRA = LAKE_SPECIES | {'magikarp', 'raikou', 'entei', 'suicune', 'ho-oh', 'mew', 'scyther',
-                        'farfetchd'}
+EXTRA = LAKE_SPECIES | {'magikarp', 'raikou', 'entei', 'suicune', 'ho-oh', 'mew', 'celebi',
+                        'scyther', 'farfetchd'}
+
+
+def on_land(z):
+    """(species, weights) of the zone's list that walk, in its order. Those that only swim are met in the water
+    (activities/sea_life.py) or on the hook."""
+    rows = [(k, w) for k, w in zip(POOLS[z], WEIGHTS) if k not in SWIMMERS]
+    return [k for k, _ in rows], [w for _, w in rows]
+
+
+def on_land(z):
+    """(species, weights) of the zone's list that walk, in its order. Those that only swim are met in the water
+    (activities/sea_life.py) or on the hook."""
+    rows = [(k, w) for k, w in zip(POOLS[z], WEIGHTS) if k not in SWIMMERS]
+    return [k for k, _ in rows], [w for _, w in rows]
+
+
+def walker_like(z, rank):
+    """The species of the zone that walks and is about as rare: (species, its rank)."""
+    return min(((k, POOLS[z].index(k)) for k in on_land(z)[0]), key=lambda row: (abs(row[1]-rank), row[1]))
 
 
 def species():
@@ -338,7 +358,7 @@ ROOT = {form: k for k, line in LINES.items() for form in line}
 # mythical species have their own category regardless of acquisition method.
 LEGENDARY_FORMS = {'raikou', 'entei', 'suicune', 'ho-oh', CHAPTER3_LEGEND, CHAPTER4_LEGEND,
                    CHAPTER5_LEGEND}
-MYTHICAL_FORMS = {'mew'}
+MYTHICAL_FORMS = {'mew', 'celebi'}
 
 
 def partner_rarity(form, rank=None):

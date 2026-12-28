@@ -115,7 +115,7 @@ class Journey(unittest.TestCase):
         f.close_result(0)
         self.assertEqual('胜利', f.seen[0][guard['id']])
         self.assertEqual('胜利', f.seen[1][guard['id']])  # beaten for both
-        self.assertIn('好友赢下了', f.notices[1][1])
+        self.assertIn('好友打赢了', f.notices[1][1])
         self.assertTrue(next(n for n in f.view(0)['gymStaff'] if n['id'] == guard['id'])['cleared'])
 
         f.ch4['code'][0] = True
@@ -193,6 +193,40 @@ class Journey(unittest.TestCase):
         self.assertEqual('strong', difficulty(f, 0, 'blastoise', 12))
         f.party[0] = [0, 1, 2]
         self.assertEqual('weak', difficulty(f, 0, 'blastoise', 12))
+
+    def test_nothing_strong_is_called_weak(self):
+        """Suicune, and a wild one of level 17 against a team of level 8."""
+        f = self.f
+
+        def label(level, form, at, site=None, coop=False):
+            for i in (0, 1):
+                f.books[i] = [member(k, level, 0) for k in ('squirtle', 'mareep', 'geodude')]
+                f.party[i] = [0, 1, 2]
+            return difficulty(f, 0, form, at, site=site, coop=coop)
+        self.assertEqual('weak', label(8, 'growlithe', 9))
+        self.assertNotEqual('weak', label(8, 'growlithe', 17))
+        for coop in (False, True):
+            lake, road = SPOTS['lake_first'], SPOTS['road']
+            self.assertEqual(['strong', 'strong', 'medium'],
+                             [label(lake['level']+d, 'suicune', lake['level'], lake, coop) for d in (-2, 1, 4)])
+            self.assertNotEqual('weak', label(road['level']-1, road['form'], road['level'], road, coop))
+
+    def test_both_trainers_read_one_word(self):
+        """1P saw "medium" and 2P "weak" for the same man, and he beat two partners below his level."""
+        f, site = self.f, SPOTS['bay_west']
+        f.books = [[member('bulbasaur', 6, 0)], [member('squirtle', 14, 0), member('geodude', 14, 0)]]
+        f.party = [[0], [0, 1]]
+        for i in (0, 1):
+            f.players[i].update(region=site['z'], pos=center(site['x'], site['y']))
+
+        def grade(i):
+            return next(s for s in f.trip_view(i)['spots'] if s['id'] == 'bay_west')['grade']
+        words = [difficulty(f, i, site['form'], site['level'], site=site, coop=True) for i in (0, 1)]
+        self.assertEqual(words[0], words[1])
+        self.assertEqual(words, [grade(0), grade(1)])
+        f.books[0] = [member('squirtle', 8, 0), member('geodude', 8, 0)]
+        f.party[0] = [0, 1]
+        self.assertNotEqual('weak', difficulty(f, 0, site['form'], site['level'], site=site))
 
     def test_the_label_of_a_gym_follows_the_levels(self):
         """Measured: two levels below her nearly every battle was lost, whatever the types say."""

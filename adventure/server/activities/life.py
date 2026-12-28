@@ -42,14 +42,15 @@ PEOPLE = [
 PEOPLE = [(name, look, (inside[0], *OWN_ROOMS.get(REGION_IDS[inside[0]], {}).get('post', inside[1:])),
            *rest) for name, look, inside, *rest in PEOPLE]
 # Each discovery permanently opens both directions for this expedition.
+# Each end is a cell one cannot stand on: reeds, a tree, rock. A light shines there until it is found.
 PASSAGES = [
-    ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 32, 35), False),
-    ('穿林风道', (Z('windmill_meadow'), 36, 24), (Z('mist_pines'), 28, 20), False),
-    ('夜光矿道', (Z('moonview_cave'), 37, 24), (Z('shipwreck_bay'), 39, 28), True),
+    ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 34, 33), False),
+    ('穿林风道', (Z('windmill_meadow'), 36, 24), (Z('mist_pines'), 27, 21), False),
+    ('夜光矿道', (Z('moonview_cave'), 37, 24), (Z('shipwreck_bay'), 39, 27), True),
 ]
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k): v for k, v in [('mist_pines', (28, 30)), ('evergreen_wood', (27, 29)),
-                              ('windmill_meadow', (45, 38)), ('starfall_lake', (33, 34)),
+                              ('windmill_meadow', (45, 38)), ('starfall_lake', (38, 24)),
                               ('rocky_shore', (36, 41)), ('tide_town', (33, 41)),
                               ('white_sand', (34, 41)), ('shipwreck_bay', (34, 41))]}
 BALLS = [('balls', 1, 5), ('balls', 5, 22)]
@@ -80,7 +81,7 @@ KEEPERS = {ROOM_POS[k]: v for k, v in {
 
 # Residents take a short walk between two stops, then walk home at dusk.
 STROLLS = [(29, 15), (38, 24), (41, 36), (51, 29), (28, 29),
-           (28, 13), (33, 19), (38, 31), (35, 31), (41, 25)]
+           (28, 13), (33, 19), (38, 31), (34, 29), (41, 25)]
 
 
 def rest_spot(z, x, y):
@@ -661,7 +662,7 @@ class Life:
     def cast_view(self, f, i):
         """The cell where the float would land if this trainer fished now, or None."""
         from activities.casting import landing
-        return None if self.lines[i] or f.solo and i else landing(f, i)
+        return None if self.lines[i] or f.solo and i or f.held(i) or f.panel[i] else landing(f, i)
 
     def spent_view(self, f, i):
         """The trees and rocks beside this trainer that were searched a moment ago."""

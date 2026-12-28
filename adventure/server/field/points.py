@@ -4,7 +4,7 @@ from math import dist
 from i18n import say
 from stories.registry import LEGENDS, hooks, place_hook
 from world.places import SKILLS, SPOTS, heading, place_name
-from world.regions import center, clear, neighbours, route
+from world.regions import center, clear, neighbours
 
 
 STEP_AWAY = 30  # pixels from where one stood: then the leader can be asked again
@@ -88,12 +88,22 @@ class Points:
         p = self.players[i]
         return next((s for s in self.spots_for(i, p['region']) if s['id'] == key), None)
 
+    def stands_at(self, i, s, less=0):
+        """Whether this trainer is near enough to the place. body: the box of a picture much larger than its cell;
+        right at its edge is near enough (BODY_REACH in web/field/nearby.js, and a little)."""
+        x, y = self.players[i]['pos']
+        if s.get('body'):
+            left, top, right, bottom = s['body']
+            if dist((x, y), (min(max(x, left), right), min(max(y, top), bottom))) < 34:
+                return True
+        return dist((x, y), center(s['x'], s['y'])) <= s.get('reach', 46)-less
+
     def beside(self, i, key):
         """The place when this trainer stands next to it and it stands still, or None. A place that opens
         from further away (reach, see visit) can be answered from there too."""
         s = self.nearest(i, key)
         if (not s or s.get('roadMoving')
-            or dist(center(s['x'], s['y']), self.players[i]['pos']) > max(46, s.get('reach', 46))):
+            or not self.stands_at(i, dict(s, reach=max(46, s.get('reach', 46))))):
             return None
         return s
 
@@ -112,13 +122,16 @@ class Points:
         self.stop(i)
         # reach: a partner in the water can be reached from more than two cells away (see
         # bay_point).
-        if dist(p['pos'], dest) <= s.get('reach', 46)-4:
+        if self.stands_at(i, s, 4):
             self.inspect(i, key)
             return self.make_room(i, dest)
         # Stand beside the discovery, leaving its sprite and the trainer visible.
         choices = [center(x, y) for x, y in neighbours(s['x'], s['y'])
                    if clear(center(x, y), p['region'], self.walls(i, p['region']))
                    and (x == s['x'] or y == s['y'])]
+        # stands: the cells from which something large is seen and does not hide whoever uses it.
+        choices = [q for q in (center(*c) for c in s.get('stands', ()))
+                   if clear(q, p['region'], self.walls(i, p['region']))] or choices
         if not choices and s.get('reach'):
             choices = [q for q in (center(x, y) for x in range(s['x']-2, s['x']+3)
                                    for y in range(s['y']-2, s['y']+3))
@@ -128,8 +141,7 @@ class Points:
             dest = self.own_place(i, [dest], choices, lambda q: (dist(q, p['pos'])-15*(q[1] > dest[1])
                                                              + 40*bool(s.get('before') and q[1] < dest[1])),
                                   s.get('reach', 46)-4)
-        self.paths[i] = route(p['pos'], dest, p['region'], travel=True,
-                              blocked=self.walls(i, p['region']))
+        self.paths[i] = self.guide(i, dest, p['region'])
         if self.paths[i]:
             self.walk_to[i] = (dest, ('spot', key))
             self.errand[i] = (self.visit, key)
@@ -137,8 +149,10 @@ class Points:
     def inspect(self, i, key):
         self.end_way(i)  # they are there
         s = self.nearest(i, key)
-        if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
+        if not s or not self.stands_at(i, s):
             return self.notice(i, '这里已经没有动静了。')
+        if 'trainer' in s:
+            self.seen[i].setdefault('spoke:'+key, 1)
         touch = place_hook(key, 'touch')
         if touch and touch(self, i, key):
             return

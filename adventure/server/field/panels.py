@@ -11,12 +11,12 @@ from creatures.field_data import FORMS, ability
 from field.dialogue import ALONE, PLAY, REST, WORD
 from field.settle import SETTLE
 from field.together import HELP
-from i18n import say
+from i18n import listing, say
 from stories import scenes
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
-from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
+from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_ASKED, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
 from world.sky import RAIN
 
@@ -199,13 +199,15 @@ class Panels:
     def clue_panel(self, i, key):
         if key in SKILLS:
             if key in self.flags:
-                return '路已经通了。' if key != 'reed' else '只剩几根芦苇。', []
+                return SETTLED.get(key) or ('路已经通了。' if key != 'reed' else '只剩几根芦苇。'), []
             tag, own = SKILLS[key], ability(self.players[i]['lead'])
             if tag == own:
-                return say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag), [['help', tag]]
+                return listing([*([CLUES[key]] if key in CLUES else []),
+                                say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag)], '\n'), [['help', tag]]
             other = next((self.books[i][n] for n in self.party[i] if ability(self.books[i][n]['form']) == tag), None)
-            return (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
-                    say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag)), []
+            need = (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
+                    say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag))
+            return listing([CLUES[key], need], '\n') if key in CLUES else need, []
         if key in self.flags and key in SETTLED:
             # Used up but still in sight, such as the nest while its swarm is out.
             return SETTLED[key], []
@@ -232,8 +234,10 @@ class Panels:
             fights = self.battle_buttons(i, s)
             buttons += fights
             if key in GYM_DIALOGUE and fights:
-                # The leader told about themselves before the first try; after a loss a word is enough.
-                again = GYM_AGAIN.get(key) if self.tries.get(key) else None
+                # The leader told about themselves before the first try; after a loss, or once the friend was asked, a
+                # word is enough.
+                again = (GYM_AGAIN.get(key) if self.tries.get(key) else
+                         GYM_ASKED.get(key) if self.refused and self.refused[0] == key else None)
                 text = self.tide_lines((again,) if again else GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
         if won:
@@ -248,7 +252,7 @@ class Panels:
     def battle_buttons(self, i, s):
         key, buttons = s['id'], []
         alone = self.solo or self.offline[1-i]
-        beside = self.side_by_side(i, key)
+        beside = self.side_by_side(i, key) or self.takes_along(i, key)
         if s.get('duo'):
             # The twin gym has no solo option: the AI companion fills the second seat when the
             # friend is away.

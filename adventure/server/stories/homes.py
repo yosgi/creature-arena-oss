@@ -6,13 +6,16 @@ by the server clock (web/rooms/), so both trainers see the same cup being filled
 grown seedling, the lit lanterns, handprints) is in the shared flags; everything else is gone with
 the room. Presents come once and for both trainers, wherever the friend is.
 """
+from math import dist
+
 from i18n import say
 from stories.bay_data import HOUSE_LINES
+from stories.bay_folk import HOSTS_AT
 from stories.episode import Episode
 from stories.homes_data import (BAY_ROOMS, CARDS, GROWING, GROWN, HOSTS, LAMP, LANTERNS, LIGHTING,
                                 LIT, PRINTS, PRIZES, PUDDING, SEEDLING, SKY, THINGS, TOGETHER)
 from world.places import SPOTS
-from world.regions import Z, center
+from world.regions import TILE, Z, center
 
 ROOMS = {Z(row[0]) for row in (*HOSTS.values(), *THINGS.values())}  # includes Sprout's floors
 MAPLE = Z('maple_bridge')
@@ -85,6 +88,15 @@ class Homes:
             self.flags[flag] = '1'
             self.homes_give(i, name, gift)
 
+    def homes_attends(self, i):
+        """The host a trainer talks to at home, while the present is shown and the line stays up: their
+        partner keeps off the host."""
+        p = self.players[i]
+        near = [(dist(at, p['pos']), at) for key, (then, _) in self.homes_says.items()
+                if key in HOSTS and SPOTS[key]['z'] == p['region'] and (self.panel[i] or self.now-then < SAY_TIME)
+                for at in [center(SPOTS[key]['x'], SPOTS[key]['y'])]]
+        return min(near)[1] if near and min(near)[0] < 2*TILE else None
+
     def homes_result(self, i, key, count):
         """What a thing does, and the line it answers with."""
         lines = THINGS[key][5]
@@ -140,7 +152,7 @@ class Homes:
         """A hut of the fishing village stays closed until it is repaired."""
         z = gate['to']
         return (z in BAY_ROOMS and gate['kind'] == 'door'
-                and not (self.bay_calm() and self.bay_state(BAY_ROOMS.index(z)) == 'fixed'))
+                and not self.bay_lived_in(BAY_ROOMS.index(z)))
 
     def homes_bars(self, i, gate):
         if not self.homes_shut(gate):
@@ -166,11 +178,18 @@ def touch(field, i, key):
     return True
 
 
+def visible(field, key):
+    """The owners of the huts in the fishing village are not at home while they are out (bay_folk.py)."""
+    return field.bay_indoors(HOSTS_AT.index(key)) if key in HOSTS_AT else None
+
+
 EPISODE = Episode(
     'homes', Homes,
     register=register,
     places=frozenset({*HOSTS, *THINGS}),
     touch=touch,
+    visible=visible,
+    attends=lambda f, i: f.homes_attends(i),
     start=lambda f: f.init_homes(),
     shuts=lambda f, gate: f.homes_shut(gate),
     bars=lambda f, i, gate: f.homes_bars(i, gate),

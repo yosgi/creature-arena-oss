@@ -50,6 +50,7 @@
 .answers { display:flex; flex-direction:column; gap:8px; width:100%; margin-top:4px }
 :is(#ui,#sharedTalk) .pick { position:relative; display:flex; align-items:center; gap:14px; width:100%; max-width:none; min-height:54px; margin:0; padding:7px 14px 7px 10px; box-sizing:border-box; text-align:left; border-radius:12px; border:2px solid #55777b; background:#1b3740; color:#fff6dc; touch-action:none; -webkit-user-select:none; user-select:none }
 :is(#ui,#sharedTalk) .pick.held { border-color:#ffe08c; background:#28505a }
+:is(#ui,#sharedTalk) .pick.shut { opacity:.5; cursor:default }
 .pick b { flex:1; min-width:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere }
 .answers.beside { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
 .answers.beside .pickFoot { grid-column:1/-1 }
@@ -110,3 +111,5 @@ html.sized #sharedTalk.picking p { min-height:0; margin:6px 0 10px }
   :is(#ui,#sharedTalk) .pickLeave { min-height:26px; font-size:13px; padding:1px 10px 1px 3px }
   .pickLeave kbd { line-height:22px }
 }
+/* The last words of an ending: nothing to press, the box goes by itself (field/dialogue.js). */
+:is(#storyDialogue,#sharedTalk).hushed :is(footer,.storyChoices,small) { visibility:hidden }

@@ -30,7 +30,7 @@ import {
   target, selected, aim, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
   aimNear, catchLabel, onCourse, promptNear
 } from './field/nearby.js'
-import { dismissReward, reward, rewardOpen } from './field/reward.js'
+import { cardWaits, dismissReward, joinCard, lateCard, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
 import { arriving } from './field/arriving.js'
 import { JUMP } from './world/arrival.js'
@@ -56,6 +56,7 @@ import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
 import { edgeRoom } from './field/hud_edges.js'
 import { placeCard } from './field/card_place.js'
+import { bare } from './fog_dream.js'
 // The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
 // / draw from world.js directly).
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
@@ -64,10 +65,10 @@ export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
   aimWild, facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
-export { dismissReward, rewardOpen } from './field/reward.js'
+export { cardWaits, dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
+  readOn, readsOn, resultClosed, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -262,8 +263,8 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     '" aria-label="' + tr('手记') + '" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="word">' +
     tr('手记') + '</span></button><div id="fieldWallet"><div id="fieldMoney"><span>' + tr('金币') +
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
-    tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
-    '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
+    tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><small id="requestHow" hidden></small><button class="gold" id="acceptTrip">' + tr('接受') +
+    '<small class="keyHint">C</small></button><button id="declineTrip">' + tr('婉拒') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
@@ -379,6 +380,10 @@ export function update(s,me) {
     return
   }
   $('ui').classList.toggle('indoors',indoor)
+  const away=bare(state.scene.trip,seat)
+  $('ui').classList.toggle('veiled',away)
+  // On a shared screen the photo button belongs to the page around both.
+  try{ if(parent!==window) parent.document.body.toggleAttribute('data-veiled'+seat,away) }catch{}
   if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) { shut(); unsaid=true }
   stood=[p.region,x,y]
   if(lastWarp!==null && a.warped!==lastWarp) { markArrival(); unsaid=true }
@@ -422,7 +427,7 @@ export function update(s,me) {
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
   // distance from the village. Cutscenes hide the buttons.
-  bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
+  bay.sounds(s,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
   tideSounds(s,performance.now()/1000,me,beep)
   $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene||a.trip?.tide?.petting)?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
@@ -469,9 +474,9 @@ export function update(s,me) {
   const gain=a.gain || keptGain
   keptGain=null
   if(gain && lastGain!==null && gain[0]!==lastGain) {
-    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=gain
-    reward({key,level,shiny,fresh,boxed,count,rare,source,rarity})
-  }
+    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity,n]=gain
+    joinCard({key,level,shiny,fresh,boxed,count,rare,source,rarity,n})
+  } else lateCard()
   if(gain || lastGain===null) lastGain=gain?gain[0]:0
   a.events.forEach((event,i)=>{
     if (!event || effects.some(f=>f.seat===i && f.event[0]===event[0])) return
@@ -611,6 +616,9 @@ function tripUpdate(a){
   asks(v && v.host!==seat ? 'invited '+v.ticket : a.departing ? 'along '+a.departing.ticket : '')
   bar.classList.remove('told')
   $('declineTrip').hidden=false
+  // In the menu the keys turn and close its pages.
+  $('requestHow').textContent=tr('在这里选，或关上菜单再答')
+  $('requestHow').hidden=!inMenu || !(v ? v.host!==seat : a.departing)
   if(v){
     const incoming=v.host!==seat
     $('acceptTrip').hidden=!incoming

@@ -6,7 +6,7 @@ from math import dist
 from unittest import mock
 
 from field.both import MENU_SAID, WAIT
-from field.dialogue import WORD
+from field.dialogue import STUCK, WORD
 from field.together import AWAY
 from field.way import LIMIT
 from field.wild import Field
@@ -172,6 +172,21 @@ class EveryTalk(Two):
                         self.tick(1)
                         self.assertEqual([1, 1], self.count('tide_reveal'))
 
+    def test_no_page_opens_over_the_journal_of_one_who_only_reads_there(self):
+        """2P read the journal for longer than AWAY: the story went on with 1P, and its page lay over the journal."""
+        self.start()
+        f = self.again()
+        f.act(1, 'here', ['menu', True])
+        f.menus[1] = OPEN
+        f.pressed_at[1] = f.now-AWAY-5
+        for i in (0, 1):
+            f.tide_open(i, 'tide_reveal')
+        self.tick(1, active=(0,))
+        self.assertEqual([1, 0], self.count('tide_reveal'))
+        f.act(1, 'here', ['menu', False])
+        self.tick(1)
+        self.assertEqual([1, 1], self.count('tide_reveal'))
+
     def test_a_menu_nobody_speaks_of_any_more_is_closed(self):
         """The page went into a battle, or the room went back to a moment when the menu was open."""
         self.start()
@@ -235,6 +250,64 @@ class EveryTalk(Two):
             self.tick(1)
         self.assertEqual([1, 1], self.count('tide_reveal'))
 
+    def long_page(self):
+        """A talk of three lines that both read."""
+        f = self.start()
+        rows = [dict(speaker='', text=str(n)) for n in range(3)]
+        patch = mock.patch.object(f, 'actions', lambda i: dict(id=f.panel[i][0], ticket=f.panel[i][1], title='', text='x', buttons=[], dialogue=rows))
+        patch.start()
+        self.addCleanup(patch.stop)
+        f.tide_open(0, 'tide_departure')
+        self.tick(reads=())
+        self.assertEqual(['tide_departure']*2, [p and p[0] for p in f.panel])
+        return f
+
+    def test_back_never_loses_a_line_of_the_story(self):
+        """"Back" on the first of three lines closed the page and counted it as read. Walking keeps it as well, but not
+        for ever, and what was read before is left at any line."""
+        f = self.long_page()
+        for i in (0, 1):
+            self.assertTrue(f.point_of(i)['keep'])
+            for line in (0, 1):
+                f.act(i, 'dismiss', [f.panel[i][1], line])
+                self.tick(reads=())
+                self.assertEqual('tide_departure', f.panel[i] and f.panel[i][0], (i, line))
+        self.assertEqual([False, False], [f.has_read(i, 'tide_departure') for i in range(2)])
+        for i in (1, 0):
+            ticket = f.panel[i][1]
+            f.act(i, 'heard', ticket)
+            f.act(i, 'dismiss', [ticket, 2])
+        self.tick(reads=())
+        self.assertEqual([None, None], f.panel)
+        self.assertEqual([True, True], [f.has_read(i, 'tide_departure') for i in range(2)])
+        f = self.long_page()
+        self.tick(1, reads=())
+        f.push_ticket = [99, 99]
+        f.act(0, 'axis', [1, 0])
+        self.assertIsNotNone(f.panel[0])
+        self.tick(STUCK, reads=())
+        f.act(0, 'axis', [1, 0])
+        self.assertIsNone(f.panel[0])
+        f = self.long_page()
+        for i in (0, 1):
+            f.note_read(i, 'tide_departure')
+            self.assertNotIn('keep', f.point_of(i))
+        f.act(0, 'dismiss', [f.panel[0][1], 0])
+        self.assertIsNone(f.panel[0])
+
+    def test_letting_go_of_the_stick_closes_no_unread_page(self):
+        """The page came while they walked: letting go, before the browser showed it, closed it."""
+        for shown in (0, 1):
+            f = self.long_page()
+            f.title_until = [0, 0]  # no title card, which keeps the page by itself
+            if shown:
+                self.tick(1, reads=())
+            for i in (0, 1):
+                for idle in ([0, 0], [0, 0, 0]):
+                    f.act(i, 'axis', idle)
+                    self.assertEqual('tide_departure', f.panel[i] and f.panel[i][0], (shown, i))
+            self.assertEqual([False, False], [f.has_read(i, 'tide_departure') for i in range(2)])
+
     def test_a_press_meant_for_the_map_does_not_close_it(self):
         f = self.start()
         for i in (0, 1):
@@ -242,6 +315,26 @@ class EveryTalk(Two):
         for action, value in (('interact', 'cast'), ('interact', [3, 3]), ('site', 'tide'), ('skill', 0)):
             f.act(1, action, value)
         self.assertEqual('tide_departure', f.panel[1][0])
+
+    def test_no_way_out_closes_a_talk_of_any_story(self):
+        """The key for the way out, pressed before the page shows a talk that has just opened. Every talk told once,
+        also one that each reads for themselves, with a friend and alone; and nobody else's page either."""
+        for solo in (False, True):
+            f = self.start()
+            f.solo = solo
+            for key, once in sorted(registry.ONCE.items()):
+                for i in ((0,) if solo else (0, 1)):
+                    with self.subTest(key=key, seat=i, solo=solo), mock.patch.object(
+                            Field, 'says_once', lambda f, i, key, ticket: True):
+                        self.again()
+                        for n in ((0,) if solo else (0, 1)):
+                            f.open_talk(n, key)
+                        was = list(f.panel)
+                        for action in ('interact', 'site', 'move'):
+                            if f.held(i):
+                                continue
+                            f.act(i, action, 0 if action == 'interact' else [100, 100] if action == 'move' else key)
+                            self.assertEqual(was, f.panel, action)
 
 
 class Restart(Rooms):
@@ -425,7 +518,9 @@ class OnePress(Two):
         cells = [q for q in cells if clear(q, z, walls) and dist(q, at) > 12]
         near = min(cells, key=lambda q: dist(q, at))
         far = max((q for q in cells if dist(q, at) < 300 and route(q, near, z, travel=True, blocked=walls)), key=lambda q: dist(q, at))
-        room = next(((r, n) for r in range(OUTDOORS, len(MAPS)) for n, gate in enumerate(GATES[r]) if z == gate['to'] < OUTDOORS), None)
+        # Only a room from whose door one can walk there: the island of Starfall Lake lies in the water.
+        room = next(((r, n) for r in range(OUTDOORS, len(MAPS)) for n, gate in enumerate(GATES[r]) if z == gate['to'] < OUTDOORS
+                     and route(center(*gate['landing']), near, z, travel=True, blocked=walls)), None)
         return near, far, room
 
     def begin(self, key):
@@ -609,6 +704,28 @@ class GoNow(Two):
     def test_walking_elsewhere_ends_it(self):
         self.f.act(1, 'axis', [0, 1])
         self.assertIsNone(self.f.on_way[1])
+
+
+class SmallTalk(Two):
+    """Whom a talk stops: what the story tells both, or a battle, everybody on the map; small talk those nearby."""
+
+    def joins(self, cells, key='somebody', buttons=()):
+        f = self.start()
+        f.players[1]['pos'] = center(30+cells, 22)
+        said = dict(id=key, title='珠姨', text='', buttons=[list(b) for b in buttons], form='', level=0,
+                    dialogue=[dict(speaker='珠姨', text='来得正好。')])
+        f.actions = lambda i: dict(said, ticket=f.panel[i][1])
+        f.ticket += 1
+        f.panel[0] = (key, f.ticket)
+        f.tick_dialogue()
+        return f.panel[1] is not None
+
+    def test_the_friend_forty_steps_away_goes_on(self):
+        """But a battle and the story reach everybody on the map."""
+        self.assertTrue(self.joins(5))
+        self.assertFalse(self.joins(30))
+        self.assertTrue(self.joins(30, buttons=[('coop', '一起上'), ('later', '等等')]))
+        self.assertTrue(self.joins(30, key='school_home'))
 
 
 if __name__ == '__main__':

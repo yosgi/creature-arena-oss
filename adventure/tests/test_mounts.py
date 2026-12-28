@@ -8,6 +8,7 @@ import pickle
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from random import Random
 from unittest import mock
@@ -30,7 +31,11 @@ TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_la
 
 STEPS = .075, 1/30, .025  # seconds of one step: the server's (rooms/room.py) and finer ones
 # Seconds for ten tapped routes in each sea, measured before mounts went round islets by themselves.
-ROUTE_TIMES = {TOWN: 46.5, BAY: 31.1, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
+# The seas share one stream of random numbers. The lake has another shape since; it draws as if it still had its
+# old number of nodes, so the routes of the seas after it stay the ones that were measured.
+LAKE_NODES_THEN = 2266
+# The bay: 31.1 s for 3858 px on its old map; the same draw on the new one gives 4572 px.
+ROUTE_TIMES = {TOWN: 46.5, BAY: 36.8, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
 
 
 def saved_room(folder):
@@ -373,6 +378,17 @@ class Riding(Sea):
         run(f, 8, axis=(1, 0))
         self.assertFalse(seas.rough(BAY, r['at']))
 
+    def test_a_place_in_the_journal_answers_a_rider(self):
+        """Pressed on the water, the entries of "nearby" did nothing and said nothing."""
+        f = field()
+        put(f, 0, TOWN, 5, 38)
+        r = ride(f)
+        for action, value in (('site', 'lake_first'), ('interact', {'talk': 'x'}), ('sign', r['z'])):
+            f.notices[0] = None
+            f.act(0, action, value)
+            self.assertIn('先靠岸', str(f.notices[0]), action)
+            self.assertTrue(f.players[0].get('ride'))
+
     def test_only_rides_when_the_partner_is_willing(self):
         f = field(bond=False)
         n = f.party[0][-1]
@@ -397,6 +413,19 @@ class Riding(Sea):
         f.act(0, 'move', goal)
         run(f, 25, until=lambda: math.dist(r['at'], goal) < 14)
         self.assertLess(math.dist(r['at'], goal), 14)
+
+    def test_no_mount_is_offered_to_whoever_watches_a_little_scene(self):
+        """The press was refused, but the key went on saying "ride" through the whole scene."""
+        f = field()
+        put(f, 0, TOWN, 5, 38)
+        self.assertIn(['on', '', 'lapras'], f.mount_view(0)['mount']['do'])
+        f.egg_scene = dict(egg=SimpleNamespace(z=TOWN, hush=''), home=None, seat=1,
+                           cast={'one': {'pos': list(f.players[0]['pos'])}})
+        self.assertEqual([], [d for d in f.mount_view(0)['mount']['do'] if d[0] in ('on', 'join')])
+        f.act(0, 'interact', {'ride': 'on'})
+        self.assertFalse(f.players[0].get('ride'))
+        f.egg_scene = None
+        self.assertIn(['on', '', 'lapras'], f.mount_view(0)['mount']['do'])
 
 
 @at_other_steps
@@ -471,7 +500,7 @@ class Crossing(Sea):
 
     def test_the_island_waits_for_the_rain_story(self):
         f = field()
-        afloat(f, LAKE, 38, 30)
+        afloat(f, LAKE, 26, 14)  # west of the island
         self.assertIsNone(f.land_spot(0, f.players[0]['ride']['at']))
         f.seen[0][LEGEND] = '胜利'
         self.assertIsNotNone(f.land_spot(0, f.players[0]['ride']['at']))
@@ -509,8 +538,8 @@ class Together(Sea):
         """The first crossing lands on the island even with the bank nearer, on two cells."""
         f = self.pair()
         f.flags[LAPRAS] = '1'
-        for x in range(34, 48):
-            for y in range(27, 37):
+        for x in range(24, 40):
+            for y in range(9, 18):
                 if any(f.on_island(center(*spot)) for spot in [f.land_spot(0, center(x, y))] if spot):
                     break
             else:
@@ -778,7 +807,8 @@ class NeverStuck(Sea):
             nodes = sorted(seas.nodes(z))
             spent[z] = 0
             for _ in range(10):
-                a, b = map(seas.node_pos, rng.sample(nodes, 2))
+                drawn = rng.sample(range(LAKE_NODES_THEN if z == LAKE else len(nodes)), 2)
+                a, b = (seas.node_pos(nodes[q % len(nodes)]) for q in drawn)
                 way = seas.sea_route(z, a, b, True)
                 if not way:
                     continue
@@ -820,7 +850,7 @@ class NeverStuck(Sea):
     def test_a_mount_on_the_bank_comes_back_to_the_water(self):
         for form in WATER:
             f = field(form=form)
-            for z, at in ((BAY, (1457.5, 1125.6)), (ROCK, (545.5, 801.6)), (LAKE, (1242.56, 512.27)), (TOWN, (30, 30))):
+            for z, at in ((BAY, (1457.5, 1125.6)), (ROCK, (545.5, 801.6)), (LAKE, (1320.5, 512.3)), (TOWN, (30, 30))):
                 with self.subTest(form=form, z=z):
                     self.assertFalse(seas.floats(z, at))
                     r = afloat(f, z, *cell(at))
@@ -944,6 +974,46 @@ class Encounters(unittest.TestCase):
             for m in list(f.local[BAY].values()):
                 if m.get('water'):
                     f.take(m)
+
+    def test_who_only_swims_stays_on_open_water(self):
+        """They appear, stroll and go home in the water of every sea, and never under a pier or a bridge."""
+        for rid in seas.SEAS:
+            z, f = Z(rid), field()
+            f.flags.update(lake_lapras='x')
+            rows, seen = MAPS[z]['rows'], 0
+            free = sorted(n for n in seas.nodes(z) if mount_rules.roomy(z, seas.node_pos(n)))
+            for n in free[::max(1, len(free)//6)]:
+                f.players[0].update(region=z, pos=seas.node_pos(n))
+                afloat(f, z, *(int(q//24) for q in seas.node_pos(n)))
+                f.sea_next[z] = 0
+                for _ in range(300):
+                    f.tick(.1)
+                    for m in f.local[z].values():
+                        if m.get('water'):
+                            seen += 1
+                            for at in (m['pos'], m['home']):
+                                self.assertEqual('~', rows[int(at[1]//24)][int(at[0]//24)], (rid, m['key'], at))
+            self.assertGreater(seen, 2000, rid)
+
+    def test_no_wild_lapras_at_the_lake_before_the_one_in_the_net_has_joined(self):
+        f = field()
+        rider = [f.players[0]]
+        rider[0].update(region=LAKE, pos=center(20, 16))
+
+        def met():
+            keys = set()
+            for _ in range(700):
+                m = f.sea_spawn(LAKE, rider)
+                if m:
+                    keys.add(m['key'])
+                    f.take(m)
+            return keys
+        self.assertNotIn('lapras', met())
+        f.flags['lake_lapras'] = 'x'  # freed, but not yet with them
+        with mock.patch.object(f, 'shared_story_claimed', lambda key: False):
+            self.assertNotIn('lapras', met())
+        with mock.patch.object(f, 'shared_story_claimed', lambda key: key == 'lake_lapras'):
+            self.assertIn('lapras', met())
 
     def test_finds_are_once_for_both_and_kept(self):
         f = field()

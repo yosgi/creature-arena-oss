@@ -1,8 +1,22 @@
 """Names, numbers, dialogue and memory cards of shipwreck bay (stories/bay.py)."""
-from world.regions import Z
+from world.regions import GATES, OUTDOORS, VILLAGE_PIER, Z
 
 BAY = Z('shipwreck_bay')
 HOLD = Z('room.wreck_hold')
+
+
+def inside_of(z):
+    """This map and every room that can only be reached through it, new ones included."""
+    found, todo = {z}, [z]
+    while todo:
+        rooms = {g['to'] for g in GATES[todo.pop()] if g['to'] >= OUTDOORS}-found
+        found |= rooms
+        todo += rooms
+    return frozenset(found)
+
+
+# Whoever is in one of these has not left the bay.
+WITHIN = inside_of(BAY)
 GYARADOS = 'bay'
 WEST, MAST, EAST = SITES = ('bay_west', 'bay_mast', 'bay_east')
 AUNT, MAN, ELDER = VILLAGERS = ('bay_aunt', 'bay_man', 'bay_elder')
@@ -10,12 +24,12 @@ FIRE, CARP = 'bay_fire', 'bay_carp'
 HOUSES = tuple('bay_house%d' % n for n in range(5))
 BOX, BELL = 'hold_box', 'hold_bell'
 # Panels without a place on the map, which can open anywhere.
-PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING = (
+PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING, NORTH = (
     'bay_intro', 'bay_ask', 'bay_down', 'bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp',
-    'bay_lizi', 'bay_homecoming')
-STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, CARP, *HOUSES, BOX, BELL, *PANELS}
+    'bay_lizi', 'bay_homecoming', 'bay_north')
+STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, 'bay_patch', CARP, *HOUSES, BOX, BELL, *PANELS}
 # Things only looked at: no journal line, and no "something is nearby".
-QUIET = {FIRE, *HOUSES}
+QUIET = {FIRE, 'bay_patch', *HOUSES}
 # Saved progress (flags).
 MET = 'bay_met'  # saw the arrival scene
 TALK = 'bay_talk'  # heard the aunt
@@ -23,14 +37,29 @@ DAY = 'bay_day'  # the day it calmed down; saves solved under the older story do
 RAIN = 'bay_rain'  # the rain came and the fire is out
 BYE = 'bay_bye'  # said goodbye
 SENT = 'bay_sent'  # Gyarados watched them leave
-# left for another map and came back: the roofs are mended and Gyarados waits by the pier
+# left for another map and came back: Gyarados waits by the pier
 HOME = 'bay_home'
 # Gyarados joined (one for the whole team); not set for one caught in an old save
 JOINED = 'bay_gyarados'
+SLEPT = 'bay_slept'  # HOME came with a night under a roof of the bay: nobody was away
 DOUSED = 'bay_doused'  # the small fire at the crossroads is out
+BRIGADE = 'bay_brigade'  # a Water partner leads the fire brigade (bay_brigade.py)
+SAVED = 'bay_saved'  # with the number of a house the brigade has saved: how it looks since then
+LIVED_IN = {'whole', 'saved', 'fixed'}  # looks of a house that has a roof and a door
+SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
+# In which order Auntie Pearl runs ahead to those that are left, and where she calls from.
+NEXT_HOUSE = (3, 1, 4)
+CALLS_FROM = {3: (41, 37), 1: (53, 30), 4: (57, 36)}
+# The walls of each of them in cells: left, top, right, bottom. Water reaches the house from every side.
+WALLS = {3: (41, 32, 46, 36), 1: (49, 26, 54, 29), 4: (57, 32, 62, 35)}
+WATERED = 'bay_watered'  # flag: the day somebody last watered the patch
+PAIL = 'bay_pail'  # flag: seats whose partner wears the bucket, until they leave the bay
+PATCH = 'bay_patch'  # the vegetable patch of the aunt
 FED = 'bay_fed'  # fed the little Magikarp
 PHOTO = 'bay_photo'  # the old photo from the wreck, shared by both
 GIVEN = 'bay_photo_given'
+NORTHWARD = 'bay_northward'  # the photo was found with the talk about the way north still to come
+LOST = '_lost'  # suffix in the mark of a result: the man there won
 WON = '_won'  # suffix: the man there is beaten but the Magikarp is still tied
 BACK = 'bay_back'  # in seen: came back after the farewell
 CARP_LEVEL = 8
@@ -38,9 +67,18 @@ CARP_LEVEL = 8
 # Gyarados are in the water while people stand on the shore or the pier, so they can be reached
 # from more than two cells. The Magikarp's range is a little larger and includes the first plank
 # of the pier.
-WAIT_AT, WATER_REACH, CARP_REACH = (45, 38), 66, 74
-# Days until each house is repaired.
-REPAIR = (2, 3, 4, 3, 2)
+WAIT_AT, WATER_REACH, CARP_REACH = (45, 39), 66, 94
+# How a burnt house comes back, one look after the other. Every night brings one step
+# (bay_works); BUILT counts them, and each house is done after REPAIR of them.
+BUILT = 'bay_built'  # flag: steps done so far
+LOOKED = 'bay_looked'  # flag: the last night that is counted (older saves: 'morning:hour')
+BLINK = .9  # seconds until the picture is black (overlay in web/bay.js) and the huts change
+NIGHT_WORK, MORNING_WALK = (2, 5), 6  # hours in the dark when a night counts; until then people walk to their places
+WORKS = ('out', 'tent', 'frame', 'mend', 'fixed')
+REPAIR = (4, 5, 5, 4, 4)
+# Older saves counted the days after the rain; their houses stood after (2, 3, 4, 3, 2). By such a day, the step at which
+# every house that stood then still stands.
+WAS_BUILT = (0, 3, 4, 5)
 # Each rescue leaves the houses a little worse; the look changes the moment the beam passes.
 BEFORE = ('whole', 'burning', 'charred', 'burning', 'whole')
 DAMAGE = (('collapsed', 'burning', 'charred', 'burning', 'whole'),
@@ -68,17 +106,24 @@ PIER_HEAD = (47, 36)
 # Scenes.
 # Length in seconds. In intro the beam charges from INTRO_BEAM; in rain it starts raining at
 # RAIN_FALL.
-SCENES = {'intro': 7.6, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4, 'home': 5.0}
+SCENES = {'intro': 7.6, 'guard': 4.2, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4, 'home': 5.0}
 INTRO_BEAM = 1.3
+GUARD_BEAM = .9  # in guard, once the picture has reached the pier
 LEAVE = 1.6  # how long it takes to swim over as a ball of light after agreeing to come along
 RAIN_FALL = 3.2
-# Once someone has read a talk, wait at most this long for the other one.
-WAIT = 25
+# Where the villagers stand while they thank it for the rain: at the foot of the pier, in one picture with it.
+# The first of these places where no trainer stands in front of them.
+COME = {AUNT: ((46, 34), (48, 35), (48, 33), (45, 32)), ELDER: ((49, 34), (50, 33), (52, 33)), MAN: ((52, 31), (50, 31), (54, 31))}
+# Hours indoors across a sunrise that count as a night, and the least absence in which any work is done.
+NIGHT_IN = 3
+# The trainers walk to the pier for the talk with Gyarados: where they stand, how fast, and at most how long.
+PIER_PLACES, TO_PIER, WALK_MOST = VILLAGE_PIER[2::-2], 170, 7
+GATHER = 60  # so long the first one there waits for a friend elsewhere in the bay
 # Work by hand.
 # Cutting ropes, opening the cage, moving stones and spraying water take this many presses; two
 # players can press together.
 TUGS = 3
-TUG_REST = .3
+TUG_REST = .12  # only a key that bounces; every press one means counts
 INTRO_LINES = (
     ('旁白', '一道光从海面扫过来，屋顶塌了半边，火一下子蹿了起来。'),
     ('B', '村子里还有人！'),
@@ -115,6 +160,13 @@ SITE_LINES = {
         ('A', '它没有听话，它把整个村子都烧了。'),
     ),
 }
+TRIED = 'bay_tried:'  # with the place: a battle there was not won
+# After such a battle: they do not tell it all again.
+SITE_AGAIN = {
+    WEST: (('黑衣人', '还来？说了，这是我们的宝可梦。'),),
+    MAST: (('黑衣人', '还没走？那就再来一次。'),),
+    EAST: (('黑衣人头目', '又是你们？这只最小，你们也带不走。'),),
+}
 EAST_MORE = (('黑衣人头目', '那是村子的事，跟我有什么关系？'),)
 # The man at the broken mast speaks differently when Lapras was not rescued yet (old saves, or
 # another route).
@@ -132,6 +184,12 @@ WON_LINES = {
         ('黑衣人', '上面可没说它会疯成这样……'),
     ),
     EAST: (('黑衣人头目', '东西不要了，走。'),),
+}
+# After a battle lost to one of them; nothing is taken, and one can try again at once.
+LOST_LINES = {
+    WEST: ('黑衣人', '就这点本事？回去歇着吧，别踩到我的网。'),
+    MAST: ('黑衣人', '走吧走吧，我还得看笼子呢。……下次叫它别咬我裤腿。'),
+    EAST: ('黑衣人头目', '回去吧。这只，你们带不走。'),
 }
 # Action name, record after freeing, how many, and the reaction to each press.
 FREE = {
@@ -156,7 +214,7 @@ RAINED_LINES = (
 )
 PARTING_LINES = (
     ('旁白', '暴鲤龙游到栈桥边，用头把漂走的木板推了回来。'),
-    ('旁白', '最小的那只鲤鱼王没有回去。它在你脚边的水里打转。'),
+    ('旁白', '最小的那只鲤鱼王没有回去。它在栈桥边的水里打转。'),
     ('B', '你想跟我们走？'),
 )
 FAREWELL_LINES = (
@@ -166,36 +224,56 @@ FAREWELL_LINES = (
 HOME_LINES = (
     ('海生婶', '你们可算来了！它天天往你们走的那边望，鱼都不好好吃。'),
     ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
-    ('旁白', '暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。'),
+    ('旁白', '暴鲤龙靠到栈桥边，慢慢伏低身子，把背靠到木板边上。'),
 )
-BOX_LINES = (('旁白', '箱子后面铺着一条毯子，有人在这里躲了好几天。'),)
+# The same after less than two mornings.
+SOON_LINES = (('海生婶', '这么快就回来啦？你们前脚走，它后脚就守到栈桥边来了。'), *HOME_LINES[1:])
+# The same after a night in the bay, when nobody was away.
+SLEPT_LINES = (('海生婶', '睡醒啦？它天没亮就守在栈桥边，一直朝你们的门口望。'), *HOME_LINES[1:])
+BOX_LINES = (
+    ('旁白', '木箱少了一整排，地上只剩拖过的印子。留下的那只空箱子里，全是小小的抓痕。'),
+    ('B', '这里面装过宝可梦。'),
+    ('旁白', '剩下的箱子后面铺着一条毯子，有人在这里躲了好几天。'),
+)
 PHOTO_LINES = (
     ('旁白', '一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。'),
     ('A', '电龙的主人来过这里。他一直在盯着那伙黑衣人。'),
-    ('旁白', '照片背面有一行字，墨水晕开了：「他们往北去了，我跟过去看看。」'),
+    ('旁白', '照片背面有一行字，墨水晕开了。写的是「他们往北去了，我跟过去看看。」'),
 )
 PHOTO_MORE = (('B', '这张照片，灯塔里也有一张一样的。'),)
+# Said once in the hold, after the photo has been read: it opens the way north.
+NORTH_LINES = (
+    ('A', '头一批箱子往北运，他就跟过去了。'),
+    ('B', '往北。那我们也往北。'),
+    ('A', '先回潮汐镇一趟吧。灯塔下的电龙等的，会不会就是他？'),
+)
 LAMP_LINES = (
     ('旁白', '电龙闻了闻照片，把它压在爪子下面，很久没有动。'),
     ('旁白', '天黑以后，灯塔台阶上亮起一道光，一直照着北边。'),
 )
-HOUSE_NAME = ('村口的木屋', '街边的木屋', '东头的木屋', '湾边的木屋', '岸上的木屋')
+HOUSE_NAME = ('村口的木屋', '街边的木屋', '东头的木屋', '湾边的木屋', '帆顶的木屋')
 HOUSE_LINES = {
-    'whole': '门从里面顶住了。屋里的人喊：别管我们，快离海边远一点！',
+    'whole': '门窗都关严了，屋里没人。火还没烧到这一间。',
+    'wet': '墙和屋顶都浇透了，火星落上来就灭。',
+    'saved': '保住了！屋檐熏黑了一圈，门还是好好的。',
     'burning': '火已经烧到屋顶了，门口烫得站不住人，进不去。',
     'collapsed': '屋顶塌了半边，梁木还在烧。屋里的人早就跑出来了。',
-    'charred': '只剩几根烧黑的柱子，灰还是烫的。',
-    'out': '火灭了，木头上冒着白烟。雨水顺着焦黑的木板往下滴。',
+    'charred': '墙和屋顶都烧黑了，灰还是烫的。',
+    'out': '火灭了。焦黑的木板摸上去还是潮的。',
+    'tent': '地上扫干净了，先搭了一顶帐篷。木料码在旁边。',
+    'frame': '新柱子、新房梁，都是从大船上拆下来的旧船木。还没有墙。',
     'mend': '新木板的味道很好闻。梯子靠在墙边，今天还要接着修。',
     'fixed': '门上换了新木板，窗台上晾着一排小鱼干。',
 }
+# The long table on the east shore, once the last roof is mended (drawn by web/maps/shipwreck_bay.js).
+TABLE, TABLE_DAY = ((57, 37), (58, 37), (59, 37)), max(REPAIR)  # (60, 37) stays free: the only way to the shore south of it
 # Villagers: look, outfit and where they stand in each stage (cells). Without an entry they stay
 # at the registered place.
 LOOKS = {AUNT: (3, 'baker'), MAN: (0, 'explorer'), ELDER: (4, 'fisher')}
-HIDE = {MAN: (38, 31), ELDER: (42, 27)}  # hiding outside the entrance, watching from afar
-AFTER = {ELDER: (51, 34)}  # after the rain the old boatman watches it from the inlet
-# Where Aman stands while repairing: day -> cell.
-MEND_AT = {0: (48, 30), 1: (48, 30), 2: (54, 30), 3: (54, 30)}
+HIDE = {MAN: (37, 29), ELDER: (40, 37)}  # the beam has stopped: Manny rests, the boatman goes to look at the water
+AFTER = {ELDER: (49, 34)}  # after the rain the old boatman watches it from the inlet
+# Where Aman stands while repairing: step of the work -> cell.
+MEND_AT = {0: (48, 30), 1: (48, 30), 2: (54, 30), 3: (54, 30), 4: (54, 30)}
 # Character cards (format in people.py).
 CARDS = {
     GYARADOS: dict(name='暴鲤龙', look='gyarados', zone=BAY, line='在这湾里住了好多年，会把漂走的船推回来。', moments=[
@@ -203,7 +281,7 @@ CARDS = {
         (GYARADOS, '陪它打了一场，它终于安静下来。'),
         (RAIN, '它仰头长啸，叫来一场大雨，把火都浇灭了。'),
         (SENT, '你们离开的时候，它在栈桥外抬头看了很久。'),
-        (JOINED, '它把背低到和栈桥一样高，跟你们出海去了。')]),
+        (JOINED, '它把背靠到栈桥边，跟你们出海去了。')]),
     CARP: dict(name='小鲤鱼王', look='magikarp', zone=BAY, line='六只里最小的一只，走到哪都要回头看看。', moments=[
         (EAST, '它被关在木桶里，你们搬开了桶口的石头。'),
         (FED, '在栈桥边喂它吃东西，它高兴得跳出水面。'),

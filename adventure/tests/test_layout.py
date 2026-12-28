@@ -38,16 +38,20 @@ from world.regions import (
     neighbours,
 )
 
-# Only this small room may have story places without a battle close together. Battle places keep
+# Only these may have story places without a battle close together. Battle places keep
 # the rules here too.
 CRAMPED = set()
 # The old net is beside the spring, and the ferry stays on the boardwalk where one can ride.
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
+# The deep water is a place only while a partner can jump there, and beside Bobber the key is his (lake_carp.py).
+CRAMPED.update((Z('starfall_lake'),frozenset(('lake_deep',other))) for other in ('lake_bobber','pier'))
 # Places in the red rock valley that are never there at the same time: Ninetales only follows the
 # old woman while she is there, and the traveller's note is left after they went
 # (stories/valley.py valley_visible).
 NEVER_TOGETHER = {frozenset(pair) for pair in [('village', 'valley_granny'), ('valley_guest', 'valley_note')]}
+# Lapras is a place in the cove only when the men in black are beaten or gone (stories/lake.py: lake_in_cove).
+NEVER_TOGETHER.add(frozenset(('lake_net', 'lake_tied')))
 # A hut of the fishing village is a place to look at until it is repaired, then its door.
 NEVER_TOGETHER |= {frozenset((key, 'door%d' % n)) for key, room in zip(HOUSES, BAY_ROOMS)
                    for n, g in enumerate(GATES[REGION_IDS.index('shipwreck_bay')]) if g['to'] == room}

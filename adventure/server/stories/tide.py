@@ -5,9 +5,11 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 """
 
 from copy import deepcopy
+from dataclasses import replace
 from math import dist
 
 from activities import shop
+from field.awake import waits_for
 from field.dialogue import ALONE, JOINT, SPENDING
 from field.movement import direction
 from field.together import WITNESS
@@ -704,7 +706,7 @@ class TideStory(TideScenes, DragonPhoto):
     def tide_practice_step(self):
         """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
         if (self.tide_story['active'] and PRACTISED not in self.flags and self.tide_practised()
-            and not any(self.fights) and not any(self.results)):
+            and not any(self.fights) and not any(self.results[i] and waits_for(self, i) for i in range(2))):
             self.flags[PRACTISED] = PRACTISED_NOTE
             self.want_save = True
             if self.tide_cheer and not self.tide_seen_gym() and self.players[0]['region'] == self.players[1]['region'] == TOWN:
@@ -814,6 +816,13 @@ CARDS = {
         ('road_method', 'flute', '听着竹笛醒过来，踩着拍子走回了自己的窝。'),
     ]),
 }
+
+
+def going(talks):
+    """None of these talks fits, and none has a page, in a save where this story never began (panel below)."""
+    def still(once):
+        return lambda f, i: f.tide_story['active'] and (not once.still or once.still(f, i))
+    return {key: replace(once, still=still(once)) for key, once in talks.items()}
 
 
 def panel(field, i, key, ticket):
@@ -936,7 +945,7 @@ EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
     places=frozenset({'tide'}), dress=leader_words,  # the gym leader before the first battle
-    once={
+    once=going({
         'tide_opening': Once(),
         'tide_reveal': Once(still=lambda f, i: not f.tide_story['choice'][i],
                              ready=lambda f, i: f.tide_hear(), mark='tideStory'),
@@ -946,7 +955,7 @@ EPISODE = Episode(
         'meadow_result': Once(mark='meadowStory', still=lambda f, i: f.mead_there is None or i in f.mead_there),
         PRINT: Once(),
         SAME: Once(still=lambda f, i: bool(f.tide_story['letters'])),
-    },
+    }),
     again={
         'tide_quest': 'Uncle Qiao says it whenever he is asked',
         'meadow_mill': 'Xiaosui says it whenever she is asked',

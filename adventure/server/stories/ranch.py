@@ -1,6 +1,7 @@
 """The fraud on the ranch: shared progress, and coins settled per seat."""
 from math import dist
 
+from field.awake import waits_for
 from field.dialogue import ALONE, JOINT
 from i18n import listing, say
 from stories import ranch_stage
@@ -160,7 +161,7 @@ class RanchStory:
     def ranch_winning(self):
         """Whether somebody still looks at the result of the battle: the two run away after it, and Amu
         gives his thanks after that."""
-        return any(r and 'ranchStory' in r and not self.offline[n]
+        return any(r and 'ranchStory' in r and waits_for(self, n)
                    for row in (self.results, self.closed) for n, r in enumerate(row))
 
     def ranch_told(self, i):

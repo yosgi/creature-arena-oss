@@ -16,11 +16,12 @@ from activities import shop
 from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, GIVES, GREW, POKED,
                                    POKED_OUT, RACE_DRAW, RACE_EARLY, RACE_LOST, RACE_TIE, RACE_WON, THANKS)
 from creatures.field_data import FORMS
+from field.awake import dozes
 from field.movement import WALK, direction
 from i18n import say
 from stories import scenes
 from stories.episode import Episode
-from world.regions import (OUTDOORS, REGION_IDS, TILE, Z, ZONES, cell, center, clear, near_gate,
+from world.regions import (OUTDOORS, REGION_IDS, ROOMS, TILE, Z, ZONES, cell, center, clear, near_gate,
                            route, visible)
 from world.sky import RAIN
 
@@ -90,6 +91,9 @@ class RacePlan:
         return dict(vars(self), search=None)
 
 
+MOURNED = 'mourned:'  # flag, and the name of the map: the last day on which nobody jokes there
+
+
 class Bond:
     """Mixed into Field."""
 
@@ -153,11 +157,32 @@ class Bond:
         a, b = self.players
         return dist(a['pos'], b['pos']) if a['region'] == b['region'] else None
 
+    def mourn(self, z):
+        """Something sad happened on this map: for the rest of the day, until the next sunrise, nobody jokes there. A story calls
+        it once; it is saved with the flags."""
+        self.flags[MOURNED+REGION_IDS[z]] = str(self.egg_morning())
+        self.banter, self.speech, self.want_save = [], [None, None], True
+
+    def mourning(self, z):
+        """Whether today is such a day on this map, or in a house there. For whoever else would be cheerful."""
+        z = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+        return self.flags.get(MOURNED+REGION_IDS[z]) == str(self.egg_morning())
+
+    def quiet_day(self, i):
+        """Whether this trainer's page sounds softer today: no fanfares (QUIET_CUES in web/story_music.js)."""
+        return self.mourning(self.players[i]['region']) or self.fog_mourns()
+
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
+        from stories import registry
         from stories.fog import WOODS
         from stories.valley import VALLEY, inside
         p = self.players[0]
+        zones = {z if z < OUTDOORS else ROOMS[z-OUTDOORS][0] for z in (q['region'] for q in self.players)}
+        if any(self.mourning(z) for z in zones):
+            return True
+        if any(tense(self, z) for tense in registry.hooks('tense') for z in zones):  # also in a house there
+            return True
         return bool(self.fog_apart() or p['region'] == WOODS and self.fog_on()
                     and not self.fog_done()
                     or p['region'] == VALLEY and 'village' not in self.flags
@@ -191,8 +216,12 @@ class Bond:
 
     # ---- Speaking ----
     def speak_up(self, i, text, kind='', stay=None):
+        if not kind and dozes(self, i):
+            i = 1-i  # nobody talks in their sleep: the one who plays says it
         self.speech_id += 1
-        self.speech[i] = [text, self.speech_id, self.now+(stay or seconds(text)), kind]
+        until = self.now+(stay or seconds(text))
+        self.speech[i] = [text, self.speech_id, until, kind]
+        return until
 
     def bond_event(self, tag, i=None):
         self.happened[tag] = (self.now, i)
@@ -302,7 +331,8 @@ class Bond:
             self.telling = None  # she tells it again
             self.speech = [row if row and row[3] else None for row in self.speech]
             return
-        ease = self.at_ease(0) and self.at_ease(1)
+        ease = (self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
+                and not dozes(self, 0) and not dozes(self, 1))
         gap = self.bond_gap()
         if not ease or gap is None or gap > HEAR*1.6:
             self.calm = self.now
@@ -320,8 +350,7 @@ class Bond:
                     self.news_told[self.telling[0][0] == 'grew'] += 1
                     self.news_next = self.now+self.bond_rng.uniform(*NEWS_GAP)
                     self.telling = None
-                self.speak_up(seat, line)
-                self.banter_next = self.speech[seat][2]+.15
+                self.banter_next = self.speak_up(seat, line)+.15
             return
         news = self.mate_news and self.news_ready()
         if (self.now < self.banter_from and not news or self.now-self.calm < CALM or gap > HEAR

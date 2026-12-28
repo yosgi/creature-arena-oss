@@ -9,7 +9,7 @@ from field.together import WAITING_KINDS
 from i18n import say
 from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
-                           ZONES, Z, center, clear, counter_cell, keeper_cell, neighbours, route,
+                           ZONES, Z, center, clear, counter_cell, keeper_cell, neighbours,
                            visible)
 from world.rooms import words
 
@@ -115,7 +115,8 @@ class Interactions:
             if z >= OUTDOORS or not (0 <= x < WIDTH and 0 <= y < HEIGHT):
                 return
             kind = MAPS[z]['rows'][y][x]
-            if kind not in 'TR~' or math.dist(p['pos'], center(x, y)) > 530:
+            hidden = any((z, x, y) in ends for _, *ends, _ in PASSAGES)
+            if kind not in 'TR~' and not hidden or math.dist(p['pos'], center(x, y)) > 530:
                 return
             choices = [center(*pt) for pt in neighbours(x, y) if clear(center(*pt), z, walls)]
             if not choices:
@@ -125,7 +126,7 @@ class Interactions:
         else:
             return
         self.stop(i)
-        self.paths[i] = route(p['pos'], dest, z, travel=True, blocked=walls)
+        self.paths[i] = self.guide(i, dest, z)
         if self.paths[i]:
             self.errand[i] = (self.interact, value)
             self.walk_to[i] = (dest, target)

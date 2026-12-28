@@ -28,6 +28,9 @@ class Once:
     ready: Hook = None  # (field, i): the panel opened again; restore what else it needs
     both: bool = True  # for both trainers (field/both.py); False: each has a part of their own, or only one is told
     near: Hook = None  # (field, i) -> whether they are close enough on the map; the others get it once they are
+    # (field, i) -> boxes in pixels of all who matter in this talk (field/staging.py): both trainers come to them, and one
+    # picture shows everybody. None once they are gone.
+    cast: Hook = None
     mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
 
 
@@ -91,6 +94,7 @@ class Episode:
 
     # --- Moving around ---
     walls: Hook = None  # (field, z) -> cells closed to trainers
+    shuns: Hook = None  # (field, z) -> cells that a walk by itself keeps out of while another way leads there
     wild_walls: Hook = None  # (field, z) -> cells closed to wild partners
     opens: Hook = None  # (field) -> outdoor zones this story has revealed
     shuts: Hook = None  # (field, gate) -> True while this door is closed and not offered
@@ -106,10 +110,19 @@ class Episode:
     # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
     away: Hook = None  # (field, i) -> {index in the book: where it is} of partners on an errand
+    # (field, i) -> boxes in pixels of all who matter in a scene that runs by itself, from its first to its last
+    # moment, else None: the picture stays on them. f.gather_scene brings both there first (field/staging.py).
+    stage: Hook = None
     # (field, i) -> True, or words of the story's own, while this trainer takes part in something that
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
     hush: Hook = None
+    # (field, z) -> True while something grave goes on in this zone: the two make no small talk.
+    tense: Hook = None
+    # (field, z) -> True while nobody can fish in this zone.
+    dry: Hook = None
+    # (field, z) -> boxes (x0, y0, x1, y1) in pixels in which no float may land now: something of the story is there.
+    no_float: Hook = None
     # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
     hands: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or

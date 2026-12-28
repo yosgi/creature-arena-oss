@@ -6,7 +6,7 @@ import math
 from activities.fishing import HOOK_STAY
 from battle.trials import Trial
 from creatures.field_data import (CHAPTER1_SPECIES, FORMS, GATE_CLEARANCE, POOLS,
-                                  ROAMING_AGGRESSIVE, SPECIES_LEVELS, WEIGHTS)
+                                  ROAMING_AGGRESSIVE, SPECIES_LEVELS, on_land)
 from field.movement import direction
 from field.spacing import battle_cells, near_grass, open_sites, open_spot, spread
 from i18n import say
@@ -63,7 +63,7 @@ class Population:
             return
         for m in list(self.local[z].values()):
             # Fishing and habitat discoveries have their own lifecycle.
-            if m.get('hooked') or m.get('habitat') is not None or m.get('water'):
+            if m.get('hooked') or m.get('habitat') is not None or m.get('water') and not m.get('lured'):
                 continue
             self.downed.discard(m['id'])
             self.take(m)
@@ -71,14 +71,16 @@ class Population:
         self.want_save = True
 
     def spawn(self, z, spot, key=None):
+        """One wild partner at this place: the species asked for, or one of the zone that walks."""
         self.serial += 1
+        kinds, weights = on_land(z)
         zone = ZONES[z]
         asked = key is not None
         if key is None and hasattr(self, 'sky'):
             if zone.get('ambusher') and self.eco.random() < .18:
                 key = zone['ambusher']
             elif self.life.night(self.now) and zone.get('night_rare') and self.eco.random() < .35:
-                key = POOLS[z][1]
+                key = kinds[1]
             elif (self.sky in RAIN and zone.get('rain_pichu')
                   and self.eco.random() < .38):
                 key = 'pichu'
@@ -86,7 +88,7 @@ class Population:
                 key = zone['night_key']
             elif zone.get('dusk_key') and self.dusk() and self.eco.random() < .06:
                 key = zone['dusk_key']
-        key = key or self.rng.choices(POOLS[z], WEIGHTS)[0]
+        key = key or self.rng.choices(kinds, weights)[0]
         for _ in range(6):
             # Nocturnal species drawn by day, and Shikigami drawn outside dusk, are drawn again.
             # The guaranteed opening partners and explicitly requested species are not.
@@ -95,7 +97,7 @@ class Population:
                               or zone.get('dusk_key') == key and not self.dusk()))
             if not off_hours:
                 break
-            key = self.rng.choices(POOLS[z], WEIGHTS)[0]
+            key = self.rng.choices(kinds, weights)[0]
         if not asked and zone.get('night_perch') and key == zone.get('night_key'):
             # Nocturnal species only spawn near their perch (the signal tower, the lamps at Maple
             # station), at least 3 cells from the door so that they do not block it. Each perch
@@ -115,7 +117,7 @@ class Population:
                 # Draw another local species by the normal weights, skipping nocturnal and dusk
                 # species.
                 off = {zone.get('night_key'), zone.get('dusk_key')}
-                rest = [(k, w) for k, w in zip(POOLS[z], WEIGHTS) if k not in off]
+                rest = [(k, w) for k, w in zip(kinds, weights) if k not in off]
                 if rest:
                     key = self.rng.choices([k for k, _ in rest], [w for _, w in rest])[0]
         if key in ROAMING_AGGRESSIVE and not calm_spot(z, spot):
@@ -129,7 +131,7 @@ class Population:
                                      for m in self.local[z].values()]+getattr(self, 'planned', []),
                                  self.rng, sites=options)
             else:
-                key = POOLS[z][0]
+                key = kinds[0]
         # Chapter-one species use their own level band; home species use the band of the zone.
         band = (zone['wild'] if z in (TOWN, Z('windmill_meadow'), Z('ranch'))
                 else SPECIES_LEVELS.get(key, zone['wild']))

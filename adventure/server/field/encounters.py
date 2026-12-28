@@ -3,7 +3,7 @@ import math
 
 from activities import shop
 from activities.fishing import HOOK_STAY
-from battle import comeback, timing
+from battle import comeback, scenery, timing
 from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
@@ -57,6 +57,7 @@ class Encounters:
                   else unit(m, wild_health(len(slots), partner['level']))]
         fight = self.fights[i] = Encounter(partner, m, lineup)
         fight.host = i
+        fight.game.look = scenery.at(self, i, water=bool(m.get('water')))
         fight.seats = [i]
         fight.slots = slots
         fight.used = {p['slot']}
@@ -198,6 +199,11 @@ class Encounters:
                     and (self.gym_after[i] and self.gym_after[j] and self.gym_after[i][0] == self.gym_after[j][0]
                          or any(mine.get(mark) and theirs.get(mark) for mark in RESULTS)))
 
+    def just_beaten(self, i, key):
+        """Whether trainer i looks at the victory over this opponent, and the story goes on there afterwards."""
+        done = self.results[i]
+        return bool(done and done.get('site') == key and done['result'] == 'victory' and any(done.get(mark) for mark in RESULTS))
+
     def go_on_after_battle(self):
         """What the story does after a battle, when nobody misses the beginning of it: one of the two
         may close the result while the other still watches a partner evolve. A talk one of them has
@@ -239,6 +245,7 @@ class Encounters:
             p['battling'] = False
             self.changes[seat] += 1
             self.fights[seat] = None
+            self.pressed_at[seat] = self.now  # a battle needs no press: nobody has gone for having watched it
             if seat not in participants:
                 if fight.ally_tonic is not None and fight.ally_tonic > self.now:
                     self.life.effects[seat]['tonic'] = fight.ally_tonic
@@ -253,7 +260,6 @@ class Encounters:
                 teammates, growth = self.grow_team(seat, used, m)
                 after = self.books[seat][p['slot']]
                 self.stats[seat]['battles'] += 1
-                self.record(seat, say('击败了{mon}', mon=FORMS[m['key']]))
                 coins = 3+m['rank']
                 self.life.coins[seat] += coins
                 if not self.life.bags[seat]['balls'] and not self.ch4_holding(seat):

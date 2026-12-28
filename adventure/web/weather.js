@@ -467,13 +467,17 @@ export function air(c, map, look, view, e, { low = false, apart = 0 } = {}) {
     c.drawImage(bowSprite(bw, bh), x - 10 - clamp(x / (map.rows[0].length * 24)) * 20, y + h * .1, w + 40, bh * 2)
   }
   if (e.mist > .02) {
-    c.globalAlpha = .17 * e.mist; c.fillStyle = '#ccdbe3'
-    c.fillRect(x, y, w, h)
-    const fog = puff('fog', '#f2fcff')
+    // By day the mist is lit and almost white. At night only the moon lights it: darker, bluer and
+    // thinner, or it would wash out lamps and faces. Dusk and dawn show both, each in its share.
+    const day = 1 - e.night
+    if (day > 0) { c.globalAlpha = .17 * e.mist * day; c.fillStyle = '#ccdbe3'; c.fillRect(x, y, w, h) }
+    if (e.night > 0) { c.globalAlpha = .1 * e.mist * e.night; c.fillStyle = '#6f86ac'; c.fillRect(x, y, w, h) }
+    const fog = day > 0 && puff('fog', '#f2fcff'), moonlit = e.night > 0 && puff('nightfog', '#8ea4c8')
     for (let i = 0; i < (low ? 3 : 7); i++) {
-      c.globalAlpha = .34 * e.mist
       const u = wrap(pick(i, 141) * 4096 + t * (7 + pick(i, 142) * 6), x - 260, w + 300)
-      c.drawImage(fog, u, wrap(pick(i, 143) * 4096, y - 60, h + 60), 300, 110)
+      const v = wrap(pick(i, 143) * 4096, y - 60, h + 60)
+      if (fog) { c.globalAlpha = .34 * e.mist * day; c.drawImage(fog, u, v, 300, 110) }
+      if (moonlit) { c.globalAlpha = .24 * e.mist * e.night; c.drawImage(moonlit, u, v, 300, 110) }
     }
   }
   if (e.night > .5 && e.clear > .5 && !low) {

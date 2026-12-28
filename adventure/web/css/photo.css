@@ -50,3 +50,4 @@ dialog#album footer button:not(.gold) { color:#fff1ce }
   .albumGrid { grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:8px }
   dialog#album footer button { min-width:72px; min-height:40px; font-size:14px }
 }
+body[data-veiled0][data-veiled1] #photoButton { opacity:0; pointer-events:none } /* nothing to photograph: field.js */

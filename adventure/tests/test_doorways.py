@@ -16,7 +16,7 @@ from activities import map_play, skills
 from stories import eggs
 from transport.static_data import DATA, INFO
 from world.places import SPOTS
-from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, SIGNS, TILE, center
+from world.regions import GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, SIGNS, TILE, center
 
 HERE = Path(__file__).resolve().parents[1]
 WEB = HERE/'web'
@@ -99,7 +99,8 @@ def things():
                 trip=dict(eggs=dict(here=[[egg.key, *egg.at, egg.name, egg.verb, 1]])))
     for z, m in enumerate(MAPS):
         for n, (name, x, y, w, h, *_) in enumerate(m.get('furniture') or []):
-            add(z, f'furniture {n} ({name})', (x+(w-1)/2, y+(h-1)/2), dict(prop=n))
+            if name:  # without a name it only blocks (world/rooms)
+                add(z, f'furniture {n} ({name})', (x+(w-1)/2, y+(h-1)/2), dict(prop=n))
         if m.get('inspect'):
             add(z, 'the thing of the room', m['inspect'], 'inspect')
     # What the game itself shows: places moved by a story, people, creatures, small things.
@@ -153,7 +154,9 @@ def report(only):
 
 
 # On the island in the lake: one gets there on a partner's back, and nothing leads there on foot.
-BY_WATER = [['starfall_lake', "place 'lake_island' (返回湖岸)"], ['starfall_lake', "place 'suicune' (泉边的影子)"]]
+# The trunk there has two seats, so it is asked twice.
+BY_WATER = [['starfall_lake', "place 'lake_island' (返回湖岸)"], ['starfall_lake', "place 'suicune' (泉边的影子)"],
+            *[['starfall_lake', "thing 'lake_log' (岛上的老树干)"]]*2]
 
 
 class Doorways(unittest.TestCase):
@@ -186,6 +189,44 @@ class Doorways(unittest.TestCase):
         self.assertEqual([[0, "place 'x'", [0, 0], []]], never)
         self.assertIn("mist_pines: place 'x' at (3, 1) can only be used from the doorway (3, 3)", report(only))
 
+
+class Ferries(unittest.TestCase):
+    def test_the_head_of_a_pier_is_for_the_boat(self):
+        """Water is on every side there, and the button cast a line instead: from every cell around it, corners too, in eight directions."""
+        ferries = [(z, n, g['x'], g['y']) for z, gates in enumerate(GATES) for n, g in enumerate(gates) if g.get('ferry')]
+        self.assertTrue(ferries)
+        for z, n, x, y in ferries:
+            rows = MAPS[z]['rows']
+            cells = [(a, b) for a in (x-1, x, x+1) for b in (y-1, y, y+1) if rows[b][a] in PASSABLE]
+            water = next((x+a, y+b) for a in range(-3, 4) for b in range(-3, 4) if rows[y+b][x+a] == '~')
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp)/'d.json'
+                path.write_text(json.dumps(dict(info=INFO['info.json'], map=DATA['region-%d.json' % z])))
+                js = """
+                  const fs=await import('node:fs'), D=JSON.parse(fs.readFileSync(%s,'utf8')), url=%s
+                  const none=()=>{}, ctx=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:none,set:(o,k,v)=>(o[k]=v,true)})
+                  globalThis.document={documentElement:{lang:'zh',classList:{contains:()=>false},hasAttribute:()=>false},createElement:()=>({width:9,height:9,style:{},getContext:ctx})}
+                  const W=await import(url+'world.js'), C=await import(url+'field/context.js'), n=await import(url+'field/nearby.js')
+                  W.initWorld(D.info,new Proxy({imgs:{}},{get:(o,k)=>k in o?o[k]:none})); W.enterRegion(%d,D.map)
+                  const got=[]
+                  for(const [i,j] of %s) for(let face=0;face<8;face++) {
+                    const pos=[i*24+12,j*24+12]
+                    C.setState({players:[{face,pos,region:%d},{face:0,pos:[-900,-900],region:%d}],scene:{people:[],keeper:null,lines:[null,null],signs:[],routes:[],glints:[],cast:%s,trip:{spots:[]}}},0)
+                    n.forgetInteract(); n.promptNear(...pos); got.push(n.interact)
+                  }
+                  // Somebody nearer than the boat, whom one does not look at either: the key is for them, not for the boat.
+                  const near=[]
+                  for(const [i,j] of %s) for(let face=0;face<8;face++) {
+                    const pos=[i*24+12,j*24+12], g=D.map.gates[%d], [p,q]=[2*i-g.x,2*j-g.y]
+                    if(Math.max(Math.abs(p-i),Math.abs(q-j))>1||p===i&&q===j||Math.hypot(p-i,q-j)*21>n.INTERACTION_REACH.outdoor[1]||n.facingTarget(face,g.x*24+12-pos[0]-(p-i)*3,g.y*24+12-pos[1]-(q-j)*3)) continue
+                    C.setState({players:[{face,pos:[pos[0]+(p-i)*3,pos[1]+(q-j)*3],region:%d},{face:0,pos:[-900,-900],region:%d}],scene:{people:[[7,'x',null,p,q]],keeper:null,lines:[null,null],signs:[],routes:[],glints:[],cast:null,trip:{spots:[]}}},0)
+                    n.forgetInteract(); n.promptNear(pos[0]+(p-i)*3,pos[1]+(q-j)*3); near.push([n.interact?.talk===7, face, i, j])
+                  }
+                  got.push(...near.filter(([ok])=>!ok).map(q=>'boat first '+q))
+                  console.log(JSON.stringify(got))""" % (json.dumps(str(path)), json.dumps(WEB.as_uri()+'/'), z, json.dumps(cells), z, z, json.dumps(water), json.dumps(cells), n, z, z)
+                r = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+            self.assertEqual('', r.stderr[-900:])
+            self.assertEqual({n}, set(json.loads(r.stdout)), (REGION_IDS[z], cells))
 
 if __name__ == '__main__':
     unittest.main()

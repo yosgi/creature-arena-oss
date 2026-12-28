@@ -1,10 +1,10 @@
 """One referee and one authoritative outcome, even when two browsers are playing."""
-from battle import comeback
+from battle import comeback, scenery
 from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
 from battle.readiness import BATTLE_SIZE, GOALS, up_to_it
-from battle.trainers import opponents
+from battle.trainers import opponents, rival_name
 from creatures.field_data import unit, ROOT
 from creatures.growth import REQUIREMENTS
 
@@ -126,8 +126,36 @@ def gym_difficulty(teams, level, places):
     return 'strong' if mean < level-1.5 else 'weak' if mean > level*1.45 else 'medium'
 
 
+ABOVE = 5  # levels above the best of a team from which nothing wild is called weak
+
+
+def told(label, own, form, level, site, places):
+    """The estimate, held to what levels alone promise. Measured with run_battles of tools/balance_report.py, teams of
+    three, nine battles each. Suicune at level 10 was called weak: teams up to one level above it won 0 to 5, three
+    levels above 5 or 6. Snorlax was called weak to two trainers: below its level they won 3 or 4. A single wild
+    partner nine levels higher lost all 72 battles, but nobody believes "weak" of it. The men of a story as well: two
+    partners below his level lost to a "weak" one in half a minute. An empty place counts as nothing.
+    """
+    mean = sum(mon['level'] for mon in own)/places
+    if form == 'suicune' or site and site['kind'] == 'legend':
+        return 'strong' if mean < level+2 else 'medium' if label == 'weak' else label
+    if label == 'weak' and (mean < level if site and site['kind'] in ('boss', 'gym_staff')
+                            else level >= max(mon['level'] for mon in own)+ABOVE):
+        return 'medium'
+    return label
+
+
 def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
-    """Estimate matchup danger using the active three, type matchups, and opponent health."""
+    """Estimate matchup danger using the active three, type matchups, and opponent health. A battle for two has one
+    word for both: whose partner is counted first must not change it, so the harder of the two answers is told."""
+    ask = dict(health=health, strength=strength, site=site, coop=coop, ally=ally)
+    words = [estimate(field, i, form, level, **ask)]
+    if coop and not field.solo and not field.offline[1-i]:
+        words.append(estimate(field, 1-i, form, level, **ask))
+    return max(words, key=('weak', 'medium', 'strong').index)
+
+
+def estimate(field, i, form, level, *, health, strength, site, coop, ally):
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
     each = [teams]  # by trainer
@@ -168,7 +196,9 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
     enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5
                 for m, lv, hp in foes)
     ratio = enemy / max(own, .01)
-    return 'weak' if ratio < .72 else 'strong' if ratio > 1.18 else 'medium'
+    label = 'weak' if ratio < .72 else 'strong' if ratio > 1.18 else 'medium'
+    places = len(teams) if site and site.get('starter_only') else BATTLE_SIZE*(2 if coop or ally else 1)
+    return told(label, teams, form, level, site, places)
 
 
 class Trial:
@@ -203,6 +233,7 @@ class Trial:
             parties.extend(opposing_teams(spot, power, self.coop))
         self.game = Match([], field.solo or not team, opponents=['coop'] if self.coop else [],
                           gates=[])
+        self.game.look = scenery.at(field, host, spot)
         set_parties(self.game, parties)
         if self.coop:
             # Two trainers already support each other: no partner cards, one active partner each,
@@ -262,8 +293,8 @@ class Trial:
 
     def scene(self, i):
         foe = self.challenger if self.duel and i != self.host else self.foe
-        return dict(kind='wildFight', trial=self.site['name'], site=self.site.get('id'),
-                    key=foe['form'], duel=self.duel, met=self.met(),
+        return dict(kind='wildFight', trial=rival_name(self.site), site=self.site.get('id'),
+                    key=foe['form'], duel=self.duel, met=self.met(), **scenery.opening(self.game.look),
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
                     canRetreat=self.may_leave())
 

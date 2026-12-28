@@ -29,6 +29,15 @@ def node(script):
 
 
 class View(unittest.TestCase):
+    def test_its_camera_leaves_the_stories_of_other_maps_alone(self):
+        """Another story shows both halves a place far from this trainer, and lets go of them at once."""
+        got = node("""
+          const own=[540,708,1], res=[]
+          for(let n=0;n<120;n++) res.push(S.camera({bay:{}},0,1126,718,450,253,50+n/60,[],own))
+          const back=S.camera({bay:{}},0,652,714,450,253,52,[],own)
+          console.log(JSON.stringify([res.every(([x,y,on])=>x===1126 && y===718 && !on),back]))""")
+        self.assertEqual([True, [652, 714, False]], got)
+
     def test_both_have_their_hands_on_what_they_do_with_snorlax(self):
         """Pushing touches its cheek, the bread and the flute are held; the friend, and everybody
         before and after, keeps their hands to themselves."""

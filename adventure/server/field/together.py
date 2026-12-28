@@ -260,7 +260,8 @@ class Together:
         else:
             self.stop(i)
             self.get_off(i)
-            self.players[i].update(region=z, pos=self.companion_landing(self.players[j]['pos'], z, i), moving=False)
+            spot = self.companion_landing(self.players[j]['pos'], z, i)
+            self.players[i].update(region=z, pos=self.with_a_way_back(i, spot, z), moving=False)
             self.set_apart(i)
         self.arrival(i)
         self.arrived[i], self.stood_clear[i] = self.now, False  # not out again by a door right there
@@ -286,13 +287,19 @@ class Together:
 
     # ---- The friend is fighting ----
     def mate_fights(self, i):
-        """Whether the friend is in a battle this trainer has no part in."""
+        """Whether the friend is in a battle this trainer has no part in. Once it is over nobody waits, however long
+        the friend looks at the result."""
         j = 1-i
         return bool(not self.solo and not self.offline[i] and not self.offline[j]
-                    and not self.fights[i] and not self.results[i]
-                    and (self.fights[j] or self.results[j]
-                         and self.now-self.pressed_at[j] < AWAY
-                         and self.players[i]['region'] == self.players[j]['region']))
+                    and not self.fights[i] and not self.results[i] and self.fights[j])
+
+    def mate_looks(self, i):
+        """Whether the friend here still looks at the result of a battle. What this trainer does goes on; only a page
+        that would open by itself waits a little, so that both hear it."""
+        j = 1-i
+        return bool(not self.solo and not self.offline[i] and not self.offline[j] and not self.fights[i]
+                    and not self.results[i] and self.results[j] and self.now-self.pressed_at[j] < AWAY
+                    and self.players[i]['region'] == self.players[j]['region'])
 
     def mate_fight_view(self, i):
         """What the battle keys lead to while the friend fights: 'help', 'wait', or None as usual."""
@@ -302,6 +309,10 @@ class Together:
 
     def waits(self, i, action, value):
         """Whether this action has to wait for the friend's battle; the trainer says so then."""
+        if action == 'site' and self.mate_looks(i) and self.just_beaten(1-i, value):
+            # Beaten just now: what follows there is told once the friend has seen the result.
+            self.notice(i, say('等{name}看完战果，这里才接着往下讲。', name=self.partner_name(i)))
+            return True
         if (not self.mate_fights(i)
             or not (action in WAITS or action == 'interact'
                     and (value in ('inspect', 'counter')
@@ -322,10 +333,8 @@ class Together:
         name, me = self.partner_name(i), self.partner_name(1-i)
         if self.wild_fight(i):
             line, buttons = say('{name}还在战斗呢，我去帮忙吧！', name=name), [['help', '去帮忙']]
-        elif self.fights[1-i]:
-            line, buttons = say('{name}还在战斗呢，等打完再说吧。', name=name), []
         else:
-            line, buttons = say('等{name}收拾好，再一起来吧。', name=name), []
+            line, buttons = say('{name}还在战斗呢，等打完再说吧。', name=name), []
         return self.story_panel(dict(
             ticket=ticket, id=HELP, title=me, form='', level=0,
             buttons=buttons, text=self.tide_lines(((me, line),))))

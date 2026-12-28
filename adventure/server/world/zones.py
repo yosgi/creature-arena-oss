@@ -123,7 +123,8 @@ ZONES = [
          landmarks=[(16, 14, 'clocktower'), (14, 28, 'city_row'), (24, 15, 'city_arcade'),
                     (38, 15, 'city_row'), (52, 21, 'city_exchange'), (51, 37, 'city_row')],
          nooks=[(55, 38, 2, 2, 55, 37, 'R')]),
-    dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
+    # Of the rebuilt woods 276 cells are open to wild partners, a quarter of what it was: ten for each (test_spread).
+    dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40, population=27,
          wild=(7, 10), sign=(27, 30), chapter=4, grid=(4, 1),
          nooks=[(55, 40, 2, 2, 55, 39, 'T')]),
     # Chapter five, north-east of home, entered from the railside waste or from the clock
@@ -245,7 +246,7 @@ ROOM_TABLE = [
      '房梁上刻着全村人的名字。最下面还空着一块，是留给你们的。'),
     ('room.bay_inlet', 'shipwreck_bay', 43, 35, 'bay_hut', '湾边的木屋', '贝壳收藏',
      '按声音排的：叮、咚、呼噜噜。'),
-    ('room.bay_shore', 'shipwreck_bay', 59, 34, 'bay_hut', '岸上的木屋', '老照片',
+    ('room.bay_shore', 'shipwreck_bay', 59, 34, 'bay_hut', '帆顶的木屋', '老照片',
      '一条小船，船边探出一个很大的脑袋。背面写着：「又帮我们推船，谢谢你。」'),
     # The upper half of the Sprout Biotech tower (stories/sprout.py).
     ('room.sprout_showroom', 'maple_bridge', 50, 20, 'sprout_floor', '五楼展示厅', '留言墙',
@@ -256,6 +257,12 @@ ROOM_TABLE = [
      '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
     # The house of Uncle Dowell under a turned boat (stories/tide_folk.py).
     ('room.boat_home', 'tide_town', 24, 28, 'tide_boat', '船底屋', '铜舷窗', '玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。'),
+    # The cabin beside the halt of the little train (rooms/fog_woods.py).
+    ('room.fog_halt', 'fog_woods', 23, 5, 'fog_cabin', '候车小屋', '小站的本子',
+     '每一页都记着几点起雾、几点点灯。今天那一行写着：「好像有人要来，水多烧一壶。」'),
+    # Auntie Sedge's hut (rooms/starfall_lake.py).
+    ('room.reed_hut', 'starfall_lake', 4, 19, 'lake_hut', '芦苇屋', '窗台上的草鸭子',
+     '苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have
@@ -375,7 +382,7 @@ LINKS = [(Z(a), Z(b), name, *ends) for a, b, name, *ends in [
     ('tide_town', 'shipwreck_bay', '潮汐渡口', (37, 39), (25, 37)),
     ('tide_town', 'evergreen_wood', '护林小径', (19, 13), (48, 35)),
     ('mist_pines', 'moonview_cave', '旧矿道', (45, 12), (17, 12)),
-    ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 34)),
+    ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 33)),
     # Chapter one joins home at three points, and its zones are connected to each other.
     ('maple_wood', 'north_wind', '北山垭口', SOUTH),
     ('mist_pines', 'maple_wood', '松枫小径', (59, 8), (6, 42)),
@@ -445,14 +452,20 @@ def neighbours(x, y):
 
 # Where a road goes on beyond the cell people arrive on: the cell that leaves the map, at the gate or the
 # last tree one sees, so that nobody stands beside a road that is still in the picture. (zone, road).
-ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43)}  # i18n: skip
+ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43),
+             ('starfall_lake', '芦苇径'): (2, 24), ('starfall_lake', '温泉坡'): (32, 3),  # i18n: skip
+             ('starfall_lake', '泄洪渠'): (32, 43), ('starfall_lake', '湖东雾桥'): (61, 24)}  # i18n: skip
 
 
 # Gates drawn as a jetty with a boat.
 FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
 
 # Where the signpost of a road stands, in world pixels, when its usual place is behind something.
-POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21)}  # north of the road runs a wall
+POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21),  # north of the road runs a wall
+         # Over the lake, so that a longer name (English) covers nobody at the bridge head.
+         (Z('fog_woods'), Z('starfall_lake')): (3*TILE+6, 23*TILE-1),
+         (Z('shipwreck_bay'), Z('white_sand')): (7*TILE+12, 25*TILE+21),  # further up the buttons of the page cover it
+         (Z('starfall_lake'), Z('windmill_meadow')): (14*TILE+4, 37*TILE+16)}  # ashore, not on the landing stage
 
 
 def gates():

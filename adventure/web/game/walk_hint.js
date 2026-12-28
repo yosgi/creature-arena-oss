@@ -15,7 +15,7 @@ export function afterStep(left, a, b) {
   const step = a && b && a[2] === b[2] ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
   return step < JUMP ? Math.max(0, left - step) : left
 }
-let bar = null, shown = '', room = '', left = 0, at = null
+let bar = null, shown = '', room = '', left = 0, at = null, part = 0
 
 const free = () => state?.scene.kind === 'field' && !state.fight && pause.hidden && !ui.querySelector('dialog[open]')
   && !inTheDark() && !field.storyActive() && !field.rewardOpen() && !ceremony.active() && !state.players[me].ride
@@ -29,7 +29,11 @@ export function walkHint() {
     left = safeGet('walked.' + code) ? 0 : ENOUGH
     at = null
   }
-  if (!left) return show('')
+  // In a part of a story somebody else's feet walk, or nobody's: said again to whoever has to, never to the other.
+  const dream = state.scene.trip?.misty?.dream, may = !dream?.placed || dream.walks.includes(me)
+  if (dream?.placed && may && part !== dream.at) { if (!part) left = ENOUGH; part = dream.at }
+  if (!dream) part = 0
+  if (!left || !may) { at = null; return show('') }
   const on = free(), p = state.players[me]
   const now = on ? [...p.pos, p.region] : null
   left = afterStep(left, at, now)
@@ -44,6 +48,12 @@ export function aboveDock(dock, width, screen, gap = 10) {
   const left = dock.left + dock.right < screen.width
   return [Math.round(left ? dock.left + width / 2 : dock.right - width / 2), Math.round(screen.height - dock.top + gap)]
 }
+// With large text the buttons of the menu reach down to the bar: then it stands beside them, further in.
+export function besideMenu([at, up], bar, menu, screen, gap = 10) {
+  if (!menu || screen.height - up - bar.height >= menu.bottom || at + bar.width / 2 <= menu.left || at - bar.width / 2 >= menu.right) return [at, up]
+  const left = menu.left + menu.right < screen.width
+  return [Math.round(left ? menu.right + gap + bar.width / 2 : menu.left - gap - bar.width / 2), up]
+}
 let placed = ''
 function keepClear() {
   const dock = document.getElementById('actionDock')?.getBoundingClientRect()
@@ -51,7 +61,8 @@ function keepClear() {
     if (placed) bar.style.left = bar.style.bottom = placed = ''
     return
   }
-  const [at, up] = aboveDock(dock, bar.getBoundingClientRect().width, { width: innerWidth, height: innerHeight })
+  const box = bar.getBoundingClientRect(), screen = { width: innerWidth, height: innerHeight }
+  const [at, up] = besideMenu(aboveDock(dock, box.width, screen), box, document.getElementById('fieldNav')?.getBoundingClientRect(), screen)
   if (at + ',' + up === placed) return
   placed = at + ',' + up
   bar.style.left = at + 'px'

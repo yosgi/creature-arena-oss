@@ -84,6 +84,21 @@ class OutOfTheWay(unittest.TestCase):
           asks('invited 9',12000); out.push(answerable(12100))
           console.log(JSON.stringify(out))"""))
 
+    def test_in_the_menu_a_question_shows_no_key_that_turns_the_page(self):
+        """The key on "accept" turned a page of the menu. There the row says to close the menu first."""
+        game = (WEB/'game/controller.js').read_text(encoding='utf-8')
+        at = game.index('const next = new Map()')
+        body = game[at:game.index('// What A does', at)]
+        got = self.run_node("""
+          const button=(id,inside)=>({id,closest:s=>inside && s==='dialog #requestBar'})
+          const shown=inside=>{ const on=true, els={acceptTrip:button('acceptTrip',inside),declineTrip:button('declineTrip',inside),primary:button('primary')}
+            const PAD_KEYS=[['A',['primary']],['B',['declineTrip']],['RT',['acceptTrip']]], padEl=id=>els[id], pad={visible:el=>!!el}
+            """+body+"""
+            return [...next.values()] }
+          console.log(JSON.stringify([shown(false),shown(true)]))""")
+        self.assertEqual([['A', 'B', 'RT'], ['A']], got)
+        self.assertIn('requestHow', (WEB/'field.js').read_text(encoding='utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -7,7 +7,7 @@ from activities.shop import equipped
 from creatures.field_data import POOLS, CRUSH_GAP
 from i18n import listing, say
 from stories.registry import CHAPTERS, GOALS_OVER, hooks
-from world.places import SPOTS, STEPS, heading
+from world.places import SPOTS, STEPS, heading, place_name
 from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center,
                            next_gate, route, sign_landing)
 
@@ -238,6 +238,10 @@ class Signposts:
             out['note'] = s['note']  # what a story says about it, instead of the usual sentence
         if s.get('next'):
             out['hint'] = s['next']  # the next step in the words of the story, for the journal
+        away = self.goal_home(s['id']) if s['id'] in SPOTS and s['z'] == SPOTS[s['id']]['z'] else None
+        if (away is not None and away not in self.visited[i] and not {'note', 'hint'} & set(out)
+                and SPOTS[s['id']]['kind'] != 'gym'):
+            out['name'] = place_name(away)  # nobody knows yet what there is
         if type(s.get('talk')) is int:
             out['talk'] = s['talk']  # a resident, who may be anywhere on their round
         z = self.players[i]['region']

@@ -166,6 +166,13 @@ to open on this map) or `f.owes(i)`. A friend who is elsewhere or offline reads 
 keeps `once:<talk>` for whoever has read it, and the story cannot open it for them again by itself; the
 trainer can, by pressing its place. A talk meant for one trainer only gets `both=False`.
 
+Steps of a scene keep the same rule with `server/field/awake.py`: ask `waits_for(f, i)` before you wait for
+the free hands of a trainer. Somebody offline, or who has pressed nothing for a minute, holds up nobody,
+also with a menu or a result open. Nobody who is not there speaks: give their words to the other trainer or
+to the narrator, and in an easter egg write `line('B', text, either=True)` where A may say it instead.
+
+On one screen the card of a new partner comes first: a talk for both waits until neither card is open.
+
 A talk is given up when its page fails, when it is open while a step of the room fails, or when it came
 back five times without being closed: a save can always be opened.
 
@@ -181,6 +188,28 @@ a restart of the server they are gone. What the player must know also belongs in
 | `both` | `False` for a talk that only one trainer is told, or where each has a part of their own. |
 | `near(f, i)` | Whether this trainer is close enough to hear it. Until then it waits for them. |
 | `mark` | The mark in `results` after which it opens. A save made at the result then keeps the talk. |
+| `cast(f, i)` | Boxes in pixels of all who matter in it, see below. |
+
+**Everybody in the picture**
+
+A scene that matters names its cast, and `server/field/staging.py` does the rest, wherever the friend was:
+
+```python
+from world.boxes import creature, person
+
+once={HOME: Once(cast=lambda f, i: [person(12, 8), creature(14, 9, 60, 50)])},  # cells; the size in pixels
+```
+
+It begins when both have their hands free (a result, a menu or a battle of the friend is waited for, a minute at
+most). Whoever is too far away for one picture comes over at once, to a free place beside the others and never in
+front of the cast. The page shows the cast and both trainers above the dialogue, in one picture without a line
+through it, and puts a large partner away meanwhile. Return `None` once the people of the scene are gone: then the
+talk is shown where its reader stands. The cast and two trainers must fit in 400 x 150 pixels; of something higher
+only its head is counted. While a cast is shown, the story's own camera in `web/` is not asked.
+
+A scene that runs by itself asks `seats = f.gather_scene('home', REGION, boxes)` in every step before it starts, and starts
+with those seats as soon as there are any. While it runs, the hook `stage(f, i)` returns the boxes, afterwards
+`None`.
 
 `tests/test_unread_talks.py` reads the source of the stories and fails for a talk that a story opens by
 itself and that is in neither table. It cannot see a talk the player opens at a place and that says

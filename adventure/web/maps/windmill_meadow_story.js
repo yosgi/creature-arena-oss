@@ -523,7 +523,8 @@ export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
   // A half turns there and back calmly: about one pixel a frame, for the line may move as well.
   const most = mine ? dt * 70 : 1e9, turn = d => clamp(d * (1 - Math.exp(-dt * 3.5)), -most, most)
   g.t = t; g.d += turn(goal - g.d); g.u += turn(side - g.u)
-  if (mine) g.u = clamp(g.u, mine[0] + 18 - w / 2 - cx, mine[0] - 18 + w / 2 - cx) // however fast they step aside
+  // Only a half it has turned: where another story leads, that one decides what is seen of whom.
+  if (mine && g.u) g.u = clamp(g.u, mine[0] + 18 - w / 2 - cx, mine[0] - 18 + w / 2 - cx) // however fast they step aside
   if (!goal && Math.abs(g.d) < .3) g.d = 0
   if (!side && Math.abs(g.u) < .3) g.u = 0
   // While the two still have their buttons, what lies over the page counts as well.

@@ -219,7 +219,7 @@ msgstr "Wait"
 msgid "{name}还在战斗"
 msgstr "{name} is still battling"
 
-#: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
+#: web/field/action_dock.js web/field/context.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
 msgstr "Opponent"
 
@@ -286,6 +286,14 @@ msgstr "Wait for night"
 #: web/field/bag.js
 msgid "{name}，剩余 {count} 个；切换球"
 msgstr "{name}, {count} left. Switch ball"
+
+#: web/field/battle_bar.js
+msgid "再按一次：两个人都不打了"
+msgstr "Press again: neither of you fights"
+
+#: web/field/battle_bar.js
+msgid "再按一次：两个人一起撤退"
+msgstr "Press again: you both retreat"
 
 #: web/field/battle_bar.js
 msgid "馆主战"
@@ -684,12 +692,8 @@ msgid "可以从「{name}」过去。"
 msgstr "Go through “{name}” to get there."
 
 #: web/field/guide.js
-msgid "可以去挑战{name}。"
-msgstr "You could challenge {name}."
-
-#: web/field/guide.js
-msgid "可以去看看{name}。"
-msgstr "Next stop: {name}."
+msgid "准备好了，就去挑战吧。"
+msgstr "Whenever you are ready, go and take it on."
 
 #: web/field/guide.js
 msgid "退潮"
@@ -726,6 +730,10 @@ msgstr "This journey pauses here for now. The road ahead is still being built. U
 #: web/field/guide.js
 msgid "附近"
 msgstr "Nearby"
+
+#: web/field/guide.js
+msgid "还没说过话的人"
+msgstr "Somebody you haven't talked to yet"
 
 #: web/field/guide.js
 msgid "{d} 步"
@@ -1040,6 +1048,10 @@ msgid "收服了 {name}！"
 msgstr "You caught {name}!"
 
 #: web/field/reward.js
+msgid "想和你一起走。队伍里已经有六位了，请谁先回去歇歇？"
+msgstr "Wants to come along. Your team already has six. Who could go home and rest for a while?"
+
+#: web/field/reward.js
 msgid "队伍已满"
 msgstr "Team full"
 
@@ -1062,6 +1074,18 @@ msgstr "Your first new partner!"
 #: web/field/reward.js
 msgid "伙伴册 +1"
 msgstr "New in your partner book"
+
+#: web/field/reward.js
+msgid "先让它歇着"
+msgstr "Let it rest for now"
+
+#: web/field/reward.js
+msgid "{name}先去歇着了。想它的时候，在队伍里叫一声就来。"
+msgstr "{name} has gone to rest for now. Whenever you miss it, call it from the team page."
+
+#: web/field/reward.js
+msgid "选一位"
+msgstr "Choose one"
 
 #: web/field/reward.js web/game/result_screen.js
 msgid "加入队伍"
@@ -1200,6 +1224,10 @@ msgid "{name} 挣脱了！先对战"
 msgstr "{name} broke free! Battle it first"
 
 #: web/field.js
+msgid "在这里选，或关上菜单再答"
+msgstr "Choose here, or close the menu to answer"
+
+#: web/field.js
 msgid "等待回应"
 msgstr "Waiting for an answer"
 
@@ -1298,6 +1326,10 @@ msgstr "Common"
 #: web/fishing.js
 msgid "非常稀有"
 msgstr "Very rare"
+
+#: web/fishing.js
+msgid "找到了东西！"
+msgstr "You found something!"
 
 #: web/fishing.js
 msgid "钓到了东西！"
@@ -1548,8 +1580,12 @@ msgid "X 副键"
 msgstr "X Second action"
 
 #: web/game/controller.js
-msgid "Y 手记/接受邀请"
-msgstr "Y Journal / accept invite"
+msgid "Y 手记"
+msgstr "Y Journal"
+
+#: web/game/controller.js
+msgid "RT 接受邀请"
+msgstr "RT Accept invite"
 
 #: web/game/controller.js
 msgid "LB 潜行"
@@ -2180,10 +2216,6 @@ msgid "摸摸{name}"
 msgstr "Pet {name}"
 
 #: web/mounts.js
-msgid "打招呼"
-msgstr "Say hi"
-
-#: web/mounts.js
 msgid "捞起瓶子"
 msgstr "Pick up the bottle"
 
@@ -2234,6 +2266,14 @@ msgstr "The photo is too large and wasn't saved."
 #: web/photo/store.js
 msgid "照片没有存下来，再拍一次试试。"
 msgstr "The photo wasn't saved. Try taking it again."
+
+#: web/popup.js
+msgid "第 {n} 页，共 {all} 页"
+msgstr "Page {n} of {all}"
+
+#: web/popup.js
+msgid "新的在前"
+msgstr "newest first"
 
 #: web/popup.js
 msgid "内容分页"
@@ -2603,6 +2643,10 @@ msgstr "Stone not lit"
 msgid "未解锁"
 msgstr "Locked"
 
+#: web/signs.js
+msgid "要到石碑前"
+msgstr "Go to a stone"
+
 #: web/skills.js
 msgid "砍不断"
 msgstr "Can't cut it"
@@ -2626,6 +2670,10 @@ msgstr "A talk you share"
 #: web/talk.js
 msgid "长按按键来选，各选各的"
 msgstr "Hold a button to choose, each for yourself"
+
+#: web/talk.js
+msgid "长按按键来选，一起上会先问好友"
+msgstr "Hold a button to choose; going together asks your friend first"
 
 #: web/talk.js
 msgid "长按按键来选，谁选都算两个人的"

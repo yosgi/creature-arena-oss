@@ -11,6 +11,7 @@ from i18n import say
 from world import seas
 from world.furniture import FURNITURE, interior  # noqa: F401
 from world.looks import link_bend, zone_grid, zone_look  # noqa: F401
+from world.maps.starfall_lake import GROUND_PLAN as LAKE_PLAN
 from world.rooms import COUNTER, KEEPER
 from world.terrain import (  # noqa: F401
     FENCES, VILLAGE_PIER, VILLAGE_RACKS, VILLAGE_WELL, landscape)
@@ -20,14 +21,14 @@ from world.zones import (  # noqa: F401
     ZONES, cell, center, neighbours, outside, region_id, region_index)
 
 MAPS, SITES = map(list, zip(*(landscape(z) for z in range(OUTDOORS))))
-# Water separates the landing from the island even when the rainbow is visible.
-LAKE_SHORE = (33, 29)
-LAKE_ISLAND = (39, 29)
+# The island in the middle of Starfall Lake, which only its partners reach: Lapras waits at the end of the
+# boardwalk (LAKE_SHORE) and lands on the beach (LAKE_ISLAND).
+LAKE_SHORE = (32, 18)
+LAKE_ISLAND = (30, 15)
+LAKE_ISLAND_CELLS = frozenset((x, y) for y, row in enumerate(LAKE_PLAN) for x, k in enumerate(row) if k == 'i')
 lake_rows = MAPS[Z('starfall_lake')]['rows']
-for y, start, end in ((29, 39, 45), (30, 39, 45), (31, 40, 44)):
-    row = lake_rows[y]
-    assert set(row[start:end]) == {'~'}
-    lake_rows[y] = row[:start] + '.'*(end-start) + row[end:]
+for y in {y for _, y in LAKE_ISLAND_CELLS}:
+    lake_rows[y] = ''.join('.' if (x, y) in LAKE_ISLAND_CELLS else k for x, k in enumerate(lake_rows[y]))
 # The old village in the red rock valley (stories/valley.py): one east-west street with houses on
 # both sides. The houses are not part of rows, because the same ground is sometimes a village and
 # sometimes only foundations. The story decides which cells are blocked (Field.walls).
@@ -56,6 +57,33 @@ SITES[RED_ROCK][:] = [q for q in SITES[RED_ROCK]
 # seas.py).
 seas.carve(MAPS, REGION_INDEX)
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
+
+
+def fence(z, gate, widest=7):
+    """The cells of the roadworks fence at a closed road: a line across the road through its exit, over everything
+    one can walk on. Where the open ground beside the road is wider than that, only the road itself. Other ways
+    out, such as the door of a house at the road, and the cells around them stay free."""
+    rows, x, y = MAPS[z]['rows'], gate['x'], gate['y']
+    keep = {(g['x']+a, g['y']+b) for g in GATES[z] if g is not gate for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    gap = min((x, 'x'), (WIDTH-1-x, 'x'), (y, 'y'), (HEIGHT-1-y, 'y'))
+    dx, dy = (0, 1) if gap[1] == 'x' else (1, 0)
+
+    def line(ground):
+        out = [(x, y)]
+        for step in (-1, 1):
+            n = 1
+            while rows[y+dy*step*n][x+dx*step*n] in ground and (x+dx*step*n, y+dy*step*n) not in keep:
+                out.append((x+dx*step*n, y+dy*step*n))
+                n += 1
+        return sorted(out)
+    whole = line(PASSABLE)
+    return whole if len(whole) <= widest else line('=+')
+
+
+for zone in range(OUTDOORS):
+    for road in GATES[zone]:
+        if road['kind'] == 'gate' and road['to'] in ROADWORKS and zone not in ROADWORKS:
+            road['fence'] = fence(zone, road)
 
 
 def counter_cell(z):

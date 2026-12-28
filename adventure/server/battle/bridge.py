@@ -7,7 +7,7 @@ import secrets
 import sys
 import time
 
-from battle import timing
+from battle import scenery, timing
 
 PROJECT = Path(__file__).resolve().parents[3]
 SLOTS = asyncio.Semaphore(4)
@@ -166,6 +166,7 @@ class Match:
         self.slot = False  # holds one of SLOTS
         self.id = secrets.token_hex(8)
         self.log = log_path(self.id)
+        self.look = None  # how it is drawn (battle/scenery.py); the engine is not told
         # Locale of the names in each seat's packets. The room sets it (Room.match).
         self.locales = ['zh_CN', 'zh_CN']
         self.meta = dict(id=self.id, loaded=[False, solo], mounted=[False, solo], count=3)
@@ -331,8 +332,10 @@ class Match:
         self.evolved = reply.get('evolved', [])
         self.timed = reply.get('timed', [])
         self.frames = reply['packets']
+        scenery.step(self.look, self.phase)
         for frame in self.frames:
             frame['id'] = self.id
+            scenery.paint(frame, self.look)
         self.winner = reply['winner']
         if self.winner:
             self.close()
