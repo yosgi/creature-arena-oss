@@ -170,6 +170,11 @@ msgstr "A few young Koffing huddle together. The place at the front is empty."
 msgid "双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。"
 msgstr "Weezing knows you now. It doesn't gather the little ones behind it any more. A few of them float over and drift once around you."
 
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "又来了？——孩子们，躲好。"
+msgstr "Back again? —Little ones, get behind me."
+
 #. said by 旁白
 #: server/stories/fog.py
 msgid "双弹瓦斯把年幼的瓦斯弹护到身后。"
@@ -546,6 +551,15 @@ msgstr "It can't see who we are. Here, tap the back of the comb twice with your 
 #: server/stories/fog_data.py
 msgid "它看不清我。用指甲敲两下梳背试试。"
 msgstr "It can't make me out. I'll try tapping the back of the comb twice."
+
+#: server/stories/fog_data.py
+msgid "……慢点走吧。"
+msgstr "...Let's walk slowly."
+
+#. said by ……慢点走吧。
+#: server/stories/fog_data.py
+msgid "嗯。"
+msgstr "Mm."
 
 #. said by 旁白
 #: server/stories/fog_data.py
@@ -1048,3 +1062,27 @@ msgstr "Weezing was just here with a whole string behind it. One sip each, and i
 #: server/stories/fog_folk.py
 msgid "桥那边有敲梳子的声音，嗒，嗒。敲一下，狐狸的耳朵就转一下。"
 msgstr "Somebody knocks on a comb by the bridge. Tock, tock. The fox turns an ear each time."
+
+#: server/stories/fog_folk.py
+msgid "灯我都点上了。……今天早点亮。"
+msgstr "I've lit all the lamps. ...Early, today."
+
+#: server/stories/fog_folk.py
+msgid "……坐会儿吧。不用说话。"
+msgstr "...Sit for a while. You don't have to talk."
+
+#: server/stories/fog_folk.py
+msgid "我今天不听了。……就在这儿待一会儿。"
+msgstr "I'm not listening for anything today. ...I'll just stay here a while."
+
+#: server/stories/fog_folk.py
+msgid "她的茶杯还在我这儿。……我洗好了，收着呢。"
+msgstr "I still have her teacup. ...I washed it and put it away safe."
+
+#: server/stories/fog_folk.py
+msgid "桥上的雾有一回是倒着流的！有只绿色的小家伙停在桥栏上，我就听见了昨天的脚步声。"
+msgstr "Once the mist on the bridge flowed backwards! A little green one sat on the railing, and I could hear yesterday's footsteps."
+
+#: server/stories/fog_folk.py
+msgid "林子中间的雾有一回是倒着流的！有只绿色的小家伙一转圈，我就听见了昨天的嗡嗡声。"
+msgstr "Once the mist in the middle of the wood flowed backwards! A little green one spun around, and I could hear yesterday's humming."

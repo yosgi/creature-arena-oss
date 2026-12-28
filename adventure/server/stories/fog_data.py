@@ -147,6 +147,7 @@ DITCH_LINES = (
     ('comb', '它看不清我们。给，用指甲敲两下梳背。', '它看不清我。用指甲敲两下梳背试试。'),
 )
 # Kneel down and comb the fox: each stroke removes some mud and leaves (followFox in the drawing).
+WALK_SOFTLY = '……慢点走吧。', '嗯。'  # all that the two say on that day by themselves
 GROOM_LINES = {
     0: (('旁白', '两声轻响，它不躲了。它身上缠着泥和枯叶。'),),
     1: (('旁白', '一团湿泥掉了下来。它抖了抖耳朵，往你这边挪了半步。'),),
