@@ -11,7 +11,7 @@ from field.settle import REST, SETTLE
 from field.together import AWAY, HELP
 from i18n import say
 from stories import scenes
-from world.regions import region_index
+from world.regions import TILE, region_index
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
@@ -29,6 +29,7 @@ SPENDING = {'pay'}  # answers that cost both trainers coins
 # So often a talk said only once comes back without being closed. Whatever is wrong with it, a save
 # can always be opened and played on.
 RETURNS = 5
+EARSHOT = 14, 9  # cells to the side and up or down, a little more than half a screen
 STUCK = 60  # seconds after which one can walk out of a page of the story that was not read to its end
 
 
@@ -106,7 +107,7 @@ class Dialogue:
         they missed may be told at another one."""
         j, place = 1-i, self.panel[i] and self.panel[i][0]
         along = self.listen[j] == i or (self.listen[i] is None and (place, name) not in self.sat_in[j]
-                                        and self.can_listen(j, i))
+                                        and self.can_listen(j, i) and (self.for_both(place) or self.in_earshot(j, i)))
         return (i, j) if along else (i,)
 
     def tells_long(self, ticket):
@@ -488,7 +489,7 @@ class Dialogue:
             if not point.get('dialogue') or words in self.heard and not self.joint(i):
                 continue
             j = 1-i
-            if self.can_listen(j, i) and self.wants_to_hear(j, i) and not self.walks_past(j, i):
+            if self.can_listen(j, i) and self.wants_to_hear(j, i, point['buttons']) and not self.walks_past(j, i):
                 self.join_in(j, i)
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 # Together or each in a panel of their own: neither is asked to it again.
@@ -499,12 +500,23 @@ class Dialogue:
         self.tick_reading()
         self.tick_way()
 
-    def wants_to_hear(self, j, i):
+    def in_earshot(self, j, i):
+        """Whether j stands about one screen from i. Small talk by the road stops nobody further away, who would
+        also be drawn as speaking from there; the story is for both wherever they are."""
+        a, b = self.players[i], self.players[j]
+        return a['region'] == b['region'] and all(
+            abs(p-q) <= most*TILE for p, q, most in zip(a['pos'], b['pos'], EARSHOT))
+
+    def wants_to_hear(self, j, i, buttons=()):
         """What is said only once is not told again to a friend who has read it, nor does it pull them away
         from what they do (both.py). What both decide needs both."""
+        if self.in_menu(j):
+            return False  # not over the journal they read; a decision of both waits for them
         key, ticket = self.panel[i]
-        if not self.for_both(key) or self.joint(i) or not self.says_once(i, key, ticket):
+        if self.joint(i) or {'fight', 'coop'} & {cmd for cmd, _ in buttons}:
             return True
+        if not self.for_both(key) or not self.says_once(i, key, ticket):
+            return self.in_earshot(j, i)
         return not self.has_read(j, key) and self.hands_free(j) and self.is_near(j, key)
 
     def join_in(self, j, i):

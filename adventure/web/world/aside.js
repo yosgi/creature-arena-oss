@@ -24,9 +24,9 @@ export function reach(a, b, free) {
 }
 // How much somebody at q loses when the partner stands at p: their face and hands, or the partner itself
 // behind them.
-// q[2]: by how much it is wider than a person.
+// q[2]: by how much it is wider than a person; p[2]: by how much the partner is.
 const covers = (p, q) => {
-  const dx = Math.abs(p[0] - q[0]) - (q[2] || 0), dy = p[1] - q[1]
+  const dx = Math.abs(p[0] - q[0]) - (q[2] || 0) - (p[2] || 0), dy = p[1] - q[1]
   if (dx >= HALF || dy <= (q[2] ? -46 : -30) || dy >= FRONT) return 0 // a large creature also hides what is behind it
   return dy > -6 ? 1 : dx < 14 ? .45 : .15
 }
@@ -41,17 +41,18 @@ export function cost(p, at, owner, look, near, free) {
   if (!free(p[0], p[1] + 16) || !free(p[0], p[1] + 34)) sum += 45
   return sum
 }
-export function choose(at, owner, from, look, near, free) {
-  const stays = cost(from, at, owner, look, near, free)
+// wide: half of what a large partner is wider than a person.
+export function choose(at, owner, from, look, near, free, wide = 0) {
+  const stays = cost([from[0], from[1], wide], at, owner, look, near, free)
   if (stays < 20 && gap(from, owner) < 60) return null
   let best = null, least = stays - 10
-  for (const r of RINGS) for (let k = 0; k < TURNS; k++) {
-    const turn = k * 2 * Math.PI / TURNS, p = [owner[0] + Math.cos(turn) * r, owner[1] + Math.sin(turn) * r]
+  for (const r of RINGS.map(r => r + wide)) for (let k = 0; k < TURNS; k++) {
+    const turn = k * 2 * Math.PI / TURNS, p = [owner[0] + Math.cos(turn) * r, owner[1] + Math.sin(turn) * r, wide]
     // A little preference: near, and rather behind the trainer, seen from the thing.
     const back = ((p[0] - owner[0]) * (at[0] - owner[0]) + (p[1] - owner[1]) * (at[1] - owner[1])) / (r * (gap(at, owner) || 1))
     const sum = cost(p, at, owner, look, near, free) + r * .2 + gap(p, from) * .1 + back * 4
     if (sum >= least || !free(p[0] - 7, p[1]) || !free(p[0] + 7, p[1]) || !reach(owner, p, free)) continue
-    best = p
+    best = [p[0], p[1]]
     least = sum
   }
   return best
@@ -76,7 +77,7 @@ export function step(seat, at, owner, moving, follower, look, near, free, dt) {
   const key = [at, owner, ...faces, ...near].map(q => Math.round(q[0] / 4) + ',' + Math.round(q[1] / 4)).join(';')
   if (s?.key !== key) {
     const from = s?.spot || follower.pos
-    s = { key, spot: choose(at, owner, from, faces, near, free) || s?.spot || null }
+    s = { key, spot: choose(at, owner, from, faces, near, free, follower.wide) || s?.spot || null }
     states.set(seat, s)
   }
   if (!s.spot) return null

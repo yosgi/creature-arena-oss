@@ -965,6 +965,16 @@ console.log(JSON.stringify([out, A.cost([130, 100], at, own, [], [[160, 100, 10]
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         self.assertEqual([[True]*6, True], json.loads(out.stdout))
 
+    def test_a_large_partner_goes_further_aside(self):
+        code = '''
+const A = await import('%s'), all = () => true, own = [100, 100], at = [100, 76]
+const p = A.choose(at, own, [126, 90], [[60, 100]], [], all, 14)
+console.log(JSON.stringify([!!p, A.cost([...p, 14], at, own, [[60, 100]], [], all) < 60, A.choose(at, own, [128, 100], [[60, 100]], [], all)]))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([True, True, None], json.loads(out.stdout))
+
     def test_two_partners_at_rest_never_share_a_place(self):
         code = '''
 const A = await import('%s'), all = () => true, lane = (x, y) => Math.abs(y - 100) < 12

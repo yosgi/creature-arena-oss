@@ -189,6 +189,8 @@ const stands=(scene,i,R)=>R.gym && gyms.helping(scene,i) || scene.trip?.north?.h
 const TALK_NEAR=170 // pixels around somebody who reads: people in there belong to the scene and do not chat
 const WIDE=10 // pixels by which a creature of a story is wider than a person, to each side
 const BESIDE=56 // pixels from a trainer to such a creature: their partner does not stand in it
+// Followers have a normal size (longest side about 34 px), similar to wild creatures.
+const partnerSize=bounds=>bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
 // The partner of a trainer who is busy keeps out of the picture (aside.js).
 function partnerAside(R,scene,who,i,dt) {
   const p=who[i].p, j=1-i, other=who[j]?.p
@@ -391,6 +393,8 @@ export function frame(t,list) {
     const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
     // The one that played left on an errand: the next in line comes out at its trainer, not over there.
     if(!led && egg.replaced(companions.get('f'+i),p.lead)) companions.delete('f'+i)
+    const own=companions.get('f'+i), wild=art.imgs[ids[p.lead]+'Idle']?.bounds
+    if(own) own.wide=wild ? Math.max(0,wild.width*partnerSize(wild)*(p.scale||1)/2-14) : 0
     const busy=!led && !stands(scene,i,R) && partnerAside(R,scene,who,i,dt)
     const apart=!led && !busy && partnersPart(scene,who,i,R,dt)
     if(led || busy || apart) companions.set('f'+i,led || busy || apart)
@@ -919,8 +923,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const id=ids[p.lead]
     // Size from the idle frame so changing gait never rescales a companion.
     const bounds=art.imgs[id+'Idle']?.bounds
-    // Followers have a normal size (longest side about 34 px), similar to wild creatures.
-    const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
+    const size=partnerSize(bounds)
     // Followers were moved in frame and are only drawn here. People and creatures on the train are
     // drawn with its carriages (town.js); only names and key hints remain here.
     const aboard=!!tour?.rides?.[i]
