@@ -80,6 +80,24 @@ class Homes(Town):
         self.assertEqual([((0, 1), 'bread')], [(tuple(sorted(t)), item) for t, item in given])
         self.assertEqual(before, [dict(p.get('bag', {})) for p in f.players])
 
+    def test_the_partner_keeps_off_the_host_while_the_present_is_shown(self):
+        """It walked onto the uncle in the sail hut and hid him behind the words he said."""
+        f = self.f
+        for key in HOSTS:
+            if SPOTS[key].get('hidden'):
+                continue
+            with self.subTest(key):
+                f.panel, f.homes_says = [None, None], {}
+                s = SPOTS[key]
+                self.use(0, key)
+                f.players[0]['pos'] = center(s['x'], s['y']+1)
+                self.assertIn(key, f.homes_says)
+                self.assertEqual(center(s['x'], s['y']), f.attention(0))
+                self.assertIsNone(f.homes_attends(1))
+                f.panel = [None, None]
+                f.now += 60
+                self.assertIsNone(f.homes_attends(0))
+
     def test_things_that_grow_are_finished_together_and_once(self):
         f = self.f
         given = []
