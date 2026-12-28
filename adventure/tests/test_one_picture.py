@@ -145,11 +145,11 @@ out(right)"""
 # The same in one picture, a step apart: set down by the scene; afterwards nobody walks far.
 MOVED = """
 const {createSides}=await import(url+'world/couch_sides.js'), res=[]
-for(const [open,x] of [[true,870],[false,820],[true,895]]) {
+for(const [told,x] of [[true,870],[false,820],[true,895]]) {
   const side=createSides(), a=[900,640], b=[930,640], right=[]
   let t=0
   const go=(n,step,o)=>{ let v; for(;n>0;n--) { a[0]+=step; v=side(t+=16,true,a,b,o) } right.push(v) }
-  go(30,0,{}); go(9,0,{open}); [a[0],b[0]]=[900,x]; go(9,0,{open}); go(60,0,{}); go(2,1,{}); go(300,0,{})
+  go(30,0,{}); go(9,0,{told}); [a[0],b[0]]=[900,x]; go(9,0,{told}); go(60,0,{}); go(2,1,{}); go(300,0,{})
   res.push(right)
 }
 out(res)"""

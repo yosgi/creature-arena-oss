@@ -489,7 +489,7 @@ let swapped = false // 1P is on the right
 function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
   const both = [one, two]
-  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }
