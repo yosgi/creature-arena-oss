@@ -85,6 +85,23 @@ class Trainer(unittest.TestCase):
         self.assertNotIn('timed', field.players[1])
 
 
+class Words(unittest.TestCase):
+    """A press charges and softens a hit; it never makes a move stronger (timed_press.gd)."""
+
+    def test_the_setting_promises_only_what_a_press_gives(self):
+        root = Path(__file__).resolve().parents[1]
+        row = re.search(r"id=\"prefTiming\".*", (root/'web/game/settings.js').read_text()).group()
+        chinese = re.findall(r"tr\('([^']+)'\)", row)[0]
+        entry = 'msgid "%s"\nmsgstr "' % chinese
+        english = (root/'i18n/en/interface.po').read_text().split(entry)[1].split('"')[0]
+        for word in ('绝招', '能量', '轻'):
+            self.assertIn(word, chinese)
+        for word in ('ultimate', 'energy', 'hurts less'):
+            self.assertIn(word, english)
+        self.assertNotIn('更强', chinese)
+        self.assertNotIn('stronger', english)
+
+
 class Page(unittest.TestCase):
     """The page tells how far from the moment its player pressed. The clock of this page is in the test."""
 
