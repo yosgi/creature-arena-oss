@@ -36,7 +36,7 @@ from stories.fog_data import (  # some of these names are used by other modules
     WALK_SOFTLY, WON, WOODS)
 from world.boxes import creature, person
 from world.places import SPOTS
-from world.regions import TILE, cell, center
+from world.regions import REGION_IDS, TILE, cell, center
 
 JOINT[CHANGE] = ('keep', 'switch')  # in this order on the page of two: the usual key keeps the way
 JOINT[BRIDGE] = ((STRAIGHT, DETOUR), (AGAIN, STAY))
@@ -45,6 +45,7 @@ STILL = {STRAIGHT: 6, DETOUR: 9}  # seconds the last words of an ending stay bef
 QUIET = 3  # and those in which nothing else shows on the map or is told after it
 SIGHT = 15*TILE  # she does not go while a trainer is nearer than this
 CLEAR = 5*TILE  # as far as one sees somebody in the mist of the two who are apart
+NEAR_HER = 8*TILE  # around her place nobody makes small talk on the day after
 SOFTLY = 12  # seconds of quiet after her death before one of the two says something
 LEAST = 3  # hours the quiet after her death lasts at least
 SETTLES = 20  # seconds until the last words of the ending are on the screen at the latest
@@ -758,6 +759,14 @@ class FogStory(FogApart, FogDream):
         """The rest of the day on which she died, wherever they are: no jokes and no games (tense, for every zone)."""
         return self.mourning(WOODS) or self.life.offset+self.now < self.fog_grief
 
+    def fog_at_her_place(self):
+        """The day after, beside the place where she sat: small talk about something else ("I thought something was
+        different") would sound as if it were about her."""
+        from activities.bond import MOURNED  # which imports the stories
+        s = SPOTS[BRIDGE]
+        return self.flags.get(MOURNED+REGION_IDS[WOODS]) == str(self.egg_morning()-1) and any(
+            p['region'] == WOODS and dist(p['pos'], center(s['x'], s['y'])) < NEAR_HER for p in self.players)
+
     def fog_night_over(self):
         """The first morning after the ending: she is no longer there. Never before the eyes of anybody: in a night
         slept through, or as soon as nobody is near."""
@@ -1004,7 +1013,7 @@ EPISODE = Episode(
     act=lambda f, i, action, value: (f.fog_swept(i) or f.fog_arrives(i)) and action not in READS or f.fog_dream_act(i, action, value),
     holds=lambda f, i: f.fog_holds(i),
     attends=lambda f, i: f.fog_attends(i),
-    tense=lambda f, z: f.fog_mourns(),
+    tense=lambda f, z: f.fog_mourns() or z == WOODS and f.fog_at_her_place(),
     stage=lambda f, i: f.fog_hushed(i) and f.fog_home_cast() or None,  # the quiet after the last words
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
     seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i) or f.fog_arrives(i),

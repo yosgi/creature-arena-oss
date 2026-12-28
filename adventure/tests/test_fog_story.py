@@ -1708,6 +1708,26 @@ class Together(Helpers):
                     self.assertFalse(f.fog_mourns())
                     self.assertFalse(f.bond_hush())
 
+    def test_no_small_talk_at_her_place_on_the_day_after(self):
+        """There "I thought something was different" was about a creature that had grown, but sounded like her."""
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f = self.after_her_death(solo)
+                self.assertEqual([True, True], [self.g.view(i)['quiet'] for i in (0, 1)])
+                f.life.offset += 17*HOUR  # eight in the morning
+                self.tick()
+                self.assertFalse(self.g.view(0)['quiet'])
+                here = lambda x: [self.put(i, (x+i, 24)) for i in (0, 1)] and f.bond_hush()
+                self.assertTrue(here(9))
+                f.mate_news = [['grew', 'charmander', 'charmeleon', -999]]
+                f.banter_from = f.news_from = f.news_next = 0
+                for _ in range(600):
+                    self.tick(.1)
+                    self.assertEqual([None, None], f.speech)
+                self.assertFalse(here(30))  # further on they talk as always
+                f.life.offset += 24*HOUR
+                self.assertFalse(here(9))  # and from the next day also here
+
     def test_she_is_gone_on_the_first_morning(self):
         def there():
             s = next(s for s in f.trip_view(0)['spots'] if s['id'] == BRIDGE)

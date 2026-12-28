@@ -168,6 +168,10 @@ class Bond:
         z = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
         return self.flags.get(MOURNED+REGION_IDS[z]) == str(self.egg_morning())
 
+    def quiet_day(self, i):
+        """Whether this trainer's page sounds softer today: no fanfares (QUIET_CUES in web/story_music.js)."""
+        return self.mourning(self.players[i]['region']) or self.fog_mourns()
+
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
         from stories import registry

@@ -50,6 +50,28 @@ class StoryAudio(unittest.TestCase):
                moods:a.MOODS, cues:a.CUES, fresh:a.NEW_CUES, variants:Object.keys(a.VARIANTS), families:a.FAMILIES, tables:a._tables})
         """)
 
+    def test_nothing_rings_out_on_a_sad_day(self):
+        """On the day the old woman died a wild battle still ended with a cheerful rising tune."""
+        res = self.node("""
+          const s=await import(SM), a=await import(AU)
+          const result=(quiet,badge)=>s.storyScene({mode:'result'},{quiet,scene:{kind:'wildResult',badge}},0)
+          const field=quiet=>s.storyScene({mode:'field'},{quiet,players:[{region:0}],scene:{kind:'field',minutes:720,
+            trip:{spots:[],point:{id:'meadow_result'}}}},0,['windmill_meadow'])
+          out({cues:Object.fromEntries(a.CUES.map(c=>[c,s.cueToday(c,{delay:.2},true)])),
+               ends:[[{type:'battle_ended'}],[{type:'hit'}],undefined].map(events=>[true,false].map(q=>s.endsQuietly({events},q))),
+               usual:a.CUES.every(c=>s.cueToday(c,undefined,false)[0]===c),
+               result:[result(true),result(true,'x'),result(false).mode,result(false,'x').story], field:[field(true).story||'',field(false).story]})
+        """)
+        for cue in ('victory', 'knockDown', 'caught', 'levelUp', 'evolveFanfare', 'badge', 'itemGet', 'keyItem', 'questAccept'):
+            self.assertEqual(['back', {'delay': .2, 'volume': .4, 'pitch': -7}], res['cues'][cue], cue)
+        self.assertIsNone(res['cues']['questComplete'])
+        self.assertTrue(all(row is None or row[0] in self.data['cues'] for row in res['cues'].values()))
+        self.assertEqual('talk', res['cues']['talk'][0])
+        self.assertTrue(res['usual'])
+        self.assertEqual([[True, False], [False, False], [False, False]], res['ends'])  # the arena has a tune of its own
+        self.assertEqual([None, None, 'result', 'celebrate'], res['result'])
+        self.assertEqual(['', 'celebrate'], res['field'])
+
     @staticmethod
     def node(body):
         script = ('const SM=%s, AU=%s; const out=x=>console.log(JSON.stringify(x));' % (
