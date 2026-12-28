@@ -194,7 +194,7 @@ const partnerSize=bounds=>bounds ? clamp(34/Math.max(bounds.width,bounds.height)
 // The partner of a trainer who is busy keeps out of the picture (aside.js).
 function partnerAside(R,scene,who,i,dt) {
   const p=who[i].p, j=1-i, other=who[j]?.p
-  const creatures=(scene.trip?.spots||[]).filter(q=>q.form && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12,WIDE])
+  const creatures=(scene.trip?.spots||[]).filter(q=>(q.form||q.young) && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12,WIDE])
   const busy=scene.attend?.[i], at=busy ? creatures.find(q=>Math.hypot(q[0]-busy[0],q[1]-busy[1])<6)||busy
     : !p.moving && creatures.find(q=>Math.hypot(q[0]-placed[i][0],q[1]-placed[i][1])<BESIDE)
   if(!at) return outOfWay.step(i)
