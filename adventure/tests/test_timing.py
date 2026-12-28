@@ -105,16 +105,35 @@ class Words(unittest.TestCase):
 class Page(unittest.TestCase):
     """The page tells how far from the moment its player pressed. The clock of this page is in the test."""
 
+    def page(self, script, seat=1, device='keys', stored=None):
+        """Runs game/timing.js with the clock, the storage and the timers of this test. The script sets now,
+        calls the module and reads sent, played and store; what it returns comes back.
+        """
+        source = (Path(__file__).resolve().parents[1]/'web/game/timing.js').read_text()
+        head = """let now=0; const performance={now:()=>now*1000}, sent=[], played=[], store=%s, timers=[]
+          const tr=x=>x, pad={fingers:()=>%s}, couchSeat=%d, couchHost=()=>null, state=null, me=0
+          const document={documentElement:{hasAttribute:()=>%s},querySelectorAll:()=>[]}
+          const setTimeout=(fn,ms)=>timers.push({fn,at:now+ms/1000}), clearTimeout=n=>{timers[n-1]=null}
+          const beep=n=>played.push(n), send=(n,v)=>sent.push(v), safeGet=k=>store[k]??null, remember=(k,v)=>{store[k]=v}
+          const run=to=>{ timers.filter(t=>t&&t.at<=to&&!t.done).forEach(t=>{t.done=true;t.fn()}); now=to }
+          """ % (json.dumps(stored or {}), json.dumps(device == 'touch'), seat, json.dumps(device == 'pad'))
+        body = re.sub(r'^(import .*|export )', '', source, flags=re.M)
+        run = subprocess.run(['node', '--input-type=module', '-e', head+body+'\nconsole.log(JSON.stringify((()=>{%s})()))' % script],
+                             capture_output=True, text=True, check=True)
+        return json.loads(run.stdout)
+
     def presses(self, *messages, at):
         """What a press at this time says after these messages: (arrival, time of the state, events)."""
-        source = (Path(__file__).resolve().parents[1]/'web/game/timing.js').read_text()
-        script = """let now=0; const performance={now:()=>now*1000}, sent=[]
-          const tr=x=>x, pad={}, couchSeat=1, couchHost=()=>null, state=null, me=0, beep=()=>{}, send=(n,v)=>sent.push(v)
-          """+re.sub(r'^(import .*|export )', '', source, flags=re.M)+"""
-          for (const [t,elapsed,events] of %s) { now=t; read({side:'a',state:{elapsed},events}) }
-          now=%s; press(); console.log(JSON.stringify(sent))""" % (json.dumps(messages), at)
-        run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True)
-        return [p['off'] for p in json.loads(run.stdout)]
+        sent = self.page("""for (const [t,elapsed,events] of %s) { now=t; read({side:'a',state:{elapsed},events}) }
+          now=%s; press(); return sent""" % (json.dumps(messages), at))
+        return [p['off'] for p in sent]
+
+    def habit(self, offs, **how):
+        """Presses these many seconds after the moment, one prompt after another: what was told each time."""
+        return self.page("""for (const [n,off] of %s.entries()) { now=n*10
+            read({side:'a',state:{elapsed:n*10},events:[{type:'timing_open',side:'a',prompt:n+1,time:n*10,left:.8}]})
+            now=n*10+.8+off; press() }
+          return {told:sent.map(p=>p.off), store}""" % json.dumps(offs), **how)
 
     def event(self, kind='open', **more):
         return dict(dict(type='timing_'+kind, side='a', prompt=1, time=5, left=.8), **more)
@@ -134,6 +153,53 @@ class Page(unittest.TestCase):
         moved = self.event('moved', time=5.2, left=.7)
         self.assertEqual([0], self.presses([0, 5, [self.event()]], [.5, 5.5, [moved]], at=.9))
         self.assertEqual([], self.presses([0, 5, [self.event()]], [.5, 5.5, [self.event('closed')]], at=.8))
+
+    def test_a_press_is_answered_at_once_and_judged_later(self):
+        opened = json.dumps(self.event())
+        played, ring = self.page("""read({side:'a',state:{elapsed:5},events:[%s]}); now=.75; const ring=press()
+          const at=[...played]; read({side:'a',state:{elapsed:5.8},events:[{type:'timing_result',side:'a',prompt:1,grade:'perfect'}]})
+          return [[at,played],ring]""" % opened)
+        self.assertEqual([['timingPress'], ['timingPress', 'timingPerfect']], played)
+        self.assertEqual(dict(side='a', prompt=1, off=-.05), ring)
+
+    def test_a_miss_makes_no_sound_of_its_own(self):
+        self.assertEqual(['timingPress'], self.page("""read({side:'a',state:{elapsed:5},events:[%s]}); now=.3; press()
+          read({side:'a',state:{elapsed:5.4},events:[{type:'timing_result',side:'a',prompt:1,grade:'early'}]})
+          return played""" % json.dumps(self.event())))
+
+    def test_two_ticks_lead_to_the_moment_and_follow_it(self):
+        script = """const heard=[]; const step=to=>{ const n=played.length; run(to); if (played.length>n) heard.push(Math.round(to*100)/100) }
+          read({side:'a',state:{elapsed:5},events:[%s]}); for (let t=.01;t<1.2;t+=.01) { if (Math.abs(t-.3)<.001 && %s) read({side:'a',state:{elapsed:5.3},events:[%s]}); step(t) }
+          return heard"""
+        opened = json.dumps(self.event())
+        self.assertEqual([.4, .6], [round(t, 1) for t in self.page(script % (opened, 'false', '0'))])
+        moved = json.dumps(self.event('moved', time=5.3, left=.7))
+        self.assertEqual([.6, .8], [round(t, 1) for t in self.page(script % (opened, 'true', moved))])
+        closed = json.dumps(self.event('closed'))
+        self.assertEqual([], self.page(script % (opened, 'true', closed)))
+
+    def test_a_constant_delay_is_learned_slowly_and_within_bounds(self):
+        told = self.habit([.1]*20)['told']
+        self.assertEqual([.1]*5, told[:5])
+        self.assertTrue(all(0 <= a-b <= .0101 for a, b in zip(told, told[1:])))
+        self.assertEqual(0, told[-1])
+        self.assertEqual(.18, self.habit([.3]*30)['told'][-1])
+        self.assertEqual(-.15, self.habit([-.2]*30)['told'][-1])
+        self.assertEqual([.6]*9, self.habit([.6]*9)['told'])
+
+    def test_each_seat_and_device_has_its_own_delay_on_this_device_only(self):
+        stored = self.habit([.1]*20, device='pad')['store']
+        self.assertEqual(['timing.pad'], list(stored))
+        self.assertEqual(0, self.habit([.1], device='pad', stored=stored)['told'][0])
+        self.assertEqual(.1, self.habit([.1], stored=stored)['told'][0])
+        for broken in ('x', '3', 'null', '{"last":["a",null],"shift":"9"}', '[]'):
+            self.assertEqual([.1], self.habit([.1], stored={'timing.keys': broken})['told'])
+        self.assertEqual([.38], self.habit([.5], stored={'timing.keys': '{"last":[],"shift":9}'})['told'])
+
+    def test_a_shared_moment_sounds_once_for_a_couch(self):
+        for seat, sounds in ((1, 1), (2, 0)):
+            self.assertEqual(sounds, len(self.page(
+                "read({side:'a',state:{elapsed:5},events:[{type:'timing_together',sides:['a','b']}]}); return played", seat=seat)))
 
 
 if __name__ == '__main__':
