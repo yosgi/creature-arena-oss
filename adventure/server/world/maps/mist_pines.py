@@ -1,3 +1,135 @@
-"""Mist Pines."""
+"""The mist pines: a dry, bright wood of tall pines, planted in straight rows by the children of the old
+school. One counts here, and hides: nine numbered posts lead up the road to the blue door, and the tenth
+number is missing until the story ends.
+
+Cells of the districts: school and yard (24..40, 11..23), counting road (27..37, 17..47), planted rows
+(4..16, 5..21), old running track (7..19, 26..34), garden with the weather hut (39..45, 12..21), nursery
+(44..55, 28..36), snow view (50..57, 20..28), maple corner (53..59, 5..12), behind the school
+(25..38, 6..11), washing brook, way home (8..16, 36..42), end of the old road (50..57, 35..41),
+nook (42..50, 2..4).
+"""
+from math import hypot, sin
+
+from world.zones import HEIGHT, WIDTH
+
+
+def curve(points):
+    """A smooth line through points, sampled about three times per cell."""
+    p, out = [points[0], *points, points[-1]], []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        n = max(2, round(hypot(c[0]-b[0], c[1]-b[1])*3))
+        for i in range(n):
+            t = i/n
+            out.append(tuple(round((2*v+(w-u)*t+(2*u-5*v+4*w-x)*t*t+(3*v-u-3*w+x)*t**3)/2, 2)
+                             for u, v, w, x in zip(a, b, c, d)))
+    return [*out, tuple(points[-1])]
+
+
+# Sandy roads: points, and half the width in cells.
+ROADS = [
+    ([(32, 18), (32, 21), (32.3, 25), (33.2, 28.6), (32.4, 32), (31.2, 35.4), (31.4, 38.6), (32, 41.4), (32, 47)], 1.25),
+    ([(0, 24), (6, 24), (12, 24.2), (17, 25), (21, 24.6), (26, 24), (32, 24.6)], 1.25),
+    ([(32, 25), (37, 25.8), (41.6, 25.6), (46, 24), (50, 24.4), (54, 25), (59, 24), (63, 24)], 1.25),
+    ([(46.4, 24), (48, 21), (48.2, 18), (46.4, 15), (45, 12)], 1.1),      # to the old mine
+    ([(48.2, 18), (51, 15), (54.4, 11.6), (59, 8), (63, 6)], 1.15),       # to the maples
+]
+# Trodden by feet; drawn as worn needles, never as road cells.
+PATHS = [
+    [(12.4, 23), (12, 20), (11.4, 16)],                                   # into the planted rows
+    [(15.4, 17), (19, 17), (24, 17)],                                     # over the stepping stones
+    [(14, 27), (13.6, 31), (13, 35), (10.6, 40)],                         # the way home from school
+    [(32, 30.4), (28.4, 30.2)],                                           # to the washing place
+    [(33.4, 33), (37, 32), (42, 32), (47, 32)],                                       # over the fallen trunk
+    [(48, 25.6), (49.6, 29), (51, 32.6), (54, 37)],                       # through the nursery
+    [(54, 36), (54, 40), (56, 40), (57.4, 37), (57.6, 33), (56, 29), (54.6, 26)],  # past the young tree
+    [(56, 9.4), (55.4, 5), (52.4, 2.4), (49, 2.2)],                                  # to the nook
+    [(39.4, 15), (37.8, 11), (34, 9)],                                    # round the back of the school
+]
+BROOK = [(19, 0), (18.2, 5), (19, 10), (20.4, 15), (20.2, 20), (20.6, 25), (22.4, 29.4), (25.2, 32.6), (24.8, 37),
+         (22.4, 42), (20, 47)]
+# Open ground: middle and half sizes; the corners are round, the rims uneven.
+GLADES = [
+    (32, 17, 8.6, 6.2), (31.6, 8.8, 6.8, 2.9), (10, 13, 6.6, 8.4), (13, 30, 6.6, 4.6), (42, 17, 3.6, 4.4),
+    (50, 32.4, 6.2, 4.2), (53.6, 24, 4.2, 4.4), (56.4, 8.6, 3.6, 3.8), (46, 3, 4.4, 1.5), (31, 28, 5.4, 3.6),
+    (37.6, 32.6, 2.6, 2.4), (12, 39, 4.6, 3.4), (53.6, 38, 3.8, 3.4), (32, 36.4, 5.4, 4.2),
+]
+# Where the children planted: every third cell of these columns and rows carries a pine.
+PLANTED = (range(5, 16, 3), range(6, 21, 3))
+CUT_OFF = [(15, 6), (4, 9)]  # single cells nobody can get to
+LANE = {(11, 15), (11, 18), (5, 6), (14, 21), (5, 18)}  # left out: the path, and the corners
+# Cells that stories, posts and things stand on; these and their neighbours stay open.
+KEEP = [(34, 21), (28, 17), (36, 18), (25, 17), (25, 14), (29, 27), (13, 27), (13, 29), (32, 30), (34, 25), (30, 24),
+        (30, 22), (43, 20), (54, 22), (56, 10), (33, 9), (45, 13), (59, 9)]
+WATER = [(26, 29), (27, 29), (26, 30), (27, 30), (26, 31), (27, 31)]  # the washing place beside (28, 30)
+STONES = [(x, 17) for x in range(18, 24)]
+DECK = (19, 22, 24, 26)  # first and last column, first and last row of the bridge
+# Closed up: the tree of the windy path, what stands beside both young trees that can be cut, and the rows
+# of trees that keep one from walking round a closed road or the fallen trunk.
+WALLS = [(27, 21), (51, 1), (51, 3), (55, 39), (55, 41),
+         *((x, y) for x in (41, 42, 43) for y in (29, 30, 31, 33, 34, 35)),
+         *((x, y) for x in range(0, 6) for y in (21, 22, 26, 27)), *((x, y) for x in range(58, 64) for y in (21, 22, 26, 27))]
+
+
+def within(x, y, glade):
+    cx, cy, a, b = glade
+    return abs((x-cx)/a)**2.6+abs((y-cy)/b)**2.6 < 1+.16*sin(x*1.7+y*2.3)
+
+
+def shape(rows, pave):
+    roads = {}
+    for points, half in ROADS:
+        for i, (u, v) in enumerate(curve(points)):
+            r = half*(1+.1*sin(i*.43))
+            for y in range(int(v-2), int(v+3)):
+                for x in range(int(u-2), int(u+3)):
+                    if 2 <= x < WIDTH-2 and 2 <= y < HEIGHT-2 and hypot(x-u, y-v) < r:
+                        roads[x, y] = True
+    trod = [q for p in PATHS for q in curve(p)]
+    water = curve(BROOK)
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            rim = min(x, y, WIDTH-1-x, HEIGHT-1-y) < 2
+            free = not rim and (any(within(x, y, g) for g in GLADES) or any(hypot(x-u, y-v) < 1.05 for u, v in trod))
+            rows[y][x] = 'T' if not free else ',' if sin(x*.8+y*.5)+sin(y*.9-x*.4) > 1.2 else '.'
+            if min(hypot(x-u, y-v) for u, v in water) < 1.25:
+                rows[y][x] = '~'
+    for x, y in KEEP:
+        for v in range(y-1, y+2):
+            for u in range(x-1, x+2):
+                if rows[v][u] in 'T~':
+                    rows[v][u] = '.'
+    for x in PLANTED[0]:
+        for y in PLANTED[1]:
+            if (x, y) not in LANE:
+                rows[y][x] = 'T'
+    for x, y in WALLS+CUT_OFF:
+        rows[y][x] = 'T'
+    for x, y in WATER:
+        rows[y][x] = '~'
+    for x, y in STONES:
+        rows[y][x] = '+' if rows[y][x] == '~' else '.'
+    rows[2][51] = rows[40][55] = '.'  # where the young trees stand
+    for x, y in roads:
+        if rows[y][x] != '~':
+            rows[y][x] = '='
+    x0, x1, y0, y1 = DECK
+    for y in range(y0-1, y1+2):
+        for x in range(x0-1, x1+2):
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                rows[y][x] = '+'
+
+
+def quiet(x, y):
+    """No wild creatures where the scenes play: the yard, the blue door and the washing place."""
+    return 24 <= x <= 39 and 11 <= y <= 22
+
 
 PROPS = [('fallen', 42, 32)]
+
+# Where the ground is grass instead of needles: middle and half sizes.
+LAWNS = [(32, 18.6, 8.4, 4.8), (13, 30, 6.6, 4.4), (42, 17.6, 3.4, 4), (54, 24, 3.8, 3.4), (50, 32.6, 5.4, 3.6), (53.6, 38, 3, 2.4)]
+DECALS = [
+    ('mp_needles', 2, 2, 61, 45), ('mp_lawn', 2, 2, 61, 45, LAWNS),
+    *(('mp_path', 2, 2, 61, 45, curve(p)[::2]) for p in PATHS),
+    ('mp_road', 2, 2, 61, 45, [curve(p)[::2] for p, _ in ROADS]),
+]
