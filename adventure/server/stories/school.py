@@ -702,7 +702,7 @@ class SchoolStory:
         scene = self.school_scene
         if scene and scene['z'] == z:
             out['scene'] = {k: v for k, v in scene.items()
-                            if k not in ('at', 'z', 'then', 'note')} | dict(
+                            if k not in ('at', 'z', 'then', 'note', 'news')} | dict(
                 id=round(scene['at'], 2), t=round(self.now-scene['at'], 2))
         return dict(school=out)
 

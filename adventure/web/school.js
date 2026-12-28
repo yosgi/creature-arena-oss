@@ -628,7 +628,7 @@ export function paintPages(root) {
     kid(46,1,'#e2653f');kid(174,1.1,'#3f86cf');own()
     g.strokeStyle='#4a3340';g.beginPath();g.moveTo(48,68);g.lineTo(68,74);g.lineTo(89,68);g.moveTo(133,68);g.lineTo(153,75);g.lineTo(174,69);g.stroke()
     g.restore()
-    if(four) { g.beginPath();g.moveTo(133,69);g.lineTo(146,76);g.lineTo(156,72);g.stroke();g.save();g.translate(88,28);g.scale(.8,.8);own();g.restore() }
+    if(four) { g.strokeStyle='#4a3340';g.beginPath();g.moveTo(133,69);g.lineTo(146,76);g.lineTo(156,72);g.stroke();g.save();g.translate(88,28);g.scale(.8,.8);own();g.restore() }
     g.strokeStyle='#f0b53f';g.beginPath();g.arc(200,18,8,0,7);for(let k=0;k<7;k++) { const a=k*.9;g.moveTo(200+Math.cos(a)*11,18+Math.sin(a)*11);g.lineTo(200+Math.cos(a)*16,18+Math.sin(a)*16) } g.stroke()
     g.strokeStyle='#7fae54';g.beginPath();for(let x=6;x<214;x+=9) { g.moveTo(x,112);g.lineTo(x+3,105) } g.stroke()
   })
