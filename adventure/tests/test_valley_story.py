@@ -509,6 +509,25 @@ class Locals(Village):
         self.assertEqual(3, len(set(said)))
 
 
+class AtTheGrave(Village):
+    def test_she_finishes_her_words_there_when_it_was_the_last_clue(self):
+        f = self.f
+        self.enter()
+        f.flags.update({V.ODD: '1', V.SEEN_WELL: '1'})
+        f.valley_granny, f.valley_fox = V.Walker(V.GRAVE_STAND), V.Walker(V.FOX_GRAVE)
+        for i in (0, 1):
+            self.put(i, 18+i, 27-i)
+        self.open(0, V.GRAVE)
+        self.assertEqual(V.GRAVE_TALK, f.panel[0][0])
+        self.assertEqual('choice', f.valley_phase())
+        was = list(f.valley_granny.pos), list(f.valley_fox.pos)
+        self.run_for(3)
+        self.assertEqual(was, (f.valley_granny.pos, f.valley_fox.pos))
+        self.close()
+        self.run_for(3)
+        self.assertNotEqual(was[0], f.valley_granny.pos)
+
+
 class Guest(Village):
     def test_a_ghost_is_asked_to_the_table_and_the_bowl_stays(self):
         f = self.f

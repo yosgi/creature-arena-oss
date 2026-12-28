@@ -125,6 +125,8 @@ class ValleyWalk:
         if phase == 'fading':
             return
         if phase in ('choice', 'farewell'):
+            if phase == 'choice' and self.valley_talking(GRAVE_TALK) is not None:
+                return  # her words at the grave were the last clue: she finishes them there
             granny.go(MOUTH, walls)
             fox.go(FOX_MOUTH, walls)
             granny.step(52*dt)
