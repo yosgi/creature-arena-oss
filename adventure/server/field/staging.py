@@ -1,0 +1,191 @@
+"""Everybody who matters is in the picture of a story scene, wherever the friend was when it began.
+
+A story names the cast of a scene: the people, the creature and the thing it is about, as boxes in pixels
+(world/boxes.py). Then one rule holds for every scene that does so:
+
+- It begins when both are ready (both.py): a result, an open menu or a battle of the friend is waited for.
+- Whoever reads or watches it from too far away for one picture comes over at once, to a free place beside the
+  others, never in front of the cast. On the way there, nobody walks for half a minute while the words go on.
+- The page shows the cast and both trainers in one picture above the dialogue (web/world/staged.js), and no line
+  between two halves runs through it. A large partner is put away for so long.
+
+Two ways to use it:
+
+- a talk: `once={KEY: Once(cast=lambda f, i: [person(12, 8), creature(14, 9, 60, 50)])}`. That is all. Nothing or None
+  means that nobody of the scene is there any more: then the talk is shown where its reader stands.
+- a scene that runs by itself: ask `seats = f.gather_scene('name', REGION, boxes)` in every step before it starts and start it
+  once that names seats; while it runs, `Episode.stage` (field, i) -> boxes keeps the picture on it.
+"""
+from math import dist
+
+from field.both import WAIT
+from field.dialogue import asked, once_talks
+from i18n import say
+from stories.registry import hooks
+from world.regions import GATES, TILE, cell, center, clear, neighbours
+
+WIDE, HIGH = 400, 150  # pixels: what one picture holds above a dialogue
+HERO = (14, 44, 14, 8)  # left, up, right, down of the feet, with the name (web/world/free_room.js: BODY)
+BESIDE = 26  # pixels between two trainers who are set down
+STEPS = 700  # cells looked at for a free place
+FACE = 34  # pixels from its top that hold the head of a large creature
+
+
+def union(boxes):
+    return [f(b[n] for b in boxes) for n, f in enumerate((min, min, max, max))]
+
+
+def fits(boxes):
+    a, b, c, d = union(boxes)
+    return c-a <= WIDE and d-b <= HIGH
+
+
+def meets(p, q):
+    return p[0] < q[2] and p[2] > q[0] and p[1] < q[3] and p[3] > q[1]
+
+
+def main_part(box):
+    """Of something larger than the picture its head has to be seen."""
+    a, b, c, d = box
+    return (a, b, c, min(d, b+FACE)) if d-b > HIGH-60 else box
+
+
+class Staging:
+    """Mixed into Field."""
+
+    def init_staging(self):
+        self.placed_for = {}  # ticket of a page -> seats who were already brought to it
+        self.scene_waits = {}  # name of a scene that is about to start -> since when it waits
+
+    def hero_box(self, i, at=None):
+        x, y = at or self.players[i]['pos']
+        return x-HERO[0], y-HERO[1], x+HERO[2], y+HERO[3]
+
+    def cast_of(self, i):
+        """(whom it is for: a ticket or a name, the boxes) of the scene trainer i reads or watches, or None."""
+        panel = self.panel[i]
+        once = once_talks().get(panel[0]) if panel else None
+        if once and once.cast:
+            boxes = asked(once.cast, self, i if self.listen[i] is None else self.listen[i])
+            if boxes:
+                return panel[1], [tuple(b) for b in boxes]
+        for stage in hooks('stage'):
+            boxes = asked(stage, self, i)
+            if boxes:
+                return stage, [tuple(b) for b in boxes]
+        return None
+
+    def tick_staging(self):
+        """A talk with a cast has opened: whoever reads it stands beside it."""
+        fresh = {}  # ticket -> who has just opened that page
+        for i in range(1 if self.solo else 2):
+            panel = self.panel[i]
+            once = once_talks().get(panel[0]) if panel and not self.offline[i] else None
+            if once and once.cast and i not in self.placed_for.get(panel[1], ()):
+                fresh.setdefault(panel[1], []).append(i)
+        for ticket, seats in fresh.items():
+            for old in sorted(self.placed_for)[:-7]:
+                del self.placed_for[old]
+            there = self.placed_for.setdefault(ticket, set())
+            found = self.cast_of(seats[0])
+            if found:
+                self.bring_all(seats, found[1], there)
+            there.update(seats)
+
+    def bring_all(self, seats, boxes, there=()):
+        """The nearest one first: the others come to them, over ground on which one can walk on."""
+        a, b, c, d = union(boxes)
+        done = list(there)
+        for i in sorted(seats, key=lambda i: dist(self.players[i]['pos'], ((a+c)/2, (b+d)/2))):
+            self.bring(i, boxes, done)
+            done.append(i)
+
+    def gather_scene(self, name, region, boxes):
+        """For a scene that runs by itself: the seats it may start with now, or () while it waits for the friend's
+        free hands. Whoever is on another map is neither waited for nor fetched. All who watch it stand beside it from
+        then on. Call it in every step until it answers."""
+        here = [i for i in (0, 1) if not (self.solo and i) and not self.offline[i]
+                and self.players[i]['region'] == region]
+        free = [i for i in here if self.is_ready(i)]
+        since = self.scene_waits.setdefault(name, self.now)
+        if since > self.now or self.now-since > 2*WAIT:
+            since = self.scene_waits[name] = self.now  # an older one of that name never started
+        if not free:
+            return ()
+        if any(self.waits_long(i, since) for i in here if i not in free):
+            return ()
+        self.scene_waits.pop(name, None)
+        self.bring_all(free, boxes)
+        return tuple(free)
+
+    def is_ready(self, i):
+        return bool(self.hands_free(i) and not (self.panel[i] or self.fights[i] or self.results[i]
+                                                or self.closed[i] is not None or self.players[i].get('battling')
+                                                or self.owes(i) or self.held(i)))
+
+    def waits_long(self, i, since):
+        """Whether a scene still waits for this trainer (stories/awake: nobody waits for one who has gone)."""
+        from field.awake import waits_for
+        return waits_for(self, i) and self.now-since < WAIT
+
+    def bring(self, i, boxes, others=()):
+        """Trainer i stands where one picture holds the cast, the others who watch, and them."""
+        p, cast = self.players[i], [main_part(b) for b in boxes]
+        rest = cast+[self.hero_box(j) for j in others]
+        if fits([*rest, self.hero_box(i)]) or not fits(cast):
+            return False
+        spot = self.place_beside(i, boxes, rest, others)
+        if not spot:
+            return False
+        far = dist(p['pos'], spot) > 6*TILE
+        panel = self.panel[i]
+        self.get_off(i)
+        self.stop(i)  # which closes a page as well
+        self.panel[i] = panel
+        self.set_place(i, spot)
+        u, v = (sum(b[n]+b[n+2] for b in cast)/len(cast)/2 for n in (0, 1))
+        self.look_to(i, u, v)
+        self.changes[i] += 1
+        if far and not self.solo and not self.offline[1-i]:
+            self.notice(i, say('{name}喊你，你跑了过来。', name=self.partner_name(i)), 'step')
+        return True
+
+    def look_to(self, i, x, y):
+        from field.movement import direction
+        a, b = self.players[i]['pos']
+        self.players[i]['face'] = direction(x-a, y-b)
+
+    def place_beside(self, i, boxes, rest, others):
+        """The nearest free place, counted in steps from whoever is there already, else from the cast."""
+        z = self.players[i]['region']
+        walls, exits = self.walls(i, z), {(g['x'], g['y']) for g in GATES[z]}
+        a, b, c, d = union(boxes)
+        starts = [cell(self.players[j]['pos']) for j in others if fits([self.hero_box(j), *rest])]
+        # Only ground from which one can walk on: to the friend who is there, or back to where they stand now.
+        own = starts[0] if starts else cell(self.players[i]['pos'])
+        far, todo = {own: 0}, [own]
+        for node in todo:
+            for q in neighbours(*node):
+                if q not in far and clear(center(*q), z, walls):
+                    far[q] = far[node]+1
+                    todo.append(q)
+        goal = center(*starts[0]) if starts else [(a+c)/2, d+20]
+        spots = [center(*q) for q in far if q not in exits]
+        spots = sorted(spots, key=lambda q: dist(q, goal))[:STEPS]
+        for q in spots:
+            box = self.hero_box(i, q)
+            if (fits([*rest, box]) and not any(meets(box, b) for b in boxes)
+                    and all(dist(q, self.players[j]['pos']) >= BESIDE for j in others)
+                    and not self.hides(q, z, walking=True)):
+                return q
+        return None
+
+    def stage_view(self, i):
+        """What the page of trainer i keeps in its picture just now, or None."""
+        found = self.cast_of(i)
+        if not found:
+            return None
+        key, boxes = found
+        other = None if self.solo or self.offline[1-i] or self.players[1-i]['region'] != self.players[i]['region'] \
+            else self.cast_of(1-i)
+        return dict(boxes=[[round(v) for v in b] for b in boxes], both=bool(other and other[0] == key))

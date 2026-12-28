@@ -798,6 +798,10 @@ msgstr "Stand by an unlocked stone to travel fast."
 msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
 
+#: server/field/staging.py
+msgid "{name}喊你，你跑了过来。"
+msgstr "{name} calls you, and you come running."
+
 #: server/field/together.py
 msgid "{name}在钓鱼呢，等收了竿再一起走吧。"
 msgstr "{name} is fishing. Leave together once the line is in."
