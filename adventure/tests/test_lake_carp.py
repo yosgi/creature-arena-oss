@@ -8,7 +8,7 @@ from pathlib import Path
 import lake_steps
 from battle.encounter import member
 from stories import eggs
-from stories.lake_carp import AT, CARP, NORTH, SOUTH, times
+from stories.lake_carp import AT, CARP, DEEP, NORTH, SOUTH, times
 from stories.lake_data import LAKE
 from stories.lake_folk import BOBBER, DIPPER, LEAPT, NAMES, NOTCHED, SINKER
 from stories.lake_stage import ASKED, SWUM
@@ -16,7 +16,7 @@ from activities.life import HOUR
 from test_lake_walks import FREE, field
 from world.regions import MAPS, Z, center
 
-KEY = 'egg.'+CARP
+KEY = DEEP
 CLEAR = {**FREE, 'lake_net': '1', 'lake_freed': '1', SWUM: '1', ASKED: '1'}
 
 
@@ -136,7 +136,7 @@ class Carp(unittest.TestCase):
     def test_the_page_draws_the_jump_in_time_and_over_open_water(self):
         rows = MAPS[LAKE]['rows']
         for x, y in (SOUTH, NORTH, (39, 25)):
-            self.assertEqual('~', rows[y][x])
+            self.assertEqual('~', rows[int(y+.5)][int(x+.5)])
         url = (Path(__file__).parents[1]/'web/maps/starfall_lake_carp.js').as_uri()
         leaps = [dict(n=n, times=times(n), way=[AT, SOUTH, NORTH]) for n in (1, 2, 3)]
         out = subprocess.run(['node', '--input-type=module', '-e', f'const {{jumper}} = await import({json.dumps(url)})\n'
@@ -148,6 +148,10 @@ class Carp(unittest.TestCase):
             for a, b in zip(way, way[1:]):
                 self.assertLess(abs(a['x']-b['x'])+abs(a['y']-b['y']), 12)  # no jump of the picture
             self.assertLess(abs(way[-1]['x']-center(*AT)[0])+abs(way[-1]['y']-center(*AT)[1]), 8)
+            if n < 3:  # off the planks, out of the water: always over water
+                for q in way:
+                    if q['up'] and q['y'] > 25*24:
+                        self.assertEqual('~', rows[int(q['y']//24)][int(q['x']//24)])
             tops.append(max(p['up'] for p in way))
             self.assertEqual(n == 3, any(p['y'] < 21*24 and not p.get('under') for p in way if p['up'] > 20))
         self.assertEqual(sorted(tops), tops)

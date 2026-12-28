@@ -9,17 +9,23 @@ The brothers are part of it, so it happens while both sit and fish: by day, in d
 For the seconds of the jump the partner of the scene is hidden and the page draws it on its way
 (web/maps/starfall_lake_carp.js), by the times this module gives.
 """
+from math import dist
+
 from stories import eggs
 from stories.eggs import Cast, Egg, Picture, Take
 from stories.lake_data import LAKE
 from stories.lake_stage import ASKED, NET
-from world.regions import center
+from world.regions import TILE, center
 from world.sky import RAIN
 
 CARP = 'leaping_carp'
+DEEP = 'lake_deep'  # the place whose button starts it
+HINT = 6  # cells: as far as the partner notices the water, the button is there too
+BESIDE = 40  # pixels: whoever is this near to somebody means them
 BOBBER, SINKER = 'lake_bobber', 'lake_sinker'
 AT = (38, 22)  # on the planks, where the rail in the south is open
-SOUTH, NORTH = (38, 25), (38, 19)  # the water on both sides
+SOUTH, NORTH = (38.6, 26.3), (38, 19)  # the water on both sides, clear of the planks and the shore
+DEEP_WATER = (38, 25)  # what the button is for
 REST = (39.4, 26.6)  # where Gyarados lies
 MOST = 3  # notches on the post
 AIR = {1: 1.0, 2: 1.25, 3: 1.7, 4: 1.7}  # seconds in the air
@@ -128,7 +134,8 @@ def ready(f):
 
 
 EGGS = (Egg(
-    CARP, '跳得最高的鲤鱼王', 'starfall_lake', at=AT, who=eggs.family('magikarp', 'small', 'big'),
+    CARP, '跳得最高的鲤鱼王', 'starfall_lake', at=AT, place=DEEP, hint=HINT, reach=HINT*TILE,
+    who=eggs.family('magikarp', 'small', 'big'),
     label='栈道边的深水', verb='让它下水', when=ready, again='always', hush='嘘，看它跳。',
     local=('浮伯', '这段水最深。谁家有条爱跳的鱼，准能跳得高。', '沉叔那根柱子，还等着刻鱼呢。……我可没跟他说话。'), local_at=(40, 21),
     cast={BOBBER: Cast(spot=BOBBER, face='north'), SINKER: Cast(spot=SINKER, face='south')},
@@ -152,6 +159,25 @@ class LakeCarp:
     def lake_leaps(self):
         """How often it has jumped so far, 0 to 3."""
         return int(self.flags.get('lake_leaps', 0))
+
+    def lake_deep_open(self):
+        """Whether the deep water is a place at all now; for whom, says lake_deep_button."""
+        return not self.egg_scene and ready(self)
+
+    def lake_deep_button(self, i, spots):
+        """Only whoever can let a partner jump has the button. It is wherever the partner notices the water, and
+        comes before fishing and riding there; right beside somebody the key is theirs."""
+        spot = next((s for s in spots if s['id'] == DEEP), None)
+        if not spot:
+            return
+        egg = eggs.TABLE[CARP]
+        if self.egg_far(egg, i) > HINT*TILE or self.egg_offer(egg, i) != 'on':
+            spots.remove(spot)
+            return
+        spot['verb'] = egg.verb
+        at = self.players[i]['pos']
+        if not any(dist(at, who['pos']) < BESIDE for who in self.lake_folk.values()):
+            spot['first'] = True
 
     def lake_carp_plays(self):
         s = self.egg_scene

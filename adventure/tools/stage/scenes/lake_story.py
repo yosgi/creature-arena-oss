@@ -1,4 +1,6 @@
 """Starfall Lake: its people at different hours, and the rescue in the cove step by step."""
+from battle.encounter import member
+from stories.lake import CROSSED, LAPRAS, LEGEND
 from stories.lake_data import LAKE, NET_SPOT
 from stories.lake_stage import AFTER as WALKS, ASKED, CAME, FIRST, HEARD, HOME, KNOT, NET, SEEN, SWUM
 from world.regions import center
@@ -70,7 +72,38 @@ def carp(n, form='magikarp', hour=10):
     return play
 
 
+def isle(joined, sky='小雨'):
+    """On the island, with Suicune there or along."""
+    def play(s):
+        f = ready(s, 32, 14, sky=sky, done={**AFTER, LAPRAS: '1', CROSSED: '1'})
+        f.join_team(0, LAPRAS)
+        if joined:
+            f.add_mon(0, dict(member(LEGEND, 10, LAKE), bond=LEGEND), source='befriend')
+        s.quiet()
+        f.sky = sky
+    return play
+
+
+def little(front=True):
+    """The smallest Magikarp has gained a level and asks."""
+    def play(s):
+        f = ready(s, 20, 38, done=AFTER)
+        for i in (0, 1):
+            f.join_team(i, 'bay_carp')
+            n = next(n for n, m in enumerate(f.books[i]) if m.get('bond') == 'bay_carp')
+            f.books[i][n]['stays'] = [f.books[i][n]['level']-1, f.egg_morning()]
+            if front:
+                f.manage(i, ['lead', n])
+        s.quiet()
+    return play
+
+
 SCENES = {
+    'lake_isle': isle(False),
+    'lake_isle_joined': isle(True),
+    'lake_isle_dry': isle(True, '晴'),
+    'lake_little': little(),
+    'lake_little_ball': little(False),
     'lake_come': comes,
     'lake_part': parts(),
     'lake_part_light': parts(photo=False),
