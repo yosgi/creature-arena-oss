@@ -51,6 +51,7 @@ BITE = 2.4  # seconds at the long table until the first bite is swallowed
 INVITED = 'valley_invited'  # the seat Ninetales has said yes to, while the friend is still with it
 WAITS = '九尾点了点头。等{name}也和它说完话，就一起走。'
 STAYS = 60  # seconds it waits for that friend
+CALM = 8  # seconds after stroking Ninetales, or after the last word about it, in which it stays quiet
 ASKS = 25  # seconds: later than that nobody is asked any more whether Ninetales may come along; one can still ask it
 
 
@@ -154,6 +155,9 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_votes = {}
         self.valley_give = None  # (seat, time, whether on both): the old woman puts a flower on someone
         self.valley_pet = None  # (seat, time): petting Ninetales
+        self.valley_pet_at = 0  # when they chose to
+        self.valley_pet_far = False  # it still comes to them
+        self.valley_calm = 0  # until then nobody chats about anything else
         # by seat, when they petted it in the morning: ask afterwards whether it should come along
         self.valley_ask = [None, None]
         self.valley_invite_at = 0
@@ -337,6 +341,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             out.update(days=min(9, self.valley_days()), claimed=int(self.shared_story_claimed(FOX)),
                        laid=int(LAID in self.flags))
         for name, event in (('give', self.valley_give), ('pet', self.valley_pet)):
+            if name == 'pet' and self.valley_pet_far:
+                continue
             if event and now-event[1] < 6:
                 out[name] = [event[0], round(now-event[1], 2), *map(int, event[2:])]
         if phase in ('odd', 'choice') and open_at(WELL):
@@ -611,6 +617,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             return self.story_fight(i, FOX, cmd == 'coop')
         if cmd == 'pet' and phase in ('ruin', 'rest') and not self.shared_story_claimed(FOX):
             self.valley_pet, self.valley_ask[i] = (i, self.now), self.now if key == DAWN else None
+            self.valley_pet_at, self.valley_pet_far, self.valley_calm = self.now, False, self.now+CALM
             return self.share(i, PET_JOINED if phase == 'ruin' else PET_REST)
         if cmd == 'lay' and phase == 'rest' and LAID not in self.seen[i]:
             # Each trainer lays a flower: together when they stand beside each other.
@@ -723,6 +730,10 @@ class ValleyStory(ValleyWalk, ValleyFolk):
     def tick_valley(self):
         dt, self.valley_at = min(.5, max(0, self.now-self.valley_at)), self.now
         here = self.valley_here()
+        if any(p and p[0] == DAWN for p in self.panel):
+            self.valley_calm = self.now+CALM
+        if self.now < self.valley_calm:
+            self.calm = self.now  # the news of somebody's partner waits (activities/bond.py)
         first = self.flags.get(INVITED)
         if first in ('0', '1') and (not self.valley_with_it(1-int(first)) or self.now-self.valley_invite_at > STAYS):
             self.valley_joined(int(first))

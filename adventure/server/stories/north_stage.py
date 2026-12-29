@@ -38,6 +38,7 @@ class NorthStage:
     def init_north_stage(self):
         self.n_show = None  # (kind, since when): what is to be seen now
         self.n_rest = None  # the cell Machamp chose at the end of the walk
+        self.n_home_at = self.now-999  # when the supper ended
         self.n_looked = False  # Machamp has been seen trying
         self.n_step_at = self.now-99  # when this step of the story began
         self.n_cries = []  # what Tang still has to call over, once somebody is at the bridge to hear it
@@ -131,7 +132,7 @@ class NorthStage:
         elif at == 'beam' and 'north_nest' not in flags:
             if self.north_crew(MIDDLE, NEARBY) and not self.north_hold():
                 self.n_show = 'nest', self.now
-        elif at == 'done' and TOLD not in flags and not self.north_evening():
+        elif at == 'done' and TOLD not in flags and not self.north_supper():
             near = [i for i in crew if dist(self.players[i]['pos'], POST) < 5*TILE and self.north_free(i)]
             if near and not self.north_folk_of('north_mubo')['moving']:
                 flags[TOLD] = 1

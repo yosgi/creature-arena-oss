@@ -111,14 +111,18 @@ export function flag(art, c, u, v, h, colors, t, n = 0) {
     rect(x - (dir < 0 ? 2 : 0), y, 3, 8, colors[i % colors.length])
   }
 }
-export function bubble(c, u, v, text, k = 1) {
+// beside: (u, v) is the face of the speaker, and the words stand to the right of it.
+export function bubble(c, u, v, text, k = 1, beside = false) {
   onTop(c, () => {
     c.globalAlpha = k
     c.font = 'bold 9px system-ui'; c.textAlign = 'center'
     const w = c.measureText(text).width + 14
+    if (beside) u += 15 + w / 2
     c.fillStyle = '#253342'; c.beginPath(); c.roundRect(u - w / 2 - 1, v - 17, w + 2, 18, 7); c.fill()
     c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(u - w / 2, v - 16, w, 16, 6); c.fill()
-    c.beginPath(); c.moveTo(u - 4, v - 1); c.lineTo(u + 4, v - 1); c.lineTo(u, v + 5); c.fill()
+    c.beginPath()
+    if (beside) { c.moveTo(u - w / 2 + 1, v - 12); c.lineTo(u - w / 2 + 1, v - 4); c.lineTo(u - w / 2 - 6, v - 7) } else { c.moveTo(u - 4, v - 1); c.lineTo(u + 4, v - 1); c.lineTo(u, v + 5) }
+    c.fill()
     c.fillStyle = '#3a2a35'; c.fillText(text, u, v - 5)
   }, SAYS)
 }

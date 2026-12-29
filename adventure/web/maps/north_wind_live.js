@@ -202,8 +202,8 @@ function geode(E) {
 export function extras(E) { played = E.row; lamp(E); geode(E); steps(E); pond(E); pass(E); sledges(E); cart(E); voices(E); if (inView(E, 732, 900)) E.objects.push([37 * TILE + 20, () => E.sprite('nw_flower', 0, 30 * TILE + 12, 37 * TILE + 20)]) }
 
 // ---- The evening of the story ----
-// Gold while Mubo crosses the bridge, night while they eat, only around the bridge and the yard: further off the real
-// hour goes on. After the last words it fades within five seconds.
+// Gold while Mubo crosses the bridge, night while they eat and while the table stands there, only around the bridge and
+// the yard: further off the real hour goes on. When it is over it fades within five seconds.
 let evening = -99
 // The colours of the hour multiplied with blue snow would be grey: the snow stays pale, and north_wind_air.js lays the gold on it.
 function hours(north, weather) {

@@ -28,7 +28,7 @@ function folk(art, c, objects, north, t, calls, minutes) {
     else if (who === 'tie') o.hammer = doing === 'forge' && !moving
     else if (who === 'nuan') Object.assign(o, { ladle: doing === 'tea' || doing === 'wait' || doing === 'supper', lean: Math.sin(t * 1.4) * .03 })
     // He tries at once how it feels to be carried.
-    const carried = who === 'mubo' && north.step === 'soup' && north.choice === 'stay' && ease('ride', ...at(...north.machamp), t)
+    const carried = who === 'mubo' && doing === 'supper' && north.choice === 'stay' && ease('ride', ...at(...north.machamp), t)
     if (carried) { u = carried[0]; v = carried[1] - 1; face = 0; Object.assign(o, { cane: false, lean: 0, lift: 32 + Math.sin(t * 3) * .8 }) }
     else if (doing === 'supper' && !moving) Object.assign(o, { lift: Math.max(0, Math.sin(t * 2.4 + u)) * 1.4, wave: who === 'tang' && t % 6 < 1.4 })
     o.lamp = night(minutes) && (waits || moving) && who !== 'nuan'
@@ -79,7 +79,7 @@ function log(art, u, y) { art.line(u + 15, y + 8, u + 15, y - 62, INK, 11); art.
 const POST = [34.4 * TILE, 14 * TILE + 8]
 function hauler(art, c, objects, north, t, ids, calls) {
   const { step } = north, showing = north.show?.[0], away = north.away?.includes('bridge')
-  if (step === 'walk' || step === 'done' && north.gone || away) return pile(art, objects, north)
+  if (step === 'walk' || north.gone || away) return pile(art, objects, north)
   let [u, v] = ease('machamp', ...at(...north.machamp), t), face = ['gather', 'beam', 'rope'].includes(step) ? 4 : 0, pose = 'idle', slide = null
   const flex = north.fx.find(e => e[1] === 'flex'), flexing = flex && clock('fx' + flex[0], flex[4], t) < 2.2
   if (step === 'gather') {

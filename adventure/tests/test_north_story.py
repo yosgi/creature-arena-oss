@@ -23,7 +23,7 @@ from stories.north_games import wind_at
 from world import north_map as nm
 from world.maps import north_wind as ground
 from world.places import SPOTS
-from world.regions import GATES, MAPS, cell, center, clear, neighbours, route
+from world.regions import GATES, MAPS, Z, cell, center, clear, neighbours, route
 
 DT = 1/20
 WEB = Path(__file__).resolve().parents[1]/'web'
@@ -476,7 +476,10 @@ class Bridge(unittest.TestCase):
         self.assertEqual('', verb(f, 0))  # the nest is looked at first
         run(f, north_data.NEST_TIME)
         self.assertIn('north_nest', f.flags)
-        run(f, 40)  # it gets finished slowly even without pressing anything
+        run(f, 20)
+        self.assertEqual('beam', f.north_step())  # the last bit takes a hand of theirs
+        tap(f, 0)
+        run(f, 25)  # a tilted one still goes up, only slowly
         self.assertIn(f.north_step(), ('nail', 'walk', 'soup'))
         for _ in range(80):
             if f.north_step() != 'nail':
@@ -501,6 +504,37 @@ class Bridge(unittest.TestCase):
         self.assertEqual(1, sum(m.get('bond') == 'bridge' for m in f.books[0]))
         self.assertFalse(f.visible_spot(SPOTS[MACHAMP]))
         self.assertTrue(f.keepsake(0, 'north_scarf'))
+
+    def test_the_bridge_waits_for_a_hand_of_theirs(self):
+        """Alone, whoever only stood beside Machamp saw the bridge finish itself."""
+        for solo, seats in ((True, [(31, 16)]), (True, [(32, 8)]), (False, [(32, 14), (32, 8)]), (False, [(31, 16), (10, 40)])):
+            with self.subTest(solo=solo, seats=seats):
+                f, told = make(solo), []
+                finish_gather(f)
+                f.flags.update({STEP: 'beam', 'north_nest': 1})
+                f.north_reset()
+                for i, q in enumerate(seats):
+                    put(f, i, *q)
+                notice = f.notice
+                f.notice = lambda i, text, *a: (told.append((i, str(text))), notice(i, text, *a))
+                run(f, 60)
+                self.assertEqual('beam', f.north_step())
+                self.assertIn((0, north_games.BEAM_HINT), told)
+                self.assertLess(len(told), 14)  # now and then
+                tap(f, 0)
+                run(f, 30)
+                self.assertEqual('nail', f.north_step())
+                done = f.n_nail['done']
+                run(f, 60)
+                self.assertEqual('nail', f.north_step())
+                self.assertLessEqual(f.n_nail['done'], done+1)  # at most the one of the partner
+                self.assertIn((0, north_games.NAIL_HINT), told)
+                for _ in range(200):
+                    if f.north_step() != 'nail':
+                        break
+                    tap(f, 0)  # the friend may just stand there: Machamp helps out for them
+                    run(f, .5)
+                self.assertEqual('walk', f.north_step())
 
     def test_two_players_catch_and_take_turns(self):
         f = make(False)
@@ -578,6 +612,24 @@ class Bridge(unittest.TestCase):
         self.assertEqual(GO, f.flags[CHOICE])
 
 
+class TuftsHome(unittest.TestCase):
+    def test_every_side_of_the_old_lady_is_home(self):
+        """At (28, 30), where "go now" leads, three of them stood beside her and nothing happened."""
+        x, y = cell(center(28, 31))
+        for at in ((x, y-1), (x-1, y), (x+1, y), (x, y+1), (x-1, y-1), (x+1, y-1)):
+            f = make(at=(24, 28))
+            if not clear(center(*at), WIND, f.walls(0, WIND)):
+                continue
+            with self.subTest(at):
+                f.flags['north_met'] = 1
+                f.n_tufts[0].update(pos=center(*at), mode='follow', seat=0)
+                f.now = f.now//20*20+16  # no gust
+                put(f, 0, *at)
+                f.n_tufts[0]['pos'] = [center(*at)[0], center(*at)[1]-24]
+                run(f, 1)
+                self.assertEqual({0}, set(f.north_homed()))
+
+
 class LastEvening(unittest.TestCase):
     """The supper stays as it is until its last words are read, though the choice is saved at once."""
     def supper(self, solo=True):
@@ -603,10 +655,41 @@ class LastEvening(unittest.TestCase):
             f.panel[0] = None
             run(f, .3)
             north = self.shown(f)
-            self.assertEqual(('done', choice == GO), (north['step'], north['gone']))
-            self.assertNotIn(north_data.EVENING, f.flags)
+            self.assertEqual(('soup', choice == GO), (north['step'], north['gone']))
             run(f, 2)
             self.assertEqual(choice == GO, f.gains[0] is not None)
+
+    def test_they_walk_home_one_by_one_and_the_table_stays(self):
+        """Three seconds after the card of Machamp the table, the pot and five people had gone at once."""
+        for choice in (GO, STAY):
+            f = self.supper()
+            pick(f, 0, choice)
+            run(f, 1)
+            f.panel[0] = None
+            seated, last = [], {k: w['pos'] for k, w in f.n_folk.items()}
+            for _ in range(1000):
+                f.tick(.1)
+                f.results[0] = None
+                f.panel[0] = None
+                for k, w in f.n_folk.items():
+                    self.assertLess(dist(last[k], w['pos']), 12, (k, 'jumped'))
+                last = {k: w['pos'] for k, w in f.n_folk.items()}
+                seated.append(sum(w['doing'] == 'supper' for w in f.n_folk.values()))
+            self.assertEqual(6, seated[50])
+            self.assertGreaterEqual(seated[300], 3)
+            self.assertEqual(sorted(seated, reverse=True), seated)
+            self.assertEqual(0, seated[-1])
+            self.assertEqual('soup', self.shown(f)['step'])
+            self.assertTrue(nm.TABLE <= f.walls(0, WIND))
+            self.assertEqual(choice == STAY, bool(f.visible_spot(SPOTS[MACHAMP])))
+            f.players[0]['region'] = Z('room.north_home')
+            run(f, .5)
+            self.assertIn(north_data.EVENING, f.flags)  # only a look into the house
+            for p in f.players:
+                p.update(region=Z('maple_wood'), pos=center(32, 30))
+            run(f, .5)
+            self.assertNotIn(north_data.EVENING, f.flags)
+            self.assertFalse(nm.TABLE & set(f.walls(0, WIND)))
 
     def test_it_waits_for_the_friend_who_still_reads_but_not_for_one_who_left(self):
         for leaves in (False, True):
@@ -619,7 +702,7 @@ class LastEvening(unittest.TestCase):
             f.panel[0] = None
             f.offline[1] = leaves
             run(f, .3)
-            self.assertEqual('done' if leaves else 'soup', self.shown(f)['step'])
+            self.assertEqual(2 if leaves else 1, f.flags[north_data.EVENING])
 
     def test_a_save_in_the_middle_ends_the_evening(self):
         f = self.supper()
@@ -628,7 +711,8 @@ class LastEvening(unittest.TestCase):
         f.unread[0].clear()
         f.north_load()
         run(f, .3)
-        self.assertEqual('done', self.shown(f)['step'])
+        self.assertFalse(f.north_supper())
+        self.assertEqual('soup', self.shown(f)['step'])  # the table still stands there
 
     def test_a_friend_asleep_gets_no_false_promise(self):
         f = self.supper(False)

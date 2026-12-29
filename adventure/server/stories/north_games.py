@@ -14,6 +14,11 @@ from world import north_map as nm
 from world.boxes import Aside
 from world.regions import MAPS, PASSABLE, cell, center, clear
 
+BEAM_HINT = '横梁歪着呢，就等你了。按「扶一把」！'
+NAIL_HINT = '轮到你了。按「敲一下」！'
+HINT_EVERY = 14  # seconds
+UNTOUCHED = .6  # of the beam: so far it goes up when nobody has lent a hand yet
+
 
 def step(pos, angle, length):
     return [pos[0]+cos(angle)*length, pos[1]+sin(angle)*length]
@@ -61,6 +66,7 @@ class NorthGames:
         self.north_rope_reset()
         self.n_beam = dict(tilt=.7, grow=0, t=self.now, help=0)
         self.n_nail = dict(done=0, t=self.now, bonk=0)
+        self.n_hint = -99  # when they were last told that it is their turn
         self.n_walk = 0
 
     def north_rope_reset(self):
@@ -86,6 +92,11 @@ class NorthGames:
             return None
         crew = self.north_crew(HATCH, 230)
         if len(crew) != 1 or dist(self.players[crew[0]]['pos'], GATE_POST) <= 42:
+            return None
+        # Only from the field or the pen: outside the fence the button belongs to other things.
+        x, y = cell(self.players[crew[0]]['pos'])
+        a, b, c, d = nm.FIELD
+        if not (self.north_penned(self.players[crew[0]]['pos']) or a-2 <= x <= c+2 and b-2 <= y <= d+2):
             return None
         if QIU+'_met' not in self.flags and dist(self.players[crew[0]]['pos'], self.north_folk_of(QIU)['pos']) < 72:
             return None  # she comes first: only she tells how the herding goes
@@ -261,6 +272,9 @@ class NorthGames:
         else:
             at = list(self.n_pot)
         self.n_loot.append([*at, self.now])
+        if not n:
+            for i in self.north_crew(DEN_MID, 420):
+                self.notice(i, '一个嗝，一颗钉子！走过去，把钉子一颗颗捡起来吧。')
         self.north_pop('burp', self.n_aron['pos'])
 
     def north_follow(self):
@@ -338,7 +352,8 @@ class NorthGames:
                     dest = step(t['pos'], toward(t['pos'], lead),
                                 min(gap-24, (108 if gap > 70 else 84)*dt))
                     t['pos'] = dest if gap < 260 else list(lead)
-                if dist(t['pos'], TEA) < 60 or dist(t['pos'], center(28, 32)) < 60:
+                # On any side of the stall or of the old lady, also when only the trainer is that near yet.
+                if gap < 60 and any(dist(q, at) < 64 for q in (t['pos'], lead) for at in (TEA, self.north_folk_of(NUAN)['pos'])):
                     self.flags[HOME] = ''.join(sorted(self.flags.get(HOME, '')+str(n)))
                     t.update(mode='home', seat=None, t=self.now)
                     self.want_save = True
@@ -382,16 +397,34 @@ class NorthGames:
                 else:
                     self.notice(i, '走进雪地上的圈里，再接。')
         elif at == 'beam':
+            self.n_beam['hand'] = True
+            self.north_prompted(i)
             self.n_beam['tilt'] += .38 if side else -.38
             self.north_pop('push', NORTH if side else SOUTH)
         elif at == 'nail':
-            self.north_hammer(side)
+            self.north_prompted(i)
+            self.north_hammer(side, True)
+
+    def north_prompted(self, i):
+        """They have found the button: the hint is not said again for a while."""
+        self.n_hint = self.now
+        if self.notices[i] and self.notices[i][1] in (BEAM_HINT, NAIL_HINT):
+            self.unsay(i)
+
+    def north_prompt(self, text):
+        """Nothing goes on until somebody lends a hand: they are told so, and again after a while."""
+        if self.now-self.n_hint > HINT_EVERY:
+            self.n_hint = self.now
+            for i in self.north_crew():
+                if self.north_side(i) is not None and not self.panel[i]:
+                    self.notice(i, text)
 
     def north_throw(self, good):
         _, dx, _, force, _ = self.north_wind()
         # The third one always comes down at their feet.
         aside = 0 if self.n_rope['miss'] >= 2 else round(max(-1, min(1, dx*2))*force*ASIDE)
-        self.n_rope.update(good=good, mode='fly', t=self.now, aside=aside, thrown=self.now)
+        weak = self.north_mark() < .5
+        self.n_rope.update(good=good, mode='fly', t=self.now, aside=aside, thrown=self.now, weak=weak)
 
     def north_rope_shared(self):
         """From the throw to the knot both look at the bridge in one picture; never for longer than one throw
@@ -420,12 +453,14 @@ class NorthGames:
         self.north_record(LOGS['rope'])
         self.north_missed('rope')
 
-    def north_hammer(self, side):
+    def north_hammer(self, side, hand=False):
         n = self.n_nail
         if self.now-n['t'] < .25:
             return
         if side == n['done'] % 2:
             n.update(done=n['done']+1, t=self.now)
+            if hand:
+                n['hands'] = {*n.get('hands', ()), side}
             self.north_pop('clang', NORTH if side else SOUTH)
         elif self.now-n['bonk'] > .8:
             # Took the other one's turn: the hammer hits Machamp's finger. It shakes its hand and
@@ -453,12 +488,19 @@ class NorthGames:
                 if not r['good']:
                     r['miss'] += 1
                     self.north_pop('plop', center(32, 11))
+                    for i in south:
+                        self.notice(i, '力气小了一点，绳子没够到对岸。等指针走到绿色那段再抛。' if r['weak'] else
+                                    '力气大了一点，绳子飞过了头。等指针走到绿色那段再抛。')
             elif (r['mode'] == 'catch'
                   and (not north and t > .3 or north and r['miss'] >= 2 and t > 1)):
                 self.north_caught()
             elif r['mode'] == 'catch' and t > LIES:
                 r.update(mode='back', t=self.now, miss=r['miss']+1)
                 self.north_pop('plop', center(32, 11))
+                for i in north:
+                    self.notice(i, '绳子滑回去了。看它往哪边飘，站进雪地上的圈里再接。')
+                for i in south:
+                    self.notice(i, '抛得正好，对岸没接住。再抛一次吧。')
             elif r['mode'] == 'back' and t > 1:
                 r.update(mode='ready', t=self.now)
         elif at == 'beam':
@@ -473,6 +515,12 @@ class NorthGames:
             b['tilt'] = max(-1, min(1, b['tilt']))
             # a tilted beam still moves, only slowly, so it never gets stuck
             b['grow'] += dt/(6.5 if abs(b['tilt']) < .5 else 26)
+            if not b.get('hand') and b['grow'] > UNTOUCHED:
+                # The last bit takes a hand of theirs: it leans to their side until somebody pushes.
+                b['grow'] = UNTOUCHED
+                if not (south and north):
+                    b['tilt'] = max(b['tilt'], .55) if south else min(b['tilt'], -.55)
+                self.north_prompt(BEAM_HINT)
             if b['grow'] >= 1:
                 self.n_nail = dict(done=0, t=self.now, bonk=0)
                 self.north_go('nail')
@@ -482,11 +530,13 @@ class NorthGames:
         else:
             n = self.n_nail
             turn = n['done'] % 2
-            # The partner hammers at an empty end; at a staffed end Machamp helps after a while,
-            # so nobody gets stuck.
-            wait = .6 if not (south, north)[turn] else 6
-            if self.now-n['t'] > wait:
+            # The partner hammers at an empty end. At a staffed one it is their turn; Machamp only helps when the friend
+            # at the other end hammers and would have to wait for them.
+            staffed = (south, north)[turn]
+            if self.now-n['t'] > (.6 if not staffed else 6) and (not staffed or 1-turn in n.get('hands', ())):
                 self.north_hammer(turn)
+            elif staffed and self.now-n['t'] > 4:
+                self.north_prompt(NAIL_HINT)
             if n['done'] >= STUDS:
                 self.n_walk = 0
                 self.north_go('walk')

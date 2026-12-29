@@ -1079,6 +1079,53 @@ class Alone(Village):
         self.assertTrue(self.f.shared_story_claimed('village'))
 
 
+class QuietMorning(Village):
+    solo = True
+
+    def test_it_is_stroked_beside_them_and_the_news_wait(self):
+        """The page closed, Ninetales was gone, and two seconds later the friend was glad about an evolution."""
+        for x, y in ((31, 35), (40, 34)):
+            with self.subTest((x, y)):
+                self.setUp()
+                f = self.f
+                self.to_choice()
+                self.win()
+                f.mate_grew('cyndaquil', 'quilava')
+                f.close_result(0)
+                self.run_for(.3)
+                self.close()
+                self.run_for(V.FADE_END+.5)
+                f.players[0]['pos'] = center(x, y)  # the page stays open
+                f.valley_fox.pos, f.valley_fox.goal, f.valley_fox.path = list(center(*V.FOX_GRAVE)), V.FOX_GRAVE, []
+                f.news_from = f.news_next = f.calm = 0
+                self.assertEqual(V.DAWN, f.panel[0][0])
+                chosen = f.now
+                self.pick(0, 'pet')
+                beside = 0
+                while not f.panel[0]:
+                    f.tick(.1)
+                    self.assertLess(f.now, chosen+20)
+                    self.assertFalse(f.banter or any(f.speech))
+                    pet = f.trip_view(0)['valley'].get('pet')
+                    if pet and pet[1] < 4:
+                        self.assertLess(dist(f.valley_fox.pos, f.players[0]['pos']), 66)
+                        beside += .1
+                self.assertGreater(beside, 3)
+                self.assertEqual(V.DAWN, f.panel[0][0])  # it is still there, and they are asked again
+                self.pick(0, 'later')
+                self.close()
+                self.run_for(6)
+                self.assertFalse(f.banter or any(f.speech))
+                f.players[1]['pos'] = [x*24+36, y*24+12]
+                for _ in range(600):
+                    f.tick(.1)
+                    f.panel[0], f.pressed_at = None, [f.now]*2  # a word about the road is read, and somebody is there
+                    if not f.mate_news:
+                        break
+                else:
+                    self.fail('she never tells it')
+
+
 class Ground(Village):
     def reach(self, start):
         walls, todo, seen = self.f.valley_walls(), deque([start]), {start}
