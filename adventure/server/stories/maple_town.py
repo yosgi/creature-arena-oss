@@ -647,6 +647,7 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
                 # The friend takes a parcel of their own to another address.
                 job['goals'][i] = self.rng.choice([n for n in range(len(PARCELS)) if n != job['to']])
                 job['until'] = self.now+PARCEL_TIME
+                self.want_save = True
                 self.notice(1-i, say('{name}来一起送了！每人一个包裹。',
                                      name=self.players[i].get('name') or '好友'))
                 return self.notice(i, say('一起送！你的包裹是给{name}的。',
@@ -662,7 +663,19 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
                              start=self.now, until=self.now+PARCEL_TIME, robot=list(start), face=0,
                              robotDone=0, end=0, won=None,
                              path=route(start, center(x, y), TOWN, travel=True, blocked=set()))
+        self.want_save = True  # who carries one is told when the game was closed meanwhile
         self.notice(i, say('把包裹送到{name}！\n小机器人也领了一个，看看谁先到。', name=name))
+
+    def town_parcels(self):
+        """Who carries a parcel. The race with the robot itself is not saved."""
+        job = self.town_job
+        return sorted(job['goals'].keys()-job['done']) if job and not job['end'] else []
+
+    def town_parcels_back(self, value):
+        """After a restart nobody carries one any more, and they are told."""
+        for i in value if isinstance(value, list) else ():
+            if type(i) is int and i in (0, 1) and not (self.solo and i):
+                self.big(i, '包裹先送回送货站了。还想送的话，去那儿再领一个。')
 
     def tick_job(self, dt):
         job = self.town_job
@@ -698,6 +711,7 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
         carriers = [i for i in waiting if not self.offline[i]
                     and self.players[i]['region'] in PLACES | TOWN_HOUSES]
         if not carriers or self.now > job['until']:
+            self.want_save = True
             for i in waiting:
                 self.notice(i, '小机器人把包裹捎过去了，还朝你挥了挥手。')
             if job['done']:
@@ -1025,6 +1039,9 @@ EPISODE = Episode(
         'sprout_band': 'the front desk asks until it is answered',
     },
     visible=lambda f, key: f.town_visible(key),
+    save_key='maple_town',
+    save=lambda f: f.town_parcels(),
+    load=lambda f, value: f.town_parcels_back(value),
     decorate=decorate,
     touch=touch,
     panel=lambda f, i, key, ticket: f.town_panel(i, key, ticket),

@@ -172,7 +172,9 @@ class Signposts:
         if seats is None:
             return
         if not flying:
-            self.light_sign(i, self.players[i]['region'])  # by train from a station whose stone nobody has lit: there is a way back
+            # By train or from a stone: both ends are lit for both, so there is a way back from either.
+            self.light_sign(i, self.players[i]['region'])
+            self.light_sign(i, z)
         for seat in seats:
             if seat != i and (self.fights[seat] or self.players[seat].get('battling')):
                 continue

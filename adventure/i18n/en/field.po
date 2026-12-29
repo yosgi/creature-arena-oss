@@ -598,6 +598,14 @@ msgstr "You need one more Poké Ball."
 msgid "{mon}愿意同行了。"
 msgstr "{mon} wants to come with you."
 
+#: server/field/panels.py
+msgid "用的是你的精灵球。"
+msgstr "It took one of your Poké Balls."
+
+#: server/field/panels.py
+msgid "用的是{name}的精灵球。"
+msgstr "It took one of {name}'s Poké Balls."
+
 #: server/field/party.py
 msgid "好奇"
 msgstr "Curious"

@@ -169,6 +169,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        if action == 'pass' and not self.fights[i]:
+            return  # said by the page about a lit card (web/game/timing.js), and the battle is over: nobody did anything
         goal = action == 'goal'
         if goal:  # "go now" in the journal: from here on the same as pressing it on the map
             way = self.goal_way(i)
@@ -182,7 +184,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 and type(value[1]) is bool)
         # The client sends its settings and an idle stick by itself.
         if action not in ('run', 'timingMode') and not menu and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
-            if action not in ('load', 'mount'):  # the page sends these by itself when a battle begins
+            if action not in ('load', 'mount', 'pass'):  # the page sends these by itself in a battle
                 self.pressed_at[i] = self.now
             if not goal and action not in READING:
                 self.end_way(i)

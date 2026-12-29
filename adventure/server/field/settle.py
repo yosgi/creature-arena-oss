@@ -1,6 +1,7 @@
 """When the two trainers cannot agree: after the second disagreement a duel settles who chooses.
 The joint decisions themselves are in dialogue.py.
 """
+from field.awake import dozes
 from field.together import AWAY
 from i18n import say
 
@@ -66,10 +67,13 @@ class Settling:
     def settle_duel(self, i):
         if any(self.fights) or any(self.results) or any(self.offline):
             return
+        gone = not self.pledges[1-i]
         self.pledges = [None, None]
         self.panel[0] = self.panel[1] = None
         self.begin_trial(i, 'duel', True)
         self.settling['duel'] = self.fights[i]
+        # Who has put the controller down fights without orders; `idle` until they press something.
+        self.settling['idle'] = (1-i, self.now) if gone else None
         if not self.fights[i]:
             self.settling, self.split = None, [None, 0]
 
@@ -78,19 +82,30 @@ class Settling:
         if not self.settling or self.settling['duel'] is not trial:
             return
         self.settling['duel'] = None
-        if outcome in ('A', 'B'):
-            self.settling['winner'] = trial.host if outcome == 'A' else 1-trial.host
-        else:
-            self.settling, self.split = None, [None, 0]
+        if self.settling.get('idle'):
+            self.settling['idle'] = (self.settling['idle'][0], self.now)  # the end counted as a press of both
+        # None for every other end, whatever it is called: then it only lasts until both pages are closed (tick_settle).
+        self.settling['winner'] = {'A': trial.host, 'B': 1-trial.host}.get(outcome)
 
     def tick_settle(self):
         if not self.settling:
             return
+        idle = self.settling.get('idle')
+        if idle and self.pressed_at[idle[0]] > idle[1]:
+            idle = self.settling['idle'] = None  # they are back, in the duel or on the page of its result
         if any(self.offline):
             self.drop_settle()
         elif 'winner' in self.settling:
-            if not any(self.results) and not any(self.fights) and not any(self.panel):
-                self.choose_alone(self.settling['winner'])
+            for i in range(2):  # nobody reads the result of who is not there
+                if self.results[i] and not self.results[1-i] and (idle and idle[0] == i or dozes(self, i)):
+                    self.close_result(i)
+            winner = self.settling['winner']
+            if winner is None:
+                if not any(self.results):
+                    self.settling, self.split = None, [None, 0]
+            elif not any(self.results) and not any(self.fights) and not any(self.panel):
+                absent = bool(idle and idle[0] == winner)  # they won, and are not there to choose
+                self.choose_alone(1-winner if absent else winner, absent)
         elif not self.settling['duel'] and not all(p and p[0] == SETTLE for p in self.panel):
             self.drop_settle()  # one of them walked away from it
 

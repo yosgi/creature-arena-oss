@@ -1,4 +1,5 @@
 """Scenes 22 to 26 in Maple Town: who hears what when, with a friend who is far away, asleep, busy or offline."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -224,6 +225,26 @@ class Wristband(Story):
                 self.put(first, mt.LOBBY, 5, 11)
                 self.leave(first)
                 self.assertEqual(mt.TOWN, f.players[first]['region'], 'never asked twice')
+
+    def test_the_wristband_is_given_once(self):
+        f = self.f
+        self.leave(0)
+        pages = [f.actions(i)['ticket'] for i in (0, 1)]
+        for _ in range(3):  # both at once, and again
+            for i in (0, 1):
+                f.act(i, 'resolve', [pages[i], 'yes'])
+        self.assertEqual(['yes', 'yes'], self.bands())
+        for i in (0, 1):  # a late other answer changes nothing
+            f.act(i, 'resolve', [pages[i], 'no'])
+        self.assertEqual(['yes', 'yes'], self.bands())
+        flags = json.loads(json.dumps(f.flags))
+        self.setUp()
+        self.f.flags.update(flags)
+        for i in (0, 1):
+            self.assertFalse(self.f.band_due(i))
+        self.leave(0)
+        self.assertEqual(mt.TOWN, self.f.players[0]['region'])
+        self.assertEqual([None, None], self.f.panel)
 
     def test_a_walk_to_the_goal_waits_for_what_the_lady_says(self):
         for answer in ('no', 'yes'):

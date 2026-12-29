@@ -3,6 +3,9 @@ extends SceneTree
 # half-health rules of referee.gd with the tactics AI on both sides. Input comes from
 # balance_report.py.
 # godot --headless --path . -s adventure/tools/balance_probe.gd -- <cases.json> <out.json>
+#
+# Numbers measured up to 2026-12-29 cannot be compared with later ones wherever a creature begins fully grown (from level 5
+# or 10 on, by its kind): the probe did not deal it its ultimate card, so neither side had one in those battles.
 const Runner = preload("res://server/battle_runner.gd")
 const Factory = preload("res://server/battle_sim_factory.gd")
 const Comeback = preload("res://scripts/battle/comeback.gd")
@@ -11,6 +14,12 @@ const GymRules = preload("res://scripts/battle/gym_rules.gd")
 
 const STEP := 0.075
 const LIMIT := 480.0
+
+
+# Plays everything but the shield, which the simulated person plays when it is lit.
+class OthersShield extends "res://scripts/battle/tactics_ai.gd":
+	func _try_kind(sim, hand: Array, kind: String, target: Dictionary, reserve: int = 0) -> bool:
+		return false if kind == "shield" else super(sim, hand, kind, target, reserve)
 
 
 func _initialize() -> void:
@@ -23,6 +32,7 @@ func _initialize() -> void:
 		var total := 0.0
 		var left := 0.0
 		var issues := ""
+		var hands := {}
 		var evolved := 0
 		var asked := 0
 		var charged := 0.0
@@ -32,6 +42,7 @@ func _initialize() -> void:
 			if r.has("issue"):
 				issues = r.issue
 				break
+			hands = r.hands
 			wins += int(r.winner == "A")
 			draws += int(r.winner == "draw")
 			total += float(r.time)
@@ -43,7 +54,7 @@ func _initialize() -> void:
 				charges += 1
 		var played := maxi(1, int(c.get("seeds", 8)))
 		out.append({"name": c.name, "wins": wins, "draws": draws, "games": played,
-			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "asked": asked, "charged": charged, "charges": charges, "issue": issues})
+			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "asked": asked, "charged": charged, "charges": charges, "hands": hands, "issue": issues})
 		print("PROBE %s %d/%d draws=%d t=%.1f hp_left=%.2f %s" % [c.name, wins, played, draws, total / played, left / played, issues])
 	var f := FileAccess.open(args[1], FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
@@ -85,6 +96,12 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), {
 				"start_stage": int(m.stage), "stat_mult": {"hp": boost * float(m.get("health", 1)), "attack": boost * float(m.get("strength", 1)), "defense": boost}})
 			unit.evolution_gates = [5, 10]
+	# As in referee.gd: the stages are set after the first deal, so a final form gets its ultimate card here.
+	for side in sides:
+		runner.sim.rules.ensure_signature_cards(runner.sim, side)
+	var hands := {}
+	for side in sides:
+		hands[side] = runner.sim.rules.get_hand(side).size()
 	var enemy: String = "b1" if coop else "opponent"
 	runner.sim.comeback = Comeback.new()
 	for k in sides.size():
@@ -98,7 +115,8 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		if side == enemy and bool(c.get("wild", false)):
 			continue
 		runner.enable_tactics(side, "default")
-	# Timed presses by a simulated player who answers this share of the prompts in time, half of those perfectly.
+	# Simulated people who play their shield whenever it is lit (scripts/battle/timed_press.gd): this share of them in time, half
+	# of those perfectly, and the others too early, which is the shield as it always was. So they differ in the timing alone.
 	var skill := float(c.get("press", -1.0))
 	var hand := RandomNumberGenerator.new()
 	hand.seed = seed
@@ -109,6 +127,7 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		runner.sim.timed = TimedPress.new()
 		for k in int(c.get("people", 1)):
 			runner.sim.timed.seat(sides[order.find(k)], "on", true)
+			runner.sim._tactics[sides[order.find(k)]] = OthersShield.new(sides[order.find(k)])
 	var phased := false
 	var t := 0.0
 	while not runner.is_over() and t < LIMIT:
@@ -121,7 +140,8 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 				boss.signature_charge = 1.0
 		for side in presses.keys():
 			if runner.sim.elapsed >= float(presses[side].at):
-				runner.sim.timed.press(runner.sim, side, presses[side].prompt, presses[side].off)
+				if runner.try_play(side, side + "_shield", {"unit_id": presses[side].unit}).ok:
+					runner.sim.timed.played(runner.sim, side, "shield", presses[side].unit, {"prompt": presses[side].prompt, "off": presses[side].off})
 				presses.erase(side)
 		runner.advance(STEP)
 		for ev in runner.drain():
@@ -129,11 +149,12 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 				"timing_open":
 					asked += 1
 					var sharp := hand.randf()
-					if sharp < skill:
-						var off := hand.randf_range(-0.06, 0.06) if sharp < skill * 0.5 else hand.randf_range(0.08, 0.15) * (1 if hand.randf() < 0.5 else -1)
-						presses[ev.side] = {"prompt": ev.prompt, "off": off, "at": float(ev.time) + float(ev.left) + off}
+					var off := hand.randf_range(-0.06, 0.06) if sharp < skill * 0.5 else hand.randf_range(0.08, 0.15) * (1 if hand.randf() < 0.5 else -1)
+					if sharp >= skill:
+						off = 0.25 - float(ev.left)
+					presses[ev.side] = {"prompt": ev.prompt, "unit": ev.unit_id, "off": off, "early": sharp >= skill, "at": float(ev.time) + float(ev.left) + off}
 				"timing_moved":
-					if presses.has(ev.side):
+					if presses.has(ev.side) and not presses[ev.side].early:
 						presses[ev.side].at = float(ev.time) + float(ev.left) + float(presses[ev.side].off)
 				"timing_closed":
 					presses.erase(ev.side)
@@ -149,4 +170,4 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			hp += maxf(0.0, float(u.hp))
 			mx += float(u.max_hp)
 	return {"winner": runner.winner_team() if runner.is_over() else "draw", "time": t, "left": hp / maxf(1.0, mx),
-		"evolved": runner.sim.comeback.done.size(), "asked": asked, "charged": charged}
+		"evolved": runner.sim.comeback.done.size(), "asked": asked, "charged": charged, "hands": hands}

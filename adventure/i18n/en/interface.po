@@ -519,7 +519,7 @@ msgstr "Yes, release"
 msgid "放生"
 msgstr "Release"
 
-#: web/field.js web/field/crew.js web/game/settings.js web/shared-hand.js
+#: web/field.js web/field/crew.js web/game/settings.js
 msgid "取消"
 msgstr "Cancel"
 
@@ -1455,6 +1455,10 @@ msgstr "E / Q / F / R Play cards"
 msgid "空格 绝招"
 msgstr "Space Ultimate"
 
+#: web/game/arena.js
+msgid "A / D 选下一只"
+msgstr "A / D choose who is next"
+
 #: web/game/battle_start.js
 msgid "比平时慢一些，再等等就好。"
 msgstr "Taking a little longer than usual. Hang on."
@@ -1908,12 +1912,12 @@ msgid "界面大小"
 msgstr "Interface size"
 
 #: web/game/settings.js
-msgid "战斗按键时机"
-msgstr "Timed press in battle"
+msgid "看准时机出牌"
+msgstr "Play cards at the right moment"
 
 #: web/game/settings.js
-msgid "光圈合拢时按一下：绝招或能量攒得更快，挡下的那一击也轻一些。"
-msgstr "Press as the ring closes: your ultimate or energy fills faster, and a blocked hit hurts less."
+msgid "牌亮起来时，等牌边走满一圈再按：挡得更多，还退回一些能量。关掉后，双人对战里两边也不能一起放大招。"
+msgstr "When a card lights up, wait until its rim is full: it blocks more and gives some energy back. Off also means that two players cannot use their ultimates together."
 
 #: web/game/settings.js
 msgid "返回标题画面"
@@ -1942,10 +1946,6 @@ msgstr "Music on"
 #: web/game/sound.js web/index.html
 msgid "音乐 关"
 msgstr "Music off"
-
-#: web/game/timing.js
-msgid "点这里"
-msgstr "Tap here"
 
 #: web/game/timing.js
 msgid "更宽松"
@@ -2316,6 +2316,18 @@ msgid "员工专用"
 msgstr "Staff only"
 
 #: web/shared-hand.js
+msgid "{foe}的大范围绝招，快换人"
+msgstr "{foe}'s huge ultimate. Switch!"
+
+#: web/shared-hand.js
+msgid "{foe}要放绝招了"
+msgstr "{foe} is about to use its ultimate"
+
+#: web/shared-hand.js
+msgid "{foe}的强力攻击要来了"
+msgstr "A strong attack from {foe} is coming"
+
+#: web/shared-hand.js
 msgid "能量不足"
 msgstr "Not enough energy"
 
@@ -2368,6 +2380,14 @@ msgid "{name} 体力"
 msgstr "{name}'s HP"
 
 #: web/shared-hand.js
+msgid "牌边走满一圈时点这张牌"
+msgstr "Tap this card when its rim is full"
+
+#: web/shared-hand.js
+msgid "牌边走满一圈时按 {key}"
+msgstr "Press {key} when its rim is full"
+
+#: web/shared-hand.js
 msgid "手牌"
 msgstr "Hand"
 
@@ -2384,16 +2404,12 @@ msgid "后备"
 msgstr "Reserve"
 
 #: web/shared-hand.js
+msgid "换上{name}"
+msgstr "Switch to {name}"
+
+#: web/shared-hand.js
 msgid "暂不可用"
 msgstr "Not available"
-
-#: web/shared-hand.js
-msgid "选择换上谁"
-msgstr "Who goes in?"
-
-#: web/shared-hand.js
-msgid "{key} 取消"
-msgstr "{key} Cancel"
 
 #: web/shared-hand.js
 msgid "‹ › 换一组 {page}/{pages}"
@@ -2402,6 +2418,26 @@ msgstr "‹ › More {page}/{pages}"
 #: web/shared-hand.js
 msgid "{title}蓄力"
 msgstr "{title} charging"
+
+#: web/shared-hand.js
+msgid "两边一起点，一起放！"
+msgstr "Both tap now and go together!"
+
+#: web/shared-hand.js
+msgid "两边一起按，一起放！你按 {key}"
+msgstr "Both press now and go together! You: {key}"
+
+#: web/shared-hand.js
+msgid "等队友一起…"
+msgstr "Waiting for your friend…"
+
+#: web/shared-hand.js
+msgid "队友在等你，快点这里！"
+msgstr "Your friend is waiting. Tap here!"
+
+#: web/shared-hand.js
+msgid "队友在等你，快按 {key}！"
+msgstr "Your friend is waiting. Press {key}!"
 
 #: web/shared-hand.js
 msgid "可释放"

@@ -496,6 +496,10 @@ msgid "小机器人也领了一个，看看谁先到。"
 msgstr "The little robot has one too. Let's see who gets there first."
 
 #: server/stories/maple_town.py
+msgid "包裹先送回送货站了。还想送的话，去那儿再领一个。"
+msgstr "Your parcel went back to the delivery station. Pick up another one there if you still want to deliver."
+
+#: server/stories/maple_town.py
 msgid "小机器人先到了，它在门口等着你。"
 msgstr "The little robot got there first. It's waiting for you at the door."
 

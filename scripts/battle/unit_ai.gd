@@ -650,7 +650,7 @@ func _partner_last_call(sim, u, mv: Dictionary) -> bool:
 # ---------------------------------------------------------------- automatic signature
 
 func _try_auto_signature(sim, u) -> bool:
-	if not u.is_final_stage() or u.signature_move_id == "":
+	if not u.is_final_stage() or u.signature_move_id == "" or sim.held_ultimates.has(u.side):
 		return false
 	var card: Dictionary = sim.rules.find_signature_card(u.side, u.id)
 	if card.is_empty():
