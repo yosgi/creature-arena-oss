@@ -47,9 +47,29 @@ class Pure(unittest.TestCase):
         looks = WORLD['looks']
         kinds = node('return [m.sceneryFor(),m.sceneryFor({},true),m.sceneryFor({frost:1}),m.sceneryFor({crystal:1}),m.sceneryFor({detail:"shells"}),'
                      f'...Object.values({json.dumps(looks)}).map(x=>m.sceneryFor(x))]')
-        self.assertEqual(kinds[:5], ['grass', 'indoor', 'snow', 'cave', 'sand'])
+        self.assertEqual(kinds[:5], ['grass', 'indoor', 'snow', 'rock', 'sand'])
         self.assertGreater(len(kinds), 15)
-        self.assertEqual(set(kinds), {'grass', 'indoor', 'snow', 'cave', 'sand'})
+        self.assertEqual(set(kinds), {'grass', 'indoor', 'snow', 'cave', 'sand', 'rock'})
+
+    def test_only_what_lies_under_a_roof_is_a_cave(self):
+        """The red canyon was shown as a purple cave, for its crystals."""
+        from battle.scenery import GROUND
+        from world.looks import LOOKS
+        kinds = dict(zip(LOOKS, node('return [%s]' % ','.join(
+            f'm.sceneryFor({json.dumps(look)},false,false,{json.dumps(GROUND[zone])})' for zone, look in LOOKS.items()))))
+        self.assertEqual({'moonview_cave', 'sand_halls', 'lab_yard'}, {zone for zone, kind in kinds.items() if kind == 'cave'})
+        self.assertEqual(('rock', 'snow', 'paved', 'grass', 'grass', 'sand'), tuple(kinds[zone] for zone in (
+            'red_rock_valley', 'north_wind', 'maple_bridge', 'mist_pines', 'windmill_meadow', 'white_sand')))
+
+    def test_a_room_has_a_wall_in_its_own_colours(self):
+        self.assertEqual(['indoor', 'cave'], node("return [m.sceneryFor({},true,false,'wood'),m.sceneryFor({},true,false,'cave')]"))
+        spec = dict(wall=dict(hex='#112233', low=dict(hex='#445566'), beam='#778899'), floor=dict(hex='#aabbcc'))
+        school, gym, shop, plain = node(f'const s={json.dumps(spec)};return [m.wallOf("room.old_school"),m.wallOf("room.wind_gym",s),m.wallOf("room.bakery",s),m.wallOf()]')
+        self.assertEqual(['school', 'gym', 'shop', 'shop'], [q['kind'] for q in (school, gym, shop, plain)])
+        self.assertEqual(('#112233', '#445566', '#778899', '#aabbcc'), tuple(gym[k] for k in ('wall', 'low', 'beam', 'floor')))
+        for q in (school, gym, shop, plain):
+            for part in ('wall', 'low', 'trim', 'beam', 'floor'):
+                self.assertRegex(q[part], r'^#[0-9a-f]{6}$')
 
     def test_a_battle_on_the_beach_of_a_green_region_shows_sand(self):
         self.assertEqual(['sand', 'indoor', 'grass'],
