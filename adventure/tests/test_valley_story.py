@@ -366,6 +366,29 @@ class Together(Village):
                 self.assertTrue(f.fights[0])
                 self.assertIs(f.fights[0], f.fights[1])
 
+    def test_whoever_goes_to_the_fox_hides_neither_it_nor_the_old_woman(self):
+        f = self.f
+        self.to_choice()
+        self.vote('stop')
+        self.close()
+        for i in (0, 1):
+            f.seen[i][V.MEMORY] = 1
+        self.put(1, 40, 20)
+        for _ in range(3):  # the memory of that day comes back to whoever closed it at once
+            self.put(0, 30, 37)
+            self.run_for(1)
+            self.close()
+        for start in ((27, 35), (33, 36), (30, 38)):
+            f.panel[0] = None
+            self.put(0, *start)
+            f.act(0, 'site', V.FOX)
+            for _ in range(80):
+                self.run_for(.1)
+                if f.panel[0]:
+                    break
+            self.assertEqual(V.FOX, f.panel[0][0])
+            self.assertEqual((31, 35), cell(f.players[0]['pos']), start)
+
     def test_a_friend_who_sleeps_is_not_pulled_into_the_battle(self):
         f = self.f
         self.to_choice()

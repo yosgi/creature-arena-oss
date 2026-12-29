@@ -835,7 +835,9 @@ def valley_people(f, z):
     """Those the map draws itself (somebody.py knows the ones in the street)."""
     if z != VALLEY:
         return ()
-    return [center(*PONY), *(who.pos for key, who in f.valley_locals.items() if key != f.valley_steps and not f.valley_local_in(key))]
+    # While Ninetales stands beside her she is no place of her own, but she stands there all the same.
+    granny = [f.valley_granny.pos] if f.valley_phase() == 'choice' and f.valley_granny.there() else []
+    return [center(*PONY), *granny, *(who.pos for key, who in f.valley_locals.items() if key != f.valley_steps and not f.valley_local_in(key))]
 
 
 def valley_hush(f, i):

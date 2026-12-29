@@ -1,6 +1,7 @@
 """The places a trainer can see, walk to and inspect."""
 from math import dist
 
+from field.placing import APART, COVERS
 from i18n import say
 from stories.registry import LEGENDS, hooks, place_hook
 from world.places import SKILLS, SPOTS, heading, place_name
@@ -141,6 +142,9 @@ class Points:
         front = (s['x'], s['y']+1) if s.get('whole') or SPOTS.get(key, {}).get('kind') == 'boss' else None
         slant = [q for q in (center(s['x']+d, s['y']+1) for d in (-1, 1))
                  if front and clear(q, p['region'], self.walls(i, p['region'])) and dist(q, dest) <= s.get('reach', 46)-6]
+        # Of the two sides rather the one that hides nobody else, like the old woman beside Ninetales.
+        people = self.people(p['region']) if len(slant) > 1 else ()
+        slant = [q for q in slant if not any(abs(q[0]-n[0]) < APART and 0 < q[1]-n[1] < COVERS for n in people)] or slant
         if slant:
             choices = [q for q in choices if q != center(*front) and q not in slant]+slant
         if choices:
