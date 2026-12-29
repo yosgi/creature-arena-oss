@@ -29,7 +29,7 @@ function folk(art, c, objects, north, t, calls, minutes) {
     else if (who === 'nuan') Object.assign(o, { ladle: doing === 'tea' || doing === 'wait' || doing === 'supper', lean: Math.sin(t * 1.4) * .03 })
     // He tries at once how it feels to be carried.
     const carried = who === 'mubo' && north.step === 'soup' && north.choice === 'stay' && ease('ride', ...at(...north.machamp), t)
-    if (carried) { u = carried[0]; v = carried[1] - 1; face = 0; Object.assign(o, { cane: false, lean: 0, lift: 21 + Math.sin(t * 3) * .8 }) }
+    if (carried) { u = carried[0]; v = carried[1] - 1; face = 0; Object.assign(o, { cane: false, lean: 0, lift: 32 + Math.sin(t * 3) * .8 }) }
     else if (doing === 'supper' && !moving) Object.assign(o, { lift: Math.max(0, Math.sin(t * 2.4 + u)) * 1.4, wave: who === 'tang' && t % 6 < 1.4 })
     o.lamp = night(minutes) && (waits || moving) && who !== 'nuan'
     objects.push([v, () => { person(art, c, who, u, v, face, o); if (calls.has(key)) onTop(c, () => call(art, u, v, t)) }])
