@@ -184,7 +184,7 @@ class NorthTalks:
             buttons.append(['twirl', '轻轻托一下'])
         elif key == SOUP:
             title, rows, form = '小棠家的院子', SOUP_LINES, 'machamp'
-            vote = self.n_votes.get(1-i) if self.north_pair() else None
+            vote = None if self.solo else self.n_votes.get(1-i)  # also of a friend who is gone: it is why we ask once more
             if vote:
                 rows = (('旁白', say('{mate}想带怪力一起走。' if vote == GO
                                      else '{mate}想让怪力留下来陪木伯。', mate=mate)),)+once_more(self, i, SOUP)

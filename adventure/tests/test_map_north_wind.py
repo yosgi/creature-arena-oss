@@ -9,6 +9,9 @@ from pathlib import Path
 from activities import map_play
 from activities.life import HOUR
 from activities.map_play import HANDLERS, VIEWS
+from activities.skills import OBSTACLES
+from battle.encounter import member
+from field.placing import length
 from stories.north_data import MACHAMP, MUBO, TANG
 from stories.north_folk import AFTER, PLACES, SUPPER
 from test_north_story import make, put, run
@@ -279,6 +282,65 @@ console.log(JSON.stringify(out))""" % ((WEB.parent/'world/catalog.js').as_uri(),
         for i in (0, 1):
             self.assertEqual([['aron', 0, 1.33, 88]], json.loads(json.dumps(f.trip_view(i)['escorts'])))
         self.assertNotIn('escorts', f.flags)
+
+
+class Boulder(unittest.TestCase):
+    """The gap at the end of the ice is one cell wide: the boulder goes into a niche beside it, where nobody stands
+    before. It used to roll one cell south, into the gap itself, and over whoever came from there."""
+    ROCK = next(o for o in OBSTACLES if o['id'] == 3)
+    NORTH, SOUTH = (57, 34), (57, 36)
+
+    def field(self, solo, *at):
+        f = make(solo)
+        for i, q in enumerate(at):
+            put(f, i, *q)
+        f.add_mon(0, dict(member('machop', 4, WIND)))
+        f.add_mon(1, dict(member('machop', 4, WIND)))
+        return f
+
+    def far(self, a, b, walls):
+        way = route(center(*a), center(*b), WIND, True, walls)
+        self.assertTrue(way)
+        return length(center(*a), way)
+
+    def open_way(self, f):
+        walls = f.walls(0, WIND)
+        self.assertNotIn((57, 35), walls)
+        for a, b in ((self.NORTH, self.SOUTH), (self.SOUTH, self.NORTH)):
+            self.assertLess(self.far(a, b, walls), 60)
+            put(f, 0, *a)
+            for _ in range(60):
+                f.act(0, 'axis', [0, 1 if b[1] > a[1] else -1])
+                f.tick(.05)
+            f.act(0, 'axis', [0, 0])
+            self.assertGreaterEqual((cell(f.players[0]['pos'])[1]-b[1])*(b[1]-a[1]), 0, (a, b))
+
+    def test_it_is_a_short_way(self):
+        walls = make().walls(0, WIND)
+        self.assertIn((57, 35), walls)
+        self.assertGreater(self.far(self.NORTH, self.SOUTH, walls), 14*24)
+
+    def test_from_both_sides_alone_and_for_two(self):
+        for solo in (True, False):
+            for me, friend in ((self.NORTH, (55, 33)), (self.SOUTH, (55, 37)), (self.NORTH, self.SOUTH), (self.SOUTH, self.NORTH)):
+                with self.subTest(solo=solo, me=me, friend=friend):
+                    f = self.field(solo, me, friend)
+                    f.act(0, 'interact', {'skill': 3})
+                    for _ in range(100):
+                        f.tick(.05)
+                    self.assertEqual((58, 35), f.pushed.get(3), f.notices[0])
+                    for i, p in enumerate(f.players):
+                        self.assertTrue(clear(p['pos'], WIND, f.walls(i, WIND)))
+                        self.assertTrue(route(p['pos'], center(32, 20), WIND, True, f.walls(i, WIND)))
+                    self.open_way(f)
+
+    def test_a_save_in_which_it_lies_in_the_gap(self):
+        f = self.field(False, self.SOUTH, self.NORTH)
+        state = f.skill_state()
+        state['pushed'] = [[3, [57, 36]]]
+        f.load_skills(state)
+        self.assertNotIn((57, 36), f.walls(0, WIND))
+        self.open_way(f)
 
 
 class Lit(unittest.TestCase):

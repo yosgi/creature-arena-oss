@@ -1,4 +1,5 @@
 """North Wind Mountain: its places, its hours, and the story of the bridge step by step (scenes 20 and 21)."""
+from battle.encounter import member
 from stories.north_data import MATERIALS, WIND
 from world.regions import center
 
@@ -81,6 +82,11 @@ def aron_eats(f):
     f.n_aron.update(mode='eat', pos=[f.n_pot[0]+15, f.n_pot[1]], face=2, t=f.now+1e6)
 
 
+def strong(f):
+    for i in (0, 1):
+        f.add_mon(i, member('machop', 8, WIND))
+
+
 DONE = {'bridge': '1', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0}
 
 
@@ -153,6 +159,8 @@ SCENES = {
     'nw-yard-snow': step('done', 36, 6, apart=(39, 6), flags=DONE, sky='阵雨'),
     'nw-sled': play_at(36, 27, apart=(35, 27)), 'nw-echo': play_at(25, 15, apart=(25, 7)), 'nw-cart': play_at(58, 19),
     'nw-door': play_at(7, 20, apart=(9, 21)), 'nw-door-night': play_at(7, 20, apart=(9, 21), hour=22), 'nw-bench-snow': play_at(50, 5, sky='阵雨'),
+    **{'nw-boulder-'+side: play_at(*at, apart=friend, act=strong) for side, at, friend in (
+        ('north', (57, 34), (55, 33)), ('south', (57, 36), (55, 37)), ('both', (57, 36), (57, 34)))},
     'nw-harp': play_at(55, 4), 'nw-bench': play_at(50, 5), 'nw-saw': play_at(43, 19), 'nw-bellows': play_at(49, 17), 'nw-logs': play_at(14, 41),
     'nw-ice': play_at(50, 37), 'nw-man': play_at(41, 15), 'nw-hut': play_at(22, 5), 'nw-fall': play_at(13, 5), 'nw-cellar': play_at(22, 38), 'nw-flower': play_at(31, 38),
     'nw-lamp': play_at(10, 33), 'nw-lamp-night': play_at(10, 33, hour=22), 'nw-geode': play_at(56, 28), 'nw-geode-night': play_at(56, 28, hour=22),
