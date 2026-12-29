@@ -43,6 +43,8 @@ class Seek(unittest.TestCase):
         self.f.act(0, 'site', egg.key)
         self.tick(2)
         self.assertTrue(self.f.egg_scene, 'did not begin')
+        # The page lights the two ghosts and holds up the drawing by this.
+        self.assertTrue(self.f.school_view(0)['school'].get('kin'))
 
     def play(self, where, limit=100):
         """Until the end; the trainers stand at these cells as soon as they may run."""

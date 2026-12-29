@@ -721,6 +721,8 @@ class SchoolStory:
                    tally=COUNTED not in self.flags and DONE not in self.flags)
         if self.school_sitting():
             out['sits'] = True
+        if self.school_plays():
+            out['kin'] = True
         if hide == 0:
             out['desk'] = self.school_where()[0]
         elif hide == 1:

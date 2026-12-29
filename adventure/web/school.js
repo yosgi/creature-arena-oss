@@ -415,7 +415,7 @@ function scenes(A,c,objects,S,pos,t,ids) {
     if(s>1) objects.push([-1,()=>A.glow(p[0],p[1]-4,80*ease((s-1)/3),'#ffdf9a88')])
     if(s>3.3) {
       const k=ease(between(s,3.3,3.9)), x=mix(u,tx,k)+(s>3.9&&s<7.4?Math.sin(t*38)*.7:0), y=mix(v,p[1]+2,k)
-      objects.push([y+1,()=>{ ghost(A,c,ids,x,y,s<3.9?'walk':s<7.5?'curl':'laugh',t,{face:tx<p[0]?2:6,scale:1.12,lift:s<3.9?Math.sin(k*Math.PI)*16:0,sx:tx>p[0]&&s>=3.9&&s<7.5?-1:1})
+      objects.push([Math.max(y,v)+1,()=>{ ghost(A,c,ids,x,y,s<3.9?'walk':s<7.5?'curl':'laugh',t,{face:tx<p[0]?2:6,scale:1.12,lift:s<3.9?Math.sin(k*Math.PI)*16:0,sx:tx>p[0]&&s>=3.9&&s<7.5?-1:1})
         if(s>3.9&&s<6) for(let n=0;n<2;n++) A.oval(x-4+n*9,y-15+((t*18+n*7)%13),1.3,2,'#bfe8ff');if(s>4.3) hearts(c,mix(x,p[0],.5),y-34,s,t) }])
       if(s>3.6) objects.push([v+2,()=>notebook(A,u,v+13)])
     }
@@ -501,7 +501,7 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
   // Two dark ghosts on a dark evening: a pale light goes with each of them. When the fourth figure is added, the page
   // is held up between them.
   const meet=s.scene.trip.eggs?.scene
-  if(!indoors&&meet?.id==='fourth_figure') {
+  if(!indoors&&S.kin&&meet) {
     const pair=['shade','partner'].map(k=>meet.cast[k]).filter(a=>a&&!a.out)
     c.save();c.globalCompositeOperation='lighter'
     for(const a of pair) A.glow(a.at[0],a.at[1]-12,38,'#b9a5ff70')
