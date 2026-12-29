@@ -31,7 +31,6 @@ window.couchApi = {
       refused: !!refused,
       kind: state?.scene.kind || '',
       fight: !!state?.fight,
-      shape: document.body.dataset.battle || '',
       fightId: state?.fight?.id || '',
       rendererActive: !!engine.frame?.classList.contains('active'),
       rendererLoaded: engine.loaded,
