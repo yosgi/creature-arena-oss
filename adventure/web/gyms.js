@@ -216,7 +216,7 @@ const maple = {
     const ago = since('box' + R.z, g.last?.[0], t), shout = g.last?.[1] === 'spill' && ago < 1.4
     objects.push([top + 2, () => {
       c.save(); c.beginPath(); c.rect(15 * T, top - 24, 48, 36); c.clip()
-      art.hero(17, 15 * T + 14, top + 22 + Math.sin(t * 3) * 1.5, 0, null, .95); art.hero(11, 15 * T + 34, top + 22 + Math.sin(t * 3 + 2) * 1.5, 0, null, .95); c.restore()
+      if (!g.tasting) { art.hero(17, 15 * T + 14, top + 22 + Math.sin(t * 3) * 1.5, 0, null, .95); art.hero(11, 15 * T + 34, top + 22 + Math.sin(t * 3 + 2) * 1.5, 0, null, .95) } c.restore()
       r(15 * T - 4, top + 12, 56, 4, '#c08a55')
       if (shout) { c.fillStyle = '#ffe07a'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.fillText('！', 15 * T + 24, top - 14) }
       g.menu.forEach((kind, i) => {
@@ -267,7 +267,7 @@ const maple = {
     const meet = s.state === 'enter' ? clamp((s.age - 1.2) / .3, 0, 1) - clamp((s.age - 2) / .4, 0, 1) : 0
     objects.push([y - 6, () => {
       c.save(); c.beginPath(); c.rect(x - 90, y - 70, 180, 66); c.clip()
-      for (const [look, side, late] of [[7, -1, .15], [11, 1, .55]]) {
+      for (const [look, side, late] of [[17, -1, .15], [11, 1, .55]]) {
         const k = up(late), hop = joy ? Math.abs(Math.sin(joy * 6 + side)) * 6 : 0
         art.hero(look, x + side * (18 - meet * 8), y + 4 + (1 - k) * 34 - hop, meet > .2 ? (side < 0 ? 6 : 2) : 0, null, .98)
       }
@@ -276,7 +276,7 @@ const maple = {
     }])
     objects.push([y + 12, () => {
       if (s.state !== 'enter') {
-        const k = s.state === 'won' ? 0 : Math.sin(t * 1.4), u = x + clamp(k * 1.6, -1, 1) * 17, v = s.state === 'won' ? y + 4 : y - 4 - Math.max(0, 1 - Math.abs(k * 1.6)) * 5
+        const k = s.state === 'won' ? 0 : Math.sin(t * 1.4), u = x + clamp(k * 1.6, -1, 1) * 17, v = y + 9 - (s.state === 'won' ? 0 : Math.max(0, 1 - Math.abs(k * 1.6)) * 3)
         r2(art, u, v); if (s.state === 'won') steam(art, c, u, v - 6, t, 4, .8)
       }
       if (s.state === 'lost') { burst(art, x, y - 26, s.age / 1.8, ['#e8622c', '#ffce7a', '#d8403a'], 44); badge(art, x, y + 26, s.age, '#e8622c') }

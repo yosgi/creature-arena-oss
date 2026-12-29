@@ -78,8 +78,8 @@ msgid "吃过你们装的便当，说「明天可以来上班」。"
 msgstr "Tried the lunch you packed and said “You can start work tomorrow”."
 
 #: server/activities/gyms.py
-msgid "和弟弟一人一边，把枫叶徽章放进你们手心。"
-msgstr "Stood on one side with her brother on the other, and put the Maple Badge in your hands."
+msgid "和妹妹一人一边，把枫叶徽章放进你们手心。"
+msgstr "Stood on one side with her sister on the other, and put the Maple Badge in your hands."
 
 #: server/activities/gyms.py
 msgid "最好吃的那口，给姐姐。"

@@ -16,8 +16,8 @@ msgid "风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场�
 msgstr "All the wind chimes ring at once. Bellamy, the gym leader, jumps down from a haystack. “The wind at the Ranch never stops. I'll send out three, one after another. Can you keep up?”"
 
 #: server/stories/home_gyms.py
-msgid "便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。"
-msgstr "The smell of lunch drifts all the way to the gym door. The twin gym leaders come out, each with a lunch box. “Food tastes better together,” says Maisie, the older one. “So we only take challengers who come as a pair,” adds her brother Rye."
+msgid "便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」妹妹阿麦接上。"
+msgstr "The smell of lunch drifts all the way to the gym door. The twin gym leaders come out, each with a lunch box. “Food tastes better together,” says Maisie, the older one. “So we only take challengers who come as a pair,” adds her sister Rye."
 
 #. said by 海音
 #: server/stories/home_gyms.py
