@@ -292,11 +292,14 @@ function padMenu(root, p) {
   }
 
 }
-// A direction that is still held when a page opens belongs to the walk, or to the page before: it moves no cursor
-// until it was let go.
+// A direction that is still held when a page or a battle opens belongs to the walk, or to the page before: it moves no
+// cursor, and picks nobody to come in next, until it was let go. A battle opens twice: when it begins, and when its first
+// picture brings the hand.
 let pageWas = null, navShut = false
 function freshNav(p) {
-  const dialog = [...ui.querySelectorAll('dialog[open]')].pop(), page = dialog || field.storyActive() && field.storyTicket() || null
+  const dialog = [...ui.querySelectorAll('dialog[open]')].pop(), fight = state?.fight?.id
+  const page = dialog || fight && 'battle ' + fight + (sharedHand.next?.match === fight ? ' hand' : '') ||
+    field.storyActive() && field.storyTicket() || null
   const pushed = Math.max(Math.abs(p.x || 0), Math.abs(p.y || 0)) > 0.3
   if (page !== pageWas) { pageWas = page; navShut = !!page && pushed }
   if (!pushed) navShut = false

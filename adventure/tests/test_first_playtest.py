@@ -84,6 +84,7 @@ class HeldKeys(unittest.TestCase):
         part = source[at:source.index('\n}\n', at)+3]
         got = node('''
           let page = null
+          const state = {fight: null}, sharedHand = {next: {match: ''}}
           const ui = {querySelectorAll: () => []}, field = {storyActive: () => page !== null, storyTicket: () => page}
           %s
           const nav = (x, dir) => freshNav({x, y: 0, nav: dir}).nav, out = []
@@ -94,6 +95,31 @@ class HeldKeys(unittest.TestCase):
           out.push(nav(1, 'right'), nav(0, ''), nav(-1, 'left'))
           console.log(JSON.stringify(out))''' % part)
         self.assertEqual(['right', '', '', '', 'right', 'right', '', '', 'left'], got)
+
+    def test_a_stick_held_into_a_battle_picks_nobody_to_come_in_next(self):
+        """What was picked that way counted as the choice of the player."""
+        source = (WEB/'game/controller.js').read_text(encoding='utf-8')
+        at = source.index('let pageWas')
+        part = source[at:source.index('\n}\n', at)+3]
+        got = node('''
+          globalThis.addEventListener = () => {}; globalThis.window = globalThis; globalThis.localStorage = {getItem: () => null, setItem() {}}
+          globalThis.document = {documentElement: {lang: 'zh', dataset: {}, hasAttribute: () => false}, addEventListener() {}, querySelectorAll: () => []}
+          const pad = await import('./pad.js')
+          const state = {fight: null}, sharedHand = {next: {match: ''}}
+          const ui = {querySelectorAll: () => []}, field = {storyActive: () => false, storyTicket: () => null}
+          %s
+          const s = pad.inputState(), out = []
+          let now = 0
+          // One second with the stick there, as the controller is read: every direction that arrives.
+          const hold = x => { const got = []; for (let n = 0; n < 60; n++) { now += 16; const { nav } = freshNav(pad.sample(s, {x, y: 0, stick: true, held: {}}, now)); if (nav) got.push(nav) } out.push(got.length ? got[0] : '') }
+          hold(1)                                  // walking
+          state.fight = {id: 'b1'}; hold(1)        // the battle begins
+          sharedHand.next.match = 'b1'; hold(1)    // and brings the hand
+          hold(0); hold(1); hold(0); hold(-1)      // pushed anew, as often as one likes
+          state.fight = {id: 'b2'}; hold(0); hold(1)
+          sharedHand.next.match = 'b2'; hold(1); hold(0); hold(1)   // pushed while there was no hand yet
+          console.log(JSON.stringify(out)); process.exit(0)''' % part)
+        self.assertEqual(['right', '', '', '', 'right', '', 'left', '', 'right', '', '', 'right'], got)
 
     def test_a_shop_opens_on_the_way_out_and_swallows_the_presses_of_the_talk(self):
         got = node('''
