@@ -196,3 +196,12 @@ body[data-timed] #battleInfo, body[data-timed] #encounterBar { opacity:.38 }
 @media (prefers-reduced-motion:reduce) {
   #sharedControls .shared-card.lit, #sharedControls .shared-card.lit .shared-key, .timed-word { animation:none }
 }
+
+/* Who comes in next (SharedHand.choose): the frame on the reserve, with an arrow on both sides while
+   there is a choice. The card of the switch shows the same one. */
+#sharedControls .shared-mon[role=button] { position:relative; cursor:pointer }
+#sharedControls .shared-mon[data-framed=true] { border-color:#ffe27a; box-shadow:0 0 0 2px #ffe27a; background:#2c5a68 }
+#sharedControls .shared-mon[data-framed=true][data-more=true]::before, #sharedControls .shared-mon[data-framed=true][data-more=true]::after {
+  content:""; position:absolute; top:calc(50% - 7px); border-block:7px solid transparent; z-index:1 }
+#sharedControls .shared-mon[data-framed=true][data-more=true]::before { left:-6px; border-right:8px solid #ffe27a }
+#sharedControls .shared-mon[data-framed=true][data-more=true]::after { right:-6px; border-left:8px solid #ffe27a }

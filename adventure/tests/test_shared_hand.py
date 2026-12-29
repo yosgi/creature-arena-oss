@@ -14,25 +14,25 @@ const node=()=>({dataset:{},style:{},classList:{add(){}},setAttribute(){},append
 globalThis.document={createElement:node,createElementNS:()=>node(),body:{toggleAttribute(){}}}
 const card=(id,kind)=>({id,kind,title:id,cost:1,targets:[{ok:true,target:{unit_id:'u'},name:'u'}]})
 const S=card('shield','shield'),S2=card('shield2','shield'),W=card('swap','swap'),P=card('partner','partner'),Q=card('partner2','partner'),E=card('evolve','evolve'),L=card('sig','signature')
+const TEAM=[{id:'o',name:'o',hp:9,maxHp:9,active:true},{id:'u',name:'u',hp:9,maxHp:9}]
 const names=(cards,page)=>{const r=faceKeys(cards,page);return [Object.fromEntries(Object.entries(r.keys).map(([k,c])=>[k,c.id])),r.pages]}
 const play=(cards,...presses)=>{
   const sent=[],hand=new SharedHand((a,v)=>sent.push(v.card_id),1,{paint:()=>true,load:async()=>{}})
-  hand.update({id:'f',controls:{active:'u',energy:9,maxEnergy:10,roster:[],cards}},true,{appendChild(){}})
+  hand.update({id:'f',controls:{active:'o',energy:9,maxEnergy:10,roster:TEAM,cards}},true,{appendChild(){}})
   for(const [p,nav] of presses)hand.input(p,nav)
-  return [sent,hand.selection]
+  return sent
 }
 const shrink=()=>{
   const sent=[],hand=new SharedHand((a,v)=>sent.push(v.card_id),1,{paint:()=>true,load:async()=>{}})
   const deal=cards=>hand.update({id:'f',controls:{active:'u',energy:9,maxEnergy:10,roster:[],cards}},true,{appendChild(){}})
-  deal([P,Q,E]);hand.input({},'right');deal([P,Q]);deal([P,Q,S2,S]);hand.input({x:true})
+  deal([P,Q,E]);hand.turn(1);deal([P,Q]);deal([P,Q,S2,S]);hand.input({x:true})
   return sent
 }
 console.log(JSON.stringify({
   shrink:shrink(),
   all:names([S,P,W,L],0), order:names([W,L,P,S],0), none:names([P,L],0), more:[names([S,P,W,Q,E,S2],0),names([S,P,W,Q,E,S2],1),names([S,P],5)],
   a:play([S,P,W,L],[{a:true}]), b:play([S,P,W,L],[{b:true}]), x:play([S,P,W,L],[{x:true}]), lb:play([S,P,W,L],[{lb:true}]),
-  empty:play([P],[{a:true}],[{b:true}]), swap:play([S,P,W],[{a:true}],[{a:true}]), back:play([S,P,W],[{a:true}],[{b:true}]),
-  turned:play([S,P,W,Q,E],[{},'right'],[{x:true}]), around:play([S,P,W,Q,E],[{},'right'],[{},'right'],[{x:true}]),
+  empty:play([P],[{a:true}],[{b:true}]), twice:play([S,P,W],[{a:true}],[{b:true}]),
 }))
 """
 
@@ -49,15 +49,13 @@ class SharedHandKeys(unittest.TestCase):
         self.assertEqual([[{'a': 'swap', 'b': 'shield', 'x': 'partner', 'y': 'partner2'}, 2],
                           [{'a': 'swap', 'b': 'shield', 'x': 'evolve', 'y': 'shield2'}, 2],
                           [{'b': 'shield', 'x': 'partner'}, 1]], r['more'])
-        self.assertEqual([[], 'swap'], r['a'])
-        self.assertEqual([['shield'], None], r['b'])
-        self.assertEqual([['partner'], None], r['x'])
-        self.assertEqual([['sig'], None], r['lb'])
-        self.assertEqual([[], None], r['empty'])
-        self.assertEqual([['swap'], None], r['swap'])
-        self.assertEqual([[], None], r['back'])
-        self.assertEqual([['evolve'], None], r['turned'])
-        self.assertEqual([['partner'], None], r['around'])
+        # One press each; the switch asks nothing any more (SharedHand.choose).
+        self.assertEqual(['swap'], r['a'])
+        self.assertEqual(['shield'], r['b'])
+        self.assertEqual(['partner'], r['x'])
+        self.assertEqual(['sig'], r['lb'])
+        self.assertEqual([], r['empty'])
+        self.assertEqual(['swap', 'shield'], r['twice'])
         self.assertEqual(['partner'], r['shrink'])
 
     def test_a_picture_that_comes_late_fills_every_square(self):
@@ -82,6 +80,106 @@ class SharedHandKeys(unittest.TestCase):
         out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
         self.assertEqual(0, out.returncode, out.stderr)
         self.assertEqual([[0, 1, 0, 1], 0], json.loads(out.stdout))
+
+
+PRE = """
+const {SharedHand,NextUp}=await import(%s)
+let now=0, timers=[]; const sent=[]
+globalThis.performance={now:()=>now}
+globalThis.setTimeout=(f,ms)=>timers.push({f,at:now+ms}); globalThis.clearTimeout=n=>{ if(timers[n-1])timers[n-1].f=null }
+const pass=ms=>{ now+=ms; for(const t of timers) if(t.f&&t.at<=now){ const f=t.f; t.f=null; f() } }
+class Node { constructor(tag){ this.tag=tag; this.kids=[]; this.dataset={}; this.style={}; this.className=''; this.classList={add:c=>{this.className+=' '+c},remove(){}} }
+  setAttribute(k,v){this[k]=v} append(...a){this.kids.push(...a)} appendChild(a){this.kids.push(a)} remove(){} replaceChildren(...a){this.kids=a} getContext(){return {drawImage(){}}}
+  all(){return [this,...this.kids.flatMap(k=>k.all?.()||[])]} get text(){return this.all().map(n=>n.textContent||'').join(' ')} }
+globalThis.document={createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),body:{toggleAttribute(){}}}
+const mon=(id,more={})=>({id,name:'N'+id,form:id,hp:9,maxHp:9,...more})
+const open=()=>new SharedHand((a,v,k)=>sent.push(a==='next'?['next',v.fight,v.unit,v.n]:[k,v.target.unit_id]),0,{paint:()=>true,load:async()=>{}})
+// team: ids, '-' in front of one that has fainted; the reserves are the rest without the active one and without `out`.
+const state=(hand,team,active,{fight='f',next,reason='',playable=true,out=''}={})=>{
+  const roster=team.map(t=>mon(t.replace('-',''),{hp:t[0]==='-'?0:9,active:t===active}))
+  const targets=roster.filter(m=>m.hp&&!m.active&&m.id!==out).map(m=>({ok:!reason,reason,target:{unit_id:m.id},name:m.name}))
+  hand.update({id:fight,controls:{active,energy:3,maxEnergy:5,roster,cards:[{id:'w',kind:'swap',title:'SWAP',cost:1,targets}],next}},playable,{appendChild(){}})
+}
+const card=hand=>hand.root.all().find(n=>n.dataset.kind==='swap')
+const framed=hand=>hand.root.all().filter(n=>n.dataset.framed===true).map(n=>n.dataset.id)
+const hand=open()
+%s
+"""
+
+
+class WhoComesNext(unittest.TestCase):
+    """A reserve can be framed at any time; one press of the switch brings it in."""
+
+    def page(self, body):
+        out = subprocess.run(['node', '--input-type=module', '-e', PRE % (json.dumps(MODULE.resolve().as_uri()), body)],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, out.returncode, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_it_opens_on_the_recommended_one_and_the_referee_hears_nothing(self):
+        self.assertEqual([['b'], True, [['swap', 'b']]], self.page("""state(hand,['a','b','c'],'a')
+          const first=framed(hand), named=card(hand).text.includes('Nb'); pass(5000); state(hand,['a','b','c'],'a'); hand.input({a:true}); pass(5000)
+          console.log(JSON.stringify([first,named,sent]))"""))
+
+    def test_left_and_right_go_round_and_one_press_brings_it_in(self):
+        self.assertEqual([['c'], ['d'], ['b'], ['d'], True, [['swap', 'd'], ['next', 'f', 'd', 1]]], self.page("""const T=['a','b','c','d']; state(hand,T,'a'); const out=[]
+          for(const nav of ['right','right','right','left']){ hand.input({},nav); out.push(framed(hand)) }
+          out.push(card(hand).text.includes('Nd')); hand.input({a:true}); pass(300)
+          console.log(JSON.stringify([...out,sent]))"""))
+
+    def test_a_touched_portrait_is_framed_and_nothing_is_played(self):
+        self.assertEqual([['c'], []], self.page("""state(hand,['a','b','c'],'a'); hand.root.all().find(n=>n.dataset.id==='c').onclick(); const it=framed(hand)
+          hand.root.all().find(n=>n.dataset.id==='a').onclick?.(); console.log(JSON.stringify([it,sent]))"""))
+
+    def test_who_went_out_can_be_touched_and_who_came_in_cannot(self):
+        self.assertEqual([['a'], ['a']], self.page("""state(hand,['a','b','c'],'a'); hand.input({},'right'); state(hand,['a','b','c'],'b')
+          const touch=id=>hand.root.all().find(n=>n.dataset.id===id).onclick?.(); touch('a'); const one=framed(hand); touch('b'); console.log(JSON.stringify([one,framed(hand)]))"""))
+
+    def test_quick_choices_are_told_once_and_the_last_one_counts(self):
+        self.assertEqual([['next', 'f', 'd', 1], ['next', 'f', 'b', 2]], self.page("""state(hand,['a','b','c','d'],'a'); hand.input({},'right'); pass(50); hand.input({},'right'); pass(250)
+          hand.input({},'right'); pass(250); console.log(JSON.stringify(sent))"""))
+
+    def test_only_the_player_moves_the_frame_unless_the_framed_one_cannot_come(self):
+        self.assertEqual([['c'], ['c'], ['d'], ['b'], ['b'], []], self.page("""const T=['a','b','c','d'], out=[]; state(hand,T,'a'); hand.input({},'right')
+          state(hand,T,'a'); out.push(framed(hand))
+          state(hand,T,'b'); out.push(framed(hand))                    // another came in: the choice stays
+          state(hand,['a','b','-c','d'],'b'); out.push(framed(hand))   // it fainted: the next in the team
+          state(hand,['a','b','-c','d'],'d'); hand.input({},'right'); out.push(framed(hand))
+          state(hand,['a','b','-c','d'],'d',{out:'a'}); out.push(framed(hand))
+          state(hand,['-a','-b','-c','d'],'d'); out.push(framed(hand)); console.log(JSON.stringify(out))"""))
+
+    def test_who_never_chose_follows_the_recommendation(self):
+        self.assertEqual([['b'], ['c'], ['a'], []], self.page("""const T=['a','b','c'], out=[]
+          for(const active of ['a','b','c']){ state(hand,T,active); out.push(framed(hand)) } pass(3000); out.push(sent); console.log(JSON.stringify(out))"""))
+
+    def test_after_a_faint_the_page_follows_who_really_came(self):
+        """The referee had not heard of c when a fainted, and sent b: c stays framed, b is out, and c is told."""
+        self.assertEqual([['c'], [['next', 'f', 'c', 1]]], self.page("""state(hand,['a','b','c'],'a'); hand.input({},'right'); state(hand,['-a','b','c'],'b'); pass(250)
+          console.log(JSON.stringify([framed(hand),sent]))"""))
+        # It came in: the frame moves on to the only one left, and that is told as well.
+        self.assertEqual([['b'], ['next', 'f', 'b', 2]], self.page("""state(hand,['a','b','c'],'a'); hand.input({},'right'); pass(250); state(hand,['-a','b','c'],'c',{next:{unit:'c',n:1}}); pass(250)
+          console.log(JSON.stringify([framed(hand),sent.at(-1)]))"""))
+
+    def test_a_new_battle_begins_without_the_old_choice(self):
+        self.assertEqual([['b'], []], self.page("""state(hand,['a','b','c'],'a'); hand.input({},'right'); state(hand,['a','b','c'],'a',{fight:'g'}); pass(5000); state(hand,['a','b','c'],'a',{fight:'g'})
+          console.log(JSON.stringify([framed(hand),sent]))"""))
+
+    def test_a_page_that_comes_back_shows_what_the_referee_knows(self):
+        self.assertEqual([['c'], [['next', 'f', 'b', 5]]], self.page("""state(hand,['a','b','c'],'a',{next:{unit:'c',n:4}}); const first=framed(hand); hand.input({},'right'); pass(250)
+          console.log(JSON.stringify([first,sent]))"""))
+
+    def test_a_word_lost_with_the_connection_is_said_again(self):
+        self.assertEqual([1, 1, 2, 2], self.page("""const T=['a','b','c'], out=[]; state(hand,T,'a'); hand.input({},'right'); pass(250); out.push(sent.length)
+          state(hand,T,'a',{next:{unit:'',n:0}}); out.push(sent.length); pass(1600); state(hand,T,'a',{next:{unit:'',n:0}}); out.push(sent.length)
+          pass(1600); state(hand,T,'a',{next:{unit:'c',n:2}}); out.push(sent.length); console.log(JSON.stringify(out))"""))
+
+    def test_what_is_in_the_way_is_on_the_card_and_framing_still_works(self):
+        self.assertEqual([True, ['c'], [], True, []], self.page("""state(hand,['a','b','c'],'a',{reason:'swap_cooldown'}); const why=card(hand).text.includes('换人冷却')
+          hand.input({a:true}); hand.input({},'right'); const it=framed(hand), none=[...sent]
+          state(hand,['a','-b','-c'],'a'); hand.input({},'right'); hand.input({a:true}); console.log(JSON.stringify([why,it,none,card(hand).text.includes('没有后备'),sent]))"""))
+
+    def test_framing_works_before_the_battle_begins(self):
+        self.assertEqual([['c'], []], self.page("""state(hand,['a','b','c'],'a',{playable:false}); hand.input({a:true},'right'); console.log(JSON.stringify([framed(hand),sent]))"""))
 
 
 class BigBattlefield(unittest.TestCase):

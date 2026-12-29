@@ -30,6 +30,12 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var evolution_locked := true
 	var lit: Callable          # () -> {card, share, hot}: the card that is lit now (timed_cards.gd)
 	var _was_lit := false
+	var framed := ""           # the reserve that comes in next; the same rule as in the page (shared-hand.js)
+	var chosen := false        # whether the player has picked one: then nobody else changes it
+	var tell: Callable         # (unit_id): the player's choice, for the page
+	var _told := 0             # number of the last word the referee knows
+	var _picked_at := -INF
+	const TAB := 84.0          # a finger's room for each reserve, above the card of the switch
 
 	func _init() -> void:
 		super._init()
@@ -39,6 +45,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	# The lit card on a phone: its rim fills until the moment, brackets close on it, and at the moment it is gold.
 	func _draw() -> void:
 		super._draw()
+		_draw_tabs()
 		var now: Dictionary = lit.call() if lit.is_valid() else {}
 		if now.is_empty() or _overlay_visible:
 			return
@@ -68,12 +75,147 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		if on or _was_lit:
 			queue_redraw()
 		_was_lit = on
+		follow()
 
-	# The lit shield needs one tap even with a friend on the field, where a tap otherwise asks whom to protect.
+	# Who can be framed, in the order of the team.
+	func reserves() -> Array:
+		if sim == null or _hand().filter(func(card): return card.kind == "swap").is_empty():
+			return []
+		return sim.get_bench_units(viewer_side).map(func(u): return str(u.id))
+
+	func follow() -> void:
+		var able := reserves()
+		if framed in able:
+			return
+		var team: Array = sim.teams.get(viewer_side, []) if sim != null else []
+		var from := team.find(framed if framed != "" else _active_id(viewer_side))
+		var next := ""
+		for i in team.size():
+			var uid := str(team[(from + 1 + i) % team.size()])
+			if uid in able:
+				next = uid
+				break
+		if next == framed:
+			return
+		framed = next
+		queue_redraw()
+		if chosen and tell.is_valid():
+			tell.call(next)
+
+	func choose(uid: String) -> void:
+		if not uid in reserves() or uid == framed and chosen:
+			return
+		framed = uid
+		chosen = true
+		_picked_at = _clock
+		ui_sound.emit("ui_click")
+		queue_redraw()
+		if tell.is_valid():
+			tell.call(uid)
+
+	func step(by: int) -> void:
+		var able := reserves()
+		if able.size() > 1:
+			choose(able[posmod(able.find(framed) + by, able.size())])
+
+	# What the referee knows: after a reload, or when the choice was made in the hand of the page, before the phone was turned.
+	func known(next: Dictionary) -> void:
+		var n := int(next.get("n", 0))
+		if n > _told and _clock - _picked_at > 1.5 and str(next.get("unit", "")) in reserves():
+			framed = str(next.unit)
+			chosen = true
+			queue_redraw()
+		_told = maxi(_told, n)
+
+	# {unit_id: Rect2}: the reserves above the card of the switch, while there is a choice.
+	func tabs() -> Dictionary:
+		var able := reserves()
+		var slot := lit_slot("swap")
+		var out := {}
+		if able.size() < 2 or not slot.has_area() or _overlay_visible:
+			return out
+		var side := TAB * _scale
+		for i in able.size():
+			out[able[i]] = Rect2(Vector2(slot.position.x + i * (side + 6.0 * _scale), get_hand_area().position.y - side - 4.0 * _scale), Vector2.ONE * side)
+		return out
+
+	func _draw_tabs() -> void:
+		var all := tabs()
+		for uid in all:
+			var box: Rect2 = all[uid]
+			var u = _units().get(uid)
+			var on: bool = uid == framed
+			draw_rect(box, Color(0.06, 0.09, 0.12, 0.92 if on else 0.7))
+			_draw_avatar(box.get_center() - Vector2(0.0, 6.0 * _scale), box.size.x * 0.32, str(u.creature_id), _unit_stage(u).x, Color("ffe27a") if on else Color("8fa4aa"), false)
+			var bar := Rect2(box.position.x + 8.0 * _scale, box.end.y - 14.0 * _scale, box.size.x - 16.0 * _scale, 7.0 * _scale)
+			draw_rect(bar, BAR_BG)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(u.hp) / maxf(1.0, float(u.max_hp)), 0.0, 1.0), bar.size.y)), GREEN if u.hp * 2 > u.max_hp else GOLD if u.hp * 5 > u.max_hp else RED)
+			draw_rect(box, Color("ffe27a") if on else Color("57717a"), false, (5.0 if on else 2.0) * _scale)
+			if on:   # not by colour alone: a point towards the card
+				var tip := Vector2(box.get_center().x, box.end.y + 13.0 * _scale)
+				draw_colored_polygon(PackedVector2Array([tip, tip - Vector2(12.0, 13.0) * _scale, tip + Vector2(12.0, -13.0) * _scale]), Color("ffe27a"))
+
+	func _has_point(point: Vector2) -> bool:
+		return super._has_point(point) or tabs().values().any(func(box): return box.has_point(point))
+
+	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
+		if _press.is_empty() and _armed_card.is_empty():
+			var all := tabs()
+			for uid in all:
+				if all[uid].has_point(pos):
+					if _accept_press(kind, pos):
+						_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
+						choose(uid)
+					_ignored_kind = kind
+					return
+		super._on_pointer_down(kind, index, pos)
+
+	func _pad_play(slot: Dictionary) -> void:
+		if str(slot["card"].get("kind", "")) != "swap":
+			super._pad_play(slot)
+			return
+		_swap(slot["card"], (slot["rect"] as Rect2).get_center())
+
+	func _swap(card: Dictionary, pos: Vector2) -> void:
+		if _pending.has(str(card.get("card_id", ""))):
+			return
+		var target := {"unit_id": framed}
+		if framed != "" and bool(_can_play(card, target).get("ok", false)):
+			_request_card(card, target, pos)
+		else:
+			_show_card_tip(card)
+			ui_sound.emit("card_reject")
+		queue_redraw()
+
+	# Left and right always choose who comes in; no hand of the adventure has more cards than keys.
+	func pad_input(cmd: Dictionary) -> void:
+		var nav := str(cmd.get("nav", ""))
+		if not _overlay_visible and nav in ["left", "right"]:
+			step(1 if nav == "right" else -1)
+			cmd = cmd.duplicate()
+			cmd.erase("nav")
+		super.pad_input(cmd)
+
+	func _card_face_name_ref(card: Dictionary) -> Dictionary:
+		if str(card.get("kind", "")) == "swap" and framed != "":
+			return BattleText.loc_ref("battle.hint.swap_to", {"name": _unit_ref(framed)})
+		return super._card_face_name_ref(card)
+
+	func _face_targets(card: Dictionary) -> Array:
+		var out := super._face_targets(card)
+		return out.filter(func(e): return str(e["unit_id"]) == framed) if str(card.get("kind", "")) == "swap" else out
+
+	# One tap on the card of the switch brings in the framed one. The lit shield needs one tap even with a friend on the field, where a tap otherwise asks whom to protect.
 	func _on_pointer_up(kind: String, index: int, pos: Vector2) -> void:
 		var card: Dictionary = _press.get("card", {})
 		var now: Dictionary = lit.call() if lit.is_valid() else {}
 		var mine := {"unit_id": _active_id(viewer_side)}
+		if not _press.get("dragging", true) and str(_press.get("kind", "")) == kind and int(_press.get("index", -1)) == index and kind != _ignored_kind \
+				and str(card.get("kind", "")) == "swap":
+			_last_release = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
+			_press = {}
+			_swap(card, pos)
+			return
 		if _press.get("dragging", true) or str(_press.get("kind", "")) != kind or int(_press.get("index", -1)) != index or kind == _ignored_kind \
 				or now.is_empty() or str(card.get("kind", "")) != "shield" or str(now.card) != "shield" or not bool(_can_play(card, mine).get("ok", false)):
 			super._on_pointer_up(kind, index, pos)
@@ -219,10 +361,13 @@ func _process(_delta):
 				music.stop())
 		screen.setup(self, SpriteLibrary.new())
 		screen.hud.lit = func() -> Dictionary: return screen.arena_view._timing.lit(viewer_side) if screen != null else {}
+		screen.hud.tell = func(uid: String): browser.arenaNext(uid)
 		browser.arenaMounted(match_id)
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))
 	screen.arena_view._timing.calm = bool(packet.get("calm", false))
 	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
+	if packet.has("controls"):
+		screen.hud.known(packet.controls.get("next", {}))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))
 
 # The font of the game has the characters of its own texts. A player's name may need others, so the page draws those.

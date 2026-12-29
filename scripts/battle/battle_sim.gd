@@ -115,6 +115,9 @@ var story_view: Dictionary = {}
 var gym = null
 # Evolution under pressure (comeback.gd), attached only by the adventure referee; null in ordinary battles.
 var comeback = null
+# side -> unit the trainer has chosen to come in next (adventure referee only). Used when the active one faints; empty for
+# everybody who never chose, and for the AI.
+var next_up: Dictionary = {}
 # Timed presses (timed_press.gd), attached only by the adventure referee; null in ordinary battles.
 var timed = null
 var gym_view: Dictionary = {}

@@ -35,12 +35,14 @@ export function pictured() {
 export const fieldWorld = () => !!(state && ws && pictured().scene.kind === 'field' &&
   (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
 export const sharedHand = new SharedHand((action, value, kind) => {
+  if (action !== 'card') return send(action, value)
   beep('confirm')
   playCard(value, kind)
 }, couchSeat, {
   load: key => art.loadWild([key]),
   paint: (canvas, key) => field.showPortrait(canvas, key, art.portrait),
-  name: key => field.formName(key)
+  name: key => field.formName(key),
+  tick: () => beep(560, .04, 0, .04)
 })
 // Plays a card. If it is the lit one (timing.js), its moment goes along, and the arena lifts the dark at
 // once: while both seats look at one picture that is the friend's arena.
@@ -312,6 +314,7 @@ export const engine = (window.prologueEngine = {
       frame.calm = stillness.matches
       timing.read(frame)
       sharedHand.light(timing.lit())
+      sharedHand.next.read(frame)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       frame.quiet = !!state.quiet
       this.lastFrame = frame
@@ -343,7 +346,11 @@ export const engine = (window.prologueEngine = {
     sharedHand.clear()
     $('game').classList.remove('combat')
   },
-  // A card of the arena's own hand (portrait phones).
+  // The arena's own hand (portrait phones): whom the player wants next.
+  framed(unit) {
+    sharedHand.next.say(unit)
+  },
+  // A card of it.
   play(value) {
     playCard(value, this.lastFrame?.controls?.cards.find(card => card.id === value?.card_id)?.kind)
   },
@@ -452,14 +459,14 @@ const keysPlay = () => !couchSeat && !couchHost() && !!state?.fight && !!engine.
 function battleKeyHint(again) {
   if (!keysPlay() || (!again && keyHintFor === state.fight.id)) return
   keyHintFor = state.fight.id
-  engine.pad({ press: {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招') })
+  engine.pad({ press: {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招 · A / D 选下一只') })
 }
 // Shows the hint again when the arena next opens.
 export function forgetKeyHint() {
   keyHintFor = null
 }
 export function battleKeyDown(e, k) {
-  const key = pad.BATTLE_KEYS[k], nav = { arrowleft: 'left', arrowright: 'right' }[k]
+  const key = pad.BATTLE_KEYS[k], nav = { arrowleft: 'left', arrowright: 'right', a: 'left', d: 'right' }[k]
   if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
   e.preventDefault()
   if (e.repeat) return true
@@ -468,6 +475,6 @@ export function battleKeyDown(e, k) {
     return true
   }
   battleKeyHint(true)
-  engine.pad({ nav, press: key ? { [key]: true } : {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招') })
+  engine.pad({ nav, press: key ? { [key]: true } : {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招 · A / D 选下一只') })
   return true
 }

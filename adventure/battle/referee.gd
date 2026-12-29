@@ -137,6 +137,7 @@ func _initialize():
 	var timed = TimedPress.new()
 	runner.sim.timed = timed
 	var waiting := []   # cards pressed while the field stands still
+	var next_n := {}    # side -> number of the last word about who comes next
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
 	if auto_seats[1]:
@@ -160,6 +161,8 @@ func _initialize():
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)) and not wild)
 			if wild and not joined and i == 1:
 				ai = false
+			if ai:
+				runner.sim.next_up.erase(sides[i])   # the choice of a trainer who is away steers nobody
 			if ai != auto_seats[i]:
 				runner.sim.set_tactics(sides[i], ai)
 				auto_seats[i] = ai
@@ -174,6 +177,13 @@ func _initialize():
 				timed.leave(sides[i])
 			else:
 				timed.seat(sides[i], str(timing[i].get("mode", "on")), bool(timing[i].get("known", false)))
+		# Whom a trainer wants next (shared-hand.js). Only somebody of the own team; whether they can come is asked when the
+		# active one has fainted.
+		for word in cmd.get("next_up", []):
+			var side: String = sides[int(word.seat)]
+			if not (wild and not joined and int(word.seat) == 1) and str(word.unit) in runner.sim.teams.get(side, []):
+				runner.sim.next_up[side] = str(word.unit)
+				next_n[side] = int(word.n)
 		if spec.has("phase") and not phase:
 			var boss = runner.sim.get_active_unit(enemy)
 			if boss != null and boss.is_alive() and boss.hp_ratio() <= 0.5:
@@ -234,6 +244,7 @@ func _initialize():
 				# Names in the language of this seat. The simulation itself never reads the locale.
 				Loc.set_locale(str(cmd.get("locales", ["zh_CN", "zh_CN"])[i]))
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
+				packet.controls.next = {"unit":str(runner.sim.next_up.get(sides[i], "")), "n":int(next_n.get(sides[i], 0))}
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,
 			"evolved":comeback.done.map(func(uid): return [sides.find(runner.sim.units[uid].side), runner.sim.units[uid].slot]),
@@ -324,8 +335,8 @@ func _hand_controls(sim, side: String, hand: Array) -> Dictionary:
 				# swapping offers each living reserve independently.
 				if kind == "shield" and (active == null or entry.unit_id != active.id):
 					continue
-				if kind == "swap" and entry.reason == "fainted":
-					continue
+				if kind == "swap" and sim.units[entry.unit_id].state != "benched":
+					continue   # fainted, or out on the field as a partner
 				targets.append({"target":{"unit_id":entry.unit_id}, "name":Loc.t(entry.name_key),
 					"ok":entry.ok, "reason":entry.reason})
 		var control := {"id":id, "kind":kind, "title":title,

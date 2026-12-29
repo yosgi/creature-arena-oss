@@ -255,7 +255,10 @@ static func process_faints(sim) -> void:
 		var aid := String(sim.active.get(side, ""))
 		if aid == "" or sim.units[aid].state != "fainted":
 			continue
-		var next_id := pick_swap_target(sim, side, "")
+		var chosen := String(sim.next_up.get(side, ""))
+		var next_id := pick_swap_target(sim, side, chosen) if chosen != "" else ""
+		if next_id == "":
+			next_id = pick_swap_target(sim, side, "")
 		if next_id != "":
 			swap_in(sim, side, next_id, true)
 		elif String(sim.partner.get(side, "")) != "" and not sim.is_guest(String(sim.partner[side])):

@@ -499,7 +499,7 @@ msgstr "Yes, release"
 msgid "放生"
 msgstr "Release"
 
-#: web/field.js web/field/crew.js web/game/settings.js web/shared-hand.js
+#: web/field.js web/field/crew.js web/game/settings.js
 msgid "取消"
 msgstr "Cancel"
 
@@ -1434,6 +1434,10 @@ msgstr "E / Q / F / R Play cards"
 #: web/game/arena.js
 msgid "空格 绝招"
 msgstr "Space Ultimate"
+
+#: web/game/arena.js
+msgid "A / D 选下一只"
+msgstr "A / D choose who is next"
 
 #: web/game/battle_start.js
 msgid "比平时慢一些，再等等就好。"
@@ -2372,16 +2376,12 @@ msgid "后备"
 msgstr "Reserve"
 
 #: web/shared-hand.js
+msgid "换上{name}"
+msgstr "Switch to {name}"
+
+#: web/shared-hand.js
 msgid "暂不可用"
 msgstr "Not available"
-
-#: web/shared-hand.js
-msgid "选择换上谁"
-msgstr "Who goes in?"
-
-#: web/shared-hand.js
-msgid "{key} 取消"
-msgstr "{key} Cancel"
 
 #: web/shared-hand.js
 msgid "‹ › 换一组 {page}/{pages}"
