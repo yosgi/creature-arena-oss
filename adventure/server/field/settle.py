@@ -82,6 +82,8 @@ class Settling:
         if not self.settling or self.settling['duel'] is not trial:
             return
         self.settling['duel'] = None
+        if self.settling.get('idle'):
+            self.settling['idle'] = (self.settling['idle'][0], self.now)  # the end counted as a press of both
         if outcome in ('A', 'B'):
             self.settling['winner'] = trial.host if outcome == 'A' else 1-trial.host
         elif outcome == 'error' and self.settling.get('idle'):
@@ -93,8 +95,8 @@ class Settling:
         if not self.settling:
             return
         idle = self.settling.get('idle')
-        if idle and self.settling['duel'] and self.pressed_at[idle[0]] > idle[1]:
-            idle = self.settling['idle'] = None  # they are back
+        if idle and self.pressed_at[idle[0]] > idle[1]:
+            idle = self.settling['idle'] = None  # they are back, in the duel or on the page of its result
         if any(self.offline):
             self.drop_settle()
         elif 'winner' in self.settling:
