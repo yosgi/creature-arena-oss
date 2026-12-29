@@ -303,8 +303,8 @@ function freshNav(p) {
   return navShut && page ? { ...p, nav: '' } : p
 }
 export function padInput(p) {
-  p = freshNav(p)
   walkHint()
+  p = freshNav(p)
   if (p.nav || [p.press, p.held].some(keys => Object.values(keys || {}).some(Boolean)) || Math.hypot(p.x || 0, p.y || 0) > .5) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
