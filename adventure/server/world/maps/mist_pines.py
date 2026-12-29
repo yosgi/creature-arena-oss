@@ -135,7 +135,7 @@ SOLID = {
 PROPS = [
     ('fallen', 42, 32), *(('mp_post', x, y, n+1) for n, (x, y) in enumerate(POSTS)),
     ('mp_count', 25, 13), ('mp_nest', 38, 13),                                                    # the yard
-    ('mp_firewood', 29, 8), ('mp_den', 32, 8), ('mp_barrow', 35, 9),                                                 # behind the school
+    ('mp_firewood', 29, 8), ('mp_den', 32, 7), ('mp_barrow', 35, 9),                                                 # behind the school
     ('mp_hide', 11, 12), ('mp_nest', 8, 8),                                                       # the planted rows
     ('mp_weather', 42, 16), ('mp_shed', 41, 19), ('mp_cart', 40, 13),                             # the garden
     ('bench', 9, 33), ('mp_jump', 17, 28), ('mp_basket', 18, 31),                                 # the running track
@@ -193,7 +193,7 @@ PLAY = [
          turns=('松果，一片叶子一个。你放下一片叶子。', '橡子买三送一。那「一」是一颗小石头。', '罐子上写着「不要偷看」。里面写着「叫你别看」。'), pair='你当老板，我当客人。……换我当老板。'),
     dict(id='mp_firewood', at=(29, 9), wide=(0, 1), do='look', verb='看看', name='柴堆',
          lines=dict(day='劈得整整齐齐的。最上面那根画着一张笑脸。', night='柴堆里有谁翻了个身，又睡了。', rain='棚子底下，一根都没湿。')),
-    dict(id='mp_den', at=(32, 9), wide=(0, 1), do='seat', verb='钻进去', leave='出来', name='树枝小屋',
+    dict(id='mp_den', at=(32, 8), wide=(0, 1), do='seat', verb='钻进去', leave='出来', name='树枝小屋',
          seats=[(0, -27, 'sit', 0, 4), (24, -27, 'sit', 0, 4)],
          lines=dict(day='门上写着「大人不许进」。里面刚好坐得下两个人。', night='谁留了一盏小灯。小屋里暖暖的，像还有人在等。',
                     rain='屋顶漏了一滴，又漏一滴。往中间挤一挤，就淋不着了。')),
