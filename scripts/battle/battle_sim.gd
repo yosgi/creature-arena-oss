@@ -8,6 +8,7 @@ extends RefCounted
 # teammates never hurt each other, and a team loses once all of its sides are out of living units.
 # Uses no Node, scene tree, textures, input or network, so solo play and the server run the same code.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleRewind := preload("res://scripts/battle/battle_rewind.gd")
 const BattleReport := preload("res://scripts/battle/battle_report.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
@@ -118,6 +119,8 @@ var comeback = null
 # side -> unit the trainer has chosen to come in next (adventure referee only). Used when the active one faints; empty for
 # everybody who never chose, and for the AI.
 var next_up: Dictionary = {}
+# side -> true while a trainer waits for the friend's ultimate (tandem.gd): theirs does not go off by itself meanwhile.
+var held_ultimates: Dictionary = {}
 # Timed presses (timed_press.gd), attached only by the adventure referee; null in ordinary battles.
 var timed = null
 var gym_view: Dictionary = {}
@@ -307,6 +310,18 @@ func step() -> void:
 		if timed != null:
 			timed.wait(self, tick_delta)
 		return
+	if timed != null and timed.standing(self, tick_delta):
+		return   # a blow that would beat a creature waits for the press that may still be on its way
+	if timed != null and not timed.trainers.is_empty() and timed.at_stake(self):
+		var before := BattleRewind.take(self)
+		_step()
+		timed.hold(self, before)
+	else:
+		_step()
+
+
+# One tick of the battle itself.
+func _step() -> void:
 	tick += 1
 	elapsed += tick_delta
 	if story != null and story.frozen():

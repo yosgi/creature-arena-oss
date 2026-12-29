@@ -196,15 +196,17 @@ func _initialize():
 				runner.apply_opening_terrain(spec.phase, enemy)
 				runner.sim.apply_shield(boss, 3.0, 0.35)
 				boss.signature_charge = 1.0
-		if not comeback.frozen():
+		var still: bool = comeback.frozen() or timed.is_standing()
+		if not still:
 			tandem.tick(runner.sim, partners)
 		var rejections := [[],[]]
 		waiting.append_array(cmd.cards)
 		var actions := waiting
-		if not comeback.frozen():
+		if not still:
 			waiting = []
 		else:
-			# Only the answer to the hit that brought the evolution on is played at once (timed_press.gd).
+			# Only the answer to the hit that brought the evolution on, or that is about to beat a creature, is played at
+			# once (timed_press.gd).
 			var answer := func(action) -> bool:
 				var side: String = sides[int(action.seat)]
 				return timed.answers(side, str(runner.sim.rules.find_card(side, str(action.card.get("card_id", ""))).get("kind", "")))
@@ -220,6 +222,10 @@ func _initialize():
 			if Schema.validate(card) != "" or not card.get("target") is Dictionary:
 				continue
 			if spec.has("parties") and str(card.card_id).contains("evolve"):
+				continue
+			# Too late for the creature it was meant for: nothing is spent, and whoever came in gets no shield.
+			if timed.missed(sides[idx], card.get("timed")):
+				rejections[idx].append({"type":"card_rejected","card_id":card.card_id,"side":sides[idx],"reason":"target_fainted"})
 				continue
 			# Both ultimates at once: the first press waits for the friend's.
 			var own_card: Dictionary = runner.sim.rules.find_card(sides[idx], str(card.card_id))

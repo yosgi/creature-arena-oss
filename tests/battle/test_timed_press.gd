@@ -17,6 +17,7 @@ const StoryStand := preload("res://scripts/battle/story_stand.gd")
 
 var failures: Array[String] = []
 var checks := 0
+var _blow_seed := 41
 var _lights := {"dodge": [], "guard": []}   # ultimates by what they light
 var config
 
@@ -39,6 +40,9 @@ func _run() -> void:
 	_test_two_seats()
 	_test_the_card_must_be_there()
 	_test_slow_blows()
+	_test_the_last_blow()
+	_test_nobody_else_counts()
+	_test_put_back()
 	_test_ultimates()
 	_test_dodge()
 	_test_whole_battles()
@@ -473,6 +477,148 @@ func _test_the_card_must_be_there() -> void:
 
 # An ultimate lights the card in time for its first real hit, wherever that comes from, and does not wait for the gap.
 # Attacks that hurt a beat after their windup: the card lights at once, stays lit until the blow, and the moment is right.
+# A real blow of a real battle that is more than the lit creature has left. press: seconds after the moment, or INF; late: how
+# long that press is on its way; hp: what the creature has left, as a share of the blow.
+func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare := false) -> Dictionary:
+	var sim = _sim(["player"], "on", true, _blow_seed, ["squirtle", "charmander"], ["bulbasaur", "charmander"])
+	var twin = _sim([], "on", true, _blow_seed, ["squirtle", "charmander"], ["bulbasaur", "charmander"])
+	for each in [sim, twin]:
+		for side in each.sides:
+			each.set_tactics(side, false)
+	var prompt := {}
+	var hit := 0
+	var full := 0
+	while hit == 0 and sim.active.get("player", "") == "player_0" and not sim.is_over:
+		sim.step()
+		twin.step()
+		prompt = sim.timed._open.get("player", {})
+		if prompt.is_empty() or prompt["kind"] != "guard" or prompt["cast"] or prompt.has("seen") or prompt["unit_id"] != "player_0":
+			continue
+		prompt["seen"] = true
+		# What this blow does, from a battle that goes on by itself; one that misses is no use here.
+		var ahead := preload("res://scripts/battle/battle_rewind.gd").take(sim)
+		var look: Dictionary = prompt
+		full = sim.units["player_0"].hp
+		while sim.timed._open.get("player", {}).get("id") == look["id"] and hit == 0 and not sim.is_over:
+			sim.step()
+			hit = look["taken"]
+		ahead.put_back()
+	if hit == 0:   # no such blow before the first creature fell: another battle
+		_blow_seed += 1
+		return _last_blow(press, late, share, kind, bare)
+	prompt = sim.timed._open["player"]
+	prompt["kind"] = kind
+	var id: int = prompt["id"]
+	var mine = sim.units["player_0"]
+	for each in [sim, twin]:
+		each.units["player_0"].hp = maxi(1, roundi(hit * share))
+		each.rules.sides["player"]["pokeballs"] = 3
+		each.rules.sides["player"]["pokeball_progress"] = 0.0
+		each.rules.sides["player"]["swap_cd_left"] = 0.0
+	sim.drain_events()
+	var out := {"hit": hit, "full": full, "grade": "", "still": 0, "same": true, "events": [], "played": false, "refused": false, "paid": 0.0}
+	var clock := 0.0
+	var due: float = prompt["moment"] - sim.elapsed + press + late
+	for n in 90:
+		if not out["played"] and clock >= due:
+			out["played"] = true
+			var claim: Variant = null if bare else {"prompt": id, "off": press}
+			if sim.timed.missed("player", claim):
+				out["refused"] = true
+			else:
+				var card := "swap" if kind == "dodge" else "shield"
+				var energy: float = sim.rules.sides["player"]["pokeballs"] + sim.rules.sides["player"]["pokeball_progress"]
+				if sim.play_card("player", "player_" + card, {"unit_id": "player_1" if kind == "dodge" else sim.active["player"]}):
+					out["grade"] = sim.timed.played(sim, "player", card, "player_0", claim)
+				out["paid"] = energy - sim.rules.sides["player"]["pokeballs"] - sim.rules.sides["player"]["pokeball_progress"]
+		var tick: int = sim.tick
+		sim.step()
+		clock += sim.tick_delta
+		if sim.tick == tick:
+			out["still"] += 1
+		elif not out["played"]:
+			twin.step()
+			out["same"] = out["same"] and sim.state_hash() == twin.state_hash()
+		out["events"].append_array(sim.drain_events())
+		if out["played"] and sim.elapsed > float(prompt["moment"]) + 0.3:
+			break
+	out["alive"] = mine.is_alive()
+	out["hp"] = mine.hp
+	out["active"] = sim.active["player"]
+	out["newcomer_shield"] = sim.units["player_1"].has_shield()
+	return out
+
+
+func _count(got: Dictionary, type: String) -> int:
+	return got["events"].filter(func(ev): return ev.type == type).size()
+
+
+# Pressing at the moment is never worth less than pressing early, not even when the blow would beat the creature.
+func _test_the_last_blow() -> void:
+	var early := _last_blow(-0.3)
+	_check(not early.is_empty() and early["hit"] > 0 and early["alive"], "a shield before the blow keeps the creature up")
+	for late in [0.0, 0.1, 0.2, 0.29]:
+		for off in [-0.1, 0.0, 0.05, 0.12]:
+			var got := _last_blow(off, late)
+			var name := "pressed %s s off, %s s on the way" % [off, late]
+			_check(got["grade"] == ("perfect" if absf(off) <= TimedPress.PERFECT else "good"), "%s: %s" % [name, got["grade"]])
+			_check(got["alive"] and got["active"] == "player_0" and got["hp"] >= early["hp"], "%s: it stands, with %d HP, early %d" % [name, got["hp"], early["hp"]])
+			_check(_count(got, "unit_fainted") == 0 and _count(got, "timing_guarded") >= 1, "%s: it never fell, and the picture hears what was kept off" % name)
+			_check(got["still"] <= ceili((TimedPress.GOOD + TimedPress.LATENCY + TimedPress.STEP) * 30.0) + 1, "%s: the field stands still for %d steps at most" % [name, got["still"]])
+	# Nobody presses: the same battle tick by tick, only a moment later.
+	var none := _last_blow(INF)
+	_check(none["same"] and none["still"] > 0 and not none["alive"], "without a press every tick is the one of a battle without prompts")
+	_check(_count(none, "unit_fainted") == 1, "and it falls once: %d" % _count(none, "unit_fainted"))
+	# More than any shield can keep off.
+	for off in [-0.1, 0.0, 0.1]:
+		for late in [0.0, 0.2]:
+			var got := _last_blow(off, late, 0.05)
+			var name := "beyond any shield, %s s off, %s s on the way" % [off, late]
+			_check(not got["alive"] and _count(got, "unit_fainted") == 1, "%s: it falls, once" % name)
+			_check(not got["newcomer_shield"], "%s: whoever comes in has no shield from it" % name)
+			if got["still"] > 0:
+				_check(got["grade"] == "" and _count(got, "timing_result") == 0 and is_zero_approx(got["paid"]), "%s: no praise, and it cost nothing: %s %s" % [name, got["grade"], got.get("paid")])
+	# Too late, even for the standstill.
+	var missed := _last_blow(0.0, 0.8)
+	_check(missed["refused"] and not missed["alive"] and not missed["newcomer_shield"], "a press that comes after the fall is refused and shields nobody")
+	# The switch.
+	for late in [0.0, 0.2]:
+		var got := _last_blow(0.0, late, 0.9, "dodge")
+		_check(got["grade"] == "perfect" and got["alive"] and got["active"] == "player_1" and _count(got, "unit_fainted") == 0, "the switch gets it out in time, %s s on the way: %s" % [late, got["grade"]])
+
+
+# Only the blow that lit the card is the answered one.
+func _test_nobody_else_counts() -> void:
+	var sim = BS.new(config, 9, {}, {"mode": "2v1", "seats": [{"side": "a1", "roster": ["charmander"]}, {"side": "b1", "roster": ["bulbasaur"]}, {"side": "a2", "roster": ["squirtle"]}]})
+	sim.timed = TimedPress.new()
+	sim.timed.seat("b1", "on", true)
+	var move: String = sim.units["a1_0"].move_ids[0]
+	var mine = sim.units["b1_0"]
+	sim.timed._start(sim, "b1", mine, {"kind": "guard", "foe": "a1_0", "move": move, "left": 0.6, "tele": "", "cast": false})
+	var prompt: Dictionary = sim.timed._open["b1"]
+	prompt["grade"] = "perfect"
+	_check(sim.timed.soften(sim, sim.units["a1_0"], mine, move, 40) == 20, "the blow that lit the card is softer")
+	_check(sim.timed.soften(sim, sim.units["a2_0"], mine, move, 40) == 40, "the same move of another foe is not")
+	prompt["grade"] = ""
+	sim.timed.soften(sim, sim.units["a2_0"], mine, move, 40)
+	_check(int(prompt["taken"]) == 0, "and is not given back afterwards")
+
+
+# Remembering a battle, going a tick on and putting it back leaves no trace: the look ahead before a last blow rests on it.
+func _test_put_back() -> void:
+	var one = _hard()
+	var two = _hard()
+	var same := true
+	while not one.is_over and one.elapsed < 60.0:
+		one.step()
+		var before := preload("res://scripts/battle/battle_rewind.gd").take(two)
+		two.step()
+		before.put_back()
+		two.step()
+		same = same and one.state_hash() == two.state_hash() and str(one.drain_events()) == str(two.drain_events())
+	_check(same, "a battle put back every tick is the same battle, events and all")
+
+
 func _test_slow_blows() -> void:
 	for row in [["squirtle", 3, "canon_aqua_tail@blastoise"], ["squirtle", 1, "adventure_shell_sweep"], ["charmander", 3, "ember@charizard"],
 			["snorlax", 1, "canon_body_slam@snorlax"], ["sentret", 2, "johto_furret_u_turn"], ["geodude", 3, "canon_heavy_slam@golem"]]:

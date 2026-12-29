@@ -64,6 +64,7 @@ func _initialize() -> void:
 	_test_in_the_wait()
 	_test_messages()
 	_test_nobody_presses()
+	_test_against_the_clock()
 	if failures == 0:
 		print("PASS tandem: %d checks" % checks)
 	quit(1 if failures else 0)
@@ -193,3 +194,47 @@ func _test_nobody_presses() -> void:
 		two.step()
 		same = same and one.state_hash() == two.state_hash()
 	_check(same, "without a press every step is the same")
+
+
+# A charged ultimate goes off by itself after some seconds. Whenever the first one presses while the offer is lit, both go
+# together if the friend answers; nobody can press on a lit card in vain.
+func _test_against_the_clock() -> void:
+	var window: float = config.card("signature")["manual_priority_window"]
+	for first in US:
+		var second: String = "a2" if first == "a1" else "a1"
+		for gap in [0.05, 0.3, 0.6, 0.85]:
+			for n in 41:
+				var sim = _sim(1.0, 0.4)
+				var tandem = Tandem.new()
+				var end: float = sim.elapsed + n * 0.1
+				var alone := []
+				while sim.elapsed < end:
+					sim.step()
+					alone.append_array(_went(sim))
+				var name := "%s presses %s s after the charge, the friend %s s later" % [first, n * 0.1, gap]
+				if not tandem.state(sim, US).on:
+					_check(n * 0.1 > window - Tandem.NOTICE - 0.1, "%s: dark only just before it goes by itself" % name)
+					continue
+				_check(alone.is_empty(), "%s: lit, so nothing has gone" % name)
+				tandem.press(sim, US, first)
+				var went := _wait(sim, tandem, US, gap)
+				_check(went.is_empty(), "%s: nothing goes in the wait: %s" % [name, went])
+				_check(tandem.press(sim, US, second), "%s: the friend is heard" % name)
+				went = _went(sim)
+				went.sort()
+				_check(went == US, "%s: both go: %s" % [name, went])
+				_check(sim.held_ultimates.is_empty(), "%s: nothing is held afterwards" % name)
+	# A press on its way while the light goes out, in the very step before it would go by itself.
+	var sim = _sim(1.0, 0.4)
+	var tandem = Tandem.new()
+	while sim.units["a1_0"].signature_ready_time < window - 1.5 * sim.tick_delta:
+		sim.step()
+	_check(not tandem.state(sim, US).on and _went(sim).is_empty(), "just before it goes the offer is dark")
+	_check(tandem.press(sim, US, "a2") and _wait(sim, tandem, US, 0.5).is_empty() and tandem.press(sim, US, "a1") and _went(sim).size() == 2, "and a press on its way still counts")
+	# Nobody answers: the charged one goes alone, once.
+	for n in [0, 20, 36]:
+		sim = _sim(1.0, 0.4)
+		tandem = Tandem.new()
+		_wait(sim, tandem, US, n * 0.1)
+		tandem.press(sim, US, "a1")
+		_check(_wait(sim, tandem, US, 3.0) == ["a1"] and sim.held_ultimates.is_empty(), "unanswered after %s s it goes alone, once" % (n * 0.1))

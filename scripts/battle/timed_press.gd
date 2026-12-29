@@ -11,6 +11,7 @@ extends RefCounted
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const UltimateForecast := preload("res://scripts/battle/ultimate_forecast.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const BattleRewind := preload("res://scripts/battle/battle_rewind.gd")
 
 const GOOD := 0.17             # seconds around the moment
 const PERFECT := 0.07
@@ -23,7 +24,7 @@ const OPENING := 3.0           # none before the battle has begun properly
 const GUARD_SHARE := 0.08      # smaller hits (share of max HP) are not worth a card
 const CARDS := {"guard": "shield", "dodge": "swap"} # kind of prompt -> kind of card that answers it
 const ASIDE := 70.0            # an ultimate that still hits this far to both sides is one to get away from
-const COVER := 1.5             # after a switch in time the newcomer is spared this long from what is left of that ultimate
+const COVER := 1.5             # after a switch in time what is left of that ultimate hits the newcomer softer for this long, as a shield in time would
 const CUT := {"good": 0.25, "perfect": 0.50}       # of the damage a shield lets through
 const BACK := {"good": 0.20, "perfect": 0.40}      # of an energy ball, returned
 const LOOK_AGAIN := 0.15       # seconds between two forecasts of an ultimate that a card is waiting for
@@ -38,8 +39,13 @@ var _open: Dictionary = {}     # side -> prompt
 var _last: Dictionary = {}     # side -> time of the last prompt
 var _hits: Dictionary = {}     # side -> time of its last press in time, until it was part of a shared moment
 var _answered: Dictionary = {} # side -> the last ultimate that lit a card
+var _again: Dictionary = {}    # side -> the last ultimate that may light its card a second time
 var _looked: Dictionary = {}   # "side cast" -> time of the last forecast for a card that is not lit yet
 var _next := 1
+var _fatal: Dictionary = {}    # side -> true: the blow of its open prompt was more than the creature had left in this tick
+var _stakes: Dictionary = {}   # side -> {unit, hurt}: prompts that could still be answered as this tick began
+var _standing: Array = []      # sides whose creature is about to be beaten, while their press may still arrive
+var _fallen: Dictionary = {}   # side -> number of the last prompt whose creature was beaten
 
 
 # mode: the setting of the trainer. known: false slows the first prompts down with wider windows.
@@ -101,8 +107,91 @@ func wait(sim, delta: float) -> void:
 			_close(sim, side, prompt)
 
 
+# A blow that beats the creature it lit a card for must not count before a press in time could have arrived: a press at the
+# moment would be worth less than an early one. So such a tick is taken back before anybody has seen it, and the field stands
+# still, at most for as long as a press may take. Then the same tick runs for good, with the card that was played or, without
+# one, exactly as it was. Neither clock advances meanwhile, as in an evolution (comeback.gd).
+func at_stake(sim) -> bool:
+	_fatal.clear()
+	_stakes.clear()
+	for side in _open:
+		var prompt: Dictionary = _open[side]
+		if _may_answer(sim, side) and sim.elapsed + sim.tick_delta - float(prompt["moment"]) >= -float(prompt["good"]):
+			_stakes[side] = {"unit": String(prompt["unit_id"]), "hurt": int(prompt["taken"]) > 0}
+	return not _stakes.is_empty()
+
+
+func _may_answer(sim, side: String) -> bool:
+	var prompt: Dictionary = _open.get(side, {})
+	return not prompt.is_empty() and prompt["grade"] == "" and not prompt.get("held", false) and trainers.has(side) \
+		and can_answer(sim, side, String(prompt["kind"]))
+
+
+# After that tick. before: the battle as it was ahead of it.
+# A blow that has landed may leave so little that something else beats the creature before the press arrives: that counts too.
+func hold(sim, before) -> void:
+	var beaten: Array = _stakes.keys().filter(func(side): return not sim.units[_stakes[side]["unit"]].is_alive() and (_stakes[side]["hurt"] or _fatal.has(side)))
+	if beaten.is_empty():
+		return
+	before.put_back()
+	_standing = beaten
+	for side in _standing:
+		_open[side]["held"] = true
+
+
+# True while the field stands still. The rings of the others stand still with it.
+func standing(sim, delta: float) -> bool:
+	if _standing.is_empty():
+		return false
+	for side in _standing:
+		if _open.has(side):
+			_open[side]["waited"] += delta
+	_standing = _standing.filter(func(side): return _awaited(sim, side))
+	if _standing.is_empty():
+		return false
+	for side in _open:
+		var prompt: Dictionary = _open[side]
+		var left: float = float(prompt["moment"]) - sim.elapsed
+		if not side in _standing and prompt["grade"] == "" and left > float(prompt["good"]):
+			sim.emit_event("timing_moved", {"prompt": prompt["id"], "side": side, "unit_id": prompt["unit_id"], "left": left})
+	return true
+
+
+func _awaited(sim, side: String) -> bool:
+	var prompt: Dictionary = _open.get(side, {})
+	return not prompt.is_empty() and prompt["grade"] == "" and trainers.has(side) \
+		and sim.elapsed + float(prompt["waited"]) - float(prompt["moment"]) <= float(prompt["good"]) + LATENCY + STEP
+
+
+func is_standing() -> bool:
+	return not _standing.is_empty()
+
+
+# A card meant for a prompt whose creature has been beaten: it is not for whoever came in.
+func missed(side: String, claim: Variant) -> bool:
+	return claim is Dictionary and _fallen.has(side) and (claim.get("prompt") is int or claim.get("prompt") is float) and float(claim["prompt"]) == float(_fallen[side])
+
+
+# Whether the creature is still there after the tick that waits, answered with this grade.
+func _survives(sim, side: String, prompt: Dictionary, grade: String) -> bool:
+	var unit := String(prompt["unit_id"])
+	var before := BattleRewind.take(sim)
+	_answer(sim, side, prompt, grade)
+	sim._step()
+	var out: bool = sim.units[unit].is_alive()
+	before.put_back()
+	return out
+
+
+# The card did not keep the creature up, so it was free. given: what the good moment has paid already.
+func _free(sim, side: String, card_kind: String, given := 0.0) -> void:
+	sim.rules.add_pokeball_progress(sim, side, float(sim.config.card(card_kind).get("cost", 1)) - given, "timed_press")
+
+
 func _close(sim, side: String, prompt: Dictionary) -> void:
 	_open.erase(side)
+	if not sim.units[String(prompt["unit_id"])].is_alive():
+		_fallen[side] = prompt["id"]
 	sim.emit_event("timing_closed", {"prompt": prompt["id"], "side": side, "unit_id": prompt["unit_id"]})
 
 
@@ -219,6 +308,10 @@ func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	if not gone and int(prompt["taken"]) == 0 and over < 0.0:
 		gone = not can_answer(sim, side, String(prompt["kind"]), -over)
 	if gone:
+		# The creature walked out of an ultimate, but may walk into it again: that lights the card once more.
+		if prompt["cast"] and int(prompt["taken"]) == 0 and over < -float(prompt["good"]) and not still and _again.get(side, "") != prompt["tele"]:
+			_again[side] = prompt["tele"]
+			_answered.erase(side)
 		_close(sim, side, prompt)
 
 
@@ -300,13 +393,21 @@ func played(sim, side: String, card_kind: String, unit_id: String, claim: Varian
 	if sim.is_over or prompt.is_empty() or prompt["grade"] != "" or CARDS[prompt["kind"]] != card_kind or prompt["unit_id"] != unit_id:
 		return ""
 	var grade := _judge(sim, prompt, claim)
-	return "" if grade == "" else _answer(sim, side, prompt, grade)
+	if grade == "":
+		return ""
+	if side in _standing and CUT.has(grade) and not _survives(sim, side, prompt, grade):
+		# Not even this keeps it up: it falls as it would have.
+		_free(sim, side, card_kind)
+		_close(sim, side, prompt)
+		_fallen[side] = prompt["id"]
+		return ""
+	return _answer(sim, side, prompt, grade)
 
 
 # While a partner evolves cards wait, but not the one that answers the hit which brought the evolution on.
 func answers(side: String, card_kind: String) -> bool:
 	var prompt: Dictionary = _open.get(side, {})
-	return card_kind == "shield" and not prompt.is_empty() and prompt["grade"] == "" and CARDS[prompt["kind"]] == card_kind
+	return (card_kind == "shield" or side in _standing) and not prompt.is_empty() and prompt["grade"] == "" and CARDS[prompt["kind"]] == card_kind
 
 
 # "" when the card names another prompt.
@@ -334,6 +435,7 @@ func _answer(sim, side: String, prompt: Dictionary, grade: String) -> String:
 	if CUT.has(grade):
 		known[side] = true
 		_reward(sim, side, grade, event)
+		prompt["given"] = event["amount"]
 	sim.emit_event("timing_result", event)
 	if prompt["kind"] == "dodge" and CUT.has(grade):
 		prompt["went"] = prompt["unit_id"]
@@ -386,10 +488,15 @@ func soften(sim, attacker, target, move_id: String, amount: int) -> int:
 		return amount
 	if CUT.has(prompt["grade"]):
 		var left := _softer(amount, prompt["grade"])
+		if prompt["kind"] == "guard" and sim.hp_loss(target, left) >= target.hp and not prompt.get("free", false):
+			prompt["free"] = true   # pressed before the blow, and it falls all the same
+			_free(sim, target.side, "shield", float(prompt.get("given", 0.0)))
 		var bare := roundi(amount / maxf(0.05, 1.0 - float(target.shield_reduction))) if target.has_shield() else amount
 		_kept(sim, prompt, maxi(0, sim.hp_loss(target, bare) - sim.hp_loss(target, left)))
 		return left
 	if prompt["grade"] == "":
+		if sim.hp_loss(target, amount) >= target.hp:
+			_fatal[target.side] = true
 		prompt["taken"] = int(prompt["taken"]) + mini(amount, target.hp)
 		if prompt["kind"] == "dodge":   # whoever has left is not hit at all
 			for grade in CUT:

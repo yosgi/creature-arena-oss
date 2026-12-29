@@ -9,14 +9,17 @@ extends RefCounted
 
 const WAIT := 0.9        # seconds the first press waits for the second, as both see it
 const ON_THE_WAY := 0.2  # and for the message of the second, which may come from another home
+const NOTICE := 0.3      # the offer goes dark this long before a charged ultimate may go off by itself: a press that was made
+                         # while it was lit still arrives in time
 
 var _first := {}         # {side, until, ready}: the press that waits
 
 
-# {a, b} -> what the hands show: whether both can go now, who waits and how long still.
+# {a, b} -> what the hands show: whether both can go now, who waits and how long still. A charged ultimate that nobody
+# uses goes off by itself some seconds later (UnitAI); the offer ends a little before that.
 # people: the sides played by somebody who is there. Anything else (a friend who is away, an AI) offers nothing.
 func state(sim, people: Array) -> Dictionary:
-	var on := offered(sim, people)
+	var on := offered(sim, people) and (not _first.is_empty() or _until_auto(sim, people) > NOTICE)
 	return {"on": on, "first": str(_first.get("side", "")) if on else "", "left": maxf(0.0, float(_first.get("until", 0.0)) - ON_THE_WAY - sim.elapsed) if on and not _first.is_empty() else 0.0}
 
 
@@ -24,6 +27,16 @@ static func offered(sim, people: Array) -> bool:
 	if people.size() != 2 or not sim.same_team(str(people[0]), str(people[1])):
 		return false
 	return people.all(func(side): return _could(sim, side)) and people.any(func(side): return ready(sim, side))
+
+
+# Seconds until the first of the charged ultimates may go off by itself.
+static func _until_auto(sim, people: Array) -> float:
+	var out := INF
+	for side in people:
+		var u = sim.get_active_unit(side)
+		if u != null and u.signature_ready_time > 0.0:
+			out = minf(out, float(sim.config.card("signature").get("manual_priority_window", 0.0)) - u.signature_ready_time)
+	return out
 
 
 # The ultimate card of the creature on the field, or {}.
@@ -63,13 +76,16 @@ static func _aim(sim, side: String, card: Dictionary) -> Dictionary:
 # A trainer pressed their ultimate. True when it belongs here: it waits for the friend, or both went. False: it is an
 # ordinary ultimate. A second press of the same trainer while they wait changes nothing.
 func press(sim, people: Array, side: String) -> bool:
-	if not side in people or not offered(sim, people):
+	if not side in people or not offered(sim, people) or _first.is_empty() and _until_auto(sim, people) <= 0.0:
 		return false
 	if _first.is_empty():
+		for each in people:
+			sim.held_ultimates[each] = true
 		_first = {"side": side, "until": sim.elapsed + WAIT + ON_THE_WAY}
 		sim.emit_event("tandem_waiting", {"side": side, "left": WAIT})
 	elif str(_first["side"]) != side:
 		_first = {}
+		sim.held_ultimates.clear()
 		_both(sim, people)
 	return true
 
@@ -80,6 +96,7 @@ func tick(sim, people: Array) -> void:
 		return
 	var side := str(_first["side"])
 	_first = {}
+	sim.held_ultimates.clear()
 	sim.emit_event("tandem_over", {"side": side})
 	if side in sim.sides and ready(sim, side):
 		_play(sim, side)

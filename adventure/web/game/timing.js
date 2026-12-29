@@ -92,7 +92,7 @@ export function read(frame) {
     }
     if (event.type === 'timing_moved') {
       if (open?.prompt !== event.prompt) continue
-      Object.assign(open, { at: event.time + event.left, guesses: [] })
+      Object.assign(open, { at: event.time + event.left, guesses: [], told: null })
     } else if (event.type === 'timing_open') {
       ticked = 0
       const foe = frame.state.units?.[event.foe]
