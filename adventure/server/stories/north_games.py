@@ -389,6 +389,7 @@ class NorthGames:
         at, side = self.north_step(), self.north_side(i)
         if at == 'rope':
             r = self.n_rope
+            r['hand'] = True
             if side == 0 and r['mode'] == 'ready':
                 self.north_throw(r['miss'] >= 2 or .28 <= self.north_mark() <= .72)
             elif side == 1 and r['mode'] in ('fly', 'catch') and r['good'] and self.now-r['t'] > .35:
@@ -494,12 +495,13 @@ class NorthGames:
                         self.notice(i, '力气小了一点，绳子没够到对岸。等指针走到绿色那段再抛。' if r['weak'] else
                                     '力气大了一点，绳子飞过了头。等指针走到绿色那段再抛。')
             elif (r['mode'] == 'catch'
-                  and (not north and t > .3 or north and r['miss'] >= 2 and t > 1)):
+                  # Never without a hand of theirs: with one page back before the other it tied itself.
+                  and (not north and t > .3 or north and r['miss'] >= 2 and r.get('hand') and t > 1)):
                 self.north_caught()
             elif r['mode'] == 'catch' and t > LIES:
                 r.update(mode='back', t=self.now, miss=r['miss']+1)
                 self.north_pop('plop', center(32, 11))
-                for i in north:
+                for i in north if r['miss'] < 3 or r['miss'] % 4 == 0 else ():  # Machamp goes on throwing
                     self.notice(i, '绳子滑回去了。看它往哪边飘，站进雪地上的圈里再接。')
                 for i in south:
                     self.notice(i, '抛得正好，对岸没接住。再抛一次吧。')
