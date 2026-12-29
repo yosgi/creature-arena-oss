@@ -49,6 +49,7 @@ VOTES.add(FOX)
 
 BITE = 2.4  # seconds at the long table until the first bite is swallowed
 INVITED = 'valley_invited'  # the seat Ninetales has said yes to, while the friend is still with it
+WAITS = '九尾点了点头。等{name}也和它说完话，就一起走。'
 STAYS = 60  # seconds it waits for that friend
 ASKS = 25  # seconds: later than that nobody is asked any more whether Ninetales may come along; one can still ask it
 
@@ -681,12 +682,15 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             if INVITED not in self.flags:
                 self.flags[INVITED], self.valley_invite_at = str(i), self.now
                 self.want_save = True
-            return self.notice(i, say('九尾点了点头。等{name}也和它说完话，就一起走。', name=self.partner_name(i)))
+            return self.notice(i, say(WAITS, name=self.partner_name(i)))
         self.valley_joined(i)
 
     def valley_joined(self, i):
         self.flags.pop(INVITED, None)
         self.valley_ask = [None, None]
+        for j, note in enumerate(self.notices):
+            if note and note[1] == say(WAITS, name=self.partner_name(j)):
+                self.notices[j] = None  # nobody is waited for any more, and it would lie over the card of the new partner
         self.join_team(i, FOX, 'befriend')
         for j in self.valley_seats():
             self.record(j, '九尾愿意跟着你们，去看看别的花。')

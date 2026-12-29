@@ -68,6 +68,8 @@ class Pages:
 
 
 class Carp(BayStoryTest):
+    OPENER = True  # one of them presses, and says which
+
     def pages(self, opener):
         self.setUp()
         f = self.f
@@ -113,6 +115,38 @@ class Carp(BayStoryTest):
                         pages.hold(1, None)
                         pages.run(1)
                         self.assertEqual([None, None], f.panel)
+
+
+class SameAsApart(unittest.TestCase):
+    """The box says that each chooses for themselves: then the friend, who holds nothing, sees after an answer what
+    they would see on a device of their own. The table in talk.js and the server cannot drift apart unseen."""
+
+    def after(self, story, cmd, seat, couch):
+        story = story('setUp')
+        f, pages = story.pages(*(0,) if story.OPENER else ())
+        self.assertIn('各选各的', pages.now['say'])
+        point = f.actions(seat)
+        if couch:
+            pages.hold(seat, (A, B, Y)[[c for c, _ in point['buttons']].index(cmd)])
+            pages.run(HOLD+.3)
+            pages.hold(seat, None)
+            pages.run(1)
+        else:
+            f.act(seat, 'resolve', [point['ticket'], cmd])
+            for _ in range(24):
+                f.tick(TICK)
+        seen = [p and (p[0], [c for c, _ in f.actions(i)['buttons']]) for i, p in enumerate(f.panel)]
+        story.doCleanups()
+        return seen
+
+    def test_the_friend_keeps_what_they_would_keep_apart(self):
+        for story, cmds in ((Carp, ('join', 'feed', 'later')), (Dawn, ('pet', 'join', 'later'))):
+            for cmd in cmds:
+                for seat in (0, 1):
+                    with self.subTest(story=story.__name__, cmd=cmd, seat=seat):
+                        apart = self.after(story, cmd, seat, False)
+                        self.assertEqual(apart, self.after(story, cmd, seat, True))
+                        self.assertTrue(apart[1-seat])
 
 
 class Fox(Village):
@@ -187,6 +221,60 @@ class Fox(Village):
         pages.run(HOLD+.3)
         self.assertEqual([None, None], f.panel)
         self.assertFalse(f.shared_story_claimed(V.FOX))
+
+
+class Dawn(Village):
+    """Both have the page of the morning, and each answers for themselves: whoever is done closes only their own."""
+    OPENER = False
+    KEYS = dict(pet=A, join=B, later=Y)
+
+    def pages(self):
+        self.setUp()
+        self.to_choice()
+        self.morning()
+        f = self.f
+        f.offline[:], f.pressed_at[:] = [False, False], [f.now, f.now]
+        pages = Pages(f)
+        self.addCleanup(pages.close)
+        pages.to_choices()
+        self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])
+        self.assertIn('各选各的', pages.now['say'])
+        return f, pages
+
+    def press(self, pages, seat, cmd):
+        pages.hold(seat, self.KEYS[cmd])
+        pages.run(HOLD+.3)
+        pages.hold(seat, None)
+        pages.run(.6)
+
+    def test_an_answer_leaves_the_page_of_the_friend_open(self):
+        for first in (0, 1):
+            for mine in self.KEYS:
+                for theirs in self.KEYS:
+                    with self.subTest(first=first, mine=mine, theirs=theirs):
+                        f, pages = self.pages()
+                        friend = 1-first
+                        self.press(pages, first, mine)
+                        self.assertIsNone(f.panel[first])
+                        self.assertEqual(V.DAWN, f.panel[friend] and f.panel[friend][0])
+                        self.assertTrue(pages.now['open'][friend])
+                        self.assertFalse(f.shared_story_claimed(V.FOX))
+                        self.press(pages, friend, theirs)
+                        if theirs == 'pet' and mine == 'join':
+                            self.assertFalse(f.shared_story_claimed(V.FOX), 'they are asked once more')
+                            pages.run(5)
+                            self.press(pages, friend, 'later')
+                        for seat in (0, 1):  # whoever stroked it is asked once more
+                            if f.panel[seat]:
+                                self.press(pages, seat, 'later')
+                        pages.run(5)
+                        for seat in (0, 1):
+                            if f.panel[seat] and f.panel[seat][0] == V.DAWN:
+                                self.press(pages, seat, 'later')
+                        self.assertEqual('join' in (mine, theirs), f.shared_story_claimed(V.FOX))
+                        if 'join' in (mine, theirs):
+                            self.assertEqual([1, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
+                            self.assertFalse(any(n and '就一起走' in str(n[1]) for n in f.notices), 'it lies over the card')
 
 
 class Asleep(Village):
@@ -337,7 +425,7 @@ class Ampharos(TideLettersTest):
 
 
 # Only the pages are looked at here; the stories have their own tests.
-for one, base in ((Asleep, Village), (Weezing, FogStory), (Ampharos, TideLettersTest)):
+for one, base in ((Dawn, Village), (Asleep, Village), (Weezing, FogStory), (Ampharos, TideLettersTest)):
     for name in dir(base):
         if name.startswith('test_'):
             setattr(one, name, None)

@@ -12,6 +12,10 @@ msgid "让它留在这一天"
 msgstr "Let it stay in this day"
 
 #: server/stories/valley.py
+msgid "九尾点了点头。等{name}也和它说完话，就一起走。"
+msgstr "Ninetales nods. As soon as {name} is done with it as well, you all set off together."
+
+#: server/stories/valley.py
 msgid "村里的水井"
 msgstr "The village well"
 
@@ -346,10 +350,6 @@ msgstr "stop Ninetales"
 #: server/stories/valley.py
 msgid "让九尾留在这一天"
 msgstr "let Ninetales stay in this day"
-
-#: server/stories/valley.py
-msgid "九尾点了点头。等{name}也和它说完话，就一起走。"
-msgstr "Ninetales nods. As soon as {name} is done with it as well, you all set off together."
 
 #: server/stories/valley.py
 msgid "九尾愿意跟着你们，去看看别的花。"

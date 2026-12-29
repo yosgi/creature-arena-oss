@@ -38,7 +38,7 @@ const TOGETHER = {
   dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
   lift: 'same', give_photo: 'same',
   'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close',
-  'valley_memory:truth': 'same', 'valley_dawn:join': 'close', 'valley_dawn:later': 'same',
+  'valley_memory:truth': 'same',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
@@ -67,13 +67,14 @@ export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd
 // Whether each chooses alone on a page with these answers: at least one of them is for whoever picks it.
 // "Back" has no command: you only leave, so it does not count as a separate choice.
 export const eachAlone = (id, cmds) => cmds.some(cmd => cmd && !partnerMove(id, cmd))
-// What the friend's page does when cmd was picked on the page both read. Where each chooses alone, a friend
-// who is holding an answer (holds: which) finishes it, whoever was first; where one answer counts for both, too,
-// unless it is the same one or only leaves. An invitation still takes the place of their page: that is where
-// they answer it. heard: one of them began the talk and the other reads along (dialogue.py: keep_page).
+// What the friend's page does when cmd was picked on the page both read. Where each chooses alone it stays as it is,
+// as on two devices: what is over for both the server closes itself. Where one answer counts for both, a friend who
+// is holding another one (holds: which) finishes it, unless that only leaves. An invitation still takes the place of
+// their page: that is where they answer it. heard: one of them began the talk and the other reads along
+// (dialogue.py: keep_page).
 const LEAVES = /^(later|dismiss|awake|leave|no|bye)$/
 export const friendMove = (id, cmd, cmds, holds, heard) =>
-  holds && cmd !== 'coop' && (!heard && eachAlone(id, cmds) || holds !== cmd && cmd !== 'fight' && !LEAVES.test(holds)) ? ''
+  cmd !== 'coop' && (!heard && eachAlone(id, cmds) || holds && holds !== cmd && cmd !== 'fight' && !LEAVES.test(holds)) ? ''
     : heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".

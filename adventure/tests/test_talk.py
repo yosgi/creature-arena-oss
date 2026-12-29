@@ -73,13 +73,13 @@ class PartnerMove(unittest.TestCase):
         got = js("return [['lamplight','give_bread'],['lamplight','keep_bread'],['x','fight'],['x','befriend'],['x','join'],['x','pay'],['x','stay'],['lake','accept'],['x','']].map(a=>t.partnerMove(...a))")
         self.assertEqual(set(got), {''})
 
-    def test_where_each_chooses_alone_nobody_loses_the_answer_they_are_holding(self):
+    def test_where_each_chooses_alone_nobody_answers_for_the_other(self):
         # Every page that mixes answers for both with answers of one's own (each row: the page, its answers).
         pages = [['bay_carp', ['join', 'feed', 'later']], ['valley_dawn', ['pet', 'join', 'later']],
                  ['bay', ['fight', 'coop', 'later']], ['lamplight', ['photo', 'pet', 'stay']],
                  ['north_bridge', ['ball', 'more']]]
         got = js('return '+json.dumps(pages)+""".map(([id,cmds])=>[t.eachAlone(id,cmds),
-          ...cmds.filter(c=>c!=='coop').map(c=>t.friendMove(id,c,cmds,'other'))])""")
+          ...cmds.filter(c=>c!=='coop').flatMap(c=>['other','',false].map(held=>t.friendMove(id,c,cmds,held)))])""")
         for page, (alone, *moves) in zip(pages, got):
             self.assertTrue(alone, page)
             self.assertEqual({''}, set(moves), page)
@@ -92,10 +92,10 @@ class PartnerMove(unittest.TestCase):
             t.friendMove('x','coop',fight,'fight'),t.eachAlone('tide_quest',[...quest,'']),
             ...['','later','pet','join'].map(held=>t.friendMove('village','pet',['join','pet','later'],held,true)),
             t.friendMove('x','fight',fight,'coop',true)]""")
-        # Joined: settled for both. Fed: only by one. One answer for both: it counts, and
+        # Joined or fed: the friend's page stays, the server knows what is over. One answer for both: it counts, and
         # a friend who holds another one gives that too, unless it only leaves. An invitation comes in the place of
         # the page. The last five: a talk the friend reads along with (test_couch_talk.py plays it on the pages).
-        self.assertEqual(['close', '', 'same', 'close', '', 'close', False, 'mirror', 'mirror', 'mirror', '', 'mirror'], got)
+        self.assertEqual(['', '', 'same', 'close', '', 'close', False, 'mirror', 'mirror', 'mirror', '', 'mirror'], got)
 
     def test_the_host_asks_what_the_friend_is_holding(self):
         host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
