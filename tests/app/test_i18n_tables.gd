@@ -6,6 +6,7 @@ extends SceneTree
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const AppErrors := preload("res://scripts/app/app_errors.gd")
+const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
 const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const CONFIG_PATH := "res://data/battle_config.json"
@@ -171,6 +172,8 @@ func _test_config_coverage() -> void:
 		_check(_has_both("status." + str(st)), "content key status.%s" % st)
 	for tr in (cfg.get("terrains", {}) as Dictionary):
 		_check(_has_both("terrain." + str(tr)), "content key terrain.%s" % tr)
+	for ground in TerrainRenderer.LOOKS:   # grounds that no rule knows are named in the arena too
+		_check(_has_both("terrain." + str(ground)), "content key terrain.%s" % ground)
 	# Chinese names use the common official translation
 	Loc.set_locale("zh_CN")
 	_check(Loc.pokemon_name("pikachu", 1) == "皮丘" and Loc.pokemon_name("pikachu", 2) == "皮卡丘" and Loc.pokemon_name("pikachu", 3) == "雷丘" and Loc.pokemon_name("charmander", 3) == "喷火龙", "official Chinese names")

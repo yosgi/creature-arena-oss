@@ -167,6 +167,14 @@ class Scenery(unittest.TestCase):
         self.assertEqual(RENDERED, set(re.findall(r'^\t"(\w+)"', palettes[:palettes.index('\n}')], re.M)))
         self.assertEqual(LOOKS, set(re.findall(r'"(\w+)"', re.search(r'const LOOKS := (.*)', drawn)[1])))
 
+    def test_every_ground_has_a_name_in_both_languages(self):
+        """The arena writes 「场地：…」 below the field; a ground without a name was written as its English key, 「场地：Snow」."""
+        words = json.loads((Path(__file__).parents[2]/'data/i18n/content.json').read_text())
+        for ground in sorted(RENDERED):
+            for key in (f'terrain.{ground}', f'terrain.{ground}.desc'):
+                self.assertTrue(words['en'].get(key), key)
+                self.assertRegex(words['zh_CN'].get(key, ''), r'^[\u4e00-\u9fff。，、]+$', key)
+
     def test_the_ground_is_that_of_the_place(self):
         for key, ground in (('school', 'wood'), ('maple', 'wood'), ('wind', 'wood'), ('tide', 'water'), ('north_bird', 'snow'),
                             ('bridge', 'snow'), ('village', 'neutral'), ('road', 'grass')):
