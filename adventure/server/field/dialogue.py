@@ -933,7 +933,9 @@ class Dialogue:
     # ---- A small game: together or alone? ----
     def ask_together(self, i, title, start):
         """Ask the friend to play along. Who asks waits for them; either can say that it will be
-        played alone. start(joined) begins the game. False when the friend cannot answer now.
+        played alone. start: (name of a method, its values); it is called with these and with whether
+        the friend joined. No function, for the room is copied while they think (rooms/rewind.py).
+        False when the friend cannot answer now.
         """
         j = self.company(i)
         if j is None or self.panel[i] or not self.can_listen(j, i):
@@ -962,13 +964,17 @@ class Dialogue:
             alone = self.panel[host] and self.panel[host][0] == PLAY
             self.drop_asking()
             if alone and not self.offline[host]:
-                start(False)
+                self.begin_asked(start, False)
             return
         for i, p in enumerate(self.pledges):
             if p and self.now-p[2] >= HOLD and (p[1] == 'alone' or i != host):
                 start = self.asking[2]
                 self.drop_asking()
-                return start(p[1] == 'join')
+                return self.begin_asked(start, p[1] == 'join')
+
+    def begin_asked(self, start, joined):
+        name, values = start
+        getattr(self, name)(*values, joined)
 
     def drop_asking(self):
         self.asking, self.pledges = None, [None, None]
