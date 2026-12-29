@@ -221,7 +221,7 @@ class Bond:
         """Whether they are on a train, in a game of the town, or have just started something of the map: what
         happens there, and what is said about it, comes first."""
         z = self.players[0]['region']
-        return (any(self.town_busy(i) for i in (0, 1))
+        return (any(self.town_busy(i) for i in (0, 1)) or self.sprout_watching(z)
                 or any(self.now-at < WATCH and map_play.SPOTS[key]['z'] == z for key, at in self.play_at.items()))
 
     def together(self, i):

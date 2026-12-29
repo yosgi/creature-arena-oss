@@ -74,6 +74,11 @@ class Tower(Town):
         self.run_for(2)
         self.assertEqual([p['lead'] for p in f.players], f.sprout_show[1])
         self.assertEqual([0, 1], f.trip_view(0)['sprout']['pads'])
+        self.assertTrue(f.bond_watching(), 'nobody chats while the mirror is on')
+        f.sprout_show = None
+        for i in (0, 1):
+            f.players[i]['pos'] = center(6+i, 10)
+        self.assertFalse(f.bond_watching())
 
     def test_one_reads_and_the_other_turns_the_dial(self):
         f = self.f

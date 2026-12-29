@@ -11,7 +11,7 @@ from activities.life import HOUR
 from creatures.field_data import FORMS
 from rooms import rewind
 from rooms.session import Adventure
-from stories import maple_town as mt
+from stories import maple_story as ms, maple_town as mt
 from world import town_map, town_train as tt
 from world.places import SPOTS
 from world.regions import GATES, MAPS, cell, center, clear, route
@@ -647,6 +647,12 @@ class Company(Town):
             self.assertEqual('sprout_band', point['id'])
             f.act(0, 'resolve', [point['ticket'], answer])
             self.assertEqual(answer, f.flags[mt.band_flag(0)])
+            self.run_for(ms.GOODBYE+.2)  # her last words are heard inside, and what the check-up brought is read
+            if f.panel[0]:
+                self.assertIn('体检卡', f.actions(0)['text'])
+                self.assertEqual(mt.LOBBY, f.players[0]['region'])
+                f.act(0, 'dismiss', None)
+                self.run_for(.1)
             self.assertEqual(mt.TOWN, f.players[0]['region'])
         self.assertNotIn(mt.band_flag(1), f.flags)
 

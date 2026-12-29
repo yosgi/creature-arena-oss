@@ -161,6 +161,10 @@ class Sprout:
             return [i]*2
         return pads
 
+    def sprout_watching(self, z):
+        """Whether the mirror of the showroom is on, or about to be: nobody chats over it."""
+        return z == SHOWROOM and bool(self.sprout_show or -1 not in self.sprout_pads())
+
     def sprout_leads(self, pads):
         """The partners in the mirror, from left to right as their trainers stand."""
         if pads[0] != pads[1]:

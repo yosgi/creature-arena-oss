@@ -218,6 +218,8 @@ class Wristband(Story):
                 self.assertEqual(mt.LOBBY, f.players[first]['region'], 'waits for the friend')
                 self.answer(second, 'no')
                 self.assertEqual({first: 'yes', second: 'no'}, dict(enumerate(self.bands())))
+                self.assertEqual([mt.LOBBY]*2, self.zones(), 'first they hear what she says')
+                self.run_for(ms.GOODBYE+.2)
                 self.assertEqual([mt.TOWN]*2, self.zones())
                 self.put(first, mt.LOBBY, 5, 11)
                 self.leave(first)
@@ -258,6 +260,7 @@ class Wristband(Story):
                 self.leave(0)
                 self.answer(0, 'yes')
                 self.assertEqual(['yes', None], self.bands())
+                self.run_for(ms.GOODBYE+.2)
                 self.assertEqual(mt.TOWN, f.players[0]['region'])
                 self.assertIsNone(f.panel[1])
 
@@ -272,6 +275,29 @@ class Wristband(Story):
         self.run_for(1)
         self.assertEqual(mt.TOWN, f.players[0]['region'])
         self.assertIsNone(self.bands()[1])
+
+    def test_her_last_words_are_seen_before_the_door(self):
+        f = self.f
+        f.solo = True
+        self.put(1, mt.LOBBY, 7, 10)
+        self.leave(0)
+        self.answer(0, 'yes')
+        self.assertIsNone(f.panel[0])
+        self.run_for(ms.GOODBYE-.5)
+        self.assertEqual(mt.LOBBY, f.players[0]['region'])
+        self.assertIn('戴上真好看', str(f.town_bubbles[ms.DESK]))
+        self.assertIsNone(f.town_offer[1], 'she stands with them until then')
+        self.run_for(1)
+        self.assertEqual(mt.TOWN, f.players[0]['region'])
+
+    def test_whoever_walks_back_in_is_not_pulled_out(self):
+        self.f.offline[1] = True
+        self.leave(0)
+        self.answer(0, 'yes')
+        self.put(0, mt.LOBBY, 9, 8)
+        self.run_for(ms.GOODBYE+1)
+        self.assertEqual(mt.LOBBY, self.f.players[0]['region'])
+        self.assertEqual([None, None], self.f.town_parting)
 
     def test_closing_asks_again_on_the_next_visit(self):
         f = self.f
@@ -306,6 +332,7 @@ class Wristband(Story):
                     self.answer(0, 'yes')
                     if not solo:
                         self.answer(1, 'no')
+                    self.run_for(ms.GOODBYE+.2)
                     self.assertEqual(mt.TOWN, f.players[0]['region'])
 
 
@@ -424,6 +451,7 @@ class Solo(Story):
         f.cross(0, GATES[mt.LOBBY][0])
         f.act(0, 'resolve', [f.actions(0)['ticket'], 'no'])
         self.assertEqual(['no', 'no'], [f.flags.get(mt.band_flag(i)) for i in (0, 1)])
+        self.run_for(ms.GOODBYE+.2)
         self.assertEqual([mt.TOWN]*2, [p['region'] for p in f.players])
 
 

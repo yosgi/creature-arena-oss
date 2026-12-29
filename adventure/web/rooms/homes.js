@@ -68,7 +68,8 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
   for(const [key,text] of h.says) {
     const q=trip.spots.find(p=>p.id===key)
     if(!q) continue
-    const {image,w,h:tall}=saying(art,g,text), at=q.x*24+12, low=BELOW.has(key), side=view.w-w>BUTTONS*2?BUTTONS:3
+    const {image,w,h:tall}=saying(art,g,text), at=q.x*24+12, low=BELOW.has(key) || key==='sprout_guide' && !!trip.sprout && (!!trip.sprout.show || trip.sprout.pads.some(p=>p>=0)), // above the guide are those who stand before the mirror
+      side=view.w-w>BUTTONS*2?BUTTONS:3
     const x=clamp(at,view.x+w/2+side,Math.max(view.x+w/2+side,view.x+view.w-w/2-side)), foot=clamp(at,x-w/2+9,x+w/2-9)
     const y=low?q.y*24+36:Math.max(view.y+3,q.y*24+12-(q.outfit?37:room.over?.[key]??40)-tall-6), edge=low?y+1.4:y+tall-1.4, tip=low?y-6:y+tall+6
     keepFree([x-w/2,y,x+w/2,y+tall]) // the key hints of the players stay off what is said

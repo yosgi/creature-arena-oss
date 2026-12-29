@@ -78,6 +78,7 @@ SPEAKS = 5  # seconds before he says the next thing
 # The lady with the wristbands stands inside the door, and comes along this way (TO_DOOR in web/town_rooms.js).
 LADY = [162, 254]
 INSIDE = Aside(beside=(LADY[0]-14, LADY[1]-34, LADY[0]+14, LADY[1]+8), ways=([[180, 120], [180, 192], LADY],))
+GOODBYE = 2.8  # seconds for what the lady says at the door
 WAIT = 60  # seconds one waits at the door for the answer of the friend
 STATION_SAID = '「往北的货车，一排上我就去叫你们。」'
 
@@ -90,6 +91,7 @@ class MapleStory:
         self.town_seen_at = -99  # when he last named something outside
         self.town_asked = [None, None]  # since when this trainer has the page of the wristband before them
         self.town_passed = [False, False]  # was asked at the door this time; again on the next visit
+        self.town_parting = [None, None]  # (when, from where) somebody who answered goes out
         self.town_offer = None  # [since, until or None]: the lady from the desk stands at the door
 
     # ---- What each trainer knows ----
@@ -286,7 +288,25 @@ class MapleStory:
             if 'maple_band:%d' % seat not in self.flags:
                 self.town_set('maple_band', seat, 'yes' if cmd == 'yes' else 'no')
         self.town_say(DESK, '「戴上真好看！路上小心。」' if cmd == 'yes' else '「好的，下次再来玩！」')
-        self.band_leave(i)
+        self.band_close(i)
+        self.town_parting[i] = [self.now+GOODBYE, list(self.players[i]['pos'])]  # her words are read before the door
+
+    def band_part(self):
+        """Out through the door when what she said has been read, both together, and also a page that came meanwhile.
+        Whoever has walked off by then stays."""
+        for i, row in enumerate(self.town_parting):
+            if row and self.turn[i] and dist(self.players[i]['pos'], row[1]) < 2*TILE:
+                row[1] = list(self.players[i]['pos'])  # led aside for the lady, not walking off
+        rows = [row for row in self.town_parting if row]
+        if not rows or self.now < max(row[0] for row in rows) or (
+                any(row and self.panel[i] and awake(self, i) for i, row in enumerate(self.town_parting))
+                and self.now < max(row[0] for row in rows)+WAIT):
+            return
+        parting, self.town_parting = self.town_parting, [None, None]
+        for i, row in enumerate(parting):
+            p = self.players[i]
+            if row and p['region'] == LOBBY and not self.panel[i] and not p['moving'] and dist(p['pos'], row[1]) < 2*TILE:
+                self.band_leave(i)
 
     def band_leave(self, i):
         """This trainer is done with the page: out, unless the friend is still choosing."""
@@ -302,7 +322,8 @@ class MapleStory:
             if p['region'] != LOBBY:
                 self.town_passed[i] = False
                 self.band_close(i)  # carried along by the friend
-        if self.town_offer and self.town_offer[1] is None and not any(p and p[0] == BAND for p in self.panel):
+        self.band_part()
+        if self.town_offer and self.town_offer[1] is None and not any(self.town_parting) and not any(p and p[0] == BAND for p in self.panel):
             self.town_offer[1] = self.now
         if self.town_offer and self.town_offer[1] is None:
             self.make_way(BAND, LOBBY, INSIDE)

@@ -67,6 +67,21 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False]]*3, got)
 
+    def test_the_guide_of_the_showroom_speaks_from_below_while_somebody_stands_at_the_mirror(self):
+        """Her words leave both trainers, both partners and the mirror free, at every size of the view."""
+        got = node("""
+          const H=await import(url+'rooms/homes.js'), all=[]
+          const art={bake:()=>({}),dressed:()=>({}),hero(){},loadWild(){}}, g=new Proxy({},{get:(_,k)=>k==='measureText'?c.measureText:()=>{},set:()=>true})
+          const says=[['sprout_guide','「一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？」']]
+          for(const view of [{x:0,y:0,w:360,h:290},{x:40,y:60,w:220,h:230}]) for(const sprout of [{show:[1,[]],pads:[0,1]},{show:null,pads:[0,-1]},{show:null,pads:[-1,-1]}]) {
+            L.begin(0,'both',view,performance.now(),[])
+            const s={players:[{region:0}],scene:{trip:{sprout,homes:{t:1,acts:{},says},spots:[{id:'sprout_guide',home:1,outfit:'a',trainer:1,x:11,y:9}]}}}
+            H.drawHome(art,g,[],'none',0,s,[],1,{},view)
+            const box=L.taken().at(-1); all.push([box[1]>9*24+20,box[3]<=view.y+view.h])
+          }
+          out(all)""")
+        self.assertEqual([[True, True], [True, True], [False, True]]*2, got)
+
     def test_a_bubble_at_the_edge_of_a_view_lies_beside_or_below_but_never_over_the_face(self):
         got = node("""
           const view={x:0,y:0,w:400,h:260}, seen=[]
