@@ -22,6 +22,7 @@ import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 // Buttons that B presses.
 const BACK = '[data-back], .talkBack, #closeSheet, #lanClose, #lobbyBack, #declineTrip.cancel, #prefLeaveCancel, #askCancel, #cancelPick, #bulkCancel, #hideInfo, [data-act=close]'
 let activePad = null, controls = null, backAt = 0
+let backFought = false // whether that press came in a battle
 export function pollPad(now) {
   if (warm.covered) return releasePad()
   if (document.hidden || !document.hasFocus()) return releasePad()
@@ -42,8 +43,8 @@ export function pollPad(now) {
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
   // The Back / Share button: a tap takes a picture (not in a battle), holding it shows what the buttons do.
-  if (p.press.back) backAt = now
-  if (backAt && !p.held.back) { backAt = 0; takePhoto() }
+  if (p.press.back) { backAt = now; backFought = inBattle() }
+  if (backAt && !p.held.back) { backAt = 0; if (!backFought) takePhoto() } // pressed in a battle and let go after it: none
   if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单') + (inBattle() ? '' : ' · ' + tr('中间左边小键 拍照')))
   padInput(p)
 }

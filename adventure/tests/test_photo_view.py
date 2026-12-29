@@ -169,6 +169,22 @@ class NotInABattle(unittest.TestCase):
         for gone in ('shared-battle', '.combat', 'data-battle'):  # there is no button in a battle that needs a place
             self.assertNotIn(gone, css)
 
+    def test_a_press_from_the_battle_takes_none_after_it(self):
+        source = (WEB / 'game/controller.js').read_text('utf-8')
+        lines = [line for line in source.splitlines() if line.startswith(('  if (p.press.back)', '  if (backAt && !p.held.back)'))]
+        self.assertEqual(2, len(lines))
+        got = self.node("""
+          const out=[]
+          for(const [down,up] of [[false,false],[true,false],[false,true],[true,true]]) {
+            let fight=down, backAt=0, backFought=false, taken=0
+            const inBattle=()=>fight, takePhoto=()=>{ if(!fight) taken++ }
+            const poll=(now,p)=>{ %s }
+            poll(1,{press:{back:true},held:{back:true}}); fight=up; poll(2,{press:{},held:{}})
+            out.push(taken)
+          }
+          console.log(JSON.stringify(out))""" % '\n'.join(lines))
+        self.assertEqual([1, 0, 0, 0], got)
+
     def test_the_help_of_the_pad_leaves_it_out(self):
         self.assertIn("(inBattle() ? '' : ' · ' + tr('中间左边小键 拍照'))", (WEB / 'game/controller.js').read_text('utf-8'))
 
