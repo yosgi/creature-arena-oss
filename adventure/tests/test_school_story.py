@@ -2,13 +2,18 @@
 playful battle, counting together, both endings, another round, and new and old saves.
 """
 import json
+import re
 import tempfile
 import unittest
+from pathlib import Path
 
 from activities.life import HOUR
+from rooms.room import Room
+from rooms.sending import Sending
 from rooms.session import Adventure
 from reading import read_all
 from stories import school
+from stories.pines_folk import SHAN
 from stories.school import (
     BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND,
     FRAME_X, GHOST, HAUNT, HOME_TALK, KEEPER, LIGHT, PHOTO, PLAYED, SCHOOL, SHUT, SPOT_KEYS,
@@ -16,11 +21,12 @@ from stories.school import (
 )
 from test_story_order import hear
 from world.places import SPOTS, TRACKS
-from world.regions import GATES, Z, center, route
+from world.regions import GATES, MAPS, PASSABLE, Z, center, route
 
 from test_saves import restored, room
 
 ELSEWHERE = Z('windmill_meadow')
+ROOT = Path(__file__).parents[1]
 
 
 def ready(f):
@@ -140,7 +146,7 @@ class Helpers(unittest.TestCase):
         self.pick(0, 'count')
         if not self.f.solo:
             self.pick(1, 'count')
-        self.tick(8.6)
+        self.tick(school.SCENES['hug']+.2)
 
     def finish(self, end=TOGETHER):
         self.finds()
@@ -339,7 +345,7 @@ class Count(Helpers):
         self.assertFalse(self.view()['stolen'])
         self.assertTrue(self.view()['page'])
         self.assertEqual(self.view()['scene']['kind'], 'hug')
-        self.tick(8.6)
+        self.tick(school.SCENES['hug']+.2)
         self.assertEqual([self.panel(0), self.panel(1)], [HOME_TALK]*2)
 
     def test_who_reads_along_counts_too(self):
@@ -726,6 +732,105 @@ class Data(Helpers):
             json.dumps(self.f.view(i))
         self.put(0, (30, 24), ELSEWHERE)
         self.assertEqual(set(self.view(0)), {'stolen', 'page'})
+
+
+class DamagedSaves(Helpers):
+    def test_an_ending_that_is_no_text_is_forgotten(self):
+        for bad in (['stay'], {'stay': 1}, 3, 'nonsense', True):
+            with self.subTest(bad=bad):
+                self.f.flags.update({DONE: school.NOTE, COUNTED: '1', END: bad})
+                self.assertFalse(self.f.school_over())
+                self.f.load_school()
+                self.assertNotIn(END, self.f.flags)
+                self.assertEqual('choice', self.f.school_stage())
+                self.f.view(0)
+
+
+class Pages(Helpers):
+    """What stays open while the story goes on, and what is read in which order."""
+    STEPS = dict(
+        quiet={}, hide0={START: '1'}, hide1={START: '1', FOUND[0]: '1'}, hide2={START: '1', FOUND[0]: '1', FOUND[1]: '1', HAUNT: '0'},
+        last={START: '1', **{k: '1' for k in FOUND}}, play={START: '1', **{k: '1' for k in FOUND}, PLAYED: 'A'},
+        choice={START: '1', **{k: '1' for k in FOUND}, PLAYED: 'A', COUNTED: '1', DONE: '1'},
+        together={START: '1', **{k: '1' for k in FOUND}, PLAYED: 'A', COUNTED: '1', DONE: '1', END: TOGETHER, NORTH: '1'},
+        stay={START: '1', **{k: '1' for k in FOUND}, PLAYED: 'A', COUNTED: '1', DONE: '1', END: STAY, NORTH: '1'})
+
+    def step(self, name):
+        for key in {k for flags in self.STEPS.values() for k in flags}:
+            self.f.flags.pop(key, None)
+        self.f.flags.update(self.STEPS[name])
+
+    def message(self, i, language='en'):
+        r = Room()
+        r.game = self.g
+        s = Sending.__new__(Sending)
+        s.room, s.i, s.frame, s.client = r, i, None, type('Client', (), dict(language=language, closed=False))()
+        return json.loads(json.dumps(s.message()))
+
+    def test_every_page_survives_every_change_of_step(self):
+        for solo in (True, False):
+            self.g = self.game(solo)
+            self.f = self.g.field
+            for i in self.f.players:
+                i.update(region=SCHOOL, pos=center(39, 13))
+            opened = 0
+            for key in sorted(school.STORY | {SHAN}):
+                for first in self.STEPS:
+                    self.step(first)
+                    self.f.panel = [None, None]
+                    self.f.open_talk(0, key)
+                    self.message(0)
+                    for then in self.STEPS:
+                        with self.subTest(solo=solo, page=key, first=first, then=then):
+                            self.step(then)
+                            self.f.panel[0] = self.f.panel[0] or (key, self.f.ticket)
+                            for i in (0,) if solo else (0, 1):
+                                self.message(i)
+                            opened += 1
+            self.assertGreater(opened, 1000)
+
+    def test_the_last_day_is_told_once(self):
+        lines = [text for _, text in school.LAST_LINES[:2]]
+        for first, then in ((BOARD, GHOST), (GHOST, BOARD)):
+            for solo in (True, False):
+                with self.subTest(first=first, solo=solo):
+                    self.g = self.game(solo)
+                    self.f = self.g.field
+                    self.step('last')
+                    self.put(1, (39, 13))
+                    said = str(self.touch(0, first))
+                    self.assertTrue(all(line in said for line in lines), said)
+                    self.shut()
+                    again = str(self.touch(0, then))
+                    self.assertFalse(any(line in again for line in lines), again)
+                    self.shut()
+                    if not solo:  # the friend was in the room and read along
+                        self.assertFalse(any(line in str(self.touch(1, then)) for line in lines))
+                    else:
+                        self.assertIn(lines[0], str(self.touch(0, first)))
+
+    def test_the_furniture_stands_out_of_every_way(self):
+        """Every site and every place of a scene can still be walked to, and nobody is shut in."""
+        self.step('last')
+        walls = self.f.walls(0, SCHOOL)
+        self.assertLessEqual(school.FURNITURE, walls)
+        rows = MAPS[SCHOOL]['rows']
+        for x, y in school.FURNITURE:
+            self.assertIn(rows[y][x], PASSABLE, (x, y))
+        painted = (ROOT/'web/rooms/old_school.js').read_text(encoding='utf-8').split('const STANDS = [')[1].split('\n]')[0]
+        for name, x, y in re.findall(r"\['(\w+)', (\d+), (\d+)\]", painted):
+            self.assertTrue((int(x), int(y)) in walls or rows[int(y)][int(x)] not in PASSABLE, name)
+        free = {(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c in PASSABLE}-walls
+        seen, todo = {(5, 14)}, [(5, 14)]
+        while todo:
+            x, y = todo.pop()
+            for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                if q in free and q not in seen:
+                    seen.add(q)
+                    todo.append(q)
+        self.assertEqual(set(), free-seen)
+        for x, y in ((SPOTS[k]['x'], SPOTS[k]['y']) for k in SPOT_KEYS if SPOTS[k]['z'] == SCHOOL):
+            self.assertIn((x, y), seen)
 
 
 class NewsOfTheRoad(Helpers):

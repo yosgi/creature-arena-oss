@@ -8,17 +8,26 @@ from world.sky import RAIN
 WATER, CARE = 'mp_water', 8  # shared flag 'day:n', the last day somebody watered and on how many days
 HEAP = 'mp_heap'  # shared flag 'day:n', how high the needles are today
 TOP = 3
-NUMBERS = '一二三四五六七八九'
+# Whole sentences, so that the catalogue holds each of them.
+SPOKEN = ('「一。」', '「二。」', '「三。」', '「四。」', '「五。」', '「六。」', '「七。」', '「八。」', '「九。」')
 RAKED = ('哗，哗。松针跟着耙子跑。', '有小腿那么高了。', '好大一堆！……好想跳进去。')
 RAKED_BOTH = '一个往左耙，一个往右耙，堆在中间碰上了。'
 SKIES = {'晴': '今天晴，风很小。', '薄雾': '今天有一点薄雾，走路看脚底下。', '小雨': '今天小雨。有人在旁边画了一把伞。',
          '阵雨': '今天阵雨，一会儿就停。', '雷雨': '今天打雷。旁边写着「不许站在树底下」。'}
 
 
+def whole(text):
+    """The number in a text of a save, or None when there is none."""
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
 def number(f, key):
     """(day, n) of a flag 'day:n'."""
     day, _, n = str(f.flags.get(key, '')).partition(':')
-    return (int(day) if day.lstrip('-').isdigit() else None), (int(n) if n.isdigit() else 0)
+    return whole(day), max(0, whole(n) or 0)
 
 
 def today(f, key):
@@ -31,9 +40,8 @@ def count(f, i, s):
     n, toy = s['n'], f.toys.setdefault('mp_count', {})
     f.play_at[s['id']] = f.now
     toy['next'] = n+1 if n == 1 or toy.get('next') == n else 0
-    word = NUMBERS[n-1]
     if n < 9 or not toy['next']:
-        return f.share(i, f'「{word}。」')
+        return f.share(i, SPOKEN[n-1])
     toy['next'] = 0
     f.share(i, '「九！」远处有谁跟着喊了一声：「十！」' if f.school_over() else '「九……」远处也有谁数到九。然后，停住了。')
 
