@@ -83,7 +83,7 @@ class NorthGames:
         """With only one trainer herding, their partner works the gate and moves it on a call."""
         if QIU in self.flags:
             return None
-        crew = self.north_crew(FIELD_MID, 200)
+        crew = self.north_crew(HATCH, 230)
         if len(crew) != 1 or dist(self.players[crew[0]]['pos'], GATE_POST) <= 42:
             return None
         return crew[0]

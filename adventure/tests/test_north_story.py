@@ -163,6 +163,10 @@ class Sheep(unittest.TestCase):
         self.assertEqual(QIU, f.panel[0][0])
         self.assertTrue(f.visible_spot(SPOTS[SHEEP]))
 
+    def test_nobody_is_asked_to_shout_at_the_bridge_or_the_crossroads(self):
+        for at in ((29, 17), (32, 14), (32, 22)):
+            self.assertNotEqual('喊开门', verb(make(at=at), 0), at)
+
     def test_two_players_split_the_work(self):
         f = make(False, at=(24, 18))
         put(f, 1, 19, 17)
