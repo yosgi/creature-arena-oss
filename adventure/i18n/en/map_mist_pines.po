@@ -220,6 +220,26 @@ msgid "棚子底下，一根都没湿。"
 msgstr "Under the roof not a single log got wet."
 
 #: server/world/maps/mist_pines.py
+msgid "钻进去"
+msgstr "Crawl in"
+
+#: server/world/maps/mist_pines.py
+msgid "树枝小屋"
+msgstr "Hut of branches"
+
+#: server/world/maps/mist_pines.py
+msgid "门上写着「大人不许进」。里面刚好坐得下两个人。"
+msgstr "The door says: no grown-ups. There is just room for two inside."
+
+#: server/world/maps/mist_pines.py
+msgid "谁留了一盏小灯。小屋里暖暖的，像还有人在等。"
+msgstr "Somebody left a small lamp on. It is warm in here, as if someone were still waiting."
+
+#: server/world/maps/mist_pines.py
+msgid "屋顶漏了一滴，又漏一滴。往中间挤一挤，就淋不着了。"
+msgstr "A drop comes through the roof, and another. Squeeze up in the middle and you stay dry."
+
+#: server/world/maps/mist_pines.py
 msgid "旧矿车"
 msgstr "Old mine cart"
 

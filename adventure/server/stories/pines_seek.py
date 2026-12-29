@@ -119,16 +119,19 @@ def take(touch):
             eggs.emote(s, 'alert'), eggs.wait(.8), eggs.face(s, p), eggs.face(p, s))
     steps = (*meet, eggs.line('', '阿影从树影里探出头，愣住了。它从来没见过跟自己一样的。'), eggs.emote(s, 'question'),
              eggs.go(s, 26, 12), eggs.face(s, p), eggs.face(p, s), eggs.wait(.4),
-             eggs.together(eggs.pose(s, 'lean', 1.2), eggs.pose(p, 'lean', 1.2), eggs.line('', touch)),
-             eggs.together(eggs.pose(s, 'spin', 2), eggs.pose(p, 'spin', 2), eggs.line('', '它们笑得在地上打滚。')),
+             eggs.together(eggs.pose(s, 'lean', 1.2), eggs.pose(p, 'lean', 1.2)),
+             # Nobody holds out a hand: they come closer and walk right through each other.
+             eggs.together(eggs.go(s, 27, 12), eggs.go(p, 26, 12), eggs.line('', touch)),
+             eggs.face(s, p), eggs.face(p, s), eggs.emote(s, 'alert'),
+             eggs.wait(.9), eggs.together(eggs.pose(s, 'spin', 2), eggs.pose(p, 'spin', 2), eggs.line('', '它们笑得在地上打滚。')),
              eggs.sound('pageTurn'), eggs.mark(), eggs.line('', '手记里的那张画上，多了第四个小人。'), *game)
     return Take(steps, '阿影画的那一页上，三个小人变成了四个。', short=(*meet, eggs.emote(s, 'heart'), eggs.wait(.8), *game),
                 picture=Picture(ground='grass', sky='night', cast=((s, 58, 80, 'east'),), partner=(104, 80, 'west')))
 
 
 EGGS = (Egg(
-    ID, '第四个小人', 'mist_pines', at=(27, 13), who={'gastly': 'small', 'haunter': 'hands', 'gengar': 'hands'},
+    ID, '第四个小人', 'mist_pines', at=(27, 13), who={'gastly': 'small', 'haunter': 'big', 'gengar': 'big'},
     label='老松树的影子', verb='看看', when=ready, again='day', grows=False, hush='别出声，正捉迷藏呢。',
     cast={'shade': Cast(spot=KEEPER, form='gengar', at=(26, 11))},
-    takes={'small': take('它凑过去，碰了碰对方的额头。两个额头都穿过去了。'),
-           'hands': take('它伸出手，碰了碰对方的手。两只手都穿过去了。')}),)
+    takes={'small': take('小的那只凑过去看，越凑越近……从对方身上穿过去了！'),
+           'big': take('它们你看我，我看你，越凑越近……从对方身上穿过去了！')}),)

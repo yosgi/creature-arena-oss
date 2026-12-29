@@ -60,9 +60,9 @@ msgid "别出声，正捉迷藏呢。"
 msgstr "Hush, we are playing hide and seek."
 
 #: server/stories/pines_seek.py
-msgid "它凑过去，碰了碰对方的额头。两个额头都穿过去了。"
-msgstr "It leans over to touch the other one with its forehead. The two foreheads go right through."
+msgid "小的那只凑过去看，越凑越近……从对方身上穿过去了！"
+msgstr "The small one leans in for a look, closer and closer... and goes right through the other one!"
 
 #: server/stories/pines_seek.py
-msgid "它伸出手，碰了碰对方的手。两只手都穿过去了。"
-msgstr "It holds out a hand to touch the other hand. The two hands go right through."
+msgid "它们你看我，我看你，越凑越近……从对方身上穿过去了！"
+msgstr "They stare at each other, closer and closer... and go right through one another!"

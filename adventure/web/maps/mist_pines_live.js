@@ -40,12 +40,17 @@ export const live = {
       art.oval(x, y, 3, 3.4, '#6d4630'); art.oval(x - .6, y - .6, 2, 2.2, '#a87248')
     }
   },
+  // A rag for a flag on the hut of branches, and by night somebody's small lamp under its roof.
+  mp_den({ art, t, dark }, u, v) {
+    for (let k = 0; k < 11; k++) art.rect(u + 14 + k, v - 72 + Math.sin(t * 3 - k * .5) * k * .16, 1, 7 - k * .3, k % 4 ? '#c8604a' : '#d97a60')
+    art.rect(u + 11, v - 43, 2, 4, '#6b4a35'); art.rect(u + 9, v - 39, 6, 6, '#4a3330'); art.rect(u + 10, v - 38, 4, 4, dark > .3 ? '#ffe9a0' : '#c9b27c')
+  },
   mp_tub({ art, row }, u, v) {
     const s = row('mp_leaf')?.ago ?? 99
     if (s < 2.4) for (let k = 0; k < 9; k++) { const q = clamp(s / (1.4 + hash(k, 3))); art.oval(u + (hash(k, 1) - .5) * 60 * q, v - 20 - Math.sin(q * 2.6) * (22 + hash(k, 2) * 16) + q * 14, 2.6, 1.7, LEAVES[k % 3] + alpha((1 - q) * 3)) }
   },
 }
-export const lamps = { mp_shed: [25, -28, 58, '#ffd99a'] }
+export const lamps = { mp_den: [12, -34, 50, '#ffd99a'], mp_shed: [25, -28, 58, '#ffd99a'] }
 
 export const critters = ({ still, flock, family }) => [
   flock('pidgey', 11, 29, 4),

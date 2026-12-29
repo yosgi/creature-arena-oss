@@ -128,7 +128,13 @@ function facade(A) {
     o(-3.5,-11,1.4,1.4,'#f0cf77');o(3.5,-11,1.4,1.4,'#f0cf77')
     for(const x of [-26,22]) { r(x,-38,5,44,INK);r(x+1,-37,3,42,'#8c6d5a') }
     for(let j=0;j<9;j++) { r(-32-j*.6,-46+j,64+j*1.2,1,j>7?INK:j%3?'#48657a':'#7f9cae') }
-    c.save();c.translate(0,-64);c.rotate(-.05);r(-27,-6,54,12,INK);r(-26,-5,52,10,'#d9bf8f');c.fillStyle='#4a3340';c.font='bold 8px "PingFang SC",system-ui';c.textAlign='center';c.fillText(tr('松针小学'),0,3);c.restore()
+    // The name hangs upright beside the door: over the door the marker of the goal would cover it.
+    r(-43,-45,13,43,INK);r(-42,-44,11,41,'#d9bf8f');r(-42,-44,11,1,'#f0dcb0');r(-37,-42,1,1,INK);r(-37,-6,1,1,INK)
+    c.save();c.fillStyle='#4a3340';c.font='bold 8px "PingFang SC",system-ui';c.textAlign='center';c.textBaseline='middle'
+    const name=tr('松针小学')
+    if(/^[\u4e00-\u9fff]+$/.test(name)) [...name].forEach((z,n)=>c.fillText(z,-36.5,-36+n*(29/(name.length-1))))
+    else { c.translate(-36.5,-23);c.rotate(Math.PI/2);c.fillText(name,0,0,34) }
+    c.restore()
     r(-22,4,44,5,'#8d8794');r(-22,4,44,1,'#c3bdc6')
     // Ivy and grass along the wall.
     for(let k=0;k<46;k++) { const y=2-rnd(k)*76, x=-105+rnd(k+90)*22*(1-(-y)/110);o(x,y,3.4,2.8,['#4d7a45','#639452','#3f6a42'][k%3]) }
@@ -318,16 +324,17 @@ function chalk(A,c,S,t,leaving,drawn) {
   const [x,y]=BOARD
   const text=(s,u,v,size=7,align='left',color='#eef5e8')=>{ c.fillStyle=color;c.font=size+'px "PingFang SC","Microsoft YaHei",system-ui';c.textAlign=align;c.fillText(s,u,v) }
   c.save();c.beginPath();c.rect(x,y,101,26);c.clip()
-  // The traveller keeps the right end of the board; what is written every day stays beside it.
-  if(S.north&&['together','stay'].includes(S.stage)) traveller(c,x+70,y,drawn==null?1:clamp(drawn))
-  if(S.stage==='stay') { c.translate(x,y+4);c.scale(.68,.68);c.translate(-x,-y-1) }
+  // The traveller keeps the left end of the board, clear of the buttons at the edge of the screen; what is written
+  // every day stays beside it.
+  if(S.north&&['together','stay'].includes(S.stage)) traveller(c,x+3,y,drawn==null?1:clamp(drawn))
+  if(S.stage==='stay') { c.translate(x+(S.north?33:0),y+4);c.scale(.68,.68);c.translate(-x,-y-1) }
   if(S.stage==='together') {
     // Two short lines, so that the drawing has room beside them.
     const full=tr('出去玩了，明天回来'), n=leaving==null?full.length:Math.floor(clamp((leaving-.5)/1.9)*full.length)
     const at=full.search(/[，,]/)+1, half=at>0&&at<full.length?at:Math.ceil(full.length/2), rows=[full.slice(0,half),full.slice(half).trim()]
-    const size=Math.min(8,8*50/Math.max(...rows.map(row=>(c.font='8px "PingFang SC",system-ui',c.measureText(row).width))))
-    text(rows[0].slice(0,n),x+4,y+11,size);text(rows[1].slice(0,Math.max(0,n-half)),x+4,y+22,size)
-    if(n===full.length) { c.strokeStyle='#d6a4ff';c.lineWidth=1.2;c.beginPath();c.arc(x+60,y+13,6,0,7);c.stroke();A.rect(x+57,y+10,1.5,2,'#d6a4ff');A.rect(x+62,y+10,1.5,2,'#d6a4ff');A.rect(x+58,y+15,5,1,'#d6a4ff') }
+    const size=Math.min(8,8*46/Math.max(...rows.map(row=>(c.font='8px "PingFang SC",system-ui',c.measureText(row).width))))
+    text(rows[0].slice(0,n),x+35,y+11,size);text(rows[1].slice(0,Math.max(0,n-half)),x+35,y+22,size)
+    if(n===full.length) { c.strokeStyle='#d6a4ff';c.lineWidth=1.2;c.beginPath();c.arc(x+88,y+13,5.5,0,7);c.stroke();A.rect(x+85,y+10,1.5,2,'#d6a4ff');A.rect(x+90,y+10,1.5,2,'#d6a4ff');A.rect(x+86,y+15,5,1,'#d6a4ff') }
   } else if(S.stage==='stay') {
     const n=S.doodle||0
     const kid=(u,k,color,legs=true)=>{ c.strokeStyle=color;c.lineWidth=1.1;c.beginPath();c.arc(u,y+9,3*k,0,7);c.moveTo(u,y+9+3*k);c.lineTo(u,y+17);if(legs) { c.moveTo(u-3,y+22);c.lineTo(u,y+17);c.lineTo(u+3,y+22) } c.moveTo(u-4,y+14);c.lineTo(u+4,y+13);c.stroke() }
@@ -488,7 +495,7 @@ function scenes(A,c,objects,S,pos,t,ids) {
   }
   if(q.kind==='leave') {
     // Writes the line on the blackboard, runs back and slips into your partner's shadow.
-    const bx=BOARD[0]+30, by=8*T+14
+    const bx=BOARD[0]+38, by=8*T+14
     if(s<2.6) objects.push([by,()=>ghost(A,c,ids,bx+clamp((s-.5)/1.9)*50,by,'walk',t*.7,{face:4,lift:Math.abs(Math.sin(s*9))*3})])
     else if(s<5) objects.push([by,()=>ghost(A,c,ids,bx+50,by,'grin',t,{face:4})])
     else { const k=ease(between(s,5,6)),e=between(s,6,6.7);objects.push([mix(by,p[1]+3,k),()=>{ if(e<1) ghost(A,c,ids,mix(bx+50,p[0]+4,k),mix(by,p[1]+4,k),'laugh',t,{sy:1-e*.9,sx:1+e*.4,alpha:1-e*.3});if(s>6) hearts(c,p[0],p[1]-34,s,t) }]) }

@@ -62,11 +62,12 @@ class Seek(unittest.TestCase):
         return said, found
 
     def test_every_stage_meets_shade_and_the_drawing_changes(self):
-        for form, word in (('gastly', '额头'), ('haunter', '只手'), ('gengar', '只手')):
+        for form, word in (('gastly', '小的那只'), ('haunter', '你看我'), ('gengar', '你看我')):
             with self.subTest(form):
                 self.start(form)
                 self.assertNotIn('four', self.f.view(0)['trip']['school'])
                 self.press()
+                self.assertTrue(self.f.view(0)['trip']['school']['busy'], 'a second Shade stands by the door')
                 said, _ = self.play(((34, 24), (34, 25)))
                 self.assertTrue(any(word in (t or '') for t in said), said)
                 self.assertTrue(self.f.view(1)['trip']['school']['four'])

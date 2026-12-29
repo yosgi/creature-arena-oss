@@ -81,6 +81,16 @@ export default {
     p.post(-17, -34, 3, 35, DARK); p.post(39, -34, 3, 35, DARK); p.poly([[-21, -34], [-15, -40], [38, -40], [45, -34]], '#7d8a58', 3)
     p.edge(); p.shadow(12, 1, 30, 5)
   }],
+  // A hut of branches that the children built behind the school: two fit in.
+  mp_den: [96, 84, 36, 76, p => {
+    p.poly([[-24, 0], [-20, -26], [-4, -50], [28, -50], [44, -26], [48, 0]], BARK, (x, y) => (x * 3 + y) % 7 < 2 ? 2 : 3)
+    for (let k = 0; k <= 12; k++) { const x = -25 + k * 6.2, top = 12 + (k - 6) * 2.6; p.line(x, 0, top, -54 - (k % 3) * 2, k % 2 ? PINE : BARK, 3 + k % 2, 2) }
+    for (let k = 0; k < 26; k++) { const q = hash3(k, 1, 4), y = -20 - q * 32, w = 34 * (1 - (q * 32) / 60); tuft(p, 12 + (hash3(k, 2, 4) - .5) * 2 * w, y, k % 3 ? '#6f9a48' : '#8ea04e') }
+    p.poly([[-15, 1], [-13, -20], [-4, -34], [28, -34], [37, -20], [39, 1]], DARK, () => 1)
+    p.line(-15, 0, -4, -35, PALE, 4, 2); p.line(39, 0, 28, -35, PALE, 4, 2); p.line(-6, -35, 30, -35, PALE, 4, 2)
+    p.plank(41, -22, 16, 11, PALE, 4); for (const y of [-19, -16]) p.fill(44, y, 10, 1, INK, 2); p.fill(48, -11, 2, 12, BARK, 3)
+    p.fill(12, -73, 2, 22, BARK, 3); p.edge(); p.shadow(12, 1, 40, 6)
+  }],
   mp_barrow: [54, 40, 22, 32, p => {
     p.line(-20, -17, 4, -8, PINE, 3, 3); p.line(-20, -20, 4, -13, PINE, 4, 2); p.poly([[-8, -22], [23, -22], [17, -8], [-3, -8]], BLUE, (x, y) => y < -20 ? 5 : 3)
     for (let k = 0; k < 9; k++) p.ball(-4 + k * 2.8, -23 - Math.sin(k / 8 * 3.1) * 5, 4, 3, NEEDLE, { noise: 1.2 }); for (const x of [2, 12]) cone(p, x, -28)
