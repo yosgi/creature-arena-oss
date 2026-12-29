@@ -474,7 +474,14 @@ export class SharedHand {
       if (mon) {
         el.classList.add('shared-swap-target')
         el.append(this.avatar(mon), make('strong', '', tr('换上{name}', { name: mon.name })))
-      } else el.append(make('strong', '', first.targets[0]?.name && first.kind !== 'swap' ? first.targets[0].name : first.title))
+      } else {
+        // What the card does comes first; whom it is for is the smaller word.
+        const icon = make('span', 'shared-icon')
+        icon.setAttribute('aria-hidden', 'true')
+        if (first.kind === 'shield' || first.kind === 'partner') el.append(icon)
+        el.append(make('strong', '', first.title))
+        if (first.kind !== 'swap' && first.kind !== 'signature' && first.targets[0]?.name) el.append(make('span', 'shared-for', first.targets[0].name))
+      }
       if (first.kind === 'signature' && first.charge) this.chargeRow(el, cardNow)
       else {
         const row = make('span', 'shared-cost'), orbs = this.orbs(first.cost), note = make('small')

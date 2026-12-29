@@ -2,6 +2,7 @@
 battle: A switches, B is the shield, other cards use X / Y.
 """
 import json
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -105,6 +106,34 @@ const framed=hand=>hand.root.all().filter(n=>n.dataset.framed===true).map(n=>n.d
 const hand=open()
 %s
 """
+
+
+class WhatACardIsFor(unittest.TestCase):
+    """Every card says what it does. With the names of two creatures alone nobody knew which one was the shield."""
+
+    def cards(self, root):
+        body = """document.documentElement={dataset:%s,hasAttribute(n){return n.replace('data-','') in this.dataset}}
+          const it=(id,kind,title,name)=>({id,kind,title,cost:1,targets:[{ok:true,target:{unit_id:'b'},name}]})
+          hand.update({id:'f',controls:{active:'a',energy:3,maxEnergy:5,roster:[mon('a',{active:true}),mon('b')],
+            cards:[it('s','shield','护盾','电龙'),it('p','partner','伙伴','妙蛙花'),it('w','swap','换人','妙蛙花')]}},true,{appendChild(){}})
+          const of=kind=>{ const el=hand.root.all().find(n=>n.dataset.kind===kind), has=c=>el.all().find(n=>n.className===c)
+            return [el.all().filter(n=>n.tag==='strong').map(n=>n.textContent).join(), has('shared-for')?.textContent??'', !!has('shared-icon'), has('shared-key')?.textContent??''] }
+          console.log(JSON.stringify([of('shield'),of('partner'),of('swap')]))"""
+        return WhoComesNext.page(self, body % json.dumps(root))
+
+    def test_shield_and_partner_say_so_with_a_picture_and_the_name_small(self):
+        for root in ({}, {'touch': ''}, {'gamepad': ''}, {'couch': '1'}):
+            shield, partner, swap = self.cards(root)
+            self.assertEqual(['护盾', '电龙', True], shield[:3], root)
+            self.assertEqual(['伙伴', '妙蛙花', True], partner[:3], root)
+            self.assertEqual(['换上Nb', '', False], swap[:3], root)
+            self.assertEqual('B' if 'gamepad' in root else {'1': 'G'}.get(root.get('couch'), 'Q'), shield[3], root)
+
+    def test_the_letter_is_hidden_on_touch_only_and_the_words_never(self):
+        css = Path(__file__).parents[1]/'web/css'
+        hidden = [rule for file in css.glob('*.css') for rule in re.findall(r'[^{}]+\{[^{}]*display:none[^{}]*\}', file.read_text())]
+        self.assertTrue(any('.shared-key' in rule and '[data-touch]:not([data-couch],[data-gamepad])' in rule for rule in hidden))
+        self.assertEqual([], [rule for rule in hidden if '.shared-icon' in rule or '.shared-for' in rule or re.search(r'\.shared-card[^{]*strong', rule)])
 
 
 class WhoComesNext(unittest.TestCase):

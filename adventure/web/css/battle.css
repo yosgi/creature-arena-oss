@@ -80,6 +80,8 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-mon { padding:3px 4px; gap:1px }
   body[data-battle] #sharedControls .shared-card { min-height:52px; padding:5px 6px; gap:2px }
   body[data-battle] #sharedControls .shared-cost .energy-orb { width:16px; height:16px }
+  body[data-battle] #sharedControls .shared-icon { width:22px; height:22px }
+  body[data-battle] #sharedControls .shared-for { font-size:11px }
   body[data-battle] #sharedControls .shared-card[data-kind="signature"] { min-height:44px; gap:3px 6px }
   body[data-battle=stack] { --strip:134px }
   body[data-battle=stack] #sharedControls .shared-mon { padding:3px 6px; gap:1px }
@@ -174,7 +176,7 @@ body[data-battle=stack] #sharedControls:has(> .shared-hand-hint) > .shared-roste
    The rest of the page goes dark, the card rises, its rim fills until the moment, and brackets close on
    it. Only transforms, opacity and one line move, so nothing else has to be laid out again. */
 #sharedControls > *, #sharedControls .shared-card, #battleInfo, #encounterBar { transition:opacity .2s }
-body[data-timed] #sharedControls > :not(.shared-cards), body[data-timed] #sharedControls .shared-card:not(.lit),
+body[data-timed] #sharedControls > :not(.shared-cards), body[data-timed] #sharedControls .shared-card:not(.lit,[data-tandem=both],[data-tandem=me],[data-tandem=friend]),
 body[data-timed] #battleInfo, body[data-timed] #encounterBar { opacity:.38 }
 #sharedControls .shared-card.lit { position:relative; z-index:2; overflow:visible; border-color:#fff6d2; background:#2c5a68; animation:timed-rise .26s cubic-bezier(.3,1.6,.5,1) both }
 #sharedControls .shared-card.lit .shared-key { background:#fff6d2; color:#14252b; box-shadow:0 4px 0 #b98c2c; animation:timed-key .5s ease-in-out infinite alternate }

@@ -1892,8 +1892,8 @@ msgid "看准时机出牌"
 msgstr "Play cards at the right moment"
 
 #: web/game/settings.js
-msgid "牌亮起来时，等牌边走满一圈再按：挡得更多，还退回一些能量。"
-msgstr "When a card lights up, wait until its rim is full: it blocks more and gives some energy back."
+msgid "牌亮起来时，等牌边走满一圈再按：挡得更多，还退回一些能量。关掉后，双人对战里两边也不能一起放大招。"
+msgstr "When a card lights up, wait until its rim is full: it blocks more and gives some energy back. Off also means that two players cannot use their ultimates together."
 
 #: web/game/settings.js
 msgid "返回标题画面"
