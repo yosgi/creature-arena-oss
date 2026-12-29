@@ -284,14 +284,14 @@ func _test_a_last_blow_in_the_wait() -> void:
 					mine.hp = 400   # what a shield can save
 					sim.play_card("a2", "a2_shield", {"unit_id": mine.id})
 					sim.timed.played(sim, "a2", "shield", mine.id, {"prompt": id, "off": 0.0})
-				if still == 3 and answer == "word":
-					sim.timed.let_go("a2", id)
+				if still == 6 and answer == "word":   # said when the time for a press is over
+					sim.timed.let_go(sim, "a2", id)
 			for ev in sim.drain_events():
 				if ev.type == "card_played" and ev.kind == "signature":
 					went.append(ev.side)
 				fell += int(ev.type == "unit_fainted" and ev.unit_id == mine.id)
 			sim.step()
-		_check(still > 0, "%s: the field stood still in the wait" % answer)
+		_check(still > 0 and (answer != "word" or still <= 7), "%s: the field stood still in the wait, %d steps" % [answer, still])
 		_check(went == ["a1"], "%s: the one who waited goes alone, once: %s" % [answer, went])
 		_check(fell == int(answer != "shield"), "%s: the friend falls once, or not at all: %d" % [answer, fell])
 		_check(sim.held_ultimates.is_empty() and not tandem.state(sim, US).first == "a1", "%s: nothing is held afterwards" % answer)
