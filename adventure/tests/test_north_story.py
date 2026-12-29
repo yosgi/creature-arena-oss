@@ -98,6 +98,13 @@ class Map(unittest.TestCase):
         put(f, 0, *here)
         self.assertNotIn(here, f.walls(0, WIND))
 
+    def test_the_way_to_machamp_ends_beside_it_and_opens_the_talk(self):
+        f = make(at=(32, 20))
+        f.trip_action(0, 'site', MACHAMP)
+        run(f, 6)
+        self.assertIn(tuple(cell(f.players[0]['pos'])), {(29, 16), (31, 16)})
+        self.assertEqual(MACHAMP, f.panel[0][0])
+
     def test_the_gorge_cannot_be_entered_and_the_bridge_opens(self):
         f = make()
         rows = MAPS[WIND]['rows']

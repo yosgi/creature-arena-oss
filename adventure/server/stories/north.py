@@ -44,7 +44,7 @@ def register(places):
     count as exploration on signposts.
     """
     spot = places.spot
-    spot(MACHAMP, WIND, 30, 15, '怪力', 'boss', 'machamp', MACHAMP_LEVEL, stands=((29, 16), (31, 16), (29, 17), (31, 17)), terrain='sand',
+    spot(MACHAMP, WIND, 30, 15, '怪力', 'boss', 'machamp', MACHAMP_LEVEL, stands=((29, 16), (31, 16)), terrain='sand',
          ally='machoke', power=2.6)
     for key, (x, y) in PLACES.items():
         spot(key, WIND, x, y, PEOPLE[key], 'story')
