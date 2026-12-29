@@ -149,6 +149,15 @@ class Together(Story):
             self.put(i, ms.GYM, 11+i*2, 7)
         self.awake_both()
         self.run_for(1)
+        self.assertEqual([None, None], f.panel, 'the twins are not in the room yet')
+        f.gym_rooms[ms.GYM].act_out('idle', '')
+        for i in (0, 1):
+            self.put(i, ms.GYM, 11+i*2, 16)
+        self.run_for(1)
+        self.assertEqual([None, None], f.panel, 'too far away to see who speaks')
+        for i in (0, 1):
+            self.put(i, ms.GYM, 11+i*2, 7)
+        self.run_for(1)
         self.assertIn('站长', self.words(0))
         self.close(0, 1)
         self.run_for(1)
@@ -201,6 +210,18 @@ class Wristband(Story):
                 self.put(first, mt.LOBBY, 5, 11)
                 self.leave(first)
                 self.assertEqual(mt.TOWN, f.players[first]['region'], 'never asked twice')
+
+    def test_both_stop_inside_and_leave_room_for_the_lady(self):
+        for places in (((5, 12), (6, 11)), ((6, 11), (5, 12)), ((4, 12), (5, 12))):
+            with self.subTest(places):
+                self.setUp()
+                f = self.f
+                for i, (x, y) in enumerate(places):
+                    self.put(i, mt.LOBBY, x, y)
+                self.leave(0)
+                self.run_for(3)
+                self.assertEqual(list(ms.INSIDE), [tuple(cell(p['pos'])) for p in f.players])
+                self.assertEqual([ms.BAND]*2, [p and p[0] for p in f.panel])
 
     def test_an_answer_never_changes_an_earlier_one(self):
         self.f.town_set('maple_band', 1, 'yes')

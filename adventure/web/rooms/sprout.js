@@ -45,7 +45,7 @@ export function stairs(art) {
 export function drawSigns(art,g,objects,floor) {
   put(g,floorSign(art,floor),16,17)
   if(floor<TOP) { put(g,stairSign(art,floor),148,8); const t=performance.now()/1000, q=mod(t*.7,1); g.globalAlpha=Math.sin(q*PI)*.9; g.strokeStyle='#ffe9a8'; g.lineWidth=2.4; g.beginPath(); g.moveTo(174,66-q*16); g.lineTo(180,60-q*16); g.lineTo(186,66-q*16); g.stroke(); g.globalAlpha=1 }
-  if(floor===0) objects.push([262,()=>{ const s=directory(art); art.oval(240,262,30,4,'#14263433'); for(const u of [220,257]) art.rect(u,250,4,12,LINE); put(g,s,212,178) }])
+  if(floor===0) { const s=directory(art); g.imageSmoothingEnabled=true; g.drawImage(s.image,317,9,44,64); g.imageSmoothingEnabled=false }  // on the wall: nobody can walk behind it
 }
 const bakedTall=new Map()
 function tall(art,floor) {
