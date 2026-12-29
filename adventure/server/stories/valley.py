@@ -1038,8 +1038,9 @@ EPISODE = Episode(
                        aside=lambda f, i: beside(f, 'granny', 'fox', ways=(LAST_WAY,)) if f.valley_phase() == 'farewell' else None),
         DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
                    still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX), near=lambda f, i: LATE not in f.seen[i],
-                   # It sits down right beside one of them: only the partners keep off its face.
-                   aside=lambda f, i: Aside(clear=(creature(*cell(f.valley_fox.pos), 26, 46),))),
+                   # It sits down right beside one of them: only the partners keep off its face. While it still walks up
+                   # nobody steps aside for it, or it would have to follow them.
+                   aside=lambda f, i: Aside(clear=(creature(*cell(f.valley_fox.pos), 26, 46),)) if f.valley_fox.there() else None),
         STAY: Once(still=lambda f, i: f.valley_phase() == 'kept', near=lambda f, i: near(f, i, FOX_MOUTH),
                    aside=lambda f, i: beside(f, 'granny', 'fox') if f.valley_granny.there() else None),
         SEND: Once(still=lambda f, i: f.valley_phase() == 'kept'),
