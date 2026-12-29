@@ -413,14 +413,7 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
         other = self.town_play[1-i] if not self.solo else None
         game = GAMES[kind]
         if not asked and not other and not game.solo_only:
-            def start(joined):
-                self.town_begin(i, kind, asked=True)
-                play = self.town_play[i]
-                if joined and play:
-                    self.town_invited(1-i, play.id)
-                elif play:
-                    play.wait = play.ready_time  # they said so: nobody to wait for
-            if self.ask_together(i, game.title, start):
+            if self.ask_together(i, game.title, ('town_answered', (i, kind))):
                 return
         if other and other.kind == kind and self.town_together():
             if self.town_join(i, other):
@@ -432,6 +425,15 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
         self.stop(i)
         self.town_wait[i] = None
         self.town_play[i] = game(self, i, self.rng.randrange(1 << 30))
+
+    def town_answered(self, i, kind, joined):
+        """The friend was asked to play along and said so, or not."""
+        self.town_begin(i, kind, asked=True)
+        play = self.town_play[i]
+        if joined and play:
+            self.town_invited(1-i, play.id)
+        elif play:
+            play.wait = play.ready_time  # they said so: nobody to wait for
 
     def town_together(self):
         return self.players[0]['region'] == self.players[1]['region']

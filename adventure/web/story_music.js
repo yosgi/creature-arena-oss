@@ -202,6 +202,9 @@ const SOFT = ['back', { volume: .4, pitch: -7 }]
 export const QUIET_CUES = {
   victory: SOFT, knockDown: SOFT, caught: SOFT, levelUp: SOFT, evolve: SOFT, evolveFanfare: SOFT, badge: SOFT, itemGet: SOFT, keyItem: SOFT,
   questAccept: SOFT, fishSplash: ['splash', { volume: .4 }], heal: ['heal', { volume: .4 }], evolveRise: ['evolveRise', { volume: .4 }],
+  // A good press in a battle. The ticks before it stay as they are: they help to press in time.
+  timingGood: ['timingGood', { volume: .4, pitch: 0 }], timingPerfect: ['timingPerfect', { volume: .4, pitch: 0 }],
+  timingBoth: ['timingBoth', { volume: .4, pitch: 0 }],
   questComplete: null,
 }
 // Whether this frame of the arena ends its music for today: with 'battle_ended' it would play the tune of a victory.

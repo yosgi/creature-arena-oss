@@ -24,7 +24,7 @@ function fillPrefs(box) {
     VOLUMES.map(([kind, label]) => couchSeat === 2 && kind === 'music' ? '' : row(label, '<button id="' + kind + 'Down" aria-label="' + label + ' －">－</button><i class="volBar" id="' + kind +
       'Bar"><b></b></i><button id="' + kind + 'Up" aria-label="' + label + ' ＋">＋</button>')).join('') + '</section><section class="prefGroup"><h4>' + tr('显示和操作') + '</h4>' +
     row(tr('界面大小'), '<button id="sizeDown" aria-label="' + tr('界面大小') + ' －">－</button><i class="volBar" id="sizeBar"><b></b></i><button id="sizeUp" aria-label="' + tr('界面大小') + ' ＋">＋</button>') +
-    (state?.scene.kind === 'field' ? row(tr('战斗按键时机'), '<button id="prefTiming">' + timing.MODES[timing.mode()] + '</button>', tr('光圈合拢时按一下，出招更强。')) : '') +
+    (state?.scene.kind === 'field' ? row(tr('战斗按键时机'), '<button id="prefTiming">' + timing.MODES[timing.mode()] + '</button>', tr('光圈合拢时按一下：绝招或能量攒得更快，挡下的那一击也轻一些。')) : '') +
     (couchSeat === 2 ? '' : row(tr('语言'), languageRow())) +
     '</section><section class="prefGroup"><div class="prefRow pref-exit"><span>' + tr('返回标题画面') +
     '</span><button id="prefLeave">' + tr('返回标题') + '</button></div><section id="prefLeaveAsk" hidden><p>' +

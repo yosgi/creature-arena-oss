@@ -22,7 +22,7 @@ from math import dist
 from field.awake import ask_once_more, awake, has_a_say, once_more, overruled, tell_overruled, waits_for
 from field.dialogue import ALONE, JOINT, VOTES
 from i18n import say
-from stories import eggs, gym_practice
+from stories import eggs, gym_practice, scenes
 from stories.episode import Episode, Once
 from stories.valley_folk import HOME, PONY, ValleyFolk
 from stories.valley_guest import EGGS, RED_TABLE, called
@@ -666,11 +666,9 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             self.valley_tell(j, STAY)
 
     def valley_soft(self, i):
-        """The battle with Ninetales, its result and the farewell; a wild battle (an Encounter, without a site) is a
-        victory like any other."""
-        trial, result = self.fights[i], self.results[i]
-        return (getattr(trial, 'site', {}).get('id') == FOX or result and result.get('site') == FOX
-                or self.valley_phase() in ('farewell', 'fading') and not (trial or result))
+        """The battle with Ninetales, its result and the farewell; a wild battle is a victory like any other."""
+        return (scenes.battles(self, i, FOX)
+                or self.valley_phase() in ('farewell', 'fading') and not (self.fights[i] or self.results[i]))
 
     def valley_join(self, i):
         self.join_team(i, FOX, 'befriend')

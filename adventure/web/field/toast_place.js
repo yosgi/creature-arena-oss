@@ -31,12 +31,12 @@ function bestHeight([left, , width, height], screen, rects, usual = Math.round(s
 }
 // [how far to the side, upper edge]: the nearest place aside, only where no height is free in the usual column.
 const ASIDE = 24
-export function bestPlace(box, [across, screen], rects) {
+export function bestPlace(box, [across, screen], rects, usual) {
   const [left, , width, height] = box
-  let [top, least] = bestHeight(box, screen, rects), best = [0, top]
+  let [top, least] = bestHeight(box, screen, rects, usual), best = [0, top]
   for (let by = ASIDE; least && by < across; by += ASIDE) for (const aside of [by, -by]) {
     if (left + aside < EDGE || left + aside + width > across - EDGE) continue
-    const [at, sum] = bestHeight([left + aside, 0, width, height], screen, rects)
+    const [at, sum] = bestHeight([left + aside, 0, width, height], screen, rects, usual)
     if (sum < least) { best = [aside, at]; least = sum }
     if (!sum) break
   }
