@@ -383,6 +383,20 @@ class ChapterCard(unittest.TestCase):
         self.assertEqual([True, True], got)
 
 
+class PartnerCard(unittest.TestCase):
+    """The card of a new partner on a screen of 1280 x 720, showing 640 x 360 of the world."""
+    def test_it_lies_beside_people_and_what_they_say(self):
+        got = node("""
+          globalThis.document??={documentElement:{lang:'zh',classList:{contains:()=>false}}}
+          const {besidePeople:put}=await import(url+'field/card_place.js'), W=330, H=300, seen={x:100,y:50,w:640,h:360}
+          const words=[380,170,470,200], people=[...L.person(420,240),...L.person(450,240)]
+          const free=(at,rects,area)=>{ const x=area[0]+(area[2]-area[0]-W)/2+at[0], y=(720-H)/2+at[1]
+            return x>=area[0]&&x+W<=area[2]&&y>=0&&y+H<=720&&!rects.some(([a,b,c,d])=>x<(c-100)*2&&x+W>(a-100)*2&&y<(d-50)*2&&y+H>(b-50)*2) }
+          const all=[0,0,1280,720], left=[0,0,640,720], rects=[...people,words], near=[...L.person(180,240)]
+          out([put(W,H,all,2,seen,[]),free(put(W,H,all,2,seen,rects),rects,all),free(put(W,H,left,2,seen,near),near,left),put(W,H,all,2,seen,[[400,200,440,240,.4]])])""")
+        self.assertEqual([[0, 0], True, True, [0, 0]], got)
+
+
 class Behind(unittest.TestCase):
     def test_only_painted_pixels_in_front_count(self):
         got = node("""

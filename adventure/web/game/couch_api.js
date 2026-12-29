@@ -152,12 +152,12 @@ window.couchApi = {
     hudOf = page
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #walkHint, #episodeCard .epPaper, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #walkHint, #episodeCard .epPaper, .catchCard.show:not([open]) .cr-card, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // disabled buttons are visible too
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
       const r = el.getBoundingClientRect()
-      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' || el.closest('#episodeCard') ? [1] : [])])
+      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' || el.closest('#episodeCard, .catchCard') ? [1] : [])])
     }
     return out
   },
