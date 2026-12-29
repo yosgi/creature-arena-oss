@@ -277,6 +277,59 @@ class Dawn(Village):
                             self.assertFalse(any(n and '就一起走' in str(n[1]) for n in f.notices), 'it would stand beside the card')
 
 
+class TooSoon(Village):
+    """A press that comes with the page, before the answers can be read: it answers nothing, and the box says why."""
+
+    def pages(self):
+        self.setUp()
+        self.to_choice()
+        self.morning()
+        f = self.f
+        f.offline[:], f.pressed_at[:] = [False, False], [f.now, f.now]
+        for i in (0, 1):
+            f.panel[i] = None
+        pages = Pages(f)
+        self.addCleanup(pages.close)
+        pages.run(1)
+        for i in (0, 1):
+            f.open_talk(i, V.DAWN)
+            f.offered[i] = f.panel[i][1]
+        pages.run(6)
+        pages.hold(0, A)  # turns to the answers
+        while not pages.tick()['rows']:
+            pass
+        return f, pages
+
+    def test_it_is_said_that_the_key_has_to_go_up_first(self):
+        for way in ('key', 'finger'):
+            for seat in (0,) if way == 'finger' else (0, 1):
+                for late in (0, .15, .3) if seat or way == 'finger' else (None, 0, .15, .3):  # None: held from the page before
+                    with self.subTest(way=way, seat=seat, late=late):
+                        f, pages = self.pages()
+                        if late is not None:
+                            pages.hold(0, None)
+                            pages.tick()
+                            pages.run(late)
+
+                        def hold(down):
+                            if way == 'key':
+                                pages.hold(seat, A if down else None)
+                            else:
+                                pages.click = 0 if down else None
+                        hold(True)
+                        pages.run(4)
+                        self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])
+                        self.assertIn('先松开，再按住来选', pages.now['say'])
+                        self.assertIn(f.players[seat]['name'], pages.now['say'])
+                        hold(False)
+                        pages.run(.3)
+                        self.assertNotIn('先松开', pages.now['say'])
+                        hold(True)
+                        pages.run(HOLD+.3)
+                        self.assertIsNotNone(f.valley_pet)
+                        self.assertNotEqual(V.DAWN, f.panel[seat] and f.panel[seat][0])
+
+
 class Asleep(Village):
     """One question for both in the box they share, and one of them has put the controller down beside the other."""
 

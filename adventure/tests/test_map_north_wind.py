@@ -272,6 +272,20 @@ console.log(JSON.stringify(out))""" % ((WEB.parent/'world/catalog.js').as_uri(),
         world = (WEB.parent/'world.js').read_text(encoding='utf-8')
         self.assertEqual(1, world.count("trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])"))
 
+    def test_the_words_about_the_nest_lie_over_nobody(self):
+        code = """
+const {captionAt} = await import('%s'), view = {x: 600, y: 300, w: 640, h: 180}, out = []
+for (const people of [[], [[920, 450]], [[920, 450], [925, 420]], [[920, 470], [980, 400]], [[640, 450]]]) out.push([people, captionAt(view, 90, people)])
+console.log(JSON.stringify(out))""" % (WEB.parent/'maps/north_wind_air.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-800:])
+        rows = json.loads(out.stdout)
+        self.assertEqual([446, 446], [rows[0][1], rows[-1][1]])  # its usual height, also beside somebody
+        for people, v in rows:
+            self.assertGreater(v, 330)
+            for x, y in people:
+                self.assertFalse(abs(x-920) < 104 and y-48 < v+6 and y+6 > v-14, (people, v))
+
     def test_it_is_as_large_behind_a_trainer_as_at_the_pot(self):
         from PIL import Image
         import xml.etree.ElementTree as xml

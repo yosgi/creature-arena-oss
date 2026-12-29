@@ -26,7 +26,7 @@ PEOPLE = {
     'town_v2': ('老靴', 1, 'maple_boots', ((12, 25), 'boots', 6), ((8, 35), 'boots', 6), HOME, ((8, 35), 'boots', 6)),
     'town_v3': ('阿哇', 6, 'maple_dizzy', ((24, 34), 'dizzy', 0), ((24, 34), 'dizzy', 0), HOME, ((41, 45), 'dry', 0)),
     'town_v4': ('阿律', 3, 'maple_nodder', ((48, 24), 'nod', 0), ((48, 33), 'nod', 0), HOME, HOME),
-    'town_v5': ('蛾嫂', 0, 'maple_moth', HOME, ((53, 24), 'moths', 0), ((53, 24), 'moths', 0), HOME),
+    'town_v5': ('蛾嫂', 0, 'maple_moth', HOME, ((55, 24), 'moths', 0), ((55, 24), 'moths', 0), HOME),
     'town_v6': ('小丰', 5, 'maple_third', ((33, 36), 'medal', 0), ((44, 27), 'medal', 0), HOME, ((41, 24), 'dry', 0)),
     # Once he has told his stories he spends an hour or two beside the engine he used to drive.
     'town_driver': ('坐过站的爷爷', 0, 'grandpa', ((59, 45), 'rest', 2), HOME, HOME, HOME),

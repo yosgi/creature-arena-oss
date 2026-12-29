@@ -640,6 +640,14 @@ msgid "返回"
 msgstr "Back"
 
 #: web/field/dialogue.js
+msgid "先松开，再按住来选"
+msgstr "Let go first, then hold to choose"
+
+#: web/field/dialogue.js
+msgid "{name}先松开，再按住来选"
+msgstr "{name}: let go first, then hold to choose"
+
+#: web/field/dialogue.js
 msgid "按住不放，等圆圈转满"
 msgstr "Keep holding until the ring is full"
 

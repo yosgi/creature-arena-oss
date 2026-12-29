@@ -1152,6 +1152,33 @@ class QuietMorning(Village):
                 else:
                     self.fail('she never tells it')
 
+    def test_a_page_left_open_for_long_does_not_cost_the_question(self):
+        """After 25 seconds with a page open nobody was asked any more."""
+        for solo in (True, False):
+            for open_for in (10, 40):
+                with self.subTest(solo=solo, open_for=open_for):
+                    type(self).solo = solo
+                    self.addCleanup(setattr, type(self), 'solo', True)
+                    self.setUp()
+                    f = self.f
+                    self.to_choice()
+                    self.morning()
+                    f.players[0]['pos'] = center(34, 36)
+                    f.open_talk(0, V.DAWN)
+                    self.run_for(3)
+                    self.pick(0, 'pet')
+                    self.run_for(1)
+                    f.open_talk(0, V.ALU)
+                    for _ in range(open_for*10):
+                        f.pressed_at[:] = [f.now, f.now]
+                        f.tick(.1)
+                    self.assertEqual(V.ALU, f.panel[0][0])
+                    f.act(0, 'dismiss', None)
+                    for _ in range(50):
+                        f.pressed_at[:] = [f.now, f.now]
+                        f.tick(.1)
+                    self.assertEqual(V.DAWN, f.panel[0] and f.panel[0][0])
+
     def test_it_does_not_leave_the_moment_the_page_is_closed(self):
         """Seen in play: the page went without an answer of Ninetales, and it had left the picture before one looked."""
         for how in ('later', 'dismiss'):
@@ -1199,6 +1226,12 @@ class QuietMorning(Village):
         if stroke:
             self.pick(0, 'pet')
             self.run_for(1)
+        self.save_and_load()
+        self.f.news_from = self.f.news_next = self.f.calm = 0
+        self.assertTrue(self.f.mate_news)
+        self.assertGreater(self.away(), 300)  # it is at the grave again
+
+    def save_and_load(self):
         room = Room()
         room.saved_keys = [saves.digest('one'), saves.digest('two')]
         self.game.field = self.f
@@ -1212,9 +1245,6 @@ class QuietMorning(Village):
             self.assertTrue(saves.restore(back, 'one'))
         self.game, self.f = back.game, back.game.field
         self.f.offline = [False, False]
-        self.f.news_from = self.f.news_next = self.f.calm = 0
-        self.assertTrue(self.f.mate_news)
-        self.assertGreater(self.away(), 300)  # it is at the grave again
 
     def away(self):
         return dist(self.f.valley_fox.pos, self.f.players[0]['pos'])
@@ -1254,7 +1284,112 @@ class QuietMorning(Village):
         self.loaded(True)
         self.comes_and_is_stroked()
         self.pick(0, 'later')
+        self.run_for(.2)
         self.assertNotIn(V.STROKED, self.f.seen[0])
+
+    def test_loaded_while_it_was_asked_again(self):
+        """The second question was open when the game was closed: it was never asked again."""
+        for answer in ('later', 'dismiss', 'join'):
+            with self.subTest(answer):
+                self.loaded(True)
+                self.comes_and_is_stroked()
+                self.save_and_load()
+                self.assertFalse(self.f.panel[0])
+                self.comes_and_is_stroked()
+                self.save_and_load()
+                self.comes_and_is_stroked()
+                if answer == 'dismiss':
+                    self.close()
+                else:
+                    self.pick(0, answer)
+                self.run_for(.3)
+                self.assertEqual(answer == 'join', self.f.shared_story_claimed(V.FOX))
+                self.assertNotIn(V.STROKED, self.f.seen[0])
+                self.save_and_load()
+                self.run_for(30)
+                self.assertFalse(any(p and p[0] == V.DAWN for p in self.f.panel))
+
+    def test_who_walks_on_while_it_is_stroked_is_told_again(self):
+        """It came after them and the hearts began anew, but nothing was said a second time."""
+        self.setUp()
+        f = self.f
+        self.to_choice()
+        self.win()
+        f.close_result(0)
+        self.run_for(.3)
+        self.close()
+        self.run_for(V.FADE_END+4)
+        self.pick(0, 'pet')
+        self.assertEqual(V.PET_JOINED, f.notices[0][1])
+        self.run_for(2)
+        first = f.notices[0][0]
+        x, y = cell(f.players[0]['pos'])
+        f.players[0]['pos'] = center(x+5, y)
+        for _ in range(60):
+            f.tick(.1)
+            pet = f.trip_view(0)['valley'].get('pet')
+            if pet and pet[1] < 1 and f.now-first > 2.5:
+                break
+        else:
+            self.fail('it did not come after them')
+        self.run_for(.2)
+        self.assertEqual(V.PET_JOINED, f.notices[0][1])
+        self.assertGreater(f.notices[0][0], first+2)
+
+
+class BothStroke(Village):
+    def morning(self, *places):
+        self.setUp()
+        f = self.f
+        self.to_choice()
+        self.win()
+        for i in (0, 1):
+            f.close_result(i)
+        self.run_for(.3)
+        self.close()
+        self.run_for(V.FADE_END+4)
+        for i, at in enumerate(places):
+            f.players[i]['pos'] = center(*at)  # the pages stay open
+        self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])
+
+    def strokes(self, order, gap):
+        """Seconds each was stroked, with Ninetales beside them, before anybody was asked again; and who was told."""
+        f, had, told = self.f, [0, 0], set()
+        self.pick(order[0], 'pet')
+        start, second = f.now, True
+        while second or not any(f.panel):
+            if second and f.now-start >= gap:
+                self.pick(order[1], 'pet')
+                second = False
+            f.tick(.1)
+            self.assertLess(f.now, start+30)
+            pet = f.trip_view(0)['valley'].get('pet')
+            for i in (0, 1):
+                near = dist(f.valley_fox.pos, f.players[i]['pos'])
+                had[i] += .1*bool(pet and pet[1] < 4 and near < 67)
+                if f.notices[i] and f.notices[i][1] == V.PET_JOINED:
+                    told.add(i)
+        self.run_for(1)
+        self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])  # both are asked, at about the same time
+        return had, told
+
+    def test_it_comes_to_both_before_they_are_asked(self):
+        for order in ((0, 1), (1, 0)):
+            for gap in (0, .5, 2):
+                with self.subTest(order=order, gap=gap):
+                    self.morning((28, 34), (39, 34))
+                    had, told = self.strokes(order, gap)
+                    self.assertGreater(min(had), 3, had)
+                    self.assertEqual({0, 1}, told)
+
+    def test_side_by_side_it_is_one_moment(self):
+        self.morning((30, 35), (31, 35))
+        self.run_for(5)  # it has come to one of them
+        began = self.f.now
+        had, told = self.strokes((0, 1), 0)
+        self.assertGreater(min(had), 3)
+        self.assertEqual({0, 1}, told)
+        self.assertLess(self.f.now-began, 6)
 
 
 class Ground(Village):

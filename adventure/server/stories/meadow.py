@@ -25,7 +25,7 @@ from stories.meadow_play import MeadowPlay
 from stories.meadow_words import CART_SPOT, FED, MeadowWords
 from stories.ranch import FRAUD
 from world.places import SPOTS
-from world.regions import REGION_IDS, TILE, cell, center, route
+from world.regions import MAPS, REGION_IDS, TILE, cell, center, route
 from world.sky import RAIN
 
 # Bread or flute, when the team has both, is for both to decide.
@@ -755,17 +755,32 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.mead_taster_at = self.now  # there already when they arrive
             return
         fought = [target for target in (getattr(f, 'target', None) for f in self.fights) if isinstance(target, dict)]
+        people = [self.players[i]['pos'] for i in here]
+        out_of_sight = lambda q: all(dist(q, p) > OUT_OF_SIGHT for p in people)
+        if self.taster_wanted():
+            for m in list(self.local[MEADOW].values()):
+                if m['key'] == 'snorlax' and self.mead_covered(m['pos']) and out_of_sight(m['pos']):
+                    self.take(m)  # one that came by itself lies hidden: it goes where they can find it
+                    self.mead_taster_at = self.now
         if any(m['key'] == 'snorlax' for m in self.local[MEADOW].values()) or any(m.get('key') == 'snorlax' for m in fought):
             self.mead_taster_at = self.now+TASTER_BACK
             return
         if self.now < self.mead_taster_at or not self.taster_wanted():
             return
         from field.spacing import open_sites, open_spot  # which imports the stories
-        people = [self.players[i]['pos'] for i in here]
         others = [m['home'] for m in self.local[MEADOW].values()]
-        sites = [q for q in open_sites(MEADOW) if all(dist(q, p) > OUT_OF_SIGHT for p in people)]
-        self.spawn(MEADOW, open_spot(MEADOW, others, self.rng, people, sites=sites or None), 'snorlax')
+        sites = [q for q in open_sites(MEADOW) if out_of_sight(q) and not self.mead_covered(q)]
+        if not sites:
+            return  # a moment later they stand elsewhere
+        self.spawn(MEADOW, open_spot(MEADOW, others, self.rng, people, sites=sites), 'snorlax')
         self.mead_wild_day = None  # it does not stand on a closed cell (mead_make_room)
+
+    def mead_covered(self, pos):
+        """Whether corn around it, or a tree, a sheaf or a wall in front of it, hides a creature here."""
+        x, y = cell(pos)
+        rows = MAPS[MEADOW]['rows']
+        return (any(',' in row[max(0, x-2):x+3] for row in rows[max(0, y-1):y+4])
+                or any(k in 'T#R' for row in rows[y:y+4] for k in row[max(0, x-2):x+3]))
 
     def road_playing(self):
         # The lullaby is a scene of its own until its singer has gone back (egg_scene.py).

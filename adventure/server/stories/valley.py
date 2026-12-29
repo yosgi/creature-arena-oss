@@ -26,7 +26,7 @@ from stories import eggs, gym_practice, scenes
 from stories.episode import Episode, Once
 from stories.valley_folk import HOME, PONY, ValleyFolk
 from stories.valley_guest import EGGS, RED_TABLE, called
-from stories.valley_walk import BESIDE, Walker, ValleyWalk
+from stories.valley_walk import CALM, Walker, ValleyWalk
 from stories.valley_words import (
     AGAIN_LINES, ALONE_LINES, ALU, AUNTIE, BOWL, CARDS, CHOICE, DAWN, DAWN_HOUR, DAWN_LINES, DAY, DOORS,
     DOOR_LINES, DOOR_NAMES, ENTER, ENTER_LINES, FADE, FADE_END, FAREWELL, FAREWELL_LINES, FAREWELL_TOLD,
@@ -51,7 +51,6 @@ BITE = 2.4  # seconds at the long table until the first bite is swallowed
 INVITED = 'valley_invited'  # the seat Ninetales has said yes to, while the friend is still with it
 WAITS = '九尾点了点头。等{name}也和它说完话，就一起走。'
 STAYS = 60  # seconds it waits for that friend
-CALM = 8  # seconds after stroking Ninetales, or after the last word about it, in which it stays quiet
 ASKS = 25  # seconds: later than that nobody is asked any more whether Ninetales may come along; one can still ask it
 
 
@@ -156,12 +155,14 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_give = None  # (seat, time, whether on both): the old woman puts a flower on someone
         self.valley_stays = 0  # until when it still sits beside them after that page
         self.valley_pet = None  # (seat, time): petting Ninetales
+        self.valley_pet_next = []  # seats that chose to as well: it goes to them afterwards
         self.valley_pet_at = 0  # when they chose to
         self.valley_pet_far = False  # it still comes to them
         self.valley_pet_told = True  # what it does under their hand was said
         self.valley_calm = 0  # until then nobody chats about anything else
         # by seat, when they petted it in the morning: ask afterwards whether it should come along
         self.valley_ask = [None, None]
+        self.valley_asked = [0, 0]  # by seat: the ticket of that second question, while it is open
         self.valley_invite_at = 0
         self.valley_fading = None
         self.valley_told = set()  # seats that heard the farewell this time
@@ -618,15 +619,14 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if cmd in ('fight', 'coop') and self.valley_can_fight():
             return self.story_fight(i, FOX, cmd == 'coop')
         if cmd == 'pet' and phase in ('ruin', 'rest') and not self.shared_story_claimed(FOX):
-            self.valley_pet, self.valley_ask[i] = (i, self.now), self.now if key == DAWN else None
-            self.valley_pet_at, self.valley_pet_far, self.valley_calm = self.now, False, self.now+CALM
+            self.valley_ask[i] = self.now if key == DAWN else None
             if key == DAWN:
-                self.seen[i][STROKED] = 1
+                self.seen[i][STROKED], self.valley_asked[i] = 1, 0
                 self.want_save = True
             if phase == 'rest':
+                self.valley_pet_now(i)
                 return self.share(i, PET_REST)
-            self.valley_pet_told = dist(self.valley_fox.pos, self.players[i]['pos']) <= BESIDE
-            return self.share(i, PET_JOINED) if self.valley_pet_told else None  # else when it has come to them
+            return self.valley_stroke(i)
         if cmd == 'lay' and phase == 'rest' and LAID not in self.seen[i]:
             # Each trainer lays a flower: together when they stand beside each other.
             seats = [j for j in self.witnesses(i) if LAID not in self.seen[j]]
@@ -702,7 +702,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
 
     def valley_joined(self, i):
         self.flags.pop(INVITED, None)
-        self.valley_ask = [None, None]
+        self.valley_ask, self.valley_pet_next = [None, None], []
         for seen in self.seen:
             seen.pop(STROKED, None)
         for j, note in enumerate(self.notices):
@@ -741,7 +741,10 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         dt, self.valley_at = min(.5, max(0, self.now-self.valley_at)), self.now
         here = self.valley_here()
         for i in self.valley_seats():
-            if STROKED in self.seen[i] and self.valley_ask[i] is None:
+            if self.valley_asked[i]:
+                if not self.panel[i] or self.panel[i][1] != self.valley_asked[i]:
+                    self.valley_answered(i)
+            elif STROKED in self.seen[i] and self.valley_ask[i] is None:
                 self.valley_stroke_again(i)
         if any(self.attends(i, DAWN) and waits_for(self, i) for i in (0, 1)):
             self.valley_calm = self.now+CALM
@@ -792,16 +795,18 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.valley_after_telling(i)
         for i, since in enumerate(self.valley_ask):
             waited = self.now-since if since is not None else 0
+            if waited > ASKS and i in here and not self.valley_free(i) and waits_for(self, i):
+                continue  # they still read something: asked as soon as that is closed
             if waited < 3.5 or not (self.valley_free(i) or waited > ASKS or i not in here):
                 continue
             self.valley_ask[i] = None
-            self.seen[i].pop(STROKED, None)
-            self.want_save = True
+            self.valley_answered(i)
             if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
                 self.stop(i)
                 self.open_talk(i, DAWN)
                 # Theirs alone: the friend has a page of their own, or has answered already, and does not read along.
-                self.offered[i] = self.passed[1-i] = self.panel[i][1]
+                self.offered[i] = self.passed[1-i] = self.valley_asked[i] = self.panel[i][1]
+                self.seen[i][STROKED] = 1  # a game loaded while this is open asks again
                 self.valley_extra[i] = (self.panel[i][1], (('旁白', '它抬起头，看着你们，没有走开。'),))
         self.valley_move(self.valley_phase(), dt)
         self.tick_valley_folk(dt)
@@ -844,14 +849,19 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         return any(self.valley_house_up(n) and abs(x-center(a, b)[0]) < half+4 and b*TILE+21-high < y < b*TILE+19
                    for n, ((a, b), (half, high)) in enumerate(zip(VILLAGE['houses'], ROOFS)))
 
+    def valley_answered(self, i):
+        """The question after the stroking is over, or was closed."""
+        self.valley_asked[i] = 0
+        if self.seen[i].pop(STROKED, None):
+            self.want_save = True
+
     def valley_stroke_again(self, i):
         """The game was loaded while they stroked Ninetales: it comes once more, and the question after it."""
         if self.valley_phase() != 'ruin' or self.shared_story_claimed(FOX) or self.players[i]['region'] != VALLEY:
             del self.seen[i][STROKED]
         elif i in self.valley_here():
-            self.valley_pet, self.valley_ask[i] = (i, self.now), self.now
-            self.valley_pet_at, self.valley_pet_far, self.valley_calm = self.now, False, self.now+CALM
-            self.valley_pet_told = False
+            self.valley_ask[i] = self.now
+            self.valley_stroke(i)
 
     def valley_after_telling(self, i):
         """Whoever was told about the farewell afterwards still has a say about Ninetales."""

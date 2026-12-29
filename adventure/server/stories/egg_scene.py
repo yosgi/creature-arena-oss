@@ -629,6 +629,8 @@ class Eggs(EggHints, EggCast):
                 spot = next((q for q in spots if q['id'] == egg.place), None)
                 if spot and self.egg_offer(egg, i) == 'on':
                     spot['verb'] = egg.verb
+                    if egg.label:
+                        spot['label'] = self.egg_label(egg)  # what it is about now, not what one looks at else
 
     # ---- Saves ----
     def save_eggs(self):

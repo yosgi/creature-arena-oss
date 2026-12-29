@@ -92,6 +92,10 @@ msgid "脚印亮了。旁边还有一对，等着另一个人。"
 msgstr "The footprints light up. There's another pair, waiting for someone else."
 
 #: server/stories/sprout.py
+msgid "看看信"
+msgstr "Read the letters"
+
+#: server/stories/sprout.py
 msgid "收好的信"
 msgstr "Letters Put Away"
 

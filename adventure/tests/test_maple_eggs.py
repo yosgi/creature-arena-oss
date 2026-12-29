@@ -104,8 +104,19 @@ class Eggs(Town):
         f.act(0, 'site', key)
         self.run_for(2.5)
 
+    def at_the_paper(self):
+        for i in (0, 1):
+            self.f.players[i].update(region=mt.GYM, pos=center(20+i, 14))
+        self.run_for(9)
+        return [s for s in self.f.trip_view(0)['spots'] if s['id'] == me.TASTING]
+
+    def test_the_button_names_what_the_taster_goes_to(self):
+        self.lead(0, 'snorlax')
+        self.assertEqual([('让它试试菜', '传送带的尽头')], [(s['verb'], s['label']) for s in self.at_the_paper()])
+
     def test_the_taster_doubles_the_lunch_and_comes_again_the_next_day(self):
         f = self.f
+        self.assertEqual(['看看那张纸'], [s['label'] for s in self.at_the_paper()])
         self.begin(mt.GYM, (20, 16), me.TASTING, 'snorlax')
         self.assertIsNotNone(f.egg_scene)
         room = f.gym_rooms[mt.GYM]

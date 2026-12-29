@@ -3,8 +3,11 @@
 // paint() goes into the baked room; tall pieces are baked on their own and sorted with the people;
 // live() draws what moves. Two-person things follow the server (stories/sprout.py).
 import { tr } from '../i18n.js'
+import { keepFree } from '../world/labels.js'
 import { kit, shade, noise, mod, clamp, since, steam, PI, DARK, CREAM, GOLD, LEAF } from './kit.js'
 const T=24, LINE='#4f7f86', TEAL='#57b79c', DEEP='#24485a', SHARP=4
+// Where the four signs over the night book are, in pixels: what is said about them goes above.
+export const SIGNS=[180,98,276,140]
 // The partner of trainer i who takes a part of its own (server/stories/sprout.py), as world/eggs.js leads one.
 export const pawOf=(scene,i,form)=>{ const q=scene.trip?.sprout?.paws?.find(p=>p[0]===i); return q ? {at:[q[1],q[2]],face:q[3],walk:!!q[4],form} : null }
 export const TOWER=['room.sprout_lobby','room.sprout_checkup','room.sprout_lab','room.sprout_canteen','room.sprout_showroom','room.sprout_archive','room.sprout_roof']
@@ -153,7 +156,8 @@ const UPPER={
         if(!code.length) { r(219,146,17,12,DARK); r(220,147,15,10,'#b5493f'); r(220,147,15,2,'#e07a6a'); r(224,150,7,3,'#fff2cf') }
         else { r(212,144,32,14,DARK); r(213,145,15,12,'#fffaf0'); r(228,145,15,12,'#f6eeda'); r(227.4,145,1.4,12,'#c8b898'); for(let n=0;n<4;n++) r(215+n%2*0,147+n*2.4,10,1,'#c8c0a8') }
       }])
-      if(code.length) objects.push([8000,()=>{ const w=92, x=228-w/2, y=78+Math.sin(now*2); art.glow(228,y+14,62,'#ffe9a855'); g.fillStyle=DARK; g.beginPath(); g.roundRect(x-1.4,y-1.4,w+2.8,31,7); g.fill(); g.beginPath(); g.moveTo(222,y+28); g.lineTo(234,y+28); g.lineTo(228,y+37); g.fill(); g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(x,y,w,28,6); g.fill()
+      if(code.length) keepFree(SIGNS)
+      if(code.length) objects.push([8000,()=>{ const w=92, x=228-w/2, y=100+Math.sin(now*2);  art.glow(228,y+14,62,'#ffe9a855'); g.fillStyle=DARK; g.beginPath(); g.roundRect(x-1.4,y-1.4,w+2.8,31,7); g.fill(); g.beginPath(); g.moveTo(222,y+28); g.lineTo(234,y+28); g.lineTo(228,y+37); g.fill(); g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(x,y,w,28,6); g.fill()
         code.forEach((c,n)=>{ const u=x+13+n*22, done=n<(sprout.dial||0); o(u,y+14,10,10,done?'#bfe8d2':'#f2e6c8'); SIGN[c](k,u,y+14,1.25); if(done) { l(u+3,y+21,u+6,y+24,'#2fa884',2); l(u+6,y+24,u+11,y+17,'#2fa884',2) } }) }])
       // Dial of the cabinet; its door stands ajar once opened.
       objects.push([167,()=>{ if(open) { r(388,99,18,42,'#2c2938'); for(let n=0;n<5;n++) { r(390+n%2,128-n*4,13,4,'#8a7a70'); r(390.6+n%2,128.6-n*4,12,3,['#fff8e6','#ffd6dc','#e4f0fa'][n%3]) } r(383,99,5,42,DARK); r(384,100,3,40,'#a4b2ba') } else { const a=(sprout?.dial||0)*PI/2+since(acts,'sprout_box',now)*0; l(397,118,397+Math.cos(a-PI/2)*4.6,118+Math.sin(a-PI/2)*4.6,'#d8483c',2); for(let n=0;n<4;n++) o(397+Math.cos(n*PI/2)*5,118+Math.sin(n*PI/2)*5,1,1,DARK); for(let n=0;n<4;n++) o(391+n*4,134,1.4,1.4,n<(sprout?.dial||0)?'#8ff0b0':'#3a4650') } }])

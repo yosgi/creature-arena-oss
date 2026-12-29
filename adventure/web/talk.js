@@ -110,7 +110,7 @@ export function createTalk(press, seats = () => []) {
       // A decision of both comes from the server and is the same on both pages.
       const rows = [...(one?.view || []), ...(two?.view || [])]
       const holds = rows.filter((row, n) => rows.findIndex(other => other.seat === row.seat) === n)
-      if (one) paintChoices(box, holds, one.names, (two?.own ? two : one).hint(picking.say))
+      if (one) paintChoices(box, holds, one.names, (two?.stuck || two?.own && !one.stuck ? two : one).hint(picking.say))
     }
     requestAnimationFrame(draw)
   })

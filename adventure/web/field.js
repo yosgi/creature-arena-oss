@@ -68,7 +68,7 @@ export {
 export { cardWaits, dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, resultClosed, lineHeld, choosing, storyTicket, choiceKeys, holdChoice, holdView, holdHint, holdNames, holdsAlone, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
+  readOn, resultClosed, lineHeld, choosing, storyTicket, choiceKeys, holdChoice, holdView, holdHint, holdNames, holdsAlone, pressStuck, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'

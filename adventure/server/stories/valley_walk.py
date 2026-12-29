@@ -67,6 +67,7 @@ class Walker:
                 self.path.pop()
 
 
+CALM = 8  # seconds after stroking Ninetales, or after the last word about it, in which it stays quiet
 BESIDE = 66  # pixels: so near it is stroked where it stands
 STAYS_BESIDE = 3  # seconds it still sits there after the page of the morning
 COMES = 12  # seconds after which she is at the grave, however far she had to go
@@ -113,12 +114,51 @@ class ValleyWalk:
                 return i
         return None
 
+    def valley_pet_now(self, i):
+        self.valley_pet, self.valley_pet_at, self.valley_pet_far = (i, self.now), self.now, False
+        self.valley_calm = self.now+CALM
+
+    def valley_beside(self, i):
+        return dist(self.valley_fox.pos, self.players[i]['pos']) <= BESIDE
+
+    def valley_stroke(self, i):
+        """In the morning. When the friend strokes it as well it goes to one after the other, or sits beside both."""
+        if self.valley_pet and self.now-self.valley_pet[1] < 4:
+            j = self.valley_pet[0]
+            if i != j and not (self.valley_beside(i) and self.valley_beside(j)):
+                self.valley_pet_next = [i]
+                return
+        self.valley_pet_now(i)
+        self.valley_pet_told = self.valley_beside(i)
+        if self.valley_pet_told:  # else when it has come to them
+            self.valley_pet_say(i)
+
+    def valley_pet_say(self, i):
+        """The friend reads it too, unless it still comes to them."""
+        for j in self.witnesses(i):
+            if j not in self.valley_pet_next:
+                self.notice(j, PET_JOINED)
+
+    def valley_pet_turns(self):
+        """Who waits for it is asked nothing yet, nor is the one before them: both questions come together."""
+        stroked = self.valley_pet and self.now-self.valley_pet[1] < 4
+        self.valley_pet_next = [i for i in self.valley_pet_next if i in self.valley_here() and not (
+            stroked and self.valley_pet_told and self.valley_beside(i))]  # it sits beside both
+        if not self.valley_pet_next:
+            return
+        self.valley_ask = [None if since is None else self.now for since in self.valley_ask]
+        if not stroked:
+            self.valley_pet_now(self.valley_pet_next.pop(0))
+            self.valley_pet_told = False
+
     def valley_move(self, phase, dt):
         granny, fox, walls = self.valley_granny, self.valley_fox, self.valley_walls()
         granny.moving = fox.moving = False
         nearest = min(self.valley_here(), key=lambda i: dist(self.players[i]['pos'], granny.pos))
         face = self.players[nearest]['pos']
         if phase in ('ruin', 'rest'):
+            if phase == 'ruin':
+                self.valley_pet_turns()
             if phase == 'ruin' and self.valley_pet and self.now-self.valley_pet[1] < 4:
                 # being petted, so it stays; it comes first when it is not beside them yet
                 seat, since = self.valley_pet
@@ -128,16 +168,17 @@ class ValleyWalk:
                 far = self.valley_pet_far and not (fox.goal in beside and fox.there()) or dist(fox.pos, at) > BESIDE
                 self.valley_pet_far = bool(far and beside and seat in self.valley_here() and self.now-self.valley_pet_at < 8)
                 if self.valley_pet_far:
+                    self.valley_pet_told = False  # said when it is there, also when they walked on meanwhile
                     if fox.goal not in beside:
                         fox.go(min(beside, key=lambda q: dist(center(*q), fox.pos)), walls)
                     self.valley_step(fox, 130*dt, must=True)
                     self.valley_pet = (seat, self.now)
-                    if self.valley_ask[seat] is not None:
-                        self.valley_ask[seat] = self.now  # they are asked when it has been stroked
+                    # They are asked when it has been stroked.
+                    self.valley_ask = [None if since is None else self.now for since in self.valley_ask]
                     return
                 if not self.valley_pet_told and seat in self.valley_here():
                     self.valley_pet_told = True
-                    self.share(seat, PET_JOINED)
+                    self.valley_pet_say(seat)
                 return fox.turn(*at)
             seat = next((i for i in self.valley_here() if self.panel[i]
                          and self.panel[i][0] == DAWN), None)

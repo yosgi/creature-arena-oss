@@ -8,6 +8,7 @@ night, one meets them in the workshop and in Tang's house (world/rooms/north_win
 """
 from math import atan2, dist, pi
 
+from field.awake import waits_for
 from field.movement import direction
 from i18n import say
 from stories.north_data import MOM, MUBO, NUAN, QIU, STEP, TANG, TIE, TOLD, WIND
@@ -30,7 +31,7 @@ WALK = 40
 # (from this hour, cell, what they do, which way they look). The last row also holds for the hours before the first.
 DAYS = {
     MUBO: ((8, (36, 5), 'carve', 0), (14, (26, 18), 'stump', 0), (20, (39, 19), 'home', 4)),
-    TANG: ((6, SNOWS, 'snow', 0), (9, (37, 5), 'grandpa', 2), (14, (34, 16), 'south', 4), (16, (30, 7), 'north', 0), (18, (41, 6), 'home', 4)),
+    TANG: ((6, SNOWS, 'snow', 0), (9, (37, 5), 'grandpa', 2), (14, (34, 16), 'south', 4), (16, (35, 8), 'north', 0), (18, (41, 6), 'home', 4)),
     MOM: ((7, (37, 20), 'lunch', 4), (8, (41, 6), 'home', 4), (11, (38, 5), 'gloves', 0), (14, (41, 6), 'home', 4)),
     QIU: ((6, (20, 21), 'sheep', 2), (18, (9, 21), 'evening', 0), (21, (7, 19), 'home', 4)),
     TIE: ((6, (55, 18), 'forge', 0), (20, (26, 33), 'tea', 0), (22, (52, 17), 'home', 4)),
@@ -111,8 +112,9 @@ class NorthFolk:
             if key == TANG and 'north_met' not in self.flags and not self.n_show:
                 return SNOWS, 'snow', 0
             return PLACES[key], 'wait', 0
-        if key == MUBO and TOLD not in self.flags:
-            return nm.POST_MUBO, 'post', 2  # he looks at the old post until somebody has asked him
+        if key == MUBO and (TOLD not in self.flags or any(
+                self.attends(i, TOLD) and waits_for(self, i) for i in self.north_seats())):
+            return nm.POST_MUBO, 'post', 2  # he looks at the old post until he has told them about it
         if self.sky in RAIN and key in SNOWED:
             return SNOWED[key]
         hour, day = self.life.hour(self.now), DAYS[key]

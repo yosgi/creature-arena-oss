@@ -7,6 +7,7 @@ import { wrap } from '../town.js'
 import { kit, since } from './kit.js'
 import { TOWN_HOMES } from './town_homes.js'
 import { BAY_HOMES } from './bay_homes.js'
+import { SIGNS } from './sprout.js'
 import { REMADE } from './remade.js'
 import { nearBy } from '../world/watcher.js'
 import { keepFree, resident } from '../world/labels.js'
@@ -67,7 +68,7 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
   }
   // Lines last, over everything. The newest keeps its place; one said just before moves up out of its way, or
   // goes when there is no room.
-  const placed=[]
+  const placed=trip?.sprout?.code?.length ? [SIGNS] : []
   for(const [key,text] of [...h.says].reverse()) {
     const q=trip.spots.find(p=>p.id===key)
     if(!q) continue

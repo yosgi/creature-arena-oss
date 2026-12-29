@@ -16,6 +16,8 @@ const TOP_TIMER_W := 92.0
 const TOP_TIMER_GAP := 14.0
 const BOTTOM_H := 316.0       # resource row, cards and bottom safe area
 const CARDS_TOP := 112.0
+const RES_ROW_Y := 38.0       # centre of the resource row, from the top of the bottom band
+const GEAR_SIZE := 64.0       # at the right end of the resource row, within reach of the thumb
 const SIDE_W := 372.0         # column with the cards in a wide window
 const SIDE_CARD_H := 196.0
 const CARD_H := 180.0
@@ -165,6 +167,12 @@ func get_hand_area() -> Rect2:
 		var top := BattleTicker.height_for(size)
 		return Rect2(size.x - SIDE_W * _scale, top, SIDE_W * _scale, size.y - top)
 	return Rect2(0.0, size.y - BOTTOM_H * _scale, size.x, BOTTOM_H * _scale)
+
+
+func get_settings_button_rect() -> Rect2:
+	var s: float = _scale
+	var gs: float = GEAR_SIZE * s
+	return Rect2(size.x - PAD * s - gs, get_hand_area().position.y + RES_ROW_Y * s - gs * 0.5, gs, gs)
 
 
 # Width of the arena with its status bar.
@@ -360,8 +368,17 @@ func _card_slots() -> Array:
 	return out
 
 
+# On a tall screen the strip takes the resource row, right above the cards: in the arena it would lie on the creatures at its
+# lower edge. In a wide window the cards are at the side, and the strip stays in the arena.
 func _strip_top() -> float:
-	return _field_rect.end.y - (CHIP_H + 16.0) * _scale
+	if _wide():
+		return _field_rect.end.y - (CHIP_H + 16.0) * _scale
+	return get_hand_area().position.y + (CARDS_TOP - CHIP_H - 4.0) * _scale
+
+
+# How far to the right the strip may go: on a tall screen up to the settings button, which works at any time.
+func _strip_right() -> float:
+	return _main_w() - PAD * _scale if _wide() else get_settings_button_rect().position.x - 10.0 * _scale
 
 
 # [{unit_id, rect, legal, reason, label_ref, next_stage?}]
@@ -382,9 +399,9 @@ func _strip_chips(card: Dictionary) -> Array:
 	if n == 0 or kind == "signature":
 		return out
 	var gap: float = 16.0 * s
-	var cw: float = minf((CHIP_W_SINGLE if n == 1 else CHIP_W) * s, (_main_w() - PAD * s * 2.0 - gap * float(n - 1)) / float(n))
+	var cw: float = minf((CHIP_W_SINGLE if n == 1 else CHIP_W) * s, (_strip_right() - PAD * s - gap * float(n - 1)) / float(n))
 	var total: float = cw * float(n) + gap * float(n - 1)
-	var x0: float = (_main_w() - total) * 0.5
+	var x0: float = minf((_main_w() - total) * 0.5, _strip_right() - total)
 	var y: float = _strip_top()
 	for i in n:
 		var e: Dictionary = entries[i]

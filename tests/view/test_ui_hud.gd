@@ -443,7 +443,10 @@ func _test_drag_each_kind() -> void:
 	var chips: Array = hud.get_drop_chips("swap")
 	_check(chips.size() == 2 and str(chips[0]["unit_id"]) == "player_1" and str(chips[1]["unit_id"]) == "player_2", "swap chips list alive bench (got %s)" % str(chips))
 	var chip_rect: Rect2 = chips[0]["rect"]
-	_check(chip_rect.end.y <= hud.get_field_rect().end.y and chip_rect.position.y >= hud.get_field_rect().end.y - 160.0, "swap chips sit at field bottom (thumb reach)")
+	var gear: Rect2 = hud.get_settings_button_rect()
+	for chip in chips:
+		var place: Rect2 = chip["rect"]
+		_check(place.position.y >= hud.get_field_rect().end.y - 12.0 and place.end.y <= hud.get_card_rect(cid).position.y and not place.intersects(gear), "swap chips lie between the arena and the cards, off the creatures and the settings button (%s)" % place)
 	await _drag(hud.get_card_rect(cid).get_center(), chip_rect.get_center(), "touch")
 	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": "player_1"}], "swap to chip -> unit_id player_1 (got %s)" % str(_requests))
 	_check(view.get_aim_preview().is_empty(), "preview cleared after drop")
