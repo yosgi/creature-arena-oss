@@ -264,7 +264,7 @@ class Actions(Case):
     def test_every_action_has_been_decided_on(self):
         # Before the journey and in battles nothing of the map can be going on.
         # 'goal' becomes the action it stands for before anything is asked (Field.act), see below.
-        elsewhere = {'cancel', 'solo', 'card', 'timing', 'load', 'mount', 'retreat', 'goal'}
+        elsewhere = {'cancel', 'solo', 'card', 'next', 'timing', 'load', 'mount', 'retreat', 'goal'}
         known = self.known()
         self.assertLessEqual({'throw', 'duel', 'reply', 'fish', 'town', 'bond', 'pledge'}, known)
         self.assertEqual(set(), known-elsewhere-set().union(*self.SETS))

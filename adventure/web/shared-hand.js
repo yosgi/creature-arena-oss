@@ -94,6 +94,13 @@ export function trainerMarks(trainers, me, seat) {
 export function battleShape(w, h) {
   return w >= h * 1.2 ? 'side' : w >= h * .72 ? 'stack' : ''
 }
+function timedRim() {
+  const rim = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  rim.setAttribute('class', 'timed-rim')
+  rim.setAttribute('aria-hidden', 'true')
+  rim.innerHTML = '<rect pathLength="1"/><rect class="run" pathLength="1"/>'
+  return rim
+}
 // Whoever is on the field for each side, opponents first, without yourself (shown above the hand).
 export function battleSides(frame) {
   const { units = {}, teams = {}, active = {}, side_teams: camps = {} } = frame.state || {}
@@ -184,10 +191,7 @@ export class SharedHand {
     this.live = []
     // The rim of the lit card fills until the moment; the words above the hand say what is coming.
     this.lit = null
-    this.rim = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    this.rim.setAttribute('class', 'timed-rim')
-    this.rim.setAttribute('aria-hidden', 'true')
-    this.rim.innerHTML = '<rect pathLength="1"/><rect class="run" pathLength="1"/>'
+    this.rim = null
     this.word = make('p', 'timed-word')
     this.word.setAttribute('role', 'status')
   }
@@ -393,8 +397,8 @@ export class SharedHand {
       el?.classList.add('lit')
       this.litCard = el
       this.run = null
-      if (el) el.append(this.rim)
-      else this.rim.remove()
+      if (el) el.append(this.rim ||= timedRim())
+      else this.rim?.remove()
     }
     document.body.toggleAttribute('data-timed', !!el)
     if (!el) return this.word.remove()
