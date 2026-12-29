@@ -800,6 +800,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             if waited < 3.5 or not (self.valley_free(i) or waited > ASKS or i not in here):
                 continue
             self.valley_ask[i] = None
+            if self.offline[i]:
+                continue  # back again it comes to them once more, and then they are asked (valley_stroke_again)
             self.valley_answered(i)
             if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
                 self.stop(i)

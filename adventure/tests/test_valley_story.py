@@ -1382,6 +1382,37 @@ class BothStroke(Village):
                     self.assertGreater(min(had), 3, had)
                     self.assertEqual({0, 1}, told)
 
+    def test_a_lost_connection_does_not_cost_the_question(self):
+        """Away for some seconds after the stroking, nobody was asked any more."""
+        for read in (0, 30):  # seconds with a page open before
+            for away in (1, 6, 40):
+                with self.subTest(read=read, away=away):
+                    self.morning((30, 35), (39, 34))
+                    f = self.f
+                    f.act(1, 'dismiss', None)
+                    self.pick(0, 'pet')
+                    self.run_for(1)
+                    if read:
+                        f.open_talk(0, V.ALU)
+                        for _ in range(read*10):
+                            f.pressed_at[:] = [f.now, f.now]
+                            f.tick(.1)
+                    f.offline[0] = True
+                    self.run_for(away)
+                    f.offline[0] = False
+                    f.act(0, 'dismiss', None)
+                    for _ in range(200):
+                        f.pressed_at[:] = [f.now, f.now]
+                        f.tick(.1)
+                        if f.panel[0] and f.panel[0][0] == V.DAWN:
+                            break
+                        f.act(0, 'dismiss', None)  # another word
+                    self.assertEqual(V.DAWN, f.panel[0] and f.panel[0][0])
+                    f.act(0, 'dismiss', None)
+                    for _ in range(200):
+                        f.tick(.1)
+                        self.assertNotEqual(V.DAWN, f.panel[0] and f.panel[0][0])  # once
+
     def test_side_by_side_it_is_one_moment(self):
         self.morning((30, 35), (31, 35))
         self.run_for(5)  # it has come to one of them
