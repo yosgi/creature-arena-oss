@@ -132,6 +132,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_told = set()  # seats that heard the farewell this time
         self.valley_slept = {}  # seat that had put the controller down when it began: its last press
         self.valley_come = 0  # since when she is on her way to someone who reached the grave first
+        self.valley_sat = [None, None]  # how each sat before the page of the meal opened
         self.valley_meal = [None, None]  # the sitting at the long table that was told already
         self.valley_ground = -99  # when somebody last said to look at the ground
         self.valley_extra = {}  # seat -> (panel number, line): the lines behind "talk more"
@@ -706,6 +707,17 @@ class ValleyStory(ValleyWalk, ValleyFolk):
 
     def valley_supper(self, i, phase):
         """Whoever sits at the long table bites into a flatbread, and the dish is full again."""
+        page = self.panel[i] and self.panel[i][0] == MEAL
+        if page and self.valley_sat[i]:
+            self.rest[i] = self.valley_sat[i]  # one stays seated over these words; other pages make one get up
+            if self.solo and self.valley_sat[1]:
+                self.rest[1] = self.valley_sat[1]
+            return
+        self.valley_sat[i] = self.rest[i]
+        if self.solo:
+            self.valley_sat[1] = self.rest[1]
+            if self.mate_seat:
+                return  # the companion is still on the way to the seat
         rest = self.rest[i]
         if not rest or rest['id'] != TABLE or self.now-rest['at'] < BITE or self.valley_meal[i] == rest['at']:
             return

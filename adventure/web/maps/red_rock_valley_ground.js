@@ -205,8 +205,8 @@ function bridge(X, Y, cx, cy) {
 }
 
 // ---- Water ----
-// A spring: blue in the deep middle, then green, yellow and rust where it cools.
-const RINGS = [K('#b9643a'), K('#d98a3c'), K('#e9c25a'), K('#a9c08a'), K('#68b3ac'), K('#4f9dbb')]
+// The pool that seeps in from the lake: dull and shallow, with a dark wet rim where it eats into the sand.
+const RINGS = [K('#8f5340'), K('#a9744a'), K('#8f8258'), K('#6b8070'), K('#4f7378'), K('#456672')]
 function spring(X, Y) {
   const f = S.spring[Y * S.W + X] + (noise(511, X / 9, Y / 8) - .5) * .12
   if (f < .3) return null

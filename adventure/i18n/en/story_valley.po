@@ -401,6 +401,10 @@ msgid "嘘，蛋在下面睡觉呢。数到十才能叫它。"
 msgstr "Shh, the eggs are asleep down there. You can't wake them till you've counted to ten."
 
 #: server/stories/valley_folk.py
+msgid "这水是从湖那边渗过来的。我妈小时候，这儿还是干的！"
+msgstr "This water seeps in from the lake. When my mom was little, it was all dry here!"
+
+#: server/stories/valley_folk.py
 msgid "太早提上来是稀的！我妈能喝，我不行。"
 msgstr "Pull them up too early and they're runny! Mom can drink them like that. I can't."
 

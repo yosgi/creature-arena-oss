@@ -546,6 +546,8 @@ class Together(Village):
         self.run_for(V.BITE+.5)
         self.assertEqual(V.MEAL, f.panel[0][0])
         self.assertEqual('odd', f.valley_phase())
+        self.run_for(1)
+        self.assertEqual(V.TABLE, f.rest[0]['id'])  # nobody gets up over these words
 
 
 class Locals(Village):
@@ -677,6 +679,24 @@ class Guest(Village):
 
 class Alone(Village):
     solo = True
+
+    def test_the_companion_sits_down_as_well_and_both_stay_seated_over_the_meal(self):
+        f = self.f
+        f.flags[V.MET], f.seen[0][V.ENTER] = '1', 1
+        self.put(0, 20, 33)
+        self.put(1, 17, 33)
+        f.act(0, 'interact', {'play': V.TABLE})
+        for _ in range(100):
+            self.run_for(.1)
+            if f.panel[0]:
+                break
+        self.assertEqual(V.MEAL, f.panel[0][0])
+        self.run_for(2)
+        self.assertEqual([V.TABLE]*2, [r and r['id'] for r in f.rest])
+        f.act(0, 'dismiss', None)
+        f.act(0, 'move', center(16, 33))
+        self.run_for(1)
+        self.assertEqual([None, None], f.rest)
 
     def test_one_player_decides_alone(self):
         self.to_choice()
