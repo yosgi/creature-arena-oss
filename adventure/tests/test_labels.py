@@ -51,6 +51,22 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_a_hint_leaves_the_words_and_the_face_of_somebody_in_a_house_alone(self):
+        got = node("""
+          const H=await import(url+'rooms/homes.js'), view={x:0,y:0,w:400,h:260}, all=[]
+          const art={bake:()=>({}),dressed:()=>({}),hero(){},loadWild(){}}, g=new Proxy({},{get:(_,k)=>k==='measureText'?c.measureText:()=>{},set:()=>true})
+          const says=[['who','「一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？」']]
+          for(const x of [150,204,260]) {
+            L.begin(0,'both',view,performance.now(),[])
+            const s={players:[{region:0}],scene:{trip:{homes:{t:1,acts:{},says},spots:[{id:'who',home:1,outfit:'a',trainer:1,x:8,y:7}]}}}
+            H.drawHome(art,g,[],'none',0,s,[[x,130]],1,{},view)
+            const keep=L.taken().slice(); L.person(x,130,0,14).forEach(L.keepFree)
+            L.placeHints(c,[{text:'F 站上去\\n左边的脚印',x,y:130,up:0,tag:true,color:'#fff'},null],9)
+            all.push([keep.length,keep.some(k=>hit(k,L.taken().at(-1)))])
+          }
+          out(all)""")
+        self.assertEqual([[2, False]]*3, got)
+
     def test_a_bubble_at_the_edge_of_a_view_lies_beside_or_below_but_never_over_the_face(self):
         got = node("""
           const view={x:0,y:0,w:400,h:260}, seen=[]

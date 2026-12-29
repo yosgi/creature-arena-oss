@@ -1001,8 +1001,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
       if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
-      // While hands are at work, or something above the head shows the result, there is no hint.
-      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.home?.length || q.door && q.ago<ANSWERED) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64)
+      // While hands are at work, or something above the head shows the result, there is no hint, nor for a footprint one stands on.
+      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.home?.length || q.door && q.ago<ANSWERED) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64) || s.scene.trip?.sprout?.pads?.includes(i)
       // Where a story leads the view away from a trainer, their hint goes with them and does not stick to the edge.
       if(act && !busy && (i===me ? !turned || labels.sees(a,b) : !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at

@@ -9,6 +9,7 @@ import { TOWN_HOMES } from './town_homes.js'
 import { BAY_HOMES } from './bay_homes.js'
 import { REMADE } from './remade.js'
 import { nearBy } from '../world/watcher.js'
+import { keepFree, resident } from '../world/labels.js'
 
 const ALL={...TOWN_HOMES,...BAY_HOMES,...REMADE}, pieces=new Map(), clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const isHome=id=>!!ALL[id]
@@ -60,6 +61,7 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
   for(const q of trip?.spots||[]) if(q.home && q.outfit) {
     const x=q.x*24+12, y=q.y*24+12, near=nearBy(pos.filter((p,i)=>p&&s.players[i].region===region),x,y,60)
     const face=near ? (8+Math.round(Math.atan2(x-near[0],near[1]-y)*4/Math.PI))%8 : 0, hop=says.has(q.id)?Math.abs(Math.sin(now*7))*1.6:0
+    keepFree(resident(x,y))
     objects.push([y,()=>art.hero(art.dressed(q.trainer,q.outfit),x,y-hop,face,null,.95)])
   }
   // Lines last, over everything.
@@ -69,6 +71,7 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
     const {image,w,h:tall}=saying(art,g,text), at=q.x*24+12, low=BELOW.has(key), side=view.w-w>BUTTONS*2?BUTTONS:3
     const x=clamp(at,view.x+w/2+side,Math.max(view.x+w/2+side,view.x+view.w-w/2-side)), foot=clamp(at,x-w/2+9,x+w/2-9)
     const y=low?q.y*24+36:Math.max(view.y+3,q.y*24+12-(q.outfit?37:room.over?.[key]??40)-tall-6), edge=low?y+1.4:y+tall-1.4, tip=low?y-6:y+tall+6
+    keepFree([x-w/2,y,x+w/2,y+tall]) // the key hints of the players stay off what is said
     objects.push([9999,()=>{
       g.fillStyle='#5a2c26'; g.beginPath(); g.moveTo(foot-5,edge); g.lineTo(foot+5,edge); g.lineTo(foot+(at-foot)*.2,tip); g.fill(); g.imageSmoothingEnabled=true; g.drawImage(image,x-w/2,y,w,tall); g.imageSmoothingEnabled=false
       g.fillStyle='#fffdf6'; g.beginPath(); g.moveTo(foot-3.2,edge); g.lineTo(foot+3.2,edge); g.lineTo(foot+(at-foot)*.2,tip+(low?2.4:-2.4)); g.fill()
