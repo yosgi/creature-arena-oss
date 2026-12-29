@@ -369,8 +369,12 @@ class Shared(unittest.TestCase):
         v.to_choice()
         self.assertFalse(v.f.quiet_day(0))
         v.vote('stop')
-        self.assertTrue(v.f.quiet_day(0))
+        self.assertFalse(v.f.quiet_day(0))  # a wild battle to practise is a victory like any other
+        v.f.results[0] = dict(kind='wildResult', result='victory')
+        self.assertFalse(v.f.quiet_day(0))
+        v.f.results[0] = None
         v.pick(0, 'fight')
+        self.assertTrue(v.f.quiet_day(0))
         v.f.finish_trial(v.f.fights[0], 'A')
         self.assertTrue(v.f.quiet_day(0))  # the page of the victory
 

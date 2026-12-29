@@ -1,0 +1,8 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/egg_hints.py
+msgid "等一下，这一局还没玩完呢。"
+msgstr "Wait, this round isn't over yet."

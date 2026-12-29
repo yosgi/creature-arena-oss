@@ -6,6 +6,7 @@ and what they missed is told to them later (both.py): these are the seconds that
 With nobody awake beside them there is no hurry, so then they are waited for as before.
 """
 from field.together import AWAY
+from i18n import say
 
 
 def awake(f, i):
@@ -23,6 +24,34 @@ def has_a_say(f, i):
     presses nothing here and is there all the same."""
     j = 1-i
     return not (f.solo or f.offline[j]) and bool(f.fights[j] or awake(f, j))
+
+
+def ask_once_more(f, i, key, cmd, theirs):
+    """The friend has answered this question otherwise and is not there now. True the first time that trainer i would
+    settle it: their page then says what the friend wants, and only the same answer again counts."""
+    mark = key, cmd, theirs
+    if theirs in (None, cmd) or f.solo or has_a_say(f, i) or f.once_more[i] == mark:
+        f.once_more[i] = None
+        return False
+    f.once_more[i] = mark
+    return True
+
+
+def once_more(f, i, key):
+    """The line for the page of this question while trainer i is asked again, or nothing."""
+    mark = f.once_more[i]
+    if not mark or mark[0] != key or has_a_say(f, i):
+        return ()
+    return (('旁白', say('{name}这会儿不在。你还想这么定，就再选一次。', name=f.partner_name(i))),)
+
+
+def overruled(f, i, cmd, theirs):
+    """Whether the friend, who is not there, had wanted something else: they are told what became of it."""
+    return theirs not in (None, cmd) and not f.solo and not has_a_say(f, i)
+
+
+def tell_overruled(f, i, wish):
+    f.big(1-i, say('你不在的时候，{name}定下来了：{wish}。', name=f.partner_name(1-i), wish=wish))
 
 
 def waits_for(f, i):

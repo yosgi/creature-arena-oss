@@ -1200,6 +1200,14 @@ msgid "等{name}回来，还可以再商量。"
 msgstr "Once {name} is back, you can talk it over again."
 
 #: server/stories/north_talks.py
+msgid "带怪力一起走"
+msgstr "take Machamp along"
+
+#: server/stories/north_talks.py
+msgid "让怪力留下来陪木伯"
+msgstr "let Machamp stay with Old Woody"
+
+#: server/stories/north_talks.py
 msgid "木伯的旧头巾"
 msgstr "Old Woody's headscarf"
 

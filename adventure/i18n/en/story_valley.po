@@ -4,6 +4,14 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/valley.py
+msgid "让它停下来"
+msgstr "Let it stop"
+
+#: server/stories/valley.py
+msgid "让它留在这一天"
+msgstr "Let it stay in this day"
+
+#: server/stories/valley.py
 msgid "村里的水井"
 msgstr "The village well"
 
@@ -288,14 +296,6 @@ msgid "再想想"
 msgstr "Think again"
 
 #: server/stories/valley.py
-msgid "让它停下来"
-msgstr "Let it stop"
-
-#: server/stories/valley.py
-msgid "让它留在这一天"
-msgstr "Let it stay in this day"
-
-#: server/stories/valley.py
 msgid "{name}想{wish}。"
 msgstr "“{wish},” says {name}."
 
@@ -330,6 +330,14 @@ msgstr "“{wish},” says {name}. Go and see Ninetales at the village entrance.
 #: server/stories/valley.py
 msgid "等同伴也做出相同的决定。"
 msgstr "Waiting for your friend to decide the same."
+
+#: server/stories/valley.py
+msgid "让九尾停下来"
+msgstr "stop Ninetales"
+
+#: server/stories/valley.py
+msgid "让九尾留在这一天"
+msgstr "let Ninetales stay in this day"
 
 #: server/stories/valley.py
 msgid "九尾愿意跟着你们，去看看别的花。"

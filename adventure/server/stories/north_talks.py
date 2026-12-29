@@ -2,7 +2,7 @@
 from math import dist
 
 from creatures.field_data import FORMS
-from field.awake import has_a_say
+from field.awake import ask_once_more, has_a_say, once_more, overruled, tell_overruled
 from field.dialogue import JOINT
 from i18n import listing, say
 from stories.dragon_photo import PHOTO_FLAG
@@ -185,7 +185,7 @@ class NorthTalks:
             vote = self.n_votes.get(1-i) if self.north_pair() else None
             if vote:
                 rows = (('旁白', say('{mate}想带怪力一起走。' if vote == GO
-                                     else '{mate}想让怪力留下来陪木伯。', mate=mate)),)
+                                     else '{mate}想让怪力留下来陪木伯。', mate=mate)),)+once_more(self, i, SOUP)
             buttons = [[GO, '一起走'], [STAY, '留下来陪木伯']]
         return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, alone, ticket=ticket)),
                                      buttons=buttons, form=form, level=0))
@@ -255,6 +255,10 @@ class NorthTalks:
         if self.north_pair():
             if not has_a_say(self, i) and self.n_votes.get(1-i) != cmd:
                 self.notice(i, say('等{name}回来，还可以再商量。', name=self.partner_name(i)))
+        theirs = self.n_votes.get(1-i)
+        if ask_once_more(self, i, SOUP, cmd, theirs):
+            return self.north_tell(i, SOUP)
+        late = overruled(self, i, cmd, theirs)
         self.n_votes = {}
         self.flags[CHOICE] = cmd
         self.flags[DAY] = self.life.day(self.now)
@@ -265,8 +269,10 @@ class NorthTalks:
         for j in self.north_seats():
             if self.north_free(j) and j in self.north_crew(center(36, 8), 420):
                 self.north_tell(j, ENDING)
-            else:
+            elif not (late and j != i):
                 self.notice(j, LOGS[cmd])
+        if late:
+            tell_overruled(self, i, '带怪力一起走' if cmd == GO else '让怪力留下来陪木伯')
 
     def north_join(self, i, tell=True):
         """Machamp joins both, and each keeps a page about the scarf."""

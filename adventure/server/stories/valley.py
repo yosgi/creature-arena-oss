@@ -19,7 +19,7 @@ matching stage, and there is never a second Ninetales.
 """
 from math import dist
 
-from field.awake import awake, has_a_say, waits_for
+from field.awake import ask_once_more, awake, has_a_say, once_more, overruled, tell_overruled, waits_for
 from field.dialogue import ALONE, JOINT, VOTES
 from i18n import say
 from stories import eggs, gym_practice
@@ -41,6 +41,7 @@ from world.places import SPOTS, TRACKS
 from world.regions import TILE, VILLAGE, cell, center
 
 # First the wish of both, then whether they step up or think again.
+WISH = {'stop': '让它停下来', 'stay': '让它留在这一天'}
 JOINT[FOX] = (('stop', 'stay'), ('coop', 'undo'))
 ALONE.add(FOX)
 VOTES.add(FOX)
@@ -477,14 +478,16 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             rows = (('旁白', '九尾挡在绯婆婆身前。它没有躲开，也没有先动手。'),)
             return '九尾', rows, [['coop', '两个人一起上前'], ['fight', '一个人上前'], ['undo', '再想想']]
         rows, mine, other = TRUTH_LINES, self.valley_votes.get(i), self.valley_votes.get(1-i)
-        wish = {'stop': '让它停下来', 'stay': '让它留在这一天'}
         if other and not self.solo:
             rows = (('旁白',
                      say('{name}想{wish}。', name=self.players[1-i].get('name') or '同伴',
-                         wish=wish[other])),)
+                         wish=WISH[other])),)
         elif mine and not self.solo:
-            rows = (('旁白', say('你想{wish}。等同伴也选好，就这么定了。', wish=wish[mine])),)
-        if not (self.solo or has_a_say(self, i)):
+            rows = (('旁白', say('你想{wish}。等同伴也选好，就这么定了。', wish=WISH[mine])),)
+        again = once_more(self, i, FOX)
+        if again:
+            rows += again
+        elif not (self.solo or has_a_say(self, i)):
             rows += (('旁白', say('{name}这会儿不在。你来定，等回来再讲给{name}听。', name=self.partner_name(i))),)
         return '九尾', rows, [['stop', '让它停下来'], ['stay', '让它留在这一天'], ['more', '再聊聊']]
 
@@ -602,12 +605,16 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         # mountain, or this chapter would never go on.
         if (has_a_say(self, i) and not self.agreed
             and self.valley_votes.get(1-i) != cmd):
-            wish = '让它停下来' if cmd == 'stop' else '让它留在这一天'
             self.notice(1-i,
                         say('{name}想{wish}，去村口看看九尾吧。', name=self.players[i].get('name') or '同伴',
-                            wish=wish))
+                            wish=WISH[cmd]))
             self.changes[1-i] += 1
             return self.notice(i, '等同伴也做出相同的决定。')
+        theirs = self.valley_votes.get(1-i)
+        if ask_once_more(self, i, FOX, cmd, theirs):
+            return self.valley_tell(i, FOX)
+        if overruled(self, i, cmd, theirs):
+            tell_overruled(self, i, '让九尾停下来' if cmd == 'stop' else '让九尾留在这一天')
         self.valley_votes.clear()
         near = [j for j in self.valley_here() if j == i or self.valley_close(j, FOX_MOUTH) and
                 (self.valley_free(j) or self.panel[j] and self.panel[j][0] == FOX)]
@@ -623,6 +630,12 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_pet = (i, self.now)
         for j in near:
             self.valley_tell(j, STAY)
+
+    def valley_soft(self, i):
+        """The battle with Ninetales, its result and the farewell; a wild battle before them is a victory like any."""
+        trial, result = self.fights[i], self.results[i]
+        return (trial and trial.site.get('id') == FOX or result and result.get('site') == FOX
+                or self.valley_phase() in ('farewell', 'fading') and not (trial or result))
 
     def valley_join(self, i):
         self.join_team(i, FOX, 'befriend')
@@ -884,7 +897,7 @@ EPISODE = Episode(
     people=valley_people,
     eggs=EGGS,
     # Whoever makes Ninetales stop has not won anything to cheer about.
-    soft=lambda f, i: f.players[i]['region'] == VALLEY and (f.valley_can_fight() or f.valley_phase() in ('farewell', 'fading')),
+    soft=lambda f, i: f.players[i]['region'] == VALLEY and f.valley_soft(i),
     view=lambda f, i, z: f.valley_view(i),
     decorate=lambda f, i, spots: f.valley_decorate(i, spots),
     # Winning is not the end: the farewell still has to be seen, and the road waits for it too.
