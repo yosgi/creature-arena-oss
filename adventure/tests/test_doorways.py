@@ -154,8 +154,9 @@ def report(only):
 
 
 # On the island in the lake: one gets there on a partner's back, and nothing leads there on foot.
-# The trunk there has two seats, so it is asked twice.
-BY_WATER = [['starfall_lake', "place 'lake_island' (返回湖岸)"], ['starfall_lake', "place 'suicune' (泉边的影子)"],
+# The trunk there has two seats, so it is asked twice. So is the shadow at the spring: from the list of places, and as it is
+# seen in the rain once the story of the lake is over (Stage.station).
+BY_WATER = [['starfall_lake', "place 'lake_island' (返回湖岸)"], *[['starfall_lake', "place 'suicune' (泉边的影子)"]]*2,
             *[['starfall_lake', "thing 'lake_log' (岛上的老树干)"]]*2]
 
 
