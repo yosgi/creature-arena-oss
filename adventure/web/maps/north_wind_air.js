@@ -56,7 +56,16 @@ function snowing(c, art, trip, view, t) {
   c.restore()
 }
 const LASTS = { heart: 1.6, home: 1.6, baa: 1.6, spin: 1.6, gift: 2.6, flex: 1.6, bonk: 1.1, burp2: 2.4, snow: 1.1 }
-export function overlay(art, c, trip, view, t, ids) {
+// How high a line lies at the lower edge of the view: where it covers neither a trainer with the name over the head,
+// nor a partner, nor one of the village. people: where all of them stand.
+export function captionAt({ x, y, w, h }, half, people) {
+  const covers = v => people.filter(([a, b]) => Math.abs(a - x - w / 2) < half + 14 && b > y && b - 48 < v + 6 && b + 6 > v - 14).length
+  let best = y + h - 34, least = covers(best)
+  for (let v = best - 12; least && v > y + 34; v -= 12) if (covers(v) < least) { best = v; least = covers(v) }
+  return best
+}
+// people: where the trainers and their partners stand.
+export function overlay(art, c, trip, view, t, ids, people = []) {
   const north = trip?.north
   if (!north) return
   const { x, y, w, h } = view
@@ -107,7 +116,7 @@ export function overlay(art, c, trip, view, t, ids) {
   } else if (north.show?.[0] === 'nest') {
     const k = clock('nest', north.show[1], t), p = of('north_tang')
     if (p) says(...p, tr('它也是在修自己的家呀。'), k, 2, 5)
-    c.save(); c.globalAlpha = Math.min(span(k, 5.4, 5.8), 1 - span(k, 8.6, 9)); if (c.globalAlpha > 0) caption(c, x + w / 2, y + h - 34, tr('怪力把剩下的绳子全捧了上去。')); c.restore()
+    c.save(); c.globalAlpha = Math.min(span(k, 5.4, 5.8), 1 - span(k, 8.6, 9)); if (c.globalAlpha > 0) { const text = tr('怪力把剩下的绳子全捧了上去。'); c.font = 'bold 10px system-ui'; caption(c, x + w / 2, captionAt(view, c.measureText(text).width / 2 + 11, [...people, ...north.folk.map(q => [q[1], q[2]])]), text) } c.restore()
   } else if (north.step === 'bird' && north.since < 4) {
     const p = of('north_mubo'); if (p) says(...p, tr('哎！我的绳子！'), clock('bird', north.since, t), .8, 3.8)
   } else if (north.cry) {
