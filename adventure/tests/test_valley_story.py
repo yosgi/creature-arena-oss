@@ -1150,6 +1150,39 @@ class QuietMorning(Village):
                 else:
                     self.fail('she never tells it')
 
+    def test_it_does_not_leave_the_moment_the_page_is_closed(self):
+        """Seen in play: the page went without an answer of Ninetales, and it had left the picture before one looked."""
+        for how in ('later', 'dismiss'):
+            with self.subTest(how):
+                self.setUp()
+                f = self.f
+                self.to_choice()
+                self.win()
+                f.mate_grew('cyndaquil', 'quilava')
+                f.close_result(0)
+                self.run_for(.3)
+                self.close()
+                self.run_for(V.FADE_END+.5)
+                self.put(0, 34, 36)
+                self.put(1, 31, 34)
+                f.tide_open(0, V.DAWN)
+                self.run_for(4)
+                f.news_from = f.news_next = f.calm = 0
+                self.assertEqual(V.DAWN, f.panel[0][0])
+                if how == 'later':
+                    self.pick(0, 'later')
+                f.act(0, 'dismiss', None)
+                at, closed = list(f.valley_fox.pos), f.now
+                self.assertLess(dist(at, f.players[0]['pos']), 40)
+                while dist(f.valley_fox.pos, f.players[0]['pos']) < 230:
+                    was = list(f.valley_fox.pos)
+                    f.tick(.1)
+                    if f.now-closed < 2.5:
+                        self.assertEqual(at, f.valley_fox.pos)
+                    self.assertLess(dist(was, f.valley_fox.pos), 12)  # it walks
+                    self.assertFalse(f.banter or any(f.speech), f.now-closed)
+                    self.assertLess(f.now, closed+20)
+
 
 class Ground(Village):
     def reach(self, start):

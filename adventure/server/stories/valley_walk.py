@@ -68,6 +68,7 @@ class Walker:
 
 
 BESIDE = 66  # pixels: so near it is stroked where it stands
+STAYS_BESIDE = 3  # seconds it still sits there after the page of the morning
 COMES = 12  # seconds after which she is at the grave, however far she had to go
 
 
@@ -147,6 +148,11 @@ class ValleyWalk:
                 self.valley_step(fox, 84*dt, must=True)
                 if fox.there():
                     fox.turn(*self.players[seat]['pos'])
+                self.valley_stays = self.now+STAYS_BESIDE
+                return
+            if phase == 'ruin' and self.now < self.valley_stays:
+                # However that page was closed, it does not leave the same moment, and nobody has other news yet.
+                self.valley_calm = max(self.valley_calm, self.now+STAYS_BESIDE)
                 return
             fox.go(FOX_GRAVE, walls)
             self.valley_step(fox, 64*dt, must=True)

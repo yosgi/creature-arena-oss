@@ -154,6 +154,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_again = [None, None]  # the panel that repeats a talk
         self.valley_votes = {}
         self.valley_give = None  # (seat, time, whether on both): the old woman puts a flower on someone
+        self.valley_stays = 0  # until when it still sits beside them after that page
         self.valley_pet = None  # (seat, time): petting Ninetales
         self.valley_pet_at = 0  # when they chose to
         self.valley_pet_far = False  # it still comes to them
