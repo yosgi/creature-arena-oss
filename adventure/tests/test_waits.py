@@ -43,7 +43,10 @@ NO_WAIT = {
     'meadow.tick_crowd': 'ends after CROWD_TIME', 'valley.valley_view': 'only drawn',
     'valley_folk.tick_valley_folk': 'they stand still while spoken to',
     'maple_story.tick_maple_talks': 'both look north while a page about it is open',
-    'maple_story.tick_band': 'when the lady goes back to her desk'}
+    'maple_story.tick_band': 'when the lady goes back to her desk',
+    'north.north_away': 'only drawn: where Machamp is still seen while its last words are read',
+    'school.school_sitting': 'only drawn and heard: it sits in class while the page about it is open',
+    'school.tick_school': 'steps aside for that page'}
 
 
 def names(node):

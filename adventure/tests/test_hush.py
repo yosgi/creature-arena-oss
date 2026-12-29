@@ -666,7 +666,7 @@ class Buttons(unittest.TestCase):
         page = (WEB/'field.js').read_text(encoding='utf-8')
         self.assertIn('aimNear(x,y)', page)
         near = (WEB/'field/nearby.js').read_text(encoding='utf-8')
-        self.assertIn('aim(aimWild(a.trip?.hush?.[seat] || onCourse(state.players[seat]),', near)
+        self.assertIn('aim(aimWild(a.trip?.hush?.[seat] || a.rest?.[seat] || onCourse(state.players[seat]),', near)
         self.assertIn('nearbyBattle=!hush && a.joinWild', page)
         self.assertIn('hush=a.trip?.hush?.[me] ||', page)
 

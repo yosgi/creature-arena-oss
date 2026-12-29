@@ -123,7 +123,7 @@ class StoryAudio(unittest.TestCase):
                           ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
                           ('north.step', 'walk'), ('north.play', True), ('north.gives', True), ('valley.mirror', True)}, flags)
         north = (HERE / 'stories/north.py').read_text()
-        self.assertIn("out = dict(step=at", north)       # trip.north.step
+        self.assertIn("out = dict(step='soup' if self.north_evening() else at", north)  # trip.north.step
         self.assertIn("out['gives'] = True", north)
         self.assertIn("self.north_go('walk')", (HERE / 'stories/north_games.py').read_text())
         self.assertIn("out['mirror'] = 1", (HERE / 'stories/valley.py').read_text())

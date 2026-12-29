@@ -272,8 +272,10 @@ class Stuck(unittest.TestCase):
             for i in (0, 1):
                 f.players[i].update(region=Z('north_wind'), pos=center(*nm.SOUTH))
             f.panel = [None, ('north_pets', 5)]
-            f.pressed_at = [f.now, f.now-61*away]
-            f.tick_north_walk(.1)
+            for _ in range(50):  # they stand where he walks: that is waited for as well, but for four seconds at most
+                f.now += .1
+                f.pressed_at = [f.now, f.now-61*away]
+                f.tick_north_walk(.1)
             self.assertEqual(away, f.n_walk > 0)
 
 
