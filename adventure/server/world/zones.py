@@ -31,7 +31,7 @@ ZONES = [
     dict(id='mist_pines', name='雾松林', seed=0, density=1.65, shape='river', river_x=23,
          wild=(5, 8), sign=(34, 21), night_rare=True),
     dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges',
-         layout='gorge', landmarks=north_map.HOUSES,
+         landmarks=north_map.HOUSES,
          wild=(5, 8), sign=(30, 24)),
     dict(id='moonview_cave', name='月见洞', seed=2, density=1.95, stone=True, shape='bands',
          wild=(5, 8), sign=(30, 22), night_rare=True),
