@@ -43,6 +43,7 @@ func _run() -> void:
 	_test_the_last_blow()
 	_test_no_press_said()
 	_test_the_last_blow_of_all()
+	_test_saved_after_all()
 	_test_nobody_else_counts()
 	_test_put_back()
 	_test_ultimates()
@@ -527,7 +528,8 @@ func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare :
 	var word: float = prompt["moment"] - sim.elapsed + pass_at
 	for n in 90:
 		if clock >= word:
-			sim.timed.let_go("player", id)
+			word = INF   # a page says it once
+			sim.timed.let_go(sim, "player", id)
 		if not out["played"] and clock >= due:
 			out["played"] = true
 			var claim: Variant = null if bare else {"prompt": id, "off": press}
@@ -607,17 +609,61 @@ func _test_no_press_said() -> void:
 	for at in [0.2, 0.25, 0.3]:
 		var got := _last_blow(INF, 0.0, 0.9, "guard", false, at)
 		_check(not got["alive"] and got["same"] and got["still"] < cap["still"], "said after %s s: %d steps instead of %d, and every tick the same" % [at, got["still"], cap["still"]])
-	var early := _last_blow(INF, 0.0, 0.9, "guard", false, -0.4)
-	_check(early["still"] == 0 and early["same"] and not early["alive"], "said before the blow there is no standstill at all")
+	# The page runs on while the referee is held up for a moment, and says it too early by the clock of the battle: not heard.
+	for at in [-0.4, -0.1, 0.0, 0.05]:
+		var early := _last_blow(INF, 0.0, 0.9, "guard", false, at)
+		_check(early["still"] == cap["still"] and early["same"] and not early["alive"], "said %s s from the blow the field waits as if nothing was said: %d steps" % [at, early["still"]])
+		for late in [0.0, 0.1, 0.25]:
+			var pressed := _last_blow(0.0, late, 0.9, "guard", false, at)
+			_check(pressed["grade"] == "perfect" and pressed["alive"] and not pressed["refused"], "and a press at the moment, %s s on the way, is perfect and saves it: %s" % [late, pressed["grade"]])
 	var after := _last_blow(0.0, 0.3, 0.9, "guard", false, 0.2)
 	_check(not after["alive"] and _count(after, "timing_guarded") == 0 and not after["newcomer_shield"], "a press that comes after the word does not count")
 	var sim = _guard()
-	sim.timed.let_go("opponent", sim.timed._open["player"]["id"])
-	sim.timed.let_go("player", 999)
+	var its: int = sim.timed._open["player"]["id"]
+	sim.elapsed = float(sim.timed._open["player"]["moment"]) + TimedPress.GOOD - 0.1
+	sim.timed.let_go(sim, "player", its)
+	_check(not sim.timed._open["player"].get("passed", false), "a press could still be good: the word is not heard yet")
+	sim.elapsed += 0.03   # the page counts on from the last state, which may be a step old
+	sim.timed.let_go(sim, "opponent", its)
+	sim.timed.let_go(sim, "player", 999)
 	_check(not sim.timed._open["player"].get("passed", false), "neither another seat nor another number ends this prompt")
-	sim.timed.let_go("player", sim.timed._open["player"]["id"])
-	sim.elapsed += 0.6
+	sim.timed.let_go(sim, "player", its)
+	_check(sim.timed._open["player"].get("passed", false), "less than a step before the end it is heard")
 	_check(_play(sim, "player", 0.0) == "late", "after the word even a claimed good moment is late")
+
+
+# The look ahead says that the creature falls all the same, and then a friend stops the next blow: what the press was worth
+# comes in full, the HP as well as the praise, as if nobody had expected a fall.
+func _test_saved_after_all() -> void:
+	var rows := []
+	for doomed in [false, true]:
+		var sim = _guard()
+		for side in sim.sides:
+			sim.set_tactics(side, false)
+		var foe = sim.units["opponent_0"]
+		var mine = sim.units["player_0"]
+		var prompt: Dictionary = sim.timed._open["player"]
+		sim.elapsed = float(prompt["moment"])
+		sim.rules.sides["player"]["pokeballs"] = 2
+		sim.timed.soften(sim, foe, mine, prompt["move"], 40)
+		mine.hp = 1
+		foe.attack *= 30.0
+		foe.action_time_left = 0.2
+		var far: Vector2 = foe.position + Vector2(0, 400)
+		if not doomed:
+			foe.position = far
+			foe.state = "idle"
+		var grade := _play(sim, "player", 0.0)
+		_check(grade == ("" if doomed else "perfect"), "the look ahead %s a fall: %s" % ["expects" if doomed else "does not expect", grade])
+		var events := []
+		for n in 24:
+			foe.position = far
+			foe.state = "idle"
+			sim.step()
+			events.append_array(sim.drain_events())
+		rows.append([mine.hp, _count({"events": events}, "timing_result"), events.filter(func(ev): return ev.type == "timing_guarded").map(func(ev): return ev.amount),
+			snappedf(sim.rules.sides["player"]["pokeballs"] + sim.rules.sides["player"]["pokeball_progress"], 0.001)])
+	_check(rows[0] == rows[1] and rows[0][0] > 20, "saved after all it has the same HP, praise and energy: %s" % [rows])
 
 
 # The last creature of a trainer, and one that would evolve from the same blow.

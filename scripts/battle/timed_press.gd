@@ -187,9 +187,13 @@ func _doomed(sim, side: String, prompt: Dictionary, grade: String) -> bool:
 
 # The page of this trainer says that the time for a press is over and none was made: the field need not wait any longer.
 # It speaks for its own prompt alone, and a press that comes afterwards is too late.
-func let_go(side: String, id: int) -> void:
+# The page counts in real time. While the server is held up the clock of the battle stands, and the word comes before the
+# blow, which the trainer can still answer: such a word is not heard. An honest one is never more than STEP early by this
+# clock: the page sends it after the window, and the last state it counts from is up to one referee step old.
+func let_go(sim, side: String, id: int) -> void:
 	var prompt: Dictionary = _open.get(side, {})
-	if not prompt.is_empty() and int(prompt["id"]) == id and prompt["grade"] == "":
+	if not prompt.is_empty() and int(prompt["id"]) == id and prompt["grade"] == "" \
+			and sim.elapsed + float(prompt["waited"]) - float(prompt["moment"]) >= float(prompt["good"]) - STEP:
 		prompt["passed"] = true
 
 
@@ -314,6 +318,8 @@ func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 		elif over > GUARD_TIME:   # somebody else changed what was coming, and it still stands
 			prompt["pending"] = false
 			_praise(sim, side, prompt, prompt["grade"])
+			_kept(sim, prompt, int(prompt.get("kept", 0)))
+			_together(sim, side)
 			_open.erase(side)
 		return
 	if String(prompt["grade"]) != "":
@@ -419,6 +425,7 @@ func played(sim, side: String, card_kind: String, unit_id: String, claim: Varian
 		# Not even this keeps it up. The card works, but nobody is praised for a fall (see _follow_up).
 		prompt["grade"] = grade
 		prompt["pending"] = true
+		_give_back(sim, prompt, grade)
 		return ""
 	return _answer(sim, side, prompt, grade)
 
@@ -466,22 +473,28 @@ func _answer(sim, side: String, prompt: Dictionary, grade: String) -> String:
 		prompt["went"] = prompt["unit_id"]
 		prompt["unit_id"] = String(sim.active.get(side, ""))
 	if CUT.has(grade):
-		if int(prompt["taken"]) > 0:
-			# The hit was a moment before the press: give back what this shield would have kept.
-			var mine = sim.units[String(prompt["went"] if prompt["kind"] == "dodge" else prompt["unit_id"])]
-			if mine.is_alive():
-				var before: int = mine.hp
-				# A creature that has just evolved keeps its share of HP, and the hit was measured before.
-				var spare := roundi(float(prompt["spare"][grade]) * mine.max_hp / float(prompt["max_hp"]))
-				mine.hp = mini(mine.max_hp, mine.hp + spare)
-				_kept(sim, prompt, mine.hp - before)
+		_give_back(sim, prompt, grade)
 		_together(sim, side)
 	return grade
 
 
+# The hit was a moment before the press: give back what this shield would have kept.
+func _give_back(sim, prompt: Dictionary, grade: String) -> void:
+	var mine = sim.units[String(prompt.get("went", prompt["unit_id"]))]
+	if int(prompt["taken"]) > 0 and mine.is_alive():
+		var before: int = mine.hp
+		# A creature that has just evolved keeps its share of HP, and the hit was measured before.
+		var spare := roundi(float(prompt["spare"][grade]) * mine.max_hp / float(prompt["max_hp"]))
+		mine.hp = mini(mine.max_hp, mine.hp + spare)
+		_kept(sim, prompt, mine.hp - before)
+
+
 # Tells the picture what the shield and its good moment really kept off. The attack may also miss: then nothing is said.
+# While the creature is about to fall all the same this waits, too (see _follow_up).
 func _kept(sim, prompt: Dictionary, amount: int) -> void:
-	if amount > 0:
+	if prompt.get("pending", false):
+		prompt["kept"] = int(prompt.get("kept", 0)) + amount
+	elif amount > 0:
 		sim.emit_event("timing_guarded", {"prompt": prompt["id"], "side": side_of(sim, prompt), "unit_id": prompt["unit_id"], "amount": amount})
 
 
@@ -517,8 +530,7 @@ func soften(sim, attacker, target, move_id: String, amount: int) -> int:
 			prompt["free"] = true   # pressed before the blow, and it falls all the same
 			_free(sim, target.side, "shield", float(prompt.get("given", 0.0)))
 		var bare := roundi(amount / maxf(0.05, 1.0 - float(target.shield_reduction))) if target.has_shield() else amount
-		if not prompt.get("pending", false):
-			_kept(sim, prompt, maxi(0, sim.hp_loss(target, bare) - sim.hp_loss(target, left)))
+		_kept(sim, prompt, maxi(0, sim.hp_loss(target, bare) - sim.hp_loss(target, left)))
 		return left
 	if prompt["grade"] == "":
 		if sim.hp_loss(target, amount) >= target.hp:

@@ -191,7 +191,7 @@ func _initialize():
 				next_n[side] = int(word.n)
 		# "No press this time", from the page of that seat (game/timing.js). Before the cards, as it was said before them.
 		for word in cmd.get("passes", []):
-			timed.let_go(sides[int(word.seat)], int(word.prompt))
+			timed.let_go(runner.sim, sides[int(word.seat)], int(word.prompt))
 		if spec.has("phase") and not phase:
 			var boss = runner.sim.get_active_unit(enemy)
 			if boss != null and boss.is_alive() and boss.hp_ratio() <= 0.5:

@@ -257,13 +257,12 @@ class Page(unittest.TestCase):
     def test_the_page_says_once_when_nobody_pressed_in_time(self):
         opened = json.dumps(self.event())
         start = "battle('f'); read({side:'a',state:{elapsed:5},events:[%s]});" % opened
-        steps = "for (let t=.01;t<2;t+=.01) { run(t); %s }"
+        # The battle goes on: a state every 75 ms, as from the referee, until the prompt is closed.
+        steps = "let k=0; for (let t=.01;t<2;t+=.01) { run(t); if (t>=(k+1)*.075) read({side:'a',state:{elapsed:5+.075*++k},events:[]}); %s }"
         said = lambda extra='', **how: self.page(start+steps % extra+' return told', **how)
-        (action, value, at), = said("if (t>.85) read({side:'a',state:{elapsed:5.8},events:[]})")
+        (action, value, at), = said()
         self.assertEqual(['pass', dict(fight='f', prompt=1)], [action, value])
         self.assertTrue(.99 <= at <= 1.03, at)
-        # Once, however many states still come before the referee closes the prompt.
-        self.assertEqual(1, len(said("if (t<1.3) read({side:'a',state:{elapsed:5+t},events:[]})")))
         # Pressed, taken back, or a battle that is over: no word.
         self.assertEqual([], said("if (Math.abs(t-.9)<.001) press()"))
         self.assertEqual([], said("if (Math.abs(t-.5)<.001) read({side:'a',state:{elapsed:5.5},events:[%s]})" % json.dumps(self.event('closed'))))
@@ -275,6 +274,38 @@ class Page(unittest.TestCase):
         moved = said("if (Math.abs(t-.3)<.001) read({side:'a',state:{elapsed:5.3},events:[%s]})" % json.dumps(self.event('moved', time=5.3, left=.7)))
         self.assertEqual(1, len(moved))
         self.assertTrue(1.19 <= moved[0][2] <= 1.23, moved)
+
+    def test_a_blow_that_waits_for_the_press_hears_it_in_time(self):
+        """The clock of the battle stands just before the blow: that is not the server being held up."""
+        script = """battle('f'); read({side:'a',state:{elapsed:5},events:[%s]}); let k=0
+          for (let t=.01;t<2;t+=.01) { run(t); if (t<.8 && t>=(k+1)*.075) read({side:'a',state:{elapsed:5+.075*++k},events:[]})
+            if (Math.abs(t-%s)<.001) read({side:'a',state:{elapsed:5.75},events:[%s]}) } return told.map(row=>row[2])"""
+        for at, low, high in ((.8, .99, 1.03), (1.2, 1.19, 1.21)):  # also when the news comes late
+            told = self.page(script % (json.dumps(self.event()), at, json.dumps(self.event('held'))))
+            self.assertEqual(1, len(told), told)
+            self.assertTrue(low <= told[0] <= high, told)
+
+    def test_while_the_server_is_held_up_nobody_has_missed_anything(self):
+        """The states stop for a while, and the blow comes that much later. Said by the clock of the screen, "nobody
+        pressed" would come before the blow, and the card that lights up again could not be played in time any more."""
+        script = """battle('f'); const left=%s, from=%s, gap=%s, hit=left+gap, press_it=%s
+          const ref=t=>t<from?t:t<from+gap?from:t-gap; let next=0, claim=null
+          for (let t=0;t<hit+1;t+=.005) { run(t)
+            if (t>=next && !(t>=from && t<from+gap)) { next=t+.075; read({side:'a',state:{elapsed:5+ref(t)},events:t?[]:[{type:'timing_open',card:'shield',side:'a',prompt:1,time:5,left}]}) }
+            if (press_it && claim===null && t>=hit-.001) claim=press()?.claim||'none' }
+          return [claim, told.map(row=>row[2]-hit)]"""
+        for left in (.6, .9):
+            for start in (.1, .3):
+                for gap in (.2, .4, .6, .8, 1.2):
+                    with self.subTest(left=left, start=start, gap=gap):
+                        claim, told = self.page(script % (left, start, gap, 'true'))
+                        self.assertEqual([], told)
+                        # Too few states since to know the new moment: the card goes without a word, and its arrival counts.
+                        if claim != 'none' or start+gap+4*.075 < left+gap:
+                            self.assertAlmostEqual(0, claim['off'], delta=.08)
+                        _, told = self.page(script % (left, start, gap, 'false'))
+                        self.assertEqual(1, len(told), told)
+                        self.assertTrue(.09 <= told[0] <= .3, told)
 
     def test_a_shared_moment_sounds_once_for_a_couch(self):
         for seat, sounds in ((1, 1), (2, 0)):

@@ -39,11 +39,19 @@ function lead() {
 // nothing else. A press that would count with the learned delay (habit) is still waited for.
 let quiet = 0
 const FRAME = .03 // a controller is read once a picture
+const BEHIND = .08 // the last state is this much older than the battle at most, while the server keeps up (STEP there)
 function pass() {
   clearTimeout(quiet)
   if (open.passed) return
   const { prompt } = open, late = Math.max(0, ...['touch', 'pad', 'keys'].map(kind => habit(kind).shift))
-  quiet = setTimeout(() => { if (open?.prompt !== prompt) return; open.passed = true; send('pass', { fight: fighting, prompt }) }, Math.max(0, open.moment + open.good + late + FRAME - seconds()) * 1000)
+  quiet = setTimeout(() => {
+    if (open?.prompt !== prompt) return
+    // The server is held up, and by its clock the attack may still be on its way: the next state asks again. A field
+    // that stands still for this very press (timing_held) has no later state.
+    if (!open.held && !(open.told >= open.at + open.good - BEHIND)) return
+    open.passed = true
+    send('pass', { fight: fighting, prompt })
+  }, Math.max(0, open.moment + open.good + late + FRAME - seconds()) * 1000)
 }
 function close() {
   open = null
@@ -99,6 +107,10 @@ export function read(frame) {
     }
     if (event.type === 'timing_closed') {
       if (open?.prompt === event.prompt) close()
+      continue
+    }
+    if (event.type === 'timing_held') {
+      if (open?.prompt === event.prompt && !open.held) { open.held = true; if (open.moment) pass() }
       continue
     }
     if (event.type === 'timing_moved') {

@@ -141,12 +141,14 @@ class Referee(unittest.IsolatedAsyncioTestCase):
                         if event['type'] == 'timing_held':
                             held[side] = 1
                             lit[side] = event['prompt']
-                            if word:
-                                game.passes[('a1', 'a2').index(side)] = dict(seat=('a1', 'a2').index(side), prompt=event['prompt'])
                         if event['type'] == 'unit_fainted' and side in held:
                             seen['waited'][word].append(held.pop(side))
                     if state['elapsed'] == last:
                         held = {side: n+1 for side, n in held.items()}
+                        for side in held:
+                            if word and held[side] == 4:  # its page says it once, when the time for a press is over
+                                seat = ('a1', 'a2').index(side)
+                                game.passes[seat] = dict(seat=seat, prompt=lit[side])
                     last = state['elapsed']
                     for side in list(lit):
                         controls = packets[side]['controls']
