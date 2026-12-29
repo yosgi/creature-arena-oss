@@ -359,8 +359,11 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
         elif key == 'sprout_band':
             text = '「今天谢谢你们来参观！这只健康手环送给你的伙伴，会数步子，也会数心跳。」'
             buttons = [['yes', '收下'], ['no', '不用了，谢谢']]
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=text, buttons=buttons,
-                                     form='', level=0))
+        point = self.story_panel(dict(ticket=ticket, id=key, title=title, text=text, buttons=buttons,
+                                      form='', level=0))
+        if key == 'sprout_band':
+            point['photo'] = 'band'  # shown above the words (showPhoto in web/field/dialogue.js)
+        return point
 
     def town_resolve(self, i, key, cmd):
         if key == 'sprout_band':
@@ -988,6 +991,7 @@ EPISODE = Episode(
     goal=lambda f, i, home: f.maple_goal(i, home),
     later_goal=lambda f, i: f.maple_later(i),
     goal_location=lambda f, i, key: f.maple_goal_location(i, key),
+    attends=lambda f, i: f.maple_attends(i),
     people=street_people,
     seated=lambda f, i: f.town_hold(i),
     busy=lambda f, i: f.town_busy(i),

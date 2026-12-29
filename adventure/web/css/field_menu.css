@@ -237,6 +237,8 @@ html[data-side=left] body[data-talk=shared] #storyPhoto { left:46%; width:min(80
 }
 #storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
 #storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
+/* Something small that is offered. */
+html[data-side] body[data-talk] #storyPhoto.band, html:not([data-couch]) #storyPhoto.band, #storyPhoto.band { width:min(38%,168px,30*var(--vh)); padding:6px; transform:translateX(-50%) }
 #storyPhoto.new { animation:photoIn .5s ease-out }
 #storyPhoto.new::after { content:''; position:absolute; inset:0; background:#fff; border-radius:3px; opacity:0; animation:photoDevelop 1.5s ease-out }
 @keyframes photoIn { from { opacity:0; margin-top:-24px } }

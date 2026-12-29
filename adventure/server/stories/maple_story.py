@@ -21,7 +21,7 @@ LOBBY, ROOF = Z('room.sprout_lobby'), Z('room.sprout_roof')
 # Talks said once to each trainer.
 LOST, ASKED, HINT, RAILS = 'maple_lost', 'maple_ask', 'maple_hint', 'maple_rails'
 BAND, BOARD = 'sprout_band', 'maple_board'
-MASTER, VIEW, DESK = 'stamp_desk', 'maple_railing', 'sprout_desk'
+MASTER, VIEW, DESK, DOOR = 'stamp_desk', 'maple_railing', 'sprout_desk', 'sprout_door'
 LINES = {
     LOST: (
         ('B', '您见过一个往北走的人吗？他有只电龙，没带在身边。'),
@@ -50,8 +50,10 @@ LINES = {
 TITLES = {LOST: '站长', ASKED: '阿穗', HINT: '阿麦', RAILS: '屋顶'}
 STAGE = (12, 4)  # where the twins stand in the gym, for the picture of their talk
 HEARS = 130  # pixels from them within which they speak to somebody
+SETTLED = 1.5  # seconds after what they said last, so that the badge has its moment
 RAILING = (7, 3)  # the north side of the roof, and how near one sees over it, in pixels
 SEES = 66
+LOOKOUT = (6, 3), (9, 3)  # where the two stand to look north, the rails between them
 
 # Scene 23: seconds after he was woken, who speaks, and the words. '~' is the friend, or the one who woke him.
 WAKING = (
@@ -66,7 +68,7 @@ LAPPED, HEARD = 'maple_lap', 'maple_told'
 # What passes by the window: cell, his words, and those at night. The tower comes last.
 SIGHTS = {
     'wheel': ((23, 32), '「那个轮子，比我开得还慢。」', '「那个轮子，晚上是一圈灯。」'),
-    'bridge': ((15, 32), '「桥是红的。我开了三十年，都没留意。」', '「桥是红的。水里还有一座，我开了三十年，都没留意。」'),
+    'bridge': ((8, 27), '「桥是红的。我开了三十年，都没留意。」', '「桥是红的。水里还有一座，我开了三十年，都没留意。」'),
     'stalls': ((8, 28), '「糖饼的味道，要坐这一节才闻得到。」', '「摊子收了，糖饼的味道还在。」'),
     'tower': ((50, 16), '「那栋楼，以前没有。」', '「那栋楼，以前没有。晚上也不关灯。」')}
 WIDE = 200  # pixels from the station master within which somebody still walks up to him
@@ -74,6 +76,7 @@ LAST = 'tower'
 SPEAKS = 5  # seconds before he says the next thing
 
 INSIDE = (4, 10), (5, 10)  # where the two stop in the lobby; the lady comes to their right side
+LADY = [162, 254]  # her place there in pixels, the last of TO_DOOR in web/town_rooms.js
 WAIT = 60  # seconds one waits at the door for the answer of the friend
 STATION_SAID = '「往北的货车，一排上我就去叫你们。」'
 
@@ -82,7 +85,7 @@ class MapleStory:
     """Mixed into Field with MapleTown."""
 
     def init_maple_story(self):
-        self.town_beside = {}  # seat -> (place, when they set out): who steps beside the station master for his talk
+        self.town_beside = {}  # (talk, seat) -> (place, when they set out): who steps to a place of their own for it
         self.town_tale = None  # dict(at, n, seat): the grandpa has been woken and tells
         self.town_seen_at = -99  # when he last named something outside
         self.town_asked = [None, None]  # since when this trainer has the page of the wristband before them
@@ -111,9 +114,9 @@ class MapleStory:
         return None
 
     def maple_sees_twins(self, i):
-        """Whether this trainer stands before the twins, who have come in. They are not in the room from the start."""
+        """Whether this trainer stands before the twins, who have come in and finished what they said about the battle."""
         room, p = self.gym_rooms.get(GYM), self.players[i]
-        return bool(room and room.stage['state'] not in ('away', 'enter') and p['region'] == GYM
+        return bool(room and room.stage['state'] == 'idle' and self.now-room.stage['at'] > SETTLED and p['region'] == GYM
                     and dist(p['pos'], center(*STAGE)) <= HEARS)
 
     def maple_sees_north(self, i):
@@ -131,34 +134,49 @@ class MapleStory:
             key = self.maple_wants(i)
             if key and not self.owes(i, key) and not self.paths[i] and not self.players[i]['moving']:
                 self.tide_open(i, key)
-        self.maple_step_beside()
+        x, y = SPOTS[MASTER]['x'], SPOTS[MASTER]['y']
+        self.maple_step_beside(LOST, TOWN, ((x-1, y), (x+1, y)), (x, y), WIDE)
+        self.maple_step_beside(RAILS, ROOF, LOOKOUT, (RAILING[0], 0), 6*TILE)
         if any(p and p[0] == RAILS for p in self.panel):
             for seat, p in enumerate(self.players):
                 if self.maple_sees_north(seat) and not p['moving']:
                     p['face'] = 4  # both look out, not at each other
 
-    def maple_step_beside(self):
-        """Whoever hears the station master stands on either side of him: off the rails, and nobody hides him."""
+    def maple_step_beside(self, key, z, places, at, near):
+        """Whoever reads this talk goes to a place of their own beside it, the left one of the two to the left place:
+        off the rails, and nobody hides the station master, the view or the friend."""
         from field.placing import way_to  # which imports the stories
-        reads = [i for i in (0, 1) if self.panel[i] and self.panel[i][0] == LOST]
+        reads = [i for i in (0, 1) if self.panel[i] and self.panel[i][0] == key]
         if not reads:
-            self.town_beside = {}
+            for i in (0, 1):
+                self.town_beside.pop((key, i), None)
             return
-        x, y = SPOTS[MASTER]['x'], SPOTS[MASTER]['y']
-        sides = [center(x-1, y), center(x+1, y)]
-        near = [i for i, p in enumerate(self.players) if p['region'] == TOWN and dist(p['pos'], center(x, y)) <= WIDE]
-        left = min(near, key=lambda i: self.players[i]['pos'][0], default=None)
-        for i in near:
+        sides, there = [center(*q) for q in places], center(*at)
+        here = [i for i, p in enumerate(self.players) if p['region'] == z and dist(p['pos'], there) <= near]
+        left = min(here, key=lambda i: self.players[i]['pos'][0], default=None)
+        for i in here:
             p = self.players[i]
-            goal, since = self.town_beside.get(i, (None, -9))
+            goal, since = self.town_beside.get((key, i), (None, -9))
             if (not (self.solo or i in reads) or p.get('ride') or self.paths[i] or self.now-since < 1
                     or goal and dist(p['pos'], goal) < 6):
                 continue  # on the way, there already, or pushed aside by the train a moment ago
-            goal = goal or (sides[i != left] if len(near) == 2 else min(sides, key=lambda q: dist(q, p['pos'])))
-            self.town_beside[i] = goal, self.now
-            way = way_to(p['pos'], goal, TOWN, self.walls(i, TOWN))
+            goal = goal or (sides[i != left] if len(here) == 2 else min(sides, key=lambda q: dist(q, p['pos'])))
+            self.town_beside[key, i] = goal, self.now
+            way = way_to(p['pos'], goal, z, self.walls(i, z))
             if way:
-                self.turn_aside(i, way, center(x, y))
+                self.turn_aside(i, way, there)
+
+    def maple_attends(self, i):
+        """Whom or what the talks here are about: partners keep out of the way of it (web/world/aside.js)."""
+        reader, p = 0 if self.solo else i, self.players[i]  # the companion hears what the player reads
+        key = self.panel[reader] and self.players[reader]['region'] == p['region'] and self.panel[reader][0]
+        if key == BAND:
+            return LADY
+        if key == LOST:
+            return center(SPOTS[MASTER]['x'], SPOTS[MASTER]['y'])
+        if key in (ASKED, HINT):
+            return center(*STAGE)
+        return [p['pos'][0], p['pos'][1]-40] if key == RAILS else None
 
     def maple_cast(self, key):
         if key == LOST:
@@ -339,7 +357,7 @@ class MapleStory:
         if known and not self.has_read(i, RAILS):
             return VIEW
         if self.band_due(i) and not self.town_passed[i]:
-            return DESK
+            return DOOR
         return BOARD if known and self.maple_rest(i) else None
 
     def maple_rest(self, i):
@@ -361,8 +379,8 @@ class MapleStory:
             lift = floors.index(z) if z in floors[:-1] else 0
             at = SPOTS[VIEW] if z == ROOF else SPOTS['sprout_lift_%d' % (lift+1) if lift else 'sprout_lift']
             return dict(at, name='镇上最高的那栋楼', next='到镇上最高那栋楼的屋顶，看看往北的铁轨。' if z not in floors else '坐电梯，到七楼屋顶看看往北的铁轨。' if z != ROOF else '到栏杆边，看看往北的铁轨。')
-        if key == DESK:
-            return dict(SPOTS[key], name='一楼的门', x=5, y=12, next='从一楼大厅出去，回镇上等车。')
+        if key == DOOR:  # the lady speaks to whoever goes out, so the way leads through the door
+            return dict(SPOTS[BOARD], next='从一楼大厅出去，回镇上等车。' if self.maple_known() else '从一楼大厅出去，回到镇上。')
         if key == BOARD:
             return dict(SPOTS[key], next='等往北的货车。站前的时刻板上，会写着它几点开。')
         return None

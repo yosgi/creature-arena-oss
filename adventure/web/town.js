@@ -9,6 +9,7 @@ import { hall } from './maps/maple_state.js'
 import { houses } from './maps/maple_bridge_life.js'
 import { freight } from './maps/maple_bridge_things.js'
 import { person, umbrella } from './maps/maple_bridge_people.js'
+import { deskLady } from './town_rooms.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
 import { onTop } from './world/on_top.js'
@@ -587,8 +588,9 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
   },120)
   // Signs of the loop stops.
   T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[38.9,33.1],[6.5,25.4]][n],(u,v)=>{
-    rect(u-1.5,v-34,3,35,DARK); rect(u-24,v-47,48,16,DARK); rect(u-23,v-46,46,14,'#b8322f'); rect(u-23,v-46,46,2,GOLD)
-    g.fillStyle='#fff6dc'; g.font='bold 8px system-ui'; g.textAlign='center'; g.fillText(s.name,u,v-36)
+    g.font='bold 8px system-ui'; const half=Math.max(24,Math.ceil(g.measureText(s.name).width/2)+5)
+    rect(u-1.5,v-34,3,35,DARK); rect(u-half,v-47,half*2,16,DARK); rect(u-half+1,v-46,half*2-2,14,'#b8322f'); rect(u-half+1,v-46,half*2-2,2,GOLD)
+    g.fillStyle='#fff6dc'; g.textAlign='center'; g.fillText(s.name,u,v-36)
     const w=town.wait
     if(w && w[0]===n) bubble(g,tr('还有 {n} 秒', { n: Math.max(1,Math.ceil(w[1])) }),u,v-52,'#b8322f',8)
   }))
@@ -881,9 +883,10 @@ export function above(art,g,R,s,trip,view,pos,t) {
     if(town.event==='lantern') for(let n=0;n<14;n++) { const y=mod(now*7+n*88,48*TILE), x=15.5*TILE+Math.sin(now*.4+n*2)*22; if(near(view,x,y)&&!(y>22*TILE&&y<26.4*TILE)&&!(y>33.6*TILE&&y<36.4*TILE)) lantern(art,g,x,y,.7,n,now) }
   }
   if(rail[1]!=null && lampOn(trip)) starsOut(art,g,...carAt(now,0),now)
-  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
+  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] },
+    sprout_desk:()=>{ const lady=trip.spots.some(p=>p.id==='sprout_desk') && deskLady(town.offer,now); return lady && [lady.x,lady.y-35] }}
   for(const [k,text] of town.says||[]) {
-    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.px??q.x*TILE+12,(q.py??q.y*TILE+12)-(k==='sprout_desk'?84:38)])
+    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.px??q.x*TILE+12,(q.py??q.y*TILE+12)-38])
     if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60 && mine('town'+k,at[0],at[1]+34)) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
   }
 }

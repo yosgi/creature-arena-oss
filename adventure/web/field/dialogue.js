@@ -2,6 +2,7 @@
 // the host shows one box for both seats (talk.js).
 import { tr, idOf, language, SOURCE } from '../i18n.js'
 import { map, art } from '../world.js'
+import { bandPicture } from '../town_rooms.js'
 import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
 import { $, send, beep, state, seat as mySeat, DIFFICULTY_LABEL } from './context.js'
@@ -462,6 +463,7 @@ function showPhoto(point) {
   if(!key)return
   card.className=point.photo
   if(point.photo==='old')art.oldPhoto(card.firstChild)
+  else if(point.photo==='band')bandPicture(card.firstChild)
   else{
     art.dragonPhoto(card.firstChild,state.scene.trip.dragonPhoto)
     beep('pageTurn')

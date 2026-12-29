@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from i18n.catalog import translate
 from rooms import saves
 from rooms.room import Room
 from stories import maple_story as ms, maple_town as mt
@@ -104,8 +105,7 @@ class Together(Story):
         self.heard(ms.RAILS)
         f.town_set('maple_tour', 0)
         self.put(0, mt.LOBBY, 5, 8)
-        self.assertEqual(ms.DESK, f.goal(0)['id'])
-        self.assertIsNotNone(f.goal_way(0))
+        self.assertEqual(('interact', 0), f.goal_way(0), 'through the door, where the lady asks')
 
     def test_the_rails_are_seen_once_and_not_before_the_trail_was_lost(self):
         f = self.f
@@ -150,7 +150,15 @@ class Together(Story):
         self.awake_both()
         self.run_for(1)
         self.assertEqual([None, None], f.panel, 'the twins are not in the room yet')
-        f.gym_rooms[ms.GYM].act_out('idle', '')
+        for state in ('lost', 'idle'):
+            f.gym_rooms[ms.GYM].act_out(state, '')
+            self.run_for(1)
+            self.assertEqual([None, None], f.panel, 'the badge has its moment')
+        self.run_for(1)
+        self.close(0, 1)
+        f.read = [{}, {}]
+        for i in (0, 1):
+            f.seen[i].pop('once:'+ms.ASKED, None)
         for i in (0, 1):
             self.put(i, ms.GYM, 11+i*2, 16)
         self.run_for(1)
@@ -269,6 +277,77 @@ class Wristband(Story):
         self.put(0, mt.LOBBY, 5, 11)
         self.leave(0)
         self.assertEqual(ms.BAND, f.panel[0][0])
+
+
+    def test_go_now_leads_to_her_and_then_out(self):
+        for solo in (False, True):
+            for start in ((8, 8), (5, 4), (11, 10), (10, 8)):
+                with self.subTest(solo=solo, start=start):
+                    self.setUp()
+                    f = self.f
+                    f.solo = solo
+                    self.heard(ms.LOST, ms.RAILS)
+                    for i in (0, 1):
+                        f.seen[i]['maple'] = '胜利'
+                        self.put(i, mt.LOBBY, start[0]+i, start[1])
+                    f.act(0, 'goal', None)
+                    self.until(lambda: f.panel[0], 12)
+                    self.assertEqual(ms.BAND, f.panel[0][0])
+                    self.run_for(3)
+                    self.assertEqual(ms.BAND, f.panel[0][0], 'the page stays')
+                    self.assertEqual([ms.LADY]*2, [f.attention(i) for i in (0, 1)], 'partners keep out of her way')
+                    self.answer(0, 'yes')
+                    if not solo:
+                        self.answer(1, 'no')
+                    self.assertEqual(mt.TOWN, f.players[0]['region'])
+
+
+class Pages(Story):
+    """Every page of the town stays readable while the world goes on without it."""
+
+    def built(self, *label):
+        for i in (0, 1):
+            with self.subTest(label, seat=i):
+                self.sent(i)
+
+    def sent(self, i):
+        room = Room()
+        room.game = self.game
+        for language in ('zh', 'en'):
+            translate(room.game.view(i), language)
+
+    def test_whatever_happens_while_a_page_is_open(self):
+        f = self.f
+        happens = {
+            'nothing': lambda: None,
+            'read already': lambda: self.heard(*ms.TALKS),
+            'badge': lambda: [f.seen[i].update(maple='胜利') for i in (0, 1)],
+            'twins away': lambda: f.gym_rooms.pop(ms.GYM, None),
+            'band answered': lambda: [f.town_set('maple_band', i, 'no') for i in (0, 1)],
+            'friend offline': lambda: f.offline.__setitem__(1, True),
+            'friend elsewhere': lambda: self.put(1, mt.WOOD, 32, 24),
+            'both elsewhere': lambda: [self.put(i, mt.WOOD, 32+i, 24) for i in (0, 1)],
+            'photo unknown': lambda: f.flags.pop(ms.HIS_PHOTO, None)}
+        pages = [(key, f_zone) for key, f_zone in ((ms.LOST, mt.TOWN), (ms.ASKED, ms.GYM), (ms.HINT, ms.GYM), (ms.RAILS, ms.ROOF), (ms.BAND, mt.LOBBY))]
+        pages += [(key, SPOTS[key]['z']) for key in sorted(mt.TOWN_SPOTS) if key in SPOTS]
+        for key, z in pages:
+            for name, happen in happens.items():
+                if key in mt.TOWN_SPOTS and key != ms.BAND and name not in ('both elsewhere', 'badge'):
+                    continue
+                self.setUp()
+                f = self.f
+                x, y = GATES[z][0]['x'], GATES[z][0]['y']
+                spot = SPOTS.get(key)
+                for i in (0, 1):
+                    self.put(i, z, *((spot['x'], spot['y']+1) if spot else (x, y-2)))
+                    f.ticket += 1
+                    f.panel[i] = (key, f.ticket)
+                self.built(key, name, 'open')
+                happen()
+                self.built(key, name, 'at once')
+                for _ in range(6):
+                    f.tick(.1)
+                self.built(key, name, 'later')
 
 
 class Ride(Story):
