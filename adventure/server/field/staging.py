@@ -22,6 +22,7 @@ from field.both import WAIT
 from field.dialogue import asked, once_talks
 from i18n import say
 from stories.registry import hooks
+from world.boxes import union
 from world.regions import GATES, TILE, cell, center, clear, neighbours
 
 WIDE, HIGH = 400, 150  # pixels: what one picture holds above a dialogue
@@ -30,10 +31,6 @@ HERO = (14, 44, 14, 8)  # left, up, right, down of the feet, with the name (web/
 BESIDE = 26  # pixels between two trainers who are set down
 NEAR = 3  # steps: whoever comes from further away does not stop at the edge of the picture
 FACE = 34  # pixels from its top that hold the head of a large creature
-
-
-def union(boxes):
-    return [f(b[n] for b in boxes) for n, f in enumerate((min, min, max, max))]
 
 
 def fits(boxes, high=HIGH):
