@@ -44,6 +44,16 @@ msgstr "Below the words, the board is full of little strokes. It has been counti
 msgid "它一直以为，还没有人找到它。"
 msgstr "All this time, it thought nobody had found it yet."
 
+#. said by 旁白
+#: server/stories/school.py
+msgid "它坐在小椅子上，又画了一道线。数到九，就停住了。"
+msgstr "It sits on the little chair and draws one more line. It counts to nine, and stops there."
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "最后一道线是今天画的，粉笔灰还没落完。"
+msgstr "The last line was drawn today. The chalk dust is still settling."
+
 #. said by A
 #: server/stories/school.py
 msgid "找到你了，阿影。"
@@ -68,6 +78,10 @@ msgstr "Wait, look. This one is going north, too."
 #: server/stories/school.py
 msgid "会不会就是电龙的主人？"
 msgstr "Could it be the trainer of the Ampharos?"
+
+#: server/stories/school.py
+msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
+msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
 
 #: server/stories/school.py
 msgid "这个人也往北走……会不会就是电龙的主人？"
@@ -300,10 +314,6 @@ msgstr "take Shade along after school"
 #: server/stories/school.py
 msgid "让阿影留下来看门"
 msgstr "let Shade stay and look after the school"
-
-#: server/stories/school.py
-msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
-msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
 
 #: server/stories/school.py
 msgid "阿影在你们两个的影子里钻来钻去，一起放学了。"
@@ -625,22 +635,6 @@ msgid "松针小学"
 msgstr "Pine School"
 
 #: web/school.js
-msgid "一年级"
-msgstr "Year 1"
-
-#: web/school.js
-msgid "储物"
-msgstr "Stores"
-
-#: web/school.js
-msgid "最后"
-msgstr "Last"
-
-#: web/school.js
-msgid "8 + 2 = ？"
-msgstr "8 + 2 = ?"
-
-#: web/school.js
 msgid "出去玩了，明天回来"
 msgstr "Out! Back tomorrow"
 
@@ -667,6 +661,22 @@ msgstr "Shade, we've graduated!"
 #: web/school.js
 msgid "你藏得最好，我们认输。"
 msgstr "You hide best. We give up!"
+
+#: web/school.js
+msgid "一年级"
+msgstr "Year 1"
+
+#: web/school.js
+msgid "储物"
+msgstr "Stores"
+
+#: web/school.js
+msgid "最后"
+msgstr "Last"
+
+#: web/school.js
+msgid "8 + 2 = ？"
+msgstr "8 + 2 = ?"
 
 #: web/school.js
 msgid "砰！"

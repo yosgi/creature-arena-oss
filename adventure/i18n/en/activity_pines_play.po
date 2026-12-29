@@ -4,8 +4,40 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/pines_play.py
-msgid "一二三四五六七八九"
-msgstr "123456789"
+msgid "一。"
+msgstr "One."
+
+#: server/activities/pines_play.py
+msgid "二。"
+msgstr "Two."
+
+#: server/activities/pines_play.py
+msgid "三。"
+msgstr "Three."
+
+#: server/activities/pines_play.py
+msgid "四。"
+msgstr "Four."
+
+#: server/activities/pines_play.py
+msgid "五。"
+msgstr "Five."
+
+#: server/activities/pines_play.py
+msgid "六。"
+msgstr "Six."
+
+#: server/activities/pines_play.py
+msgid "七。"
+msgstr "Seven."
+
+#: server/activities/pines_play.py
+msgid "八。"
+msgstr "Eight."
+
+#: server/activities/pines_play.py
+msgid "九。"
+msgstr "Nine."
 
 #: server/activities/pines_play.py
 msgid "哗，哗。松针跟着耙子跑。"

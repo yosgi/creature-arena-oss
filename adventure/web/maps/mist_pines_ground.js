@@ -31,11 +31,11 @@ export function ford({ data, w, h }, x0, y0, _, { rows: map }) {
     data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]
   }
 }
-export const overRoad = ['mp_lawn', 'mp_road']
+export const overRoad = ['mp_needles', 'mp_lawn', 'mp_path', 'mp_road']
 export default {
   // Needles everywhere; where they lie thick the ground glows, where they are thin the dry earth shows.
   mp_needles(r, x, y, q) {
-    if (!open(q)) return
+    if (!open(q) && q.rows[q.y][q.x] !== '=') return   // under the road as well: its rim is ragged
     each(q, (i, j, X, Y) => {
       const m = cloud(X, Y, 15, 2), n = h2(X, Y, 3)
       if (m > .56 && n < (m - .5) * 5) r(x + i, y + j, 2, 2, n < .18 ? '#d3a159' : '#c4914f')
@@ -70,12 +70,14 @@ export default {
   },
   // Worn by feet: the needles are gone, bare pale earth.
   mp_path(r, x, y, q) {
-    if (!open(q)) return
-    const lines = near(q, 2.8), tip = [q.v[0], q.v.at(-1)]
+    if (!open(q) && q.rows[q.y][q.x] !== '=') return   // under the ragged rim of the road too, which is laid over it next
+    // An end in the open thins out over three steps; one at a road runs into it.
+    const lines = near(q, 2.8), tip = [q.v[0], q.v.at(-1)].filter(([a, b]) => q.rows[Math.round(b)]?.[Math.round(a)] !== '=')
     if (lines.length) each(q, (i, j, X, Y) => {
       const u = q.x + i / 24 - .5, w = q.y + j / 24 - .5, d = Math.min(...lines.map(([a, b]) => seg(u, w, a, b))), n = h2(X, Y, 14)
-      const wide = (.42 + (cloud(X, Y, 8, 15) - .5) * .5) * Math.min(1, Math.min(...tip.map(([a, b]) => Math.hypot(u - a, w - b))) / 1.4 + .3)
-      if (d < wide ? n < .88 : n < 1 - (d - wide) * 3.4) r(x + i, y + j, 2, 2, n < .22 ? '#f0dcb0' : n < .6 ? '#dcc08a' : '#d2b27a')
+      const whole = Math.min(1, ...tip.map(([a, b]) => Math.hypot(u - a, w - b) / 3 + .08))
+      const wide = (.42 + (cloud(X, Y, 8, 15) - .5) * .5) * whole
+      if (d < wide ? n < .3 + whole * .58 : n < whole - (d - wide) * 3.4) r(x + i, y + j, 2, 2, n < .22 ? '#f0dcb0' : n < .6 ? '#dcc08a' : '#d2b27a')
     })
   },
   // Two lanes of old lime, more gone than there.

@@ -1,5 +1,5 @@
 // What moves in the Mist Pines, and its light: long bars of sun between the trunks that turn with the hour, a mist at
-// dawn that reaches to the ankles, a cone that falls now and then, and the answers of the small things.
+// dawn and by night that reaches to the knees, a cone that falls now and then, and the answers of the small things.
 import { number } from './mist_pines_numbers.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
@@ -93,13 +93,33 @@ function dust(E) {
   const night = dark > .5, x0 = view.x, y0 = view.y
   objects.push([1e5, () => { for (let k = 0; k < (night ? 0 : 14); k++) { const x = x0 + (hash(k, 1) * view.w + t * (3 + k % 4) + 9 * Math.sin(t * .5 + k)) % view.w, y = y0 + (hash(k, 2) * view.h + t * (4 + k % 3)) % view.h; art.rect(x, y, 3, 1, k % 3 ? '#e8bd7299' : '#fff0c0aa') } }])
 }
-// Up to the ankles, only at dawn and by night, never over a face.
+// Low mist between the trunks at dawn and by night: long flat veils that drift past at the height of the knees. The
+// ground, the ways and every face stay clear, unlike the fog of the Misty Woods, which closes the view.
+let veils = null
+function veil() {
+  return veils ||= [1, 2, 3].map(seed => {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 28
+    const g = c.getContext('2d'), im = g.createImageData(160, 28)
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 160; x++) {
+      // A row of low, flat clouds with a clear lower rim and a ragged top.
+      const e = 1 - Math.abs((x - 79.5) / 80) ** 2.6, top = 15 - 6 * Math.sin(x / 11 + seed * 2) - 4 * Math.sin(x / 5.3 + seed * 5), f = clamp((y - top) / 9) * clamp((27 - y) / 8), o = (y * 160 + x) * 4
+      im.data[o] = 238; im.data[o + 1] = 243; im.data[o + 2] = 246; im.data[o + 3] = 255 * Math.max(0, e) * f
+    }
+    g.putImageData(im, 0, 0)
+    return c
+  })
+}
+export const misty = (minutes, wet = 0) => { const h = minutes / 60; return Math.max(clamp((8.8 - h) / 1.6) * clamp((h - 3.4) / 1), h > 19.5 || h < 4.4 ? .7 : 0) * (wet > .2 ? .5 : 1) }
 function mist(E) {
-  const { art, t, view, objects, minutes = 600, wet } = E, h = minutes / 60, much = Math.max(clamp((8.4 - h) / 1.6) * clamp((h - 3.4) / 1), h > 20 || h < 4.4 ? .5 : 0) * (wet > .2 ? .4 : 1)
+  const { c, t, view, objects, minutes = 600, wet } = E, much = misty(minutes, wet)
   if (much < .03) return
-  for (let k = 0; k < 9; k++) {
-    const span = view.w + 300, x = view.x - 150 + ((k * 173 + t * (4 + k % 3)) % span + span) % span, y = view.y + 30 + (k * 83 + 20) % view.h
-    objects.push([y, () => { for (const [d, w] of [[-34, 40], [0, 58], [38, 42]]) art.oval(x + d, y - 1 + Math.sin(t * .4 + k + d) * 1.5, w, 5.5, '#fbf4e6' + alpha(.13 * much)) }])
+  // The veils belong to the ground: their places repeat every 900 by 560 pixels, so walking does not drag them along.
+  const pics = veil()
+  for (let k = 0; k < 18; k++) {
+    const w = 240 + k % 4 * 50, h = 40 + k % 3 * 8, wrap = (v, from, size) => ((v - from) % size + size) % size + from
+    const x = wrap(hash(k, 31) * 900 + t * (5 + k % 3 * 2), view.x - w, Math.max(900, view.w + w)), y = Math.round(wrap(k * 31 + hash(k, 32) * 24, view.y - 10, Math.max(560, view.h + 50)))
+    if (x > view.x + view.w || y > view.y + view.h + 40) continue
+    objects.push([y, () => { c.save(); c.globalAlpha = much * (.62 + .1 * Math.sin(t * .3 + k)); c.imageSmoothingEnabled = true; c.drawImage(pics[k % 3], x, y - h * .9, w, h); c.restore() }])
   }
 }
 // ---- Things without a place in the ground ----

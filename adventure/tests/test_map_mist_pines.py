@@ -5,6 +5,7 @@ from collections import deque
 
 from activities import map_play as P
 from activities.pines_play import CARE, HEAP, TOP, WATER
+from i18n.catalog import translate
 from stories import school
 from stories.pines_folk import DAY, SHAN, WET
 from stories.school import DONE, END, FOREST, NORTH, STAY, TOGETHER
@@ -83,6 +84,25 @@ class Things(unittest.TestCase):
         for n in range(1, 9):
             self.use(f'mp_post{n}', n % 2)  # both count together
         self.assertIn('十', self.use('mp_post9'))
+
+    def test_the_numbers_are_translated(self):
+        words = []
+        for n in range(1, 10):
+            self.use(f'mp_post{n}', 0)
+            words.append(str(translate(self.f.notices[0], 'en')))
+        for word, said in zip('One Two Three Four Five Six Seven Eight Nine'.split(), words):
+            self.assertIn(word, said)
+        self.assertNotRegex(''.join(words), '[\u4e00-\u9fff]')
+
+    def test_a_damaged_count_starts_again(self):
+        day = self.f.life.day(self.f.now)
+        for bad in ('--5:1', '\u00b2:\u00b2', f'{day}:\u00b2', f'{day}:-4', ':', '', 7, None, [1], {'a': 1}):
+            with self.subTest(bad=bad):
+                for key in (HEAP, WATER):
+                    self.f.flags[key] = bad
+                self.use('mp_rake')
+                self.f.view(0)
+                self.assertEqual(f'{day}:1', self.f.flags[HEAP])
 
     def test_the_heap_grows_then_one_jumps_in_and_is_swept_tomorrow(self):
         for n in range(TOP):

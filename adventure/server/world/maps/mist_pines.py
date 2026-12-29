@@ -77,6 +77,17 @@ def within(x, y, glade):
     return abs((x-cx)/a)**2.6+abs((y-cy)/b)**2.6 < 1+.16*sin(x*1.7+y*2.3)
 
 
+def joined(path):
+    """The path as it is drawn: an end beside a road runs on into the road."""
+    road = [q for points, _ in ROADS for q in curve(points)]
+    out = list(path)
+    for end, at in ((path[0], 0), (path[-1], len(path)+1)):
+        near = min(road, key=lambda q: hypot(q[0]-end[0], q[1]-end[1]))
+        if .2 < hypot(near[0]-end[0], near[1]-end[1]) < 2.8:
+            out.insert(at, near)
+    return out
+
+
 def shape(rows, pave):
     roads = {}
     for points, half in ROADS:
@@ -154,7 +165,7 @@ TRACK = (8, 28, 18, 32)
 DECALS = [
     ('mp_ford', 20, 17, 21, 18),
     ('mp_needles', 2, 2, 61, 45), ('mp_lawn', 2, 2, 61, 45, LAWNS),
-    *(('mp_path', 2, 2, 61, 45, curve(p)[::2]) for p in PATHS),
+    *(('mp_path', 2, 2, 61, 45, curve(joined(p))[::2]) for p in PATHS),
     ('mp_road', 2, 2, 61, 45, [curve(p)[::2] for p, _ in ROADS]),
     ('mp_track', *TRACK), ('mp_hop', 35, 18, 35, 21), ('mp_slabs', 52, 35, 56, 38),
 ]
