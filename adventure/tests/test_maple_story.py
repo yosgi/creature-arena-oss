@@ -72,6 +72,7 @@ class Together(Story):
             self.run_for(4)
             self.assertEqual({(34, 15), (36, 15)}, {tuple(cell(p['pos'])) for p in f.players}, places)
             self.close(0, 1)
+            self.run_for(1.2)  # a talk of its own each time: how often somebody is sent aside is counted per talk
 
     def test_without_the_photo_he_only_has_his_stamps(self):
         del self.f.flags[ms.HIS_PHOTO]

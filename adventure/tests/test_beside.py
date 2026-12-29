@@ -8,7 +8,7 @@ from math import dist
 from pathlib import Path
 from unittest import mock
 
-from field.beside import PATIENCE, covers, in_way
+from field.beside import MOVES, PATIENCE, covers, in_way
 from stories import registry
 from test_story_for_both import Two
 from world.boxes import Aside, person, way
@@ -40,7 +40,7 @@ class Moving(Two):
             self.f.players[i].update(region=PLAIN, pos=list(center(self.x+a, self.y+b)), moving=False)
             self.f.paths[i], self.f.turn[i], self.f.stood[i] = [], None, ([0, 0], 0)
             self.f.players[i].pop('ride', None)
-        self.f.asides, self.f.sides = {}, {}
+        self.f.asides, self.f.sides, self.f.sent = {}, {}, {}
 
     def at(self, i):
         a, b = cell(self.f.players[i]['pos'])
@@ -99,6 +99,22 @@ class Speaker(Moving):
         here = self.at(1)
         self.tick(2, reads=())
         self.assertEqual(here, self.at(1))
+
+    def test_the_place_somebody_was_led_to_counts_only_on_that_map(self):
+        self.put((0, 1), (0, 2))
+        self.opens()
+        self.assertTrue(self.f.led_by(0, KEY))
+        self.f.players[0]['region'] = ELSEWHERE  # the same pixels on another map
+        self.assertFalse(self.f.led_by(0, KEY))
+
+    def test_nobody_is_sent_more_often_than_the_limit(self):
+        self.put((0, 1), (0, 2))
+        self.opens()
+        for _ in range(MOVES+3):  # whatever puts them in the way again
+            self.f.players[0]['pos'] = list(center(self.x, self.y+1))
+            self.tick(2, reads=())
+        self.assertEqual((0, 1), self.at(0), 'then they are left where they are')
+        self.assertEqual(MOVES, self.f.sent[0, KEY][0])
 
     def test_a_friend_on_another_map_is_left_alone(self):
         self.put((0, 1), (0, 2))

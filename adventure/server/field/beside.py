@@ -19,7 +19,9 @@ It is True when the way is free, after PATIENCE seconds at the latest: nothing e
 talk is open that is no Once (the wristband), its key is the name: then its readers walk as well, and it stays open.
 
 Left alone are friends on another map, whoever walks by themselves, fights, fishes, sits or reads something else, and
-somebody who finds no free place within FAR_OFF steps. Who rides gets off when they are in the way on land. The page
+somebody who finds no free place within FAR_OFF steps. The place somebody was sent to is good as long as it is not in
+the way, even if it is not quite beside the speaker, and nobody is sent more than MOVES times: they never walk to and
+fro. Who rides gets off when they are in the way on land. The page
 keeps the partners at their heels off the same boxes and ways (web/world/aside.js).
 """
 from math import dist
@@ -39,6 +41,7 @@ LEVEL = 1.5*TILE  # so far up or down, somebody stands beside them already
 FAR_OFF = 12  # steps
 AGAIN = 1  # seconds until somebody who was pushed away, or found no place, tries again
 PATIENCE = 4  # seconds a scene waits for them
+MOVES = 3  # times one person is sent aside for the same talk or scene; then they stay, wherever they are
 
 
 def covers(at, box):
@@ -65,7 +68,8 @@ class Beside:
     def init_beside(self):
         self.asides = {}  # name of a talk or a scene -> [region, Aside, since when, when it was last asked for]
         self.sides = {}  # seat -> [name, the place they were sent to, when]
-        self.led = [None, None]  # by seat, the same without the time, and for as long as they stand there
+        self.sent = {}  # (seat, name) -> [how often, the last place]
+        self.led = [None, None]  # by seat (name, region, place), for as long as they stand there
 
     def make_way(self, name, region, aside):
         """Whether the scene can go on: nobody who could step aside is still in the way."""
@@ -85,10 +89,11 @@ class Beside:
                 self.make_way(panel[0], self.players[i]['region'], aside)
         self.asides = {name: row for name, row in self.asides.items() if self.now-row[3] < AGAIN}
         self.sides = {i: row for i, row in self.sides.items() if row[0] in self.asides}
+        self.sent = {key: row for key, row in self.sent.items() if key[1] in self.asides}
 
     def send_aside(self, name, region, aside):
         here = [i for i in (0, 1) if self.players[i]['region'] == region]
-        wants = [i for i in here if self.may_go_aside(i, name) and self.stands_badly(i, aside)]
+        wants = [i for i in here if self.may_go_aside(i, name) and self.stands_badly(i, aside, name)]
         # The one further to the left goes to the left, so that nobody walks through the other.
         for i in sorted(wants, key=lambda i: self.players[i]['pos'][0]):
             row = self.sides.get(i)
@@ -101,7 +106,8 @@ class Beside:
             spot, steps = found
             if self.players[i].get('ride'):
                 self.get_off(i)
-            self.sides[i][1], self.led[i] = spot, (name, spot)
+            self.sides[i][1], self.led[i] = spot, (name, region, spot)
+            self.sent[i, name] = [self.sent.get((i, name), [0])[0]+1, spot]
             box = aside.beside or (aside.boxes or [None])[0]
             self.turn_aside(i, steps, [(box[0]+box[2])/2, box[3]-8] if box else None)
 
@@ -116,12 +122,15 @@ class Beside:
                     or self.life.talk[i] or self.life.lines[i] or self.lurk[i]
                     or any(sits(self, i) for sits in hooks('seated')))
 
-    def stands_badly(self, i, aside):
-        p = self.players[i]
+    def stands_badly(self, i, aside, name=None):
+        """Whether this trainer should go aside. name: of the talk or the scene, which may have sent them here itself."""
+        p, sent = self.players[i], self.sent.get((i, name))
         at, box = p['pos'], aside.beside
+        if sent and sent[0] >= MOVES:
+            return False
         if in_way(at, aside):
             return True
-        if not box or p.get('ride'):
+        if not box or p.get('ride') or sent and dist(at, sent[1]) < TILE/2:
             return False
         far = dist(at, ((box[0]+box[2])/2, box[3]-8))
         side = max(box[0]-at[0], at[0]-box[2])
@@ -159,8 +168,8 @@ class Beside:
 
     def led_by(self, i, name):
         """Whether this trainer still stands where this talk sent them, though that is further from its place."""
-        led = self.led[i]
-        return bool(led and led[0] == name and dist(self.players[i]['pos'], led[1]) < TILE)
+        led, p = self.led[i], self.players[i]
+        return bool(led and led[:2] == (name, p['region']) and dist(p['pos'], led[2]) < TILE)
 
     def stays_beside(self, i):
         """Whether a companion or an absent friend stays where they were sent, until the other one walks away."""
