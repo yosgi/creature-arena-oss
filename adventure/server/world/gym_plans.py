@@ -121,7 +121,7 @@ PLANS = {
         leader='maple', width=25, entry=18, door=12, stage=(12, 6), checkpoints=((8, 17), (19, 5)),
         plan=rows(MAPLE), inspect=(3, 15),
         props=[('保温柜', 1, 3, 2, 2, '玻璃柜里摆着两份一模一样的枫叶便当。'), ('长凳', 19, 7, 3, 1, '两个坐垫挨在一起，中间放着一副筷子。'),
-               ('票价牌', 21, 15, 2, 1, '「枫桥 → 潮汐镇　末班 18:10　首班 6:10」')]),
+               ('菜单牌', 21, 15, 2, 1, '「今日便当：枫叶饭团，配煎蛋。」下面画着两双筷子。')]),
 }
 # Passable only through the puzzle: blocked according to its state until the room is solved.
 GATED = '=+'

@@ -382,7 +382,7 @@ export function offers(scene, pos) {
   const g = scene.gym
   if (!g) return []
   const cell = pos.map(n => Math.floor(n / T)), away = g.held === 'sled' || g.held === 'vane'
-  const out = g.devices.map(([n, x, y, verb]) => [...(away ? cell : [x, y]), { gym: { use: n } }, 'gym', '', false, 34, verb])
+  const out = g.devices.map(([n, x, y, verb]) => [...(away ? cell : [x, y]), { gym: { use: n } }, 'gym', '', false, 40, verb])
   if (!away) for (const npc of scene.gymStaff || []) out.push([...npc.pos.map(n => Math.floor(n / T)), { gym: { talk: npc.id } }, 'apprentice', npc.name, true, undefined, tr('对话')])
   return out
 }
