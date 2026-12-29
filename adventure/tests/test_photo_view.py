@@ -31,11 +31,6 @@ class PhotoView(unittest.TestCase):
             self.assertLessEqual(max(s['w'], s['h']), 2100)
             self.assertGreaterEqual(s['pw'], min(w, 1900))
 
-    def test_visible_part_of_the_arena(self):
-        self.assertEqual([[0, 70, 400, 700], [10, 0, 280, 95], [0, 0, 5, 6], [0, 50, 360, 480], [0, 0, 9, 9]], self.run_node("""
-          out([c.clipBox('inset(7% 0px 23% round 8px)',400,1000), c.clipBox('inset(0px 10px 5px)',300,100), c.clipBox('none',5,6),
-            c.clipBox('path(evenodd, "M 0 50 H 360 V 530 H 0 Z M 5 5 H 9 Z")',360,640), c.clipBox('',9,9)])"""))
-
     def test_upload_is_what_the_server_reads(self):
         sent = self.run_node("""
           const b=s.pack({place:'白沙滩',names:['小北','A']},new Blob(['tt']),new Blob(['photo']))
@@ -53,78 +48,100 @@ class PhotoView(unittest.TestCase):
         r = self.run_node("""
           const calls=[], ctx=new Proxy({measureText:t=>({width:t.length*10})},{get:(o,k)=>k in o?o[k]:(...a)=>{calls.push([k,...a])},set:()=>true})
           const layer=(n,o)=>({canvas:{n,width:100,height:100},x:0,y:0,w:1000,h:500,...o})
-          const {arena}=c.compose({w:1000,h:500,ratio:1,layers:[layer('map'),layer('back',{cover:true}),layer('gone',{canvas:{width:0,height:0}}),layer('arena',{arena:true,x:400,w:200,clip:[0,50,200,400]})],
+          c.compose({w:1000,h:500,ratio:1,layers:[layer('map'),layer('gone',{canvas:{width:0,height:0}}),layer('game',{x:400,w:200})],
             talks:[{x:0,y:0,w:1000,h:500,speaker:'阿南',text:'你好'}],split:true,place:'白沙滩',names:['小北','阿南'],at:0},(width,height)=>({width,height,getContext:()=>ctx}))
-          out({order:calls.filter(x=>x[0]==='drawImage').map(x=>[x[1].n,...x.slice(2)]), text:calls.filter(x=>x[0]==='fillText').map(x=>x[1]), arena})""")
-        self.assertEqual([['map', 0, 0, 100, 100, 0, 0, 1000, 500], ['back', 0, 25, 100, 50, 0, 0, 1000, 500],
-                          ['arena', 0, 10, 100, 80, 400, 50, 200, 400]], r['order'])
+          out({order:calls.filter(x=>x[0]==='drawImage').map(x=>[x[1].n,...x.slice(2)]), text:calls.filter(x=>x[0]==='fillText').map(x=>x[1])})""")
+        self.assertEqual([['map', 0, 0, 1000, 500], ['game', 400, 0, 200, 500]], r['order'])
         self.assertEqual(['阿南', '你好', '1970年1月1日 08:00', '白沙滩', '小北 & 阿南'], r['text'])
-        self.assertEqual([200, 400], r['arena'][2:])
 
 
-class ButtonInASharedBattle(unittest.TestCase):
-    """With one arena for both, the hands grow upward from the bottom: the button stays above them."""
-    # Measured in the browser: right end of the "split" box in English, and the top of the tallest hand (choosing
-    # whom to send in) with the bottom of the bar above it.
-    SPLIT_RIGHT = 202
-    NORMAL = {(1280, 720): (64, 262), (1440, 900): (64, 442), (1920, 1080): (64, 622)}
-    LARGEST = {(1440, 900): (103, 305), (1920, 1080): (83, 485)}
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class NotInABattle(unittest.TestCase):
+    """The player asked for it on 2026-12-30: there are no pictures of a battle, from its opening to its result. Until then the
+    camera worked there too, and tests held its button to a free place beside the field."""
+    STEPS = [('field', False), ('wildFight', False), ('wildFight', True), ('wildResult', False), ('field', False)]
+    FREE = [True, False, False, False, True]
 
-    def test_it_stands_between_the_bar_and_the_hand(self):
-        css = (WEB / 'css/photo.css').read_text('utf-8')
-        rule = re.search(r'\nbody\.shared-battle #photoButton \{ top:(\d+)px; left:calc\(var\(--seatWidth\) - (\d+)px\); transform:none \}', css)
-        self.assertTrue(rule, 'the button has no place of its own in a shared battle')
-        normal, back = map(int, rule.groups())
-        large = int(re.search(r'\nhtml\.big-battle body\.shared-battle #photoButton \{ top:(\d+)px \}', css)[1])
-        low = int(re.search(r'max-height:(\d+)px\) \{ html\.big-battle body\.shared-battle #photoButton \{ visibility:hidden', css)[1])
-        self.assertTrue(720 <= low < 900)
-        self.assertIn('--arenaWidth: min(50vw, calc((100dvh - 16px) * 720 / 878))', (WEB / 'couch.html').read_text('utf-8'))
-        for top, places in ((normal, self.NORMAL), (large, self.LARGEST)):
-            for (w, h), (bar, hand) in places.items():
-                for size in (42, 46):  # mouse, finger
-                    with self.subTest(window=(w, h), size=size, top=top):
-                        seat = (w - min(w / 2, (h - 16) * 720 / 878)) / 2
-                        self.assertGreater(seat - back, self.SPLIT_RIGHT)
-                        self.assertLess(seat - back + size, seat)
-                        self.assertGreater(top, bar)
-                        self.assertLess(top + size, hand)
-
-    def test_no_later_rule_moves_it_back(self):
-        sizes = (WEB / 'css/ui_size.css').read_text('utf-8')
-        for selector, body in re.findall(r'([^{}]*#photoButton[^{}]*)\{([^}]*)\}', sizes):
-            if 'shared-battle' in selector:
-                self.assertNotIn('top', body)
-
-
-class InABattle(unittest.TestCase):
-    """While somebody fights, neither the button nor the picture that flies to it lies over the field."""
-    CSS = (WEB / 'css/photo.css').read_text('utf-8')
-
-    def test_the_page_knows_which_half_shows_a_battle(self):
-        source = (WEB / 'photo/split_battle.js').as_uri()
-        done = subprocess.run(['node', '--input-type=module', '-e', """
-          const { splitBattle } = await import(%s), at=(fight,shape='')=>({fight,shape})
-          console.log(JSON.stringify([
-            splitBattle('fixed',at(true,'stack'),at(false),false), splitBattle('fixed',at(true,'stack'),at(false),true),
-            splitBattle('fixed',at(true),at(true,'stack'),false), splitBattle('fixed',at(false),at(false),false),
-            splitBattle('shared-battle',at(true,'stack'),at(true,'stack'),false), splitBattle('fixed',null,at(true,'stack'),false)]))""" % json.dumps(source)],
-            capture_output=True, text=True, timeout=30)
+    def node(self, body):
+        done = subprocess.run(['node', '--input-type=module', '-e', body], capture_output=True, text=True, timeout=30)
         self.assertEqual('', done.stderr)
-        self.assertEqual(['stack', 'right', 'other', '', '', 'right'], json.loads(done.stdout))
+        return json.loads(done.stdout)
 
-    def test_the_button_leaves_the_field_of_the_left_half(self):
-        self.assertRegex(self.CSS, r'body\[data-split-battle=other\] #photoButton \{ visibility:hidden \}')
-        self.assertRegex(self.CSS, r'body\[data-split-battle=stack\] #photoButton \{ left:calc\(50% - \d+px\); top:auto; bottom:\d+px; transform:none \}')
+    def rule(self):
+        """The two lines of game/photo.js that decide it, run on their own."""
+        source = (WEB / 'game/photo.js').read_text('utf-8')
+        return '\n'.join(re.sub('^export ', '', line) for line in source.splitlines()
+                         if line.startswith(('export const inBattle', 'export const photoReady')))
 
-    def test_the_picture_is_small_and_at_the_side(self):
-        for place in ('body.shared-battle', 'body[data-split-battle=stack]', 'body[data-split-battle=other]', 'body[data-split-battle=right]',
-                      '#game.combat >', 'body[data-battle=side] #game.combat >', 'body[data-battle=stack] #game.combat >'):
-            with self.subTest(place):
-                rule = re.search(re.escape(place) + r' \.photoFly \{([^}]*)\}', self.CSS)
-                self.assertTrue(rule, 'the picture lies over the middle')
-                self.assertLessEqual(int(re.search(r'width:(?:min\([^;]*, ?)?(\d+)px', rule[1])[1]), 200)
-                self.assertIn('margin:0', rule[1])
-                self.assertNotIn('50%', rule[1].replace('left:calc(50% - ', ''))
+    CAMERA = """
+      const el=()=>({classList:{toggle(){}},lastChild:{textContent:''},setAttribute(){},addEventListener(){},append(){},hidden:false})
+      const made=[]
+      Object.assign(globalThis,{innerWidth:1280,innerHeight:720,devicePixelRatio:1,setInterval:()=>0,setTimeout:()=>0,requestAnimationFrame:()=>0,
+        document:{createElement:()=>{const e=el();made.push(e);return e},documentElement:{},body:{append(){},className:'fixed',dataset:{}},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]}})
+      const looked=[], ws=1, pause={hidden:true}, ceremony={active:()=>false}
+    """
+
+    def test_alone(self):
+        shown = self.node(self.CAMERA+"""
+          let state
+          %s
+          const { createCamera } = await import(%s)
+          const camera=createCamera({parent:document.body,ready:photoReady,look:()=>{looked.push(1);return null},sound(){},keys:()=>'P'}), out=[]
+          for(const [kind,fight] of %s){
+            state={scene:{kind},fight:fight?{id:1}:null}
+            camera.refresh()
+            const before=looked.length
+            performance.now=()=>1e6*(out.length+1)
+            await camera.take()
+            out.push([!camera.button.hidden,looked.length>before])
+          }
+          console.log(JSON.stringify(out))""" % (self.rule(), json.dumps((WEB / 'photo/camera.js').as_uri()), json.dumps(self.STEPS)))
+        self.assertEqual([[free, free] for free in self.FREE], shown)
+
+    def test_two_on_one_screen(self):
+        """Both fight: nothing. Only one of them: the other one still photographs the map, and nothing else is in it."""
+        shown = self.node(self.CAMERA+"""
+          const { createCouchCamera } = await import(%s), steps=%s, kinds=[0,0]
+          %s
+          const page=i=>{ const state={scene:{kind:steps[kinds[i]][0]},fight:steps[kinds[i]][1]?{}:null}; return RULE(state) }
+          const doc=i=>({documentElement:{dataset:{side:i?'right':'left'},hasAttribute:()=>false},body:{dataset:{}},defaultView:{getComputedStyle:()=>({visibility:'visible',opacity:1})},getElementById:()=>null,querySelector:()=>null,
+            querySelectorAll:()=>[{id:'world',getBoundingClientRect:()=>({left:0,top:0,width:640,height:720}),width:640,height:720,seat:i}]})
+          const frames=[0,1].map(i=>({contentDocument:doc(i),contentWindow:{},getBoundingClientRect:()=>({left:i*640,top:0,width:640,height:720})}))
+          const drawn=[], ctx=new Proxy({measureText:()=>({width:9})},{get:(o,k)=>k in o?o[k]:(...a)=>{if(k==='drawImage')drawn.push(a[0].seat)},set:()=>true})
+          const canvas=()=>({width:0,height:0,getContext:()=>ctx,toBlob:done=>done(null)})
+          document.createElement=n=>n==='canvas'?canvas():Object.assign(el(),{animate:()=>({finished:Promise.resolve()}),remove(){}})
+          console.error=()=>{}; globalThis.requestAnimationFrame=()=>0; globalThis.clearTimeout=()=>0
+          let tick; globalThis.setInterval=f=>{tick=f}
+          const label=()=>{tick();return camera.button.lastChild.textContent}
+          const camera=createCouchCamera({frames,api:i=>({photo:()=>page(i)?{me:i,place:'P'+i,names:[]}:null,inBattle:()=>[1,2,3].includes(kinds[i])}),sound(){}}), out=[]
+          for(const a of steps.keys()) for(const b of steps.keys()){
+            kinds[0]=a;kinds[1]=b;drawn.length=0
+            camera.refresh()
+            performance.now=()=>1e6*(out.length+1)
+            await camera.take()
+            out.push([!camera.button.hidden,[...new Set(drawn.filter(n=>n!==undefined))],label()])
+          }
+          console.log(JSON.stringify(out))""" % (json.dumps((WEB / 'photo/couch_camera.js').as_uri()), json.dumps(self.STEPS),
+                                                 'const RULE=state=>{'+self.rule()+'\nreturn photoReady()}'))
+        want = [[a or b, [i for i, free in enumerate((a, b)) if free], ' · '.join(key for key, free in (('1', a), ('0', b)) if free)] for a in self.FREE for b in self.FREE]
+        self.assertEqual(want, shown)
+
+    def test_whoever_fights_takes_none_with_the_key(self):
+        self.assertIn('if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()', (WEB / 'couch.js').read_text('utf-8'))
+
+    def test_the_button_and_its_picture_stay_on_the_half_with_the_map(self):
+        got = self.node("const {splitBattle:s}=await import(%s);console.log(JSON.stringify([s([true,false],false),s([true,false],true),s([false,true],false),s([false,true],true),s([true,true],false),s([false,false],true)]))"
+                        % json.dumps((WEB / 'photo/split_battle.js').as_uri()))
+        self.assertEqual(['left', 'right', 'right', 'left', 'both', ''], got)
+        css = (WEB / 'css/photo.css').read_text('utf-8')
+        self.assertRegex(css, r'body\[data-split-battle=left\] #photoButton \{ left:calc\(50% \+ \d+px\) \}')
+        for half, middle in (('left', 75), ('right', 25)):
+            self.assertIn(f'body[data-split-battle={half}] .photoFly {{ left:{middle}% }}', css)
+        for gone in ('shared-battle', '.combat', 'data-battle'):  # there is no button in a battle that needs a place
+            self.assertNotIn(gone, css)
+
+    def test_the_help_of_the_pad_leaves_it_out(self):
+        self.assertIn("(inBattle() ? '' : ' · ' + tr('中间左边小键 拍照'))", (WEB / 'game/controller.js').read_text('utf-8'))
 
 
 if __name__ == '__main__':

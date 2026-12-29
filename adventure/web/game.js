@@ -29,6 +29,7 @@ import { lobby } from './game/lobby.js'
 import { evolutions, resultAsked, wildResult } from './game/result_screen.js'
 import { refreshPrefs } from './game/settings.js'
 import { draw } from './game/frame.js'
+import { refreshCamera } from './game/photo.js'
 
 function paint() {
   const a = state.scene, k = a.kind
@@ -59,6 +60,7 @@ function paint() {
   }
 }
 function update() {
+  refreshCamera()
   routeLabel()
   if (state.scene.kind === 'field') {
     field.update(state, me)

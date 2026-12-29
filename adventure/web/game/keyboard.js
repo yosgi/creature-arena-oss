@@ -87,7 +87,7 @@ window.onkeydown = (e) => {
   // evolution screen takes the focus into this page; handling evolution before this would swallow
   // both players' keys for good.
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
-  // The camera works everywhere in the game, also while reading or fighting.
+  // The camera works everywhere on the map, also while reading, but not in a battle (game/photo.js).
   if (e.code === 'KeyP' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (!e.repeat) takePhoto()
     return

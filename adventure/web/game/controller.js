@@ -13,7 +13,7 @@ import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick, inTheDark } from './walking.js'
 import { walkHint } from './walk_hint.js'
-import { takePhoto } from './photo.js'
+import { takePhoto, inBattle } from './photo.js'
 import { turnAlbum } from './album.js'
 import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
@@ -41,10 +41,10 @@ export function pollPad(now) {
     field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
-  // The Back / Share button: a tap takes a picture, holding it shows what the buttons do.
+  // The Back / Share button: a tap takes a picture (not in a battle), holding it shows what the buttons do.
   if (p.press.back) backAt = now
   if (backAt && !p.held.back) { backAt = 0; takePhoto() }
-  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
+  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单') + (inBattle() ? '' : ' · ' + tr('中间左边小键 拍照')))
   padInput(p)
 }
 // The left stick, quantised to 16 directions, or null.
