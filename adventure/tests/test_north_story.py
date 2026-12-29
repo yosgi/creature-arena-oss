@@ -118,6 +118,31 @@ class Map(unittest.TestCase):
         put(f, 0, *here)
         self.assertNotIn(here, f.walls(0, WIND))
 
+    def test_whoever_speaks_to_mubo_at_once_still_sees_the_opening_first(self):
+        """The way "go now" leads: straight to him, with the button pressed again and again on arrival."""
+        for solo in (True, False):
+            for wait in (0, 3, 6.5):
+                with self.subTest(solo=solo, wait=wait):
+                    f = make(solo, at=(35, 18))
+                    f.flags.pop('north_met')
+                    for i in (0, 1):
+                        f.seen[i].pop(MEET)
+                    run(f, wait)
+                    pages = []
+                    for _ in range(100):
+                        if f.panel[0]:
+                            pages.append(f.panel[0][0])
+                            break
+                        f.act(0, 'site', MUBO)
+                        run(f, .1)
+                    self.assertEqual([MEET], pages)
+                    f.act(0, 'dismiss', None)
+                    f.act(1, 'dismiss', None)
+                    run(f, 1)
+                    f.act(0, 'site', MUBO)
+                    run(f, 1)
+                    self.assertIn('还差', str(f.actions(0)['text']))
+
     def test_the_way_to_machamp_ends_beside_it_and_opens_the_talk(self):
         f = make(at=(32, 20))
         f.trip_action(0, 'site', MACHAMP)

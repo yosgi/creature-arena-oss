@@ -147,11 +147,25 @@ class NorthStage:
                 continue
             if 'north_met' not in self.flags:
                 if not self.n_looked:
-                    self.n_show, self.n_cry = ('look', self.now), (TANG, self.now+.8)
-                    return
-                self.flags['north_met'] = 1
-                self.north_record(LOGS[MEET])
+                    return self.north_look()
+                self.north_met()
             self.tell_team(i, MEET, self.north_free, self.north_tell)
+
+    def north_look(self):
+        self.n_show, self.n_cry = ('look', self.now), (TANG, self.now+.8)
+
+    def north_met(self):
+        self.flags['north_met'] = 1
+        self.north_record(LOGS[MEET])
+
+    def north_first(self, i):
+        """Whoever walks straight to Mubo and speaks to him sees the opening first: what is missing is said after it."""
+        if self.n_looked:
+            self.north_met()
+            self.tell_team(i, MEET, self.north_free, self.north_tell)
+        elif not self.n_show:
+            self.north_look()
+        return True  # else his words come by themselves when it is over (north_meets)
 
     def tick_north_walk(self, dt):
         """Mubo crosses the bridge. It only plays while someone watches and restarts otherwise, so nobody misses it."""

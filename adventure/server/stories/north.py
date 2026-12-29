@@ -367,6 +367,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
 
     def north_touch(self, i, key):
         """Things done with one press without a panel. Return True when handled."""
+        if key == MUBO and self.north_step() == 'gather' and 'north_met' not in self.flags:
+            return self.north_first(i)
         if key == ACT:
             verb = self.north_verb(i)
             if verb in ('喊开门', '喊关门'):

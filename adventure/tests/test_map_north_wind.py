@@ -141,6 +141,15 @@ class Play(unittest.TestCase):
             self.assertGreater(f.players[0]['pos'][1], 38*24)
             self.assertTrue(clear(f.players[0]['pos'], WIND))
 
+    def test_nobody_practises_until_late_in_the_morning(self):
+        for at, late in ((10, False), (15, False), (19, True), (23, True), (3, True)):
+            f = make(True, at=(14, 40))
+            hour(f, at)
+            put(f, 0, *map_play.SPOTS['north_logs']['at'])
+            f.play_use(0, 'north_logs')
+            self.assertIn('另一头还赖在雪里', str(f.notices[0]), at)
+            self.assertEqual(late, '练到这么晚' in str(f.notices[0]), at)
+
     def test_a_push_on_the_stick_ends_a_ride(self):
         f = make(True, at=(36, 27))
         put(f, 0, *map_play.SPOTS['north_sled']['at'])

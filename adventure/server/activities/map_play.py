@@ -126,6 +126,9 @@ class MapPlay:
         return next((words for a, b, words in s.get('hours', ())
                      if (a <= now < b if a < b else now >= a or now < b)), None)
 
+    def late_hour(self):
+        return not 5 <= self.life.hour(self.now) < 18
+
     def play_busy(self, s):
         """Who has their hands on it or is looking: [trainer, seconds, dx, dy, face, side] each."""
         out, last = [], s.get('hold', WORK_TIME) if 'work' in s else GAZE_TIME
@@ -336,7 +339,7 @@ class MapPlay:
             turns = self.play_hour(s)
             both = both and not turns
             self.play_pair[key] = both
-            turns = turns or self.sky in RAIN and s.get('turns_rain') or s['turns']
+            turns = turns or s.get('turns_late') and self.late_hour() and s['turns_late'] or self.sky in RAIN and s.get('turns_rain') or s['turns']
             words, after = s['pair'] if both else turns[self.rung[key] % len(turns)], s.get('after')
             if not after:
                 return self.share(i, words)

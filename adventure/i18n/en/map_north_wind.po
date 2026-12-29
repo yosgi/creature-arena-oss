@@ -109,8 +109,8 @@ msgid "腕力们的圆木"
 msgstr "The Machop's log"
 
 #: server/world/maps/north_wind.py
-msgid "你抬起一头，另一头还赖在雪里。旁边的脚印又小又深，不知道是谁练到这么晚。"
-msgstr "You lift one end, and the other stays in the snow. The footprints beside it are small and deep. Somebody practises here until late."
+msgid "你抬起一头，另一头还赖在雪里。旁边的脚印又小又深，有谁天天在这儿练。"
+msgstr "You lift one end, and the other stays in the snow. The footprints beside it are small and deep. Somebody practises here every day."
 
 #: server/world/maps/north_wind.py
 msgid "嘿——哟——还是只抬起来一头。一个人不行。"
@@ -119,6 +119,10 @@ msgstr "Heave... ho... still just the one end. It takes two."
 #: server/world/maps/north_wind.py
 msgid "你歇了口气，拍拍圆木。它不算重，它就是长。"
 msgstr "You catch your breath and pat the log. It is not that heavy. It is just long."
+
+#: server/world/maps/north_wind.py
+msgid "你抬起一头，另一头还赖在雪里。旁边的脚印又小又深，不知道是谁练到这么晚。"
+msgstr "You lift one end, and the other stays in the snow. The footprints beside it are small and deep. Somebody practises here until late."
 
 #: server/world/maps/north_wind.py
 msgid "一人一头，嘿——哟！圆木稳稳地离了地，雪从上面哗啦啦地滑下来。"
