@@ -126,6 +126,30 @@ class Talks(unittest.TestCase):
                 self.assertEqual([], [i for i in (0, 1) if now and in_way(f.players[i]['pos'], now)])
 
 
+class Starts(unittest.TestCase):
+    """Places from which somebody once walked to and fro, in every run and not only with PRESSES=full."""
+
+    def settles(self, make, key, at, most):
+        f, luck = make(True), random.Random()
+        for _ in range(20):
+            f.tick(STEP)
+        f.panel, f.words = [None, None], [[], []]
+        luck.sample = lambda cells, n: at
+        _, sent, late, lasted = walks(f, f.players[0]['region'], (), luck, SETTLED+WATCHED, lambda: f.panel[0] and f.panel[0][0] == key, key)
+        with self.subTest(key, at=at):
+            self.assertGreaterEqual(lasted, SETTLED+WATCHED)
+            self.assertEqual([0, 0], [round(n) for n in late])
+            self.assertLessEqual(max(sent.values(), default=0), most)
+
+    def test_a_page_and_a_scene_ask_at_the_same_time(self):
+        """The page about the way sent them to one side of the board, the walk over the bridge to the other, in turns."""
+        for at in ((36, 17), (32, 18)), ((39, 19), (37, 19)), ((32, 17), (30, 14)):
+            self.settles(on_mountain('walk'), ms.LOST, at, 2)
+
+    def test_nobody_steps_aside_for_ninetales_while_it_walks_up(self):
+        self.settles(in_valley('ruin'), vw.DAWN, ((11, 22), (17, 22)), 1)
+
+
 class Scenes(unittest.TestCase):
     """Those that ask in every step by themselves."""
 

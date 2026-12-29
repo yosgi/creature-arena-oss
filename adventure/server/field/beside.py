@@ -161,6 +161,9 @@ class Beside:
                     + 2*TILE*any((o[0] < middle) == (at[0] < middle) for o in others))
         fine = [q for q, n in steps.items() if 0 < n <= FAR_OFF and q not in exits and not in_way(center(*q), aside)
                 and all(dist(center(*q), o) >= TILE-2 for o in others) and not self.hides(center(*q), z, walking=True)]
+        # A page and a scene may ask at the same time: a place good for both, so that neither sends them back again.
+        also = [row[1] for row in self.asides.values() if row[0] == z and row[1] != aside]
+        fine = [q for q in fine if not any(in_way(center(*q), other) for other in also)] or fine
         for q in sorted(fine, key=cost)[:6]:
             found = way_to(pos, center(*q), z, walls)
             if found:
