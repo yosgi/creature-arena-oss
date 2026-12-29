@@ -119,16 +119,22 @@ class Tower(Town):
                 self.stand(0, sprout.PADS[0])
                 f.sprout_show = None
                 f.pressed_at = [f.now, f.now-(500 if away == 'asleep' else 0)]
-                self.run_for(2)
-                self.assertTrue(f.sprout_show)
+                self.until(lambda: f.sprout_show, 6)
+                self.assertEqual([[0, *center(13, 6), 4, 0]], f.trip_view(0)['sprout']['paws'])
                 self.assertEqual(f.players[0]['lead'], f.sprout_show[1][0])
                 f.players[1].update(region=sprout.ARCHIVE if away != 'elsewhere' else mt.TOWN, pos=center(6, 10))
                 f.pressed_at = [f.now, f.now-(500 if away == 'asleep' else 0)]
                 self.go(0, sprout.BOX)
-                self.assertEqual(4, len(f.sprout_code))
+                self.assertEqual([], f.sprout_code, 'the partner is on its way')
+                self.until(lambda: f.sprout_code, 6)
+                self.assertEqual([[0, *center(9, 7), 4, 0]], f.trip_view(0)['sprout']['paws'])
+                self.run_for(3)
+                self.assertEqual(4, len(f.sprout_code), 'and stays there')
                 for n in list(f.sprout_code):
                     f.act(0, 'resolve', [f.actions(0)['ticket'], 'sign%d' % n])
                 self.assertIn('小圆', str(f.actions(0)['text']))
+                self.run_for(.1)
+                self.assertEqual([], f.trip_view(0)['sprout']['paws'])
 
 
 class Alone(Town):

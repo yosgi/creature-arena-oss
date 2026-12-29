@@ -5,6 +5,8 @@
 import { tr } from '../i18n.js'
 import { kit, shade, noise, mod, clamp, since, steam, PI, DARK, CREAM, GOLD, LEAF } from './kit.js'
 const T=24, LINE='#4f7f86', TEAL='#57b79c', DEEP='#24485a', SHARP=4
+// The partner of trainer i who takes a part of its own (server/stories/sprout.py), as world/eggs.js leads one.
+export const pawOf=(scene,i,form)=>{ const q=scene.trip?.sprout?.paws?.find(p=>p[0]===i); return q ? {at:[q[1],q[2]],face:q[3],walk:!!q[4],form} : null }
 export const TOWER=['room.sprout_lobby','room.sprout_checkup','room.sprout_lab','room.sprout_canteen','room.sprout_showroom','room.sprout_archive','room.sprout_roof']
 export const TOP=TOWER.length-1
 // Called with the language already chosen, so not at load time.
