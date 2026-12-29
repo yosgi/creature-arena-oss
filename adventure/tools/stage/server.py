@@ -73,22 +73,33 @@ class Stage:
     def station(self, n):
         """Finish the first n parts of the story: 0 the lake is open, 1 the lake is over, 2 the misty
         woods, 3 the bay, 4 the red rock valley, 5 the old school, 6 the north mountain."""
-        from stories import story_order
-        from stories.bay_data import GYARADOS, PHOTO
-        from stories.fog import END as FOG_END
-        from stories.lake import FIRST, NET
-        from stories.north_data import MACHAMP
-        from stories.ranch import FRAUD
-        from stories.school import END as SCHOOL_END
-        from stories.valley import FOX
-        parts = [{FIRST: '1', NET: '1'}, {'fog_started': '1', FOG_END: 'straight'},
-                 {GYARADOS: '1', PHOTO: '1'}, {FOX: '散去幻境'}, {SCHOOL_END: 'stay'}, {MACHAMP: '1'}]
+        from stories import fog_data as fog, lake_stage as lake, north_data as north, school, story_order
+        from stories import bay_data as bay, valley_words as valley
+        from stories.lake import LAPRAS
+        from stories.ranch import CHOICE, EVIDENCE, FRAUD
+        # Every flag that playing a part leaves behind, not only the one that opens the next road: without
+        # lake_home, for one, Ampharos is still away from its lighthouse.
+        today = str(self.f.life.day(self.f.now)-2)
+        parts = [
+            {**dict.fromkeys((lake.SEEN, lake.FIRST, *lake.AFTER, lake.HEARD, *lake.KNOT, lake.NET, lake.SWUM, lake.ASKED,
+                              LAPRAS, 'spring'), '1'), lake.CAME: 'gone'},
+            {**dict.fromkeys((fog.START, *fog.HEARD.values(), fog.THIN, fog.WON, *fog.FOUND, fog.FOX), '1'),
+             fog.ROUTE: 'straight', fog.END: 'straight'},
+            {**dict.fromkeys((bay.MET, bay.TALK, *bay.SITES, bay.GYARADOS, bay.RAIN, bay.BYE, bay.SENT, bay.HOME, bay.PHOTO, bay.GIVEN),
+                             '1'), bay.DAY: today, bay.LOOKED: today, bay.BUILT: str(max(bay.REPAIR))},
+            {**dict.fromkeys((valley.SEEN_WELL, valley.SEEN_GRAVE, valley.REST), '1'), valley.FOX: valley.STOP,
+             valley.FADE: 'done', valley.CHOICE: 'stop', valley.DAY: today},
+            {**dict.fromkeys((school.START, *school.FOUND, school.PLAYED, school.COUNTED, school.DONE, school.NORTH), '1'),
+             school.WHERE: '0:0', school.END: school.STAY, school.END_DAY: int(today)},
+            {**dict.fromkeys((*north.MATERIALS, north.MACHAMP, 'north_nest', 'north_met', north.TOLD), '1'),
+             north.STEP: 'done', north.CHOICE: 'stay', north.DAY: int(today), north.HOME: '012'}]
         f = self.f
         f.tide_story.update(active=True, met=True, heard=True, accepted=True, choice=['keep', 'keep'],
                             opening=[True, True], departure=[True, True])
         for row in f.seen:
             row.update(tide='胜利', wind='胜利')
-        f.flags.update({'road': '卡比兽醒了，让开了路。', FRAUD: '1'})
+        f.flags.update({'road': '卡比兽醒了，让开了路。', 'road_method': 'bread', 'meadow_mill': '1', 'meadow_met': '1',
+                        EVIDENCE: '1', CHOICE: 'refused', FRAUD: '1'})
         for part in parts[:n]:
             f.flags.update(part)
         f.order_told = None
