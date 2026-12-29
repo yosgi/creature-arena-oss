@@ -523,7 +523,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if phase == 'ruin':
             rows = (('旁白', '九尾守在墓前，看见你，尾巴轻轻摇了摇。亮着火的尾尖又多了几条。' if self.valley_days()
                      else '九尾坐在墓前，望着山口的太阳。'),)
-            return '九尾', rows, [['join', '邀请九尾同行'], ['pet', '摸摸它的头'], ['later', '以后再说']]
+            return '九尾', rows, [['pet', '摸摸它的头'], ['join', '邀请九尾同行'], ['later', '以后再说']]  # the keys of the morning
         if FOX in self.busy_sites:
             return '九尾', (('旁白', '这里已经有人在和九尾对战了。'),), []
         if self.valley_can_fight():

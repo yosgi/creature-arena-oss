@@ -1423,6 +1423,19 @@ class BothStroke(Village):
         self.assertLess(self.f.now-began, 6)
 
 
+class SameKeys(Village):
+    def test_ninetales_has_the_same_keys_at_dawn_and_at_the_grave(self):
+        """E stroked it at dawn and invited it at the grave: who only wanted to stroke it had it in the team."""
+        f = self.f
+        f.flags.update({V.FOX: V.STOP, V.FADE: 'done', V.DAY: '0'})
+        pages = {}
+        for key in (V.DAWN, V.FOX):
+            f.tide_open(0, key)
+            pages[key] = [cmd for cmd, _ in f.actions(0)['buttons']]
+        self.assertEqual(['pet', 'join', 'later'], pages[V.DAWN])
+        self.assertEqual(pages[V.DAWN], pages[V.FOX])
+
+
 class WayOn(Village):
     def test_the_news_the_journal_and_the_path_name_one_way(self):
         """The news said north, where a broken bridge is; the journal named a tunnel, and the sign beside it a cave."""
