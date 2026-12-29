@@ -42,8 +42,8 @@ export function choiceKey(slot) {
 }
 // Solo battles on a keyboard: E, Q, F and R play the cards, space the ultimate, G answers a timed
 // press.
-export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb', g: 'rb' }
-const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: tr('空格'), RB: 'G', Start: '' }
+export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb' }
+const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: tr('空格'), Start: '' }
 export function battleKey(key) {
   const root = globalThis.document?.documentElement
   if (!root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch) return keyName(key)

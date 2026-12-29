@@ -7,8 +7,8 @@ simulated with the real battle core.
     python3 balance_report.py --battles --only=fog_swarm         only the volunteer battle
     python3 balance_report.py --comeback --seeds=12  the same battles with and without evolving
                                                      at half health (battle/comeback.py)
-    python3 balance_report.py --timing --seeds=12    the same battles without timed presses, and with
-                                                     players who press 0%, 50% and 90% in time
+    python3 balance_report.py --timing --seeds=12    the same battles with people who play the lit
+                                                     shield 0%, 50% and 90% of the time at the moment
 """
 import json
 from pathlib import Path
@@ -271,13 +271,13 @@ def comeback_cases(seeds):
     return out
 
 
-TIMING = (('none', None), ('0%', 0), ('50%', .5), ('90%', .9))
+TIMING = (('0%', 0), ('50%', .5), ('90%', .9))
 
 
 def timing_cases(seeds):
-    """Every battle, answered by simulated players of different skill (battle/timing.py)."""
+    """Every battle, with people who play the lit shield always: this share in time, the rest early."""
     return [dict(case, name=f"{label} {case['name']}", people=2 if 'coop' in case['name'] else 1,
-                 **({} if skill is None else dict(press=skill)))
+                 press=skill)
             for case in battle_cases(seeds) for label, skill in TIMING]
 
 
@@ -286,9 +286,9 @@ def timing_report(results):
     # The first ultimate is compared only where every kind of player got one.
     size = len(TIMING)
     for n in range(0, len(results), size):
-        four = results[n:n+size]
-        if len({r['charges'] for r in four}) > 1:
-            for r in four:
+        same = results[n:n+size]
+        if len({r['charges'] for r in same}) > 1:
+            for r in same:
                 r['charged'] = r['charges'] = 0
     for r in results:
         label, kind = r['name'].split(' ')[:2]
@@ -308,11 +308,6 @@ def timing_report(results):
                            for k in ('0%', '50%', '90%'))
         print(f'| {name} | {n} | '+' | '.join(f"{g[k]['wins']/n:.0%}" for k, _ in TIMING)
               + f" | {g['0%']['asked']/n:.1f} | {g['0%']['time']/n:.0f} | {ready} |")
-    # In the order of the cases: some have the same name.
-    plain, silent = ([(r['wins'], round(r['mean_time'], 6)) for r in results
-                      if r['name'].startswith(label)] for label in ('none ', '0% '))
-    same = plain == silent
-    print('0% is', 'exactly' if same else 'NOT', 'the battle without prompts')
 
 
 def lead_of(member_):
