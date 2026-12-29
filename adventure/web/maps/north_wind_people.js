@@ -1,4 +1,5 @@
 // North Wind Mountain: people, Machamp, snowmen, flags and speech bubbles.
+import { onTop, SAYS } from '../world/on_top.js'
 import { INK, WOOD, clamp, sway } from './north_wind_kit.js'
 
 // ---- Creatures in the scene, whose sprites are loaded in advance ----
@@ -111,13 +112,13 @@ export function flag(art, c, u, v, h, colors, t, n = 0) {
   }
 }
 export function bubble(c, u, v, text, k = 1) {
-  c.save()
-  c.globalAlpha = k
-  c.font = 'bold 9px system-ui'; c.textAlign = 'center'
-  const w = c.measureText(text).width + 14
-  c.fillStyle = '#253342'; c.beginPath(); c.roundRect(u - w / 2 - 1, v - 17, w + 2, 18, 7); c.fill()
-  c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(u - w / 2, v - 16, w, 16, 6); c.fill()
-  c.beginPath(); c.moveTo(u - 4, v - 1); c.lineTo(u + 4, v - 1); c.lineTo(u, v + 5); c.fill()
-  c.fillStyle = '#3a2a35'; c.fillText(text, u, v - 5)
-  c.restore()
+  onTop(c, () => {
+    c.globalAlpha = k
+    c.font = 'bold 9px system-ui'; c.textAlign = 'center'
+    const w = c.measureText(text).width + 14
+    c.fillStyle = '#253342'; c.beginPath(); c.roundRect(u - w / 2 - 1, v - 17, w + 2, 18, 7); c.fill()
+    c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(u - w / 2, v - 16, w, 16, 6); c.fill()
+    c.beginPath(); c.moveTo(u - 4, v - 1); c.lineTo(u + 4, v - 1); c.lineTo(u, v + 5); c.fill()
+    c.fillStyle = '#3a2a35'; c.fillText(text, u, v - 5)
+  }, SAYS)
 }

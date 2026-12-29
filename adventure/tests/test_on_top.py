@@ -41,6 +41,15 @@ class OnTop(unittest.TestCase):
           out(said.map(q=>q[0]))""")
         self.assertEqual(['sign', '1P', '2P'], got)
 
+    def test_what_somebody_says_lies_over_the_names(self):
+        got = node("""
+          T.begin(c); T.onTop(c,()=>c.say('words'),T.SAYS); T.onTop(c,()=>c.say('1P'),T.NAMES); T.onTop(c,()=>c.say('sign')); T.paint(c)
+          out(said.map(q=>q[0]))""")
+        self.assertEqual(['sign', '1P', 'words'], got)
+        for name in ('town.js', 'maps/north_wind_people.js'):
+            text = (WEB/name).read_text(encoding='utf-8')
+            self.assertRegex(text[text.index('function bubble('):], r'(?s)^.{0,1800}?SAYS\)', name)
+
     def test_what_cannot_wait_is_painted_at_once(self):
         got = node("""
           const other=canvas()
