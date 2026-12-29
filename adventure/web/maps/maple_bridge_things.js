@@ -209,7 +209,7 @@ export function scene(E) {
   objects.push([POST[1], () => { art.rect(POST[0] - 3, POST[1] - 17, 6, 18, INK); art.rect(POST[0] - 2, POST[1] - 16, 4, 16, '#a9764a'); art.rect(POST[0] - 2, POST[1] - 16, 4, 2, '#e8cfa0'); art.rect(POST[0] + 2, POST[1] - 15, 6, 4, '#c9483a') }])
   const a = ago(E, 'maple_boat'), two = E.row('maple_boat')?.two
   if (a < 16) for (let k = 0; k < (two ? 2 : 1); k++) {
-    const q = Math.min(1, a / (11 + k * .6)), x = 19.4 * 24 + (POST[0] + 9 - 19.4 * 24) * q, y = 42 * 24 + 8 + k * 13 + (POST[1] - 42 * 24) * q * .6 + Math.sin(a * 2 + k) * 2
+    const q = Math.min(1, a / (11 + k * .6)), x = 19.4 * 24 + (POST[0] + 9 - 19.4 * 24) * q, y = 40 * 24 + 8 + k * 13 + (POST[1] - 40 * 24) * q * .6 + Math.sin(a * 2 + k) * 2
     objects.push([y, () => { c.globalAlpha = Math.min(1, 16 - a); art.oval(x, y + 2, 9, 2, '#d8f4f866'); leaf(art, x, y, k ? '#e88a35' : '#d9532f'); art.line(x, y - 1, x, y - 11, INK, 1); art.rect(x + 1, y - 11, 5, 6, '#fff2cf'); c.globalAlpha = 1 }])
   }
 }
