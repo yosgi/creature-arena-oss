@@ -62,5 +62,70 @@ class PhotoView(unittest.TestCase):
         self.assertEqual([200, 400], r['arena'][2:])
 
 
+class ButtonInASharedBattle(unittest.TestCase):
+    """With one arena for both, the hands grow upward from the bottom: the button stays above them."""
+    # Measured in the browser: right end of the "split" box in English, and the top of the tallest hand (choosing
+    # whom to send in) with the bottom of the bar above it.
+    SPLIT_RIGHT = 202
+    NORMAL = {(1280, 720): (64, 262), (1440, 900): (64, 442), (1920, 1080): (64, 622)}
+    LARGEST = {(1440, 900): (103, 305), (1920, 1080): (83, 485)}
+
+    def test_it_stands_between_the_bar_and_the_hand(self):
+        css = (WEB / 'css/photo.css').read_text('utf-8')
+        rule = re.search(r'\nbody\.shared-battle #photoButton \{ top:(\d+)px; left:calc\(var\(--seatWidth\) - (\d+)px\); transform:none \}', css)
+        self.assertTrue(rule, 'the button has no place of its own in a shared battle')
+        normal, back = map(int, rule.groups())
+        large = int(re.search(r'\nhtml\.big-battle body\.shared-battle #photoButton \{ top:(\d+)px \}', css)[1])
+        low = int(re.search(r'max-height:(\d+)px\) \{ html\.big-battle body\.shared-battle #photoButton \{ visibility:hidden', css)[1])
+        self.assertTrue(720 <= low < 900)
+        self.assertIn('--arenaWidth: min(50vw, calc((100dvh - 16px) * 720 / 878))', (WEB / 'couch.html').read_text('utf-8'))
+        for top, places in ((normal, self.NORMAL), (large, self.LARGEST)):
+            for (w, h), (bar, hand) in places.items():
+                for size in (42, 46):  # mouse, finger
+                    with self.subTest(window=(w, h), size=size, top=top):
+                        seat = (w - min(w / 2, (h - 16) * 720 / 878)) / 2
+                        self.assertGreater(seat - back, self.SPLIT_RIGHT)
+                        self.assertLess(seat - back + size, seat)
+                        self.assertGreater(top, bar)
+                        self.assertLess(top + size, hand)
+
+    def test_no_later_rule_moves_it_back(self):
+        sizes = (WEB / 'css/ui_size.css').read_text('utf-8')
+        for selector, body in re.findall(r'([^{}]*#photoButton[^{}]*)\{([^}]*)\}', sizes):
+            if 'shared-battle' in selector:
+                self.assertNotIn('top', body)
+
+
+class InABattle(unittest.TestCase):
+    """While somebody fights, neither the button nor the picture that flies to it lies over the field."""
+    CSS = (WEB / 'css/photo.css').read_text('utf-8')
+
+    def test_the_page_knows_which_half_shows_a_battle(self):
+        source = (WEB / 'photo/split_battle.js').as_uri()
+        done = subprocess.run(['node', '--input-type=module', '-e', """
+          const { splitBattle } = await import(%s), at=(fight,shape='')=>({fight,shape})
+          console.log(JSON.stringify([
+            splitBattle('fixed',at(true,'stack'),at(false),false), splitBattle('fixed',at(true,'stack'),at(false),true),
+            splitBattle('fixed',at(true),at(true,'stack'),false), splitBattle('fixed',at(false),at(false),false),
+            splitBattle('shared-battle',at(true,'stack'),at(true,'stack'),false), splitBattle('fixed',null,at(true,'stack'),false)]))""" % json.dumps(source)],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual('', done.stderr)
+        self.assertEqual(['stack', 'right', 'other', '', '', 'right'], json.loads(done.stdout))
+
+    def test_the_button_leaves_the_field_of_the_left_half(self):
+        self.assertRegex(self.CSS, r'body\[data-split-battle=other\] #photoButton \{ visibility:hidden \}')
+        self.assertRegex(self.CSS, r'body\[data-split-battle=stack\] #photoButton \{ left:calc\(50% - \d+px\); top:auto; bottom:\d+px; transform:none \}')
+
+    def test_the_picture_is_small_and_at_the_side(self):
+        for place in ('body.shared-battle', 'body[data-split-battle=stack]', 'body[data-split-battle=other]', 'body[data-split-battle=right]',
+                      '#game.combat >', 'body[data-battle=side] #game.combat >', 'body[data-battle=stack] #game.combat >'):
+            with self.subTest(place):
+                rule = re.search(re.escape(place) + r' \.photoFly \{([^}]*)\}', self.CSS)
+                self.assertTrue(rule, 'the picture lies over the middle')
+                self.assertLessEqual(int(re.search(r'width:(?:min\([^;]*, ?)?(\d+)px', rule[1])[1]), 200)
+                self.assertIn('margin:0', rule[1])
+                self.assertNotIn('50%', rule[1].replace('left:calc(50% - ', ''))
+
+
 if __name__ == '__main__':
     unittest.main()

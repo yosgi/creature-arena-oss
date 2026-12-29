@@ -12,7 +12,7 @@ import { person, umbrella } from './maps/maple_bridge_people.js'
 import { deskLady } from './town_rooms.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
-import { onTop } from './world/on_top.js'
+import { onTop, SAYS } from './world/on_top.js'
 import { faceNear } from './world/watcher.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
@@ -235,7 +235,7 @@ function bubble(g,text,x,y,color='#5a2c26',size=9,key='') {
     g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
     g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
     g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
-  })
+  },SAYS)
 }
 // Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
 const CJK=/[\u3400-\u9fff]/
