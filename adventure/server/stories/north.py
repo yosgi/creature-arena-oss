@@ -212,6 +212,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if k == MACHAMP:
             return (at in ('gather', 'rope', 'bird', 'beam', 'nail') or done
                     and not self.north_gone())
+        if k == TANG and at == 'rope' and self.n_rope['mode'] in ('fly', 'catch'):
+            return False  # the button belongs to the rope while it comes; she herself is drawn all the same
         if k in PLACES:
             return self.north_outside(k)
         if k == GATE:

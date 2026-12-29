@@ -222,8 +222,8 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
   let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
   // While the rope flies the two may stand close to the edges, so that one picture has room for both.
-  const [above, below] = north?.shared ? [6, 32] : [40, 50]
-  for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + above, py + h / 2 - below) }
+  const [foot, head] = north?.shared ? [8, 46] : [40, 50]
+  for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + foot, py + h / 2 - head) }
   return [u, v, e > .5]
 }
 
