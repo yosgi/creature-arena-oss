@@ -198,10 +198,11 @@ class ValleyWalk:
                 self.valley_wait, self.valley_stop = 0, 0
             elif self.valley_come and granny.path and self.now-self.valley_come > COMES:
                 granny.pos, granny.path = list(center(*GRAVE_STAND)), []
+                fox.pos, fox.path, fox.goal = list(center(*FOX_GRAVE)), [], FOX_GRAVE
         if granny.there() and not granny.path:
             if granny.goal == GRAVE_STAND:
                 granny.turn(*center(*VILLAGE['grave']))
-                if self.valley_come or leads:
+                if (self.valley_come or leads) and fox.at(FOX_GRAVE):
                     for i in self.valley_here():
                         if (dist(self.players[i]['pos'], center(*VILLAGE['grave'])) <= 110
                             and self.valley_free(i)):
@@ -226,7 +227,7 @@ class ValleyWalk:
         granny, fox = self.valley_granny, self.valley_fox
         if granny.goal == GRAVE_STAND and dist(granny.pos, center(*GRAVE_STAND)) < 90:
             fox.go(FOX_GRAVE, walls)
-            self.valley_step(fox, 60*dt)
+            self.valley_step(fox, 60*dt, must=True)  # the words at the grave are about it
             if fox.there():
                 fox.turn(*center(*VILLAGE['grave']))
                 self.valley_fox_wait = self.now+2.5

@@ -538,7 +538,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             self.flags[SEEN_WELL] = '1'
             self.valley_record(SEEN_WELL)
         elif key == GRAVE and phase == 'odd' and SEEN_GRAVE not in self.flags:
-            if self.valley_granny.there() and self.valley_granny.goal == GRAVE_STAND:
+            if at_grave(self) and self.valley_fox.at(FOX_GRAVE):
                 self.valley_meet_grave(i)
             else:
                 self.valley_come = self.valley_come or self.now

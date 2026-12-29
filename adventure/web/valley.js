@@ -91,7 +91,7 @@ export function mood(map, trip, centre) {
   if (!v || !STANDING.has(v.phase)) return { k: 0, sky: null }
   const k = closeness(map, centre)
   let own = 1
-  let dusk = ['choice', 'farewell'].includes(v.phase) ? [.8, .42] : [1, .24]
+  let dusk = ['choice', 'farewell'].includes(v.phase) ? [.8, .42] : [1, .1]
   if (v.phase === 'fading') {
     // Evening, then the lamps go out one by one and only Ninetales' fire is left, then light at the
     // pass, then morning.

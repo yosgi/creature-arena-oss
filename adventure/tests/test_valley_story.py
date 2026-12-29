@@ -658,6 +658,7 @@ class TheWayToTheGrave(Village):
                 break
         self.assertEqual(V.GRAVE_TALK, f.panel[0][0])
         self.assertIn('谁的墓', self.text(0))
+        self.assertTrue(f.valley_fox.at(V.FOX_GRAVE))  # the words speak of it
         self.assertIn('「绯」', self.text(0))
 
 

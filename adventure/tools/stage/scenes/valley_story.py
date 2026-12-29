@@ -67,8 +67,8 @@ def guest(form):
 
 
 def shadows(s):
-    """On the way to the well: the talk about the ground opens at once."""
-    ready(s, 19, 33, done=CLUES, known=(V.ENTER, V.MEMORY), second=(20, 33))
+    """On the way to the well: walk left past the oven, and the talk about the ground opens."""
+    ready(s, 22, 32, done=CLUES, known=(V.ENTER, V.MEMORY), second=(22, 33))
 
 
 def twice(s):
