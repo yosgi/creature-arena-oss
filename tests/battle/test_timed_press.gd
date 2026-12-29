@@ -509,7 +509,9 @@ func _test_missed_ring_is_gone() -> void:
 	ring.quiet = true
 	_check(ring._glow() < 0.5, "and is only a faint light on a sad day")
 	p.moment = p.closed_at + 0.4
-	_check(ring._seen(p, p.closed_at) == 1.0 and ring._seen(p, p.closed_at + ring.FADE) == 0.0, "a prompt taken back early fades")
+	# The real clock has no round numbers: at the very end 1e-14 may be left, so "gone" is asked a millisecond later.
+	_check(ring._seen(p, p.closed_at) == 1.0 and absf(ring._seen(p, p.closed_at + ring.FADE * 0.5) - 0.5) < 0.001
+		and ring._seen(p, p.closed_at + ring.FADE) < 0.001 and ring._seen(p, p.closed_at + ring.FADE + 0.001) == 0.0, "a prompt taken back early fades")
 	view.queue_free()
 
 
