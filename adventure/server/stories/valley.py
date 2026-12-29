@@ -743,7 +743,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         for i in self.valley_seats():
             if STROKED in self.seen[i] and self.valley_ask[i] is None:
                 self.valley_stroke_again(i)
-        if any(p and p[0] == DAWN for p in self.panel) or any(self.owes(i, DAWN) for i in here):
+        if any(self.attends(i, DAWN) and waits_for(self, i) for i in (0, 1)):
             self.valley_calm = self.now+CALM
         if self.now < self.valley_calm:
             self.calm = self.now  # the news of somebody's partner waits (activities/bond.py)
