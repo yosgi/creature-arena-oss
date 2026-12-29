@@ -6,8 +6,9 @@ the leader (battle/readiness.py, which the label at the gym follows as well). Th
 level and who has not reached it. It is only a reminder: the gym stays open, and it is as hard as before.
 While it lasts, a few wild ones of a fitting level stay at that place.
 
-A new gym needs one entry in PLACES and a goal in readiness.py. At the Tide gym the story of Ampharos
-has goals of its own that lead to the same grass, and Coraline gives her advice herself (tide.py).
+A new gym needs one entry in PLACES and a goal in readiness.py. So does another battle of the story that is
+as hard, with `texts` of its own, since there is no gym to go back to: Ninetales (valley.py). At the Tide gym
+the story of Ampharos has goals of its own that lead to the same grass, and Coraline gives her advice herself (tide.py).
 """
 from collections import namedtuple
 from functools import lru_cache
@@ -23,11 +24,19 @@ from world.regions import TILE, Z, ZONES, cell, center, clear, neighbours
 
 # grass: where the wild ones are, (zone, x, y); where: the words of the journal for it. home: where the
 # helper lives, and find: the words of the journal until it is caught. beaten: what the leader begins with.
-Practice = namedtuple('Practice', 'grass where home find beaten', defaults=(None, '', ''))
+# texts: what the journal says instead of TEXTS.
+Practice = namedtuple('Practice', 'grass where home find beaten texts', defaults=(None, '', '', {}))
+FOX = dict(few='上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级再去见九尾。',
+           bring='上场能带三只，还少 {n} 只。带上在家的伙伴，都到 {level} 级再去见九尾。',
+           swap='换{who}上场，就可以去见九尾了。',
+           levels='自己的三只都到 {level} 级再去见九尾。还没到的：{who}。',
+           mate='选「两个人一起上前」，{name}就一起上。')
 PLACES = {
     'tide': Practice((Z('tide_town'), 44, 9), '镇子北边的草丛里有野生宝可梦。', beaten='别泄气。'),
     'wind': Practice((Z('ranch'), 27, 4), '谷仓后面的草地上正好练。', (Z('windmill_meadow'), 49, 27),
                      '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只，三只都到 {level} 级再去找她。'),
+    'maple': Practice((Z('maple_wood'), 54, 9), '枫林小路那头的草地上正好练。', beaten='别泄气，饭还热着。'),
+    'village': Practice((Z('red_rock_valley'), 45, 32), '村子东边的草地上正好练。', texts=FOX),
 }
 # What the journal says about a team that is not up to the leader.
 FEW = '上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级再去道馆。'
@@ -39,6 +48,7 @@ READY = '自己的三只都到 {level} 级了，可以去道馆了。'
 # The same while the friend is not ready: together the label at the gym says strong.
 WAIT = '你的伙伴准备好了，等{name}也练到 {level} 级，一起去更稳。独自挑战也可以。'
 WAIT_MORE = '你的伙伴准备好了，等{name}也准备好，一起去更稳。独自挑战也可以。'
+WAIT_TWO = '你的伙伴准备好了，等{name}的三只也都到 {level} 级，一起去更稳。'  # where only two can fight
 # The same from the leader, after the battle.
 TELL = {
     'few': '上场能带三只呢，凑齐了，都练到 {level} 级再来！',
@@ -68,7 +78,7 @@ def missing(field, i, gym):
 
 
 def lost(field, i, gym):
-    return gym in PLACES and gym in field.gym_defeats[i] and field.seen[i].get(gym) != '胜利'
+    return gym in PLACES and gym in field.gym_defeats[i] and not field.goal_done(i, gym)
 
 
 def untrained(field, i, gym):
@@ -89,8 +99,8 @@ def advice(field, i, gym):
     place, short = PLACES[gym], missing(field, i, gym)
     if not short:
         return say(READY, level=level_for(fighters(field, i), gym))
-    text = words(field, i, short, dict(few=FEW, bring=BRING, helper=HELPER, swap=SWAP, levels=LEVELS,
-                                       find=place.find)[short.what])
+    text = words(field, i, short, {**dict(few=FEW, bring=BRING, helper=HELPER, swap=SWAP, levels=LEVELS,
+                                          find=place.find), **place.texts}[short.what])
     return text if short.what in ('find', 'swap') else say('{hint}{where}', hint=text, where=say(place.where))
 
 
@@ -198,16 +208,26 @@ def goal_place(field, i, gym):
 def goal_location(field, i, key):
     if not lost(field, i, key):
         return None
-    hint, name = advice(field, i, key), field.partner_name(i)
+    hint, name, both = advice(field, i, key), field.partner_name(i), SPOTS[key].get('duo')
+    own = PLACES[key].texts.get('mate')
     if untrained(field, i, key):
-        if field.solo:
+        if field.solo and not both:  # in the twin gym she comes along anyway
             only_change = missing(field, i, key).what == 'swap'
-            hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE if only_change else AFTER_THAT, name=name))
+            hint = say('{hint}{mate}', hint=hint,
+                       mate=say(own or (WITH_MATE if only_change else AFTER_THAT), name=name))
     elif field.solo:
-        hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=name))
+        if not both:
+            hint = say('{hint}{mate}', hint=hint, mate=say(own or WITH_MATE, name=name))
     elif not field.offline[1-i] and (mate := missing(field, 1-i, key)):
-        hint = say(WAIT if mate.what == 'levels' else WAIT_MORE, name=name, level=mate.level)
+        hint = say(WAIT_TWO if both else WAIT if mate.what == 'levels' else WAIT_MORE, name=name, level=mate.level)
     return dict(SPOTS[key], **dict(zip('zxy', goal_place(field, i, key))), next=hint)
+
+
+def before_the_fox(field, i, key):
+    """Asked by the valley before its own answer: beaten by Ninetales and not up to it yet, the journal leads to the
+    wild ones first, while the two still want to stop it."""
+    return goal_location(field, i, key) if (key == 'village' and field.valley_can_fight()
+                                            and untrained(field, i, key)) else None
 
 
 def after_battle(field, trial, outcome):
@@ -216,7 +236,7 @@ def after_battle(field, trial, outcome):
     if gym in PLACES and outcome == 'B':
         for seat in trial.seats:
             field.gym_defeats[seat][gym] = 1
-        if field.solo and not trial.coop:
+        if field.solo and not trial.coop and SPOTS[gym]['kind'] == 'gym':
             field.gym_offer = [gym, None]
         field.want_save = True
 
