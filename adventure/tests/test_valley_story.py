@@ -264,10 +264,89 @@ class Story(Village):
         self.assertEqual(V.DAWN, f.panel[0][0])  # it can still be invited after petting
         self.assertIn('没有走开', self.text(0))
         self.pick(1, 'join')
+        self.assertFalse(f.shared_story_claimed(V.FOX), 'the friend has not finished')
+        self.pick(0, 'later')
         self.assertEqual(balls, f.life.bags[1]['balls'])
         self.run_for(15)
         self.assertFalse(f.valley_visible(V.FOX))
         self.assertEqual([1, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
+
+    def test_in_the_morning_everybody_answers_for_themselves(self):
+        """Whoever invites it first does not take the page of the other away. It joins once, whatever the order."""
+        def foxes():
+            return [sum(m.get('bond') == 'village' for m in b) for b in self.f.books]
+        for first in (0, 1):
+            for theirs in (('pet', 'later'), ('pet', 'join'), ('join',), ('later',)):
+                for after in (False, True):  # the friend answers before the invitation, or after it
+                    with self.subTest(first=first, theirs=theirs, after=after):
+                        self.setUp()
+                        self.to_choice()
+                        self.morning()
+                        f, friend, rows = self.f, 1-first, list(theirs)
+                        if not after:
+                            self.pick(friend, rows.pop(0))
+                        self.pick(first, 'join')
+                        while rows:
+                            self.assertEqual(V.DAWN, f.panel[friend] and f.panel[friend][0] or self.run_for(5) or f.panel[friend][0])
+                            self.assertEqual([0, 0], foxes())
+                            self.pick(friend, rows.pop(0))
+                        self.run_for(6)
+                        self.assertEqual([1, 1], foxes())
+                        self.run_for(30)
+                        self.assertEqual([1, 1], foxes())
+                        self.assertNotIn(V.INVITED, f.flags)
+
+    def test_the_page_after_stroking_it_belongs_to_whoever_stroked_it(self):
+        """The one who has answered already does not read along, or an answer would count for both again."""
+        for first in ('join', 'later'):
+            with self.subTest(first):
+                self.setUp()
+                self.to_choice()
+                self.morning()
+                f = self.f
+                self.pick(0, first)
+                self.pick(1, 'pet')
+                for _ in range(60):
+                    self.run_for(.1)
+                    self.assertIsNone(f.panel[0])
+                self.assertEqual(V.DAWN, f.panel[1][0])
+
+    def test_an_invitation_at_the_grave_is_done_at_once(self):
+        """There one asks for both, and the friend only reads along."""
+        self.to_choice()
+        self.morning()
+        for i in (0, 1):
+            self.pick(i, 'later')
+        self.run_for(20)
+        f = self.f
+        self.open(0, V.FOX)
+        self.run_for(.5)
+        self.pick(0, 'join')
+        self.run_for(1)
+        self.assertTrue(f.shared_story_claimed(V.FOX))
+
+    def test_it_waits_for_nobody_who_is_gone(self):
+        for how in ('offline', 'asleep', 'slow', 'away', 'loaded'):
+            with self.subTest(how):
+                self.setUp()
+                self.to_choice()
+                self.morning()
+                f = self.f
+                f.pressed_at = [f.now, f.now]
+                self.pick(0, 'join')
+                self.assertFalse(f.shared_story_claimed(V.FOX))
+                if how == 'offline':
+                    f.offline[1] = True
+                elif how == 'away':
+                    f.players[1].update(region=Z('tide_town'), pos=center(30, 25))
+                elif how == 'loaded':
+                    f.panel[1] = None
+                for _ in range(70 if how in ('asleep', 'slow') else 1):
+                    if how != 'asleep':
+                        f.pressed_at = [f.now, f.now]
+                    self.run_for(1)
+                self.assertTrue(f.shared_story_claimed(V.FOX))
+                self.assertEqual([1, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
 
     def test_the_fox_waits_at_the_grave(self):
         self.to_choice()
