@@ -88,8 +88,8 @@ msgid "烤饼的阿禄"
 msgstr "Lou and his flatbread"
 
 #: server/stories/valley.py
-msgid "绯婆婆走去的地方"
-msgstr "The place where Granny Fei goes"
+msgid "石碑前的绯婆婆"
+msgstr "Granny Fei at the gravestone"
 
 #: server/stories/valley.py
 msgid "村口的九尾"
@@ -98,6 +98,10 @@ msgstr "Ninetales at the village entrance"
 #: server/stories/valley.py
 msgid "红石头山谷里的村子"
 msgstr "A village in the valley of red stone"
+
+#: server/stories/valley.py
+msgid "跟着绯婆婆走"
+msgstr "Follow Granny Fei"
 
 #: server/stories/valley.py
 msgid "旅人"
@@ -173,6 +177,10 @@ msgstr "You draw up a bucket of water. It's nice and cool, and the evening sky i
 #: server/stories/valley.py
 msgid "井早就干了。井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」"
 msgstr "The well dried up long ago. Words are carved into the rim. “The water is gone, so we are heading south. Auntie Fei won't leave. We left her three sacks of rice.”"
+
+#: server/stories/valley.py
+msgid "脚下的影子"
+msgstr "Shadows"
 
 #: server/stories/valley.py
 msgid "山谷的早晨"
@@ -512,6 +520,10 @@ msgstr "It sat up very straight and nodded once. Nobody had ever asked it to the
 msgid "从来没有谁请它上过桌。"
 msgstr "Nobody has ever asked it to the table before."
 
+#: server/stories/valley_walk.py
+msgid "绯婆婆提着花篮，慢慢往屋后的石阶走去了。"
+msgstr "Granny Fei picks up her basket and walks slowly toward the steps behind the houses."
+
 #: server/stories/valley_words.py
 msgid "散去幻境"
 msgstr "End the illusion"
@@ -657,6 +669,11 @@ msgstr "Ninetales lies down in front of the grave and buries its face in its paw
 
 #. said by 旁白
 #: server/stories/valley_words.py
+msgid "小石碑被青苔盖住了一半，旁边的土被趴出了一个浅窝。"
+msgstr "Moss covers half of the small stone. Beside it, something has worn a shallow hollow in the earth."
+
+#. said by 旁白
+#: server/stories/valley_words.py
 msgid "一块小石碑，上面刻着一个「绯」字。"
 msgstr "A small headstone. A single name is carved into it: “Fei”."
 
@@ -762,6 +779,11 @@ msgstr "The flatbread is nice and warm. You chew and chew, and your stomach is s
 msgid "盘子怎么又满了？"
 msgstr "Why is the plate full again?"
 
+#. said by B
+#: server/stories/valley_words.py
+msgid "……这句话刚才是不是说过一遍了？"
+msgstr "...Didn't we just hear that?"
+
 #. said by A
 #: server/stories/valley_words.py
 msgid "你看地上。只有我们两个有影子。"
@@ -769,8 +791,8 @@ msgstr "Look at the ground. Only the two of us have shadows."
 
 #. said by B
 #: server/stories/valley_words.py
-msgid "……这句话刚才是不是说过一遍了？"
-msgstr "...Didn't we just hear that?"
+msgid "那两个孩子脚下……什么都没有。"
+msgstr "Under those two children... there's nothing."
 
 #: server/stories/valley_words.py
 msgid "你们见过一座灯塔吗？有只电龙在下面等我。"
@@ -881,16 +903,16 @@ msgid "他留下一张纸条，说自己往北走了。"
 msgstr "He left a note saying that he'd gone north."
 
 #: server/stories/valley_words.py
-msgid "地上只有我的影子。"
-msgstr "Mine is the only shadow on the ground."
-
-#: server/stories/valley_words.py
 msgid "这种地方居然有个村子？……好香，有人在烤饼。"
 msgstr "A village, out here? ...That smells good. Someone's baking flatbread."
 
 #: server/stories/valley_words.py
 msgid "……盘子怎么又满了？"
 msgstr "...Why is the plate full again?"
+
+#: server/stories/valley_words.py
+msgid "地上只有我的影子。那两个孩子脚下……什么都没有。"
+msgstr "Mine is the only shadow on the ground. Under those two children... there's nothing."
 
 #: server/stories/valley_words.py
 msgid "先别声张。我到处看看。"

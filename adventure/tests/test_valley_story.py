@@ -13,6 +13,7 @@ from reading import hold
 from rooms import saves
 from battle.encounter import Encounter
 from rooms.room import Room
+from rooms.sending import Sending
 from rooms.session import Adventure
 from stories import valley, valley_words
 from stories import valley_folk as VF
@@ -155,7 +156,7 @@ class Story(Village):
         self.assertEqual(V.ALU, f.goal(0)['id'])
         self.open(0, V.ALU)
         self.assertIn(V.ALU_LINE, self.text(0))
-        self.assertIn('有影子', self.text(0))
+        self.assertIn('说过一遍', self.text(0))
         self.pick(0, 'more')
         self.assertIn('先别声张', self.text(0))
         self.assertNotIn('more', dict(f.actions(0)['buttons']))
@@ -572,6 +573,176 @@ class Together(Village):
         self.assertEqual('odd', f.valley_phase())
         self.run_for(1)
         self.assertEqual(V.TABLE, f.rest[0]['id'])  # nobody gets up over these words
+        self.assertNotIn('影子', self.text(0))
+
+
+class Shadows(Village):
+    """The missing shadows are spoken of where one sees them: in the open, beside the children."""
+    def look(self):
+        for i in (0, 1):
+            self.put(i, 18+i, 33)
+        self.run_for(.3)
+
+    def test_the_ground_is_looked_at_beside_the_children_once(self):
+        f = self.f
+        self.to_odd()
+        self.run_for(1)
+        self.assertFalse([p for p in f.panel if p and p[0] == V.LOOK])  # not among the houses
+        self.look()
+        self.assertEqual(V.LOOK, f.panel[0][0])
+        self.assertIn('影子', self.text(0))
+        self.run_for(4)
+        self.assertEqual(set(V.LOOKING[:len(self.seats())]) | set(V.LOOKING), {cell(p['pos']) for p in f.players})
+        self.assertEqual(1, f.trip_view(0)['valley']['look'])
+        self.close()
+        self.run_for(3)
+        self.assertNotIn('look', f.trip_view(0)['valley'])
+        self.assertEqual([None, None], f.panel)
+
+    def test_nobody_talks_from_behind_a_roof(self):
+        f = self.f
+        self.to_odd()
+        for i in (0, 1):
+            f.seen[i][V.LOOK] = 1
+        self.open(0, V.ALU)
+        self.put(0, 22, 33)
+        self.put(1, 25, 35)
+        self.assertTrue(f.valley_behind_roof(f.players[1]['pos']))
+        f.act(0, 'site', V.ALU)
+        self.run_for(4)
+        self.assertIsNotNone(f.panel[0])
+        for p in f.players:
+            self.assertFalse(f.valley_behind_roof(p['pos']), cell(p['pos']))
+
+
+class ShadowsAlone(Shadows):
+    solo = True
+
+
+class TheWayToTheGrave(Village):
+    def test_she_leads_there_and_waits(self):
+        f = self.f
+        self.to_odd()
+        self.run_for(1)
+        with mock.patch.object(f, 'notice', wraps=f.notice) as notice:
+            self.open(0, V.WELL)
+            f.valley_granny, f.valley_stop, f.valley_wait = V.Walker(V.FIELD), 0, f.now+9
+            self.run_for(2)
+            self.assertEqual(0, notice.call_count)  # not while they still read
+            self.close()
+            self.run_for(1)
+        self.assertEqual(V.GRAVE_STAND, f.valley_granny.goal)
+        self.assertEqual(2, sum('石阶' in str(c.args[1]) for c in notice.call_args_list))
+        goal = f.valley_goal_location(V.FOX)
+        self.assertEqual(cell(f.valley_granny.pos), (goal['x'], goal['y']))
+        self.assertIn('跟着', goal['name'])
+        self.run_for(40)
+        self.assertTrue(f.valley_granny.at(V.GRAVE_STAND))  # she stays until somebody comes
+        self.assertEqual('odd', f.valley_phase())
+        goal = f.valley_goal_location(V.FOX)
+        self.assertEqual(V.VILLAGE['grave'], (goal['x'], goal['y']))
+        self.put(0, 17, 27)
+        self.run_for(1)
+        self.assertEqual(V.GRAVE_TALK, f.panel[0][0])
+
+    def test_the_name_on_the_stone_comes_once(self):
+        f = self.f
+        self.to_odd()
+        self.open(0, V.GRAVE)
+        self.assertNotIn('谁的墓', self.text(0))
+        self.assertNotIn('「绯」', self.text(0))
+        f.act(0, 'dismiss', None)
+        for _ in range(400):
+            f.tick(.075)
+            if f.panel[0]:
+                break
+        self.assertEqual(V.GRAVE_TALK, f.panel[0][0])
+        self.assertIn('谁的墓', self.text(0))
+        self.assertIn('「绯」', self.text(0))
+
+
+class NobodyIsWalkedThrough(Village):
+    def test_granny_and_the_fox_go_round_whoever_stands_in_the_street(self):
+        f = self.f
+        self.to_odd()
+        f.flags.pop(V.ODD)
+        for i in (0, 1):
+            f.seen[i][V.LOOK] = 1
+        for at in ((25, 32), (19, 32), (13, 32), (16, 32), (22, 33)):
+            with self.subTest(at=at):
+                f.valley_granny, f.valley_fox = V.Walker((28, 32)), V.Walker((29, 32))
+                f.valley_stop, f.valley_wait = 0, 0
+                self.put(0, *at)
+                self.put(1, at[0], at[1]+1)
+                near = 99
+                for _ in range(round(45/.075)):
+                    f.tick(.075)
+                    near = min(near, *(dist(p['pos'], who.pos) for p in f.players for who in (f.valley_granny, f.valley_fox)))
+                self.assertGreater(near, 14)
+
+    def test_the_choice_is_reached_whoever_stands_there(self):
+        f = self.f
+        f.flags.update({k: '1' for k in (V.MET, V.ODD, V.SEEN_WELL, V.SEEN_GRAVE)})
+        for i in (0, 1):
+            f.seen[i].update({V.ENTER: 1, V.LOOK: 1})
+        f.valley_granny, f.valley_fox = V.Walker(V.GRAVE_STAND), V.Walker(V.FOX_GRAVE)
+        self.put(0, *V.MOUTH)
+        self.put(1, *V.FOX_MOUTH)
+        self.run_for(40, .075)
+        self.assertTrue(f.valley_visible(V.FOX))
+
+
+class PagesStayReadable(Village):
+    """A page stays open while the friend moves the story on: what is really sent never fails."""
+    STAGES = {'live': {V.MET: '1'}, 'odd': {V.MET: '1', V.ODD: '1'}}
+    STAGES['well'] = {**STAGES['odd'], V.SEEN_WELL: '1'}
+    STAGES['choice'] = {**STAGES['well'], V.SEEN_GRAVE: '1'}
+    STAGES['guard'] = {**STAGES['choice'], V.CHOICE: 'stop'}
+    STAGES['farewell'] = {**STAGES['choice'], V.FOX: V.STOP, V.FADE: 'wait', V.DAY: '0'}
+    STAGES['ruin'] = {**STAGES['farewell'], V.FADE: 'done'}
+    STAGES['kept'] = {**STAGES['choice'], V.FOX: V.LEAVE, V.DAY: '0'}
+    STAGES['rest'] = {**STAGES['kept'], V.REST: '1'}
+
+    def send(self, language):
+        room, out = Room(), Sending.__new__(Sending)
+        room.game = self.game
+        out.room, out.i, out.frame, out.client = room, 0, None, SimpleNamespace(language=language, closed=False)
+        self.assertTrue(out.message())
+
+    def stage(self, name):
+        flags = self.f.flags
+        for key in {k for stage in self.STAGES.values() for k in stage}:
+            flags.pop(key, None)
+        flags.update(self.STAGES[name])
+        self.f.valley_fading = None
+
+    def test_every_page_over_every_change(self):
+        f = self.f
+        opened = 0
+        for i in (0, 1):
+            f.seen[i].update({V.ENTER: 1, V.LOOK: 1, V.FLOWER: 1})
+        for before in self.STAGES:
+            self.stage(before)
+            f.init_valley()
+            keys = sorted(k for k in V.STORY if k in V.TALKS or f.valley_visible(k))
+            for key in keys:
+                for after in list(self.STAGES)[list(self.STAGES).index(before)+1:]:  # the story never goes back
+                    with self.subTest(page=key, before=before, after=after):
+                        self.stage(before)
+                        f.panel = [None, None]
+                        for i in (0, 1):
+                            self.put(i, 28+i, 33)
+                        f.open_talk(0, key)
+                        opened += 1
+                        self.stage(after)
+                        self.send('zh')
+                        for cmd, *_ in list((f.actions(0) or {}).get('buttons') or ())[:3]:
+                            if f.panel[0]:
+                                f.act(0, 'resolve', [f.panel[0][1], cmd])
+                        f.tick(.075)
+                        self.send('en')
+                        f.fights, f.results = [None, None], [None, None]
+        self.assertGreater(opened, 400)
 
 
 class Locals(Village):
@@ -837,6 +1008,18 @@ class Saves(Village):
             if bond:
                 self.assertFalse(self.f.valley_visible(V.FOX))
         self.assertIsNotNone(f)
+
+    def test_a_damaged_day_still_loads_and_is_sent(self):
+        for end in ({V.FOX: V.LEAVE}, {V.FOX: V.STOP, V.FADE: 'done'}):
+            for day in ('--5', '²', '', 'x', 7, -1, 1.5, float('inf'), None, [], {}):
+                with self.subTest(end=end, day=day):
+                    self.setUp()
+                    self.f.flags.update({**end, V.DAY: day})
+                    self.reload()
+                    self.put(0, 28, 33)
+                    self.assertGreaterEqual(self.f.valley_days(), 0)
+                    self.assertIn(self.f.valley_phase(), ('kept', 'rest', 'ruin'))
+                    self.assertTrue(self.f.trip_view(0)['valley'])
 
     def test_an_old_kept_village_can_still_invite_the_fox(self):
         """An old save that kept the village and won without inviting: Ninetales is still there,

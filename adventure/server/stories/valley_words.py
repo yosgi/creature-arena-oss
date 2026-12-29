@@ -10,10 +10,10 @@ AUNTIE, TINDER = 'valley_auntie', 'valley_tinder'  # who really live here (valle
 DOORS = tuple('valley_door%d' % n for n in range(len(VILLAGE['houses'])))
 SPOT_KEYS = {FOX, WELL, GRAVE, GRANNY, ALU, KIDS, GU, GUEST, NOTE, TRACK, AUNTIE, TINDER, *DOORS}
 # Dialogue steps without a place on the map
-ENTER, MEAL, GRAVE_TALK, MEMORY, FAREWELL, DAWN, STAY, SEND = (
-    'valley_enter', 'valley_meal', 'valley_graveside', 'valley_memory', 'valley_farewell', 'valley_dawn',
+ENTER, MEAL, LOOK, GRAVE_TALK, MEMORY, FAREWELL, DAWN, STAY, SEND = (
+    'valley_enter', 'valley_meal', 'valley_look', 'valley_graveside', 'valley_memory', 'valley_farewell', 'valley_dawn',
     'valley_stay', 'valley_send')
-TALKS = {ENTER, MEAL, GRAVE_TALK, MEMORY, FAREWELL, DAWN, STAY, SEND}
+TALKS = {ENTER, MEAL, LOOK, GRAVE_TALK, MEMORY, FAREWELL, DAWN, STAY, SEND}
 STORY = SPOT_KEYS | TALKS
 
 # Shared progress (keys of flags; all values are strings)
@@ -38,6 +38,10 @@ MOUTH, FOX_MOUTH = (29, 34), (30, 34)
 FOX_WAITS = (28, 34)  # behind her, seen from the road: on the other side it would hide whoever takes a flower
 FIELD, GRAVE_STAND, FOX_GRAVE = (28, 32), (18, 25), (15, 25)
 TRACK_STAND, FOX_TRACK = (7, 33), (8, 33)
+# Where the two stand while they look at the ground: their long shadows fall on the open paving, and the children stop
+# below them, west of the well (web/valley.js).
+LOOKING, PLAYING = ((14, 32), (15, 32)), ((14, 35), (15, 36))
+GUEST_FOX = (16, 32)  # Ninetales leaves the table to the guest
 # Along the houses on the far side: the roofs on the near side would hide her and Ninetales.
 STROLL = ((28, 32), (22, 32), (16, 32), (10, 32), (16, 32), (22, 32))
 # Timetable of the fading in seconds, also used by web/valley.js. People can walk on once the
@@ -66,6 +70,8 @@ WELL_LINES = (('旁白', '井里映着一片荒地。墙只剩下半截，井边
               ('旁白', '井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」'))
 GRAVE_LINES = (('绯婆婆', '奇怪，我怎么走到这儿来了？每次走到这儿，它都不肯走。'), ('B', '这是谁的墓？'),
                ('旁白', '九尾趴在墓前，把脸埋进爪子里。石头上刻着一个「绯」字。'))
+# The stone before she has been there with them: what is written on it, and whose it is, comes once, in her talk.
+GRAVE_MOSS = (('旁白', '小石碑被青苔盖住了一半，旁边的土被趴出了一个浅窝。'),)
 GRAVE_BY_ONESELF = (('旁白', '一块小石碑，上面刻着一个「绯」字。'), ('B', '这是谁的墓？'))
 MEMORY_LINES = (('旁白', '九尾没有出声。可你们都看见了那一天。搬家的车走远了，绯婆婆坐在门口，把最后半块饼掰给它。'),
                 ('旁白', '后来她睡着了，没有再醒。九尾守了一夜，天快亮的时候，它的尾巴一条一条亮了起来。'))
@@ -81,8 +87,9 @@ STAY_LINES = (('B', '我们不打扰你们了。'), ('绯婆婆', '这就走啦�
 SEND_LINES = (('旁白', '绯婆婆把你们送到古道口。九尾跟在她旁边，走得很慢。'), ('绯婆婆', '下次来，花还开着呢。'))
 REST_LINES = (('旁白', '山谷里只剩下墙基。九尾卧在墓边，下巴搁在一枝干了的花上，像是睡着了。'),
               ('A', '……它等到她了吗？'), ('B', '我想，等到了。'))
-MEAL_LINES = (('旁白', '饼热乎乎的。嚼了半天，肚子还是空的。'), ('B', '盘子怎么又满了？'), ('A', '你看地上。只有我们两个有影子。'))
-AGAIN_LINES = (('B', '……这句话刚才是不是说过一遍了？'), ('A', '你看地上。只有我们两个有影子。'))
+MEAL_LINES = (('旁白', '饼热乎乎的。嚼了半天，肚子还是空的。'), ('B', '盘子怎么又满了？'))
+AGAIN_LINES = (('B', '……这句话刚才是不是说过一遍了？'),)
+LOOK_LINES = (('A', '你看地上。只有我们两个有影子。'), ('B', '那两个孩子脚下……什么都没有。'))
 GUEST_LINE = '你们见过一座灯塔吗？有只电龙在下面等我。'
 PET_JOINED = '九尾眯起眼睛，把头往你手心里顶了顶。尾尖的火又亮了一点。'
 PET_REST = '毛还是软的，上面落了一层细细的灰。你一点一点替它拂干净。'
@@ -121,11 +128,11 @@ CARDS = {
 
 # What a trainer says when the friend is not there to hear it ('*', see field/cast.py). A talk that is not here has no
 # question and answer in it, so the reader may say all of it.
-SHADOW = ('*', '地上只有我的影子。')
 ALONE_LINES = {
     ENTER_LINES: (('*', '这种地方居然有个村子？……好香，有人在烤饼。'), ('阿禄', ALU_LINE)),
-    AGAIN_LINES: (('*', '……这句话刚才是不是说过一遍了？'), SHADOW),
-    MEAL_LINES: (MEAL_LINES[0], ('*', '……盘子怎么又满了？'), SHADOW),
+    AGAIN_LINES: (('*', '……这句话刚才是不是说过一遍了？'),),
+    MEAL_LINES: (MEAL_LINES[0], ('*', '……盘子怎么又满了？')),
+    LOOK_LINES: (('*', '地上只有我的影子。那两个孩子脚下……什么都没有。'),),
     MORE_ODD: (('*', '他们踩过去的地方，一点土都没扬起来。'), ('*', '先别声张。我到处看看。')),
     TRUTH_LINES: (('*', '整个村子，都是它拿自己的火撑着的……就剩这一条了。再烧下去，它会死的。'), ('*', '可火一停，它就再也见不到她了。')),
     MORE_TRUTH: (MORE_TRUTH[0], ('*', '我想让它活下去。可是……这种事，该我替它决定吗？')),

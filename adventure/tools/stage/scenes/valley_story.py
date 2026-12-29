@@ -6,7 +6,7 @@ from stories.valley_words import (
     AUNTIE, BOWL, CHOICE, DAY, FADE, FLOWER, LEAVE, MET, ODD, REST, SEEN_GRAVE, SEEN_WELL, STOP, TINDER, VALLEY)
 from world.regions import center
 
-KNOWN = (V.ENTER, V.MEMORY)
+KNOWN = (V.ENTER, V.LOOK, V.MEMORY)
 FLAGS = (V.FOX, MET, ODD, SEEN_WELL, SEEN_GRAVE, CHOICE, FADE, DAY, REST, BOWL, 'valley_laid', 'valley_sent')
 LIVE = {MET: '1'}
 CLUES = {**LIVE, ODD: '1'}
@@ -50,7 +50,7 @@ def at(x, y, hour=18, **more):
 def enter(s):
     """Two steps before the first stones of the street: walk left. (Inside it the talk would begin while only one of
     the two pages has joined the new room.)"""
-    ready(s, 33, 33, known=(V.MEMORY,), second=(34, 33))
+    ready(s, 33, 33, known=(V.LOOK, V.MEMORY), second=(34, 33))
 
 
 def supper(s):
@@ -64,6 +64,24 @@ def guest(form):
         f.players[0].update(slot=len(f.books[0])-1, lead=form)
         f.gains = [None, None]
     return play
+
+
+def shadows(s):
+    """On the way to the well: the talk about the ground opens at once."""
+    ready(s, 19, 33, done=CLUES, known=(V.ENTER, V.MEMORY), second=(20, 33))
+
+
+def twice(s):
+    """The friend stands behind a roof; press Lou for the words he has said before."""
+    f = ready(s, 22, 33, done=LIVE, second=(25, 35))
+    for heard in f.valley_heard:
+        heard[V.ALU] = 1
+
+
+def lead(s):
+    """The well has been seen: she sets out for the grave, and the two may follow."""
+    f = ready(s, 19, 32, done={**CLUES, SEEN_WELL: '1'}, second=(19, 33))
+    f.valley_granny, f.valley_fox = V.Walker((25, 32)), V.Walker((26, 32))
 
 
 def farewell(s):
@@ -108,6 +126,7 @@ SCENES = {
     'valley-street-night': at(26, 33, 22, done=LIVE), 'valley-street-west': at(13, 32, 18, done=LIVE),
     'valley-enter': enter, 'valley-supper': supper,
     'valley-guest-small': guest('gastly'), 'valley-guest-hands': guest('haunter'), 'valley-guest-big': guest('gengar'),
+    'valley-shadows': shadows, 'valley-twice': twice, 'valley-lead': lead,
     'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-memory': memory, 'valley-choice': choice, 'valley-kept': kept, 'valley-farewell': farewell,
     'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(18, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
     'valley-ruin-grave': at(18, 27, 8, done=AFTER, days=3),
