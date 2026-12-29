@@ -499,7 +499,8 @@ class Together(Base):
 
     def test_every_home_answers_a_knock_in_its_own_words(self):
         f, heard = self.f, set()
-        for key in tide_play.DOORS:
+        here = [key for key in tide_play.DOORS if key.startswith('tide_')]  # other maps have doors too
+        for key in here:
             for hour, times in ((12, 3), (22, 1)):
                 self.hour(hour)
                 for _ in range(times):
@@ -507,9 +508,9 @@ class Together(Base):
                     heard.add(f.notices[0][1])
                     self.assertIn('ago', self.row(key))
                     self.assertTrue(self.row(key)['door'])  # no hint over whoever answers
-        self.assertEqual(4*len(tide_play.DOORS), len(heard))
+        self.assertEqual(4*len(here), len(heard))
         homes = [(x, y+1) for kind, x, y, *_ in town.PROPS if kind == 'tide_home']
-        self.assertEqual(sorted(homes), sorted(PLAY[k]['at'] for k in tide_play.DOORS))
+        self.assertEqual(sorted(homes), sorted(PLAY[k]['at'] for k in here))
 
     def test_a_closed_road_ends_at_a_fence_until_it_opens(self):
         f = self.f

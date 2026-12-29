@@ -382,7 +382,7 @@ class Starfall(unittest.TestCase):
             goal=f.view(0)['goal']
             self.assertIsNotNone(goal,order)
             z=f.players[0]['region']
-            if goal['id']=='maple' and goal['z']==z:break
+            if goal['id'] in ('maple','stamp_desk') and goal['z']==z:break  # the town opens with its stamp card
             if goal['id']=='fog_enter' and goal['z']==z:
                 # Once the story of the misty woods (test_fog_story) has ended, go back to the
                 # lake and on from there.

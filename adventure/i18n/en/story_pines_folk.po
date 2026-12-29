@@ -106,8 +106,8 @@ msgid "前阵子有个背包的人问过路，往坡上去了。走得很慢，�
 msgstr "Somebody with a pack asked me the way a while ago and went up the slope. Very slowly, and always looking back."
 
 #: server/stories/pines_folk.py
-msgid "一百零七，一百零八……你们一说话，又得从头数。"
-msgstr "A hundred and seven, a hundred and eight... Now you spoke, and I must start again."
+msgid "一百零七，一百零八……别说话，要重数了。"
+msgstr "A hundred and seven, a hundred and eight... Hush, or I have to start again."
 
 #: server/stories/pines_folk.py
 msgid "在松林里，听她一棵一棵地数树。"
