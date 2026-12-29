@@ -13,6 +13,9 @@ from world.regions import TILE, Z, center
 TOWN = Z('maple_bridge')
 ROGUES, DARK = 'maple_rogues', 'maple_dark_train'
 TASTER, NOSE, GLOVE = 'maple_taster', 'sprout_nose', 'sprout_glove'
+# The notice at the end of the conveyor, and the flag that says it was read: from then on the meadow has a Snorlax
+# until somebody has caught one (meadow.py).
+TASTING, WANTED = 'maple_tasting', 'maple_taster_wanted'
 SLANT, SULK, STALL = 'maple_slant', 'maple_sulk', 'town_granny'
 CARRIES = ('maple_carries0', 'maple_carries1')
 # Places of the two: (cell, name, line said in turn). They stand before the stall, and carry flour from the day after.
@@ -127,7 +130,7 @@ EGGS = (
         props={'lamp': (14, 32)},
         takes={'any': Take(steps=DARK_STEPS, note='灯灭了，它只点亮了最小的那一盏。',
                            picture=Picture(ground='stone', sky='night', partner=(80, 74, 'south')))}),
-    Egg(TASTER, '试菜员', 'room.maple_gym', at=(21, 14), who=eggs.forms('snorlax'), label='传送带的尽头', verb='让它试试菜',
+    Egg(TASTER, '试菜员', 'room.maple_gym', at=(21, 14), who=eggs.forms('snorlax'), place=TASTING, label='传送带的尽头', verb='让它试试菜',
         again='day', grows=False, props={'food': (20, 13, 'flat'), 'note': (21, 13, 'flat'), 'belly': (22, 14)},
         front=(21, 14, 23, 16), sides=[[(20, 14), (19, 14)], [(19, 16), (18, 16)]],
         cast={'mai': Cast(at=(16, 9), look=11), 'sui': Cast(at=(15, 9), look=17)},
@@ -161,6 +164,29 @@ class MapleEggs:
     def init_maple_eggs(self):
         self.rail_lag = 0  # seconds the little train is behind its timetable; it only looks at the clock
         self.rail_halt = None  # dict(at, riders): it stands on the bridge without light
+
+    def taster_owned(self):
+        """Whether one of the two has a Snorlax."""
+        return any(b['key'] == 'snorlax' for i in ((0,) if self.solo else (0, 1)) for b in self.books[i])
+
+    def taster_wanted(self):
+        """The notice was read and nobody has a Snorlax yet."""
+        return WANTED in self.flags and not self.taster_owned()
+
+    def taster_read(self, i):
+        if WANTED not in self.flags:
+            self.flags[WANTED] = '1'
+            self.want_save = True
+            for seat in (0,) if self.solo else (0, 1):
+                self.record(seat, '枫桥道馆在找试菜员。风车草原上有只小卡比兽，什么都想尝一口。')
+
+    def taster_notice(self):
+        """What hangs there. The big Snorlax of the meadow stays where it is: the notice is about a smaller one."""
+        if self.egg_seen(TASTER):
+            return '「试菜员，明天九点」。下面多了一行小字，「饭团多做一份，它要打包。」'
+        return ('菜单牌背面钉着一张纸，写着「招试菜员一名，胃口要好。阿穗」\n'
+                + ('你们身边不是就有一只卡比兽吗？让它走在最前面，带来这儿试试。' if self.taster_owned() else
+                   '底下有人用铅笔添了一行，「风车草原上有只小卡比兽，见谁的饭都想尝一口。阿麦」'))
 
     def maple_taste(self):
         """The twins cook twice as much today, if they still cook (activities/gym_puzzles.py)."""

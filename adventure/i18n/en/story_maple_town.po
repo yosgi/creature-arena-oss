@@ -172,6 +172,14 @@ msgid "坐电梯"
 msgstr "Take the lift"
 
 #: server/stories/maple_town.py
+msgid "招试菜员"
+msgstr "Taster Wanted"
+
+#: server/stories/maple_town.py
+msgid "看看那张纸"
+msgstr "Read the Notice"
+
+#: server/stories/maple_town.py
 msgid "给伙伴体检"
 msgstr "Give your partner a check-up"
 
@@ -304,6 +312,10 @@ msgid "在小火车上叫醒了他。他没坐过站，他就是喜欢坐。"
 msgstr "We woke him up on the little train. He hadn't missed his stop at all. He just likes the ride."
 
 #: server/stories/maple_town.py
+msgid "往北的货车那一行还空着。站长说，一排上就来叫我们。"
+msgstr "The line for the freight train north is still blank. The station master said he'll come for us once it's scheduled."
+
+#: server/stories/maple_town.py
 msgid "往北的货车那一行还空着，没写几点开。"
 msgstr "The line for the freight train north is still empty. It has no time yet."
 
@@ -420,8 +432,8 @@ msgid "集章卡盖上了「{stamp}」 {n} / {count}"
 msgstr "New stamp: “{stamp}” {n} / {count}"
 
 #: server/stories/maple_town.py
-msgid "五个章！红叶头饰戴上了"
-msgstr "Five stamps! You're wearing the Maple Leaf Headpiece"
+msgid "五个章！红叶头饰放进了衣柜，想戴随时能换"
+msgstr "Five stamps! The Maple Leaf Headpiece is in your wardrobe, ready whenever you like"
 
 #: server/stories/maple_town.py
 msgid "小火车多挂了一节新车厢，上面写着我们俩的名字。"

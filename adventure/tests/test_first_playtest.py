@@ -1,0 +1,375 @@
+"""What two testers stumbled over in Maple Bridge: a key that is held, a page without words, the friend's team changed,
+a duel that one of them began, a lift without a cursor, things to do hidden behind things to look at."""
+import importlib.util
+import json
+import shutil
+import subprocess
+import unittest
+from math import dist
+from pathlib import Path
+from types import SimpleNamespace
+
+import test_friend_first as friends
+from activities.life import HOUR
+from field.settle import SETTLE
+from stories import lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
+from stories.meadow_data import MEADOW
+from test_chapter4_world import field
+from test_maple_town import Town
+from test_shown_is_done import Page
+from world.places import SPOTS
+from world.regions import SIGNS, Z, center
+
+WEB = Path(__file__).resolve().parents[1]/'web'
+
+
+def node(code):
+    done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=30, cwd=WEB)
+    if done.returncode:
+        raise AssertionError(done.stderr[-2000:])
+    return json.loads(done.stdout)
+
+
+class Letters(Town):
+    def test_every_page_of_the_letters_has_words(self):
+        f = self.f
+        f.players[0].update(region=sprout.ARCHIVE, pos=center(15, 6))
+        for n in range(len(sprout.LETTERS)):
+            f.sprout_page = n
+            f.sprout_panel_open(0, sprout.LETTER)
+            rows = f.actions(0)['dialogue']
+            self.assertGreater(len(rows), 1)
+            self.assertTrue(all(str(row['text']).strip() for row in rows), rows)
+
+
+class HeldKeys(unittest.TestCase):
+    def test_nothing_turns_a_page_while_a_key_is_only_held(self):
+        for name in ('game/keyboard.js', 'game/controller.js', 'field/dialogue.js'):
+            self.assertNotIn('readsOn', (WEB/name).read_text(encoding='utf-8'), name)
+
+    def test_the_page_offers_every_function_that_the_keys_ask_for(self):
+        """A missing one breaks the input of the whole page at the first press."""
+        import re
+        field = (WEB/'field.js').read_text(encoding='utf-8')
+        offered = set(re.findall(r'\w+', ' '.join(re.findall(r'^export (?:const|function|let) .*|^export \{[^}]*\}', field, re.M))))
+        for name in ('game/keyboard.js', 'game/controller.js'):
+            asked = set(re.findall(r'\bfield\.(\w+)', (WEB/name).read_text(encoding='utf-8')))
+            self.assertEqual(set(), asked-offered-{'js'}, name)
+
+    def test_a_direction_held_from_before_moves_no_cursor(self):
+        source = (WEB/'game/controller.js').read_text(encoding='utf-8')
+        at = source.index('let pageWas')
+        part = source[at:source.index('\n}\n', at)+3]
+        got = node('''
+          let page = null
+          const ui = {querySelectorAll: () => []}, field = {storyActive: () => page !== null, storyTicket: () => page}
+          %s
+          const nav = (x, dir) => freshNav({x, y: 0, nav: dir}).nav, out = []
+          out.push(nav(1, 'right'))   // walking
+          page = 7
+          out.push(nav(1, 'right'), nav(1, 'right'), nav(0, ''), nav(1, 'right'), nav(1, 'right'))
+          page = 8                    // the next page: the same push does not count there either
+          out.push(nav(1, 'right'), nav(0, ''), nav(-1, 'left'))
+          console.log(JSON.stringify(out))''' % part)
+        self.assertEqual(['right', '', '', '', 'right', 'right', '', '', 'left'], got)
+
+    def test_a_shop_opens_on_the_way_out_and_swallows_the_presses_of_the_talk(self):
+        got = node('''
+          let now = 1000; performance.now = () => now
+          globalThis.addEventListener = () => {}; globalThis.window = globalThis; globalThis.localStorage = {getItem: () => null, setItem() {}}
+          const kinds = new Set(), sheet = {open: true, classList: {add: k => kinds.add(k), remove: k => kinds.delete(k), contains: k => kinds.has(k)}}
+          globalThis.document = {documentElement: {lang: 'zh', dataset: {}, hasAttribute: () => false}, addEventListener() {}, querySelector: () => null,
+            querySelectorAll: () => [], getElementById: id => id === 'fieldSheet' ? sheet : null}
+          const shop = await import('./shop.js'), out = []
+          out.push(shop.shopRests())
+          shop.shopOpens(sheet)
+          for (const ms of [200, 300, 400, 700]) { now += ms; out.push(shop.shopRests()) }
+          console.log(JSON.stringify(out)); process.exit(0)''')
+        self.assertEqual([False, True, True, True, False], got)
+
+
+class OwnTeam(Town):
+    def talk(self):
+        """Seat 0 began the talk with the twins, seat 1 reads along."""
+        f, s = self.f, SPOTS['maple']
+        for i in (0, 1):
+            f.players[i].update(region=s['z'], pos=[center(s['x'], s['y'])[0]+20*i, center(s['x'], s['y'])[1]+24])
+            f.stop(i)
+        for i in (0, 1):
+            for form in ('charizard', 'blastoise'):
+                f.add_mon(i, dict(f.books[i][0], form=form, key=form, level=30+i), card=False)
+            f.party[i][:] = [0]
+            f.manage(i, ['lead', 0])
+        f.panel[0] = ('maple', f.ticket)
+        f.panel[1], f.listen[1], f.mirror[1] = f.panel[0], 0, f.panel[0]
+
+    def test_whoever_presses_it_gets_the_suggested_team(self):
+        for seat in (0, 1):
+            with self.subTest(seat=seat):
+                self.setUp()
+                self.talk()
+                f, other = self.f, 1-seat
+                before, theirs = list(f.party[seat]), list(f.party[other])
+                self.assertIn('recommend', [cmd for cmd, _ in f.point_of(seat)['buttons']])
+                f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
+                self.assertNotEqual(before, f.party[seat])
+                self.assertEqual(theirs, f.party[other])
+
+    def test_the_ball_of_whoever_asks_is_spent(self):
+        self.talk()
+        f, s = self.f, SPOTS['maple']
+        f.life.bags[0]['balls'] = f.life.bags[1]['balls'] = 3
+        f.join_team = lambda *a, **k: True
+        f.pressing = 1
+        try:
+            f.befriend(0, 'maple', dict(s, no_catch=False))
+        finally:
+            f.pressing = None
+        self.assertEqual([3, 2], [bag['balls'] for bag in f.life.bags])
+
+
+class BothWantTheDuel(unittest.TestCase):
+    setUp, hold, quarrel, PAIR = friends.Quarrel.setUp, friends.Quarrel.hold, friends.Quarrel.quarrel, friends.Quarrel.PAIR
+
+    def test_one_alone_begins_no_duel(self):
+        self.quarrel()
+        f = self.f
+        self.hold(None, None, .2)
+        self.hold('go', None, 4)
+        self.assertEqual([None, None], f.fights)
+        self.assertEqual([SETTLE]*2, [p[0] for p in f.panel])
+        f.act(0, 'resolve', [f.panel[0][1], 'go'])  # nor does a plain press
+        self.assertEqual([None, None], f.fights)
+
+    def test_giving_way_counts_at_once_and_nobody_is_said_to_have_won(self):
+        self.quarrel()
+        f = self.f
+        self.hold(None, None, .2)
+        self.hold('go', 'yield')
+        self.assertEqual([None, None], f.fights)
+        view = f.joint_view(1)
+        self.assertEqual((0, True), (view['chief'], view['gave']))
+        words = node('''
+          globalThis.addEventListener = () => {}; globalThis.window = globalThis; globalThis.localStorage = {getItem: () => null, setItem() {}}
+          globalThis.matchMedia = () => ({matches: false, addEventListener() {}})
+          globalThis.document = {documentElement: {lang: 'zh', dataset: {}, hasAttribute: () => false}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null}
+          const { jointHint } = await import('./choices.js')
+          console.log(JSON.stringify([jointHint({here: true, chief: 0, gave: true}, [], ['甲', '乙']), jointHint({here: true, chief: 0, gave: false}, [], ['甲', '乙'])])); process.exit(0)''')
+        self.assertNotIn('赢', words[0])
+        self.assertIn('赢', words[1])
+
+    def test_a_friend_who_put_the_controller_down_holds_nobody_up(self):
+        self.quarrel()
+        f = self.f
+        self.hold(None, None, .2)
+        f.pressed_at[1] = f.now-999
+        for _ in range(14):
+            if f.panel[0]:
+                f.act(0, 'pledge', [f.panel[0][1], 'go'])
+            f.tick(.1)
+        self.assertTrue(f.fights[0])
+
+
+class InTheTown(Town):
+    def test_a_ride_lights_the_stones_at_both_ends(self):
+        f, tide = self.f, Z('tide_town')
+        s = SPOTS['long_train']
+        for i in (0, 1):
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']+1))
+            f.signs[i].discard(mt.TOWN)
+        f.act(0, 'warp', tide)
+        self.assertEqual(tide, f.players[0]['region'])
+        for i in (0, 1):
+            self.assertIn(mt.TOWN, f.signs[i])
+        f.players[0]['pos'] = center(*SIGNS[tide][1:3])
+        f.act(0, 'warp', mt.TOWN)
+        self.assertEqual(mt.TOWN, f.players[0]['region'])
+
+    def test_no_inner_mark_stands_behind_the_words_of_a_beaten_leader(self):
+        f, s = self.f, SPOTS['maple']
+        f.players[0].update(region=s['z'], pos=[center(s['x'], s['y'])[0], center(s['x'], s['y'])[1]+24])
+        f.seen[0]['maple'] = '胜利'
+        text, _ = f.challenge_panel(0, 'maple')
+        self.assertNotIn('战胜', str(text))
+
+    def test_one_press_more_on_the_last_page_begins_no_new_round(self):
+        f = self.f
+        f.players[1]['pos'] = center(50, 40)
+        self.go(0, 'game_koi')
+        self.assertIsNotNone(f.town_play[0])
+        f.town_play[0].finish()
+        self.run_for(3)
+        self.tap(0, 'a')
+        self.assertIsNone(f.town_play[0])
+        f.act(0, 'site', 'game_koi')
+        self.assertIsNone(f.town_play[0])
+        self.run_for(1)
+        f.act(0, 'site', 'game_koi')
+        self.assertIsNotNone(f.town_play[0])
+
+    def test_a_friend_far_away_gets_a_small_line_and_no_page(self):
+        f = self.f
+        s = SPOTS['game_koi']
+        f.players[0].update(region=s['z'], pos=center(s['x'], s['y']))
+        f.players[1]['pos'] = center(50, 40)
+        f.act(0, 'site', 'game_koi')
+        self.assertEqual([None, None], f.panel)
+        self.assertEqual('koi', f.town_view(1)['invite']['kind'])
+        self.assertIsNone(f.town_play[1])
+
+    def test_the_fifth_stamp_leaves_the_headdress_on(self):
+        f = self.f
+        f.players[0]['accessories'] = {'head': 'goggles'}
+        for kind, _ in mt.STAMPS[:5]:
+            f.town_stamp(0, kind)
+        self.assertIn(mt.CROWN, f.life.wardrobe[0])
+        self.assertEqual('goggles', f.players[0]['accessories']['head'])
+
+    def test_whoever_chose_the_floor_rides_along(self):
+        f, s = self.f, SPOTS[mt.LIFT]
+        f.players[0].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        f.players[1].update(region=s['z'], pos=center(s['x']+11, s['y']+4))
+        f.panel[0] = (mt.LIFT, f.ticket)
+        f.panel[1], f.listen[1], f.mirror[1] = f.panel[0], 0, f.panel[0]
+        f.act(1, 'resolve', [f.panel[1][1], 'floor3'])
+        self.assertEqual([mt.FLOORS[3]]*2, [p['region'] for p in f.players])
+
+
+@unittest.skipUnless(shutil.which('node'), 'runs the code of the page, which needs node')
+class FirstWhatCanBeUsed(Town):
+    def look(self, region, x, y, face=4, dx=0):
+        f = self.f
+        u, v = center(x, y)
+        f.players[1].update(region=mt.TOWN, pos=center(50, 40))
+        f.players[0].update(region=region, pos=[u+dx, v], face=face, moving=False)
+        f.stop(0)
+        page = Page()
+        try:
+            return page.look(f, 0)['sent']
+        finally:
+            page.close()
+
+    def test_cabinet_table_and_board(self):
+        for key, spots in {sprout.BOX: ((15, 6), (16, 6), (14, 6)), 'sprout_exam': ((9, 6), (8, 6), (10, 6))}.items():
+            for x, y in spots:
+                with self.subTest(key=key, at=(x, y)):
+                    self.assertEqual(['site', key], self.look(SPOTS[key]['z'], x, y))
+        for x in (28, 29):
+            self.assertEqual(['site', mt.BOARD], self.look(mt.TOWN, x, 14))
+
+    def test_the_egg_table_comes_before_the_girl_behind_it(self):
+        sent = self.look(Z('room.maple_gym'), 8, 15)
+        self.assertEqual('use', next(iter(sent[1])), sent)
+
+
+
+class SaidOnce(Town):
+    def evening(self, choice=('keep', 'keep')):
+        f = self.f
+        f.tide_story.update(active=True, met=True, heard=True, accepted=True, choice=list(choice))
+        f.flags['lake_home'] = '1'
+        f.finds[0].update(lamplight.LAMP_ROOMS)
+        s = SPOTS['lamplight']
+        for i, dx in ((0, -1), (1, 1)):
+            f.players[i].update(region=s['z'], pos=center(s['x']+dx, s['y']+1))
+        f.life.offset += (18.5-f.life.hour(f.now)) % 24*HOUR
+        f.panel, f.words = [None, None], [[], []]
+        f.act(0, 'site', 'lamplight')
+        self.run_for(.3)
+
+    def test_the_evening_with_ampharos_closes_the_page_and_ends_with_the_present(self):
+        f = self.f
+        self.evening()
+        self.assertIn('stay', [b[0] for b in f.actions(0)['buttons']])
+        coins = f.life.coins[0]
+        f.act(0, 'resolve', [f.panel[0][1], 'stay'])
+        self.run_for(.3)
+        self.assertEqual('sit', f.tide_scene['kind'])
+        self.assertIsNone(f.panel[0], 'the page it was chosen on is gone')
+        self.assertEqual(coins, f.life.coins[0], 'nothing is given behind their back')
+        self.run_for(9)
+        self.assertIsNone(f.tide_scene)
+        rows = [str(row['text']) for row in f.actions(0)['dialogue']]
+        self.assertEqual([lamplight.LAMP_END, '乔叔送来 3 个精灵球和 20 金币。'], rows)
+        self.assertEqual(coins+20, f.life.coins[0])
+        self.assertEqual('done', f.seen[0]['lamplight'])
+
+    def test_the_old_photo_is_what_the_journal_sends_them_with(self):
+        f = self.f
+        f.tide_story.update(active=True, met=True, heard=True, accepted=True, choice=['keep', 'keep'])
+        self.assertIn('旧照', f.tide_goal_location(0, 'lamplight')['next'])
+        f.tide_story['choice'] = [None, None]
+        self.assertIn('面包', f.tide_goal_location(0, 'lamplight')['next'])
+
+
+class Parcels(Town):
+    def test_a_parcel_is_handed_over_wherever_the_wheel_can_be_ridden(self):
+        f = self.f
+        for x in (22, 23, 24):
+            with self.subTest(x=x):
+                f.town_job = None
+                f.players[0].update(region=mt.TOWN, pos=center(54, 32))
+                f.players[1].update(region=mt.TOWN, pos=center(50, 40))
+                f.town_deliver(0)
+                f.town_job['goals'] = {0: 3}
+                f.players[0]['pos'] = center(x, 45)
+                f.act(0, 'site', 'game_ferris')
+                self.run_for(.2)
+                f.act(0, 'site', 'game_ferris')
+                self.assertEqual({0}, f.town_job['done'])
+                self.assertIsNone(f.town_play[0])
+
+
+class Taster(Town):
+    def wild(self):
+        return [m for m in self.f.local[MEADOW].values() if m['key'] == 'snorlax']
+
+    def test_the_notice_brings_a_snorlax_until_one_is_caught(self):
+        f = self.f
+        for i in (0, 1):
+            f.players[i].update(region=mt.GYM, pos=center(20+i, 16))
+        self.run_for(.2)
+        f.act(0, 'site', maple_eggs.TASTING)
+        self.run_for(2)
+        said = ''.join(str(row['text']) for row in f.actions(0)['dialogue'])
+        self.assertIn('风车草原', said)
+        f.panel = [None, None]
+        for i in (0, 1):
+            f.players[i].update(region=MEADOW, pos=center(20+i, 24))
+        self.run_for(.3)
+        for m in self.wild():
+            f.take(m)
+        self.run_for(meadow_road.TASTER_BACK+1)
+        self.assertEqual(1, len(self.wild()))
+        self.assertGreater(min(dist(self.wild()[0]['pos'], p['pos']) for p in f.players), 435)
+        f.take(self.wild()[0])
+        self.run_for(1)
+        self.assertEqual([], self.wild())
+        self.run_for(meadow_road.TASTER_BACK)
+        self.assertEqual(1, len(self.wild()), 'one that got away comes back')
+        f.take(self.wild()[0])
+        f.books[1].append(dict(f.books[1][0], key='snorlax'))
+        self.run_for(meadow_road.TASTER_BACK+2)
+        self.assertEqual([], self.wild())
+
+
+class StartingPoints(unittest.TestCase):
+    def test_every_start_of_the_stage_is_a_story_that_is_really_over(self):
+        path = WEB.parent/'tools/stage/server.py'
+        spec = importlib.util.spec_from_file_location('stage_server', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for n in range(7):
+            with self.subTest(n=n):
+                f = field()
+                f.flags.clear()
+                module.Stage.station(SimpleNamespace(f=f, quiet=lambda: None), n)
+                self.assertEqual(n+1, f.order_stage())
+                self.assertFalse(f.lake_dragon_here())
+                self.assertFalse(n >= 3 and (f.bay_legacy() or f.bay_phase() != 'calm'))
+                goal = f.goal(0)
+                self.assertFalse(goal and goal['id'] == 'lamplight', goal)
+
+
+if __name__ == '__main__':
+    unittest.main()

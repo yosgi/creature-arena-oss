@@ -3,7 +3,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-#: web/actions.js web/field/guide.js web/skills.js
+#: web/actions.js web/field/guide.js web/field/nearby.js web/skills.js
 msgid "查看"
 msgstr "Look"
 
@@ -124,12 +124,28 @@ msgid "{name}这会儿不在，这次你来定"
 msgstr "{name} is away just now, so this one is up to you"
 
 #: web/choices.js
-msgid "{name}想一个人玩"
-msgstr "{name} wants to play alone"
+msgid "这次让{name}自己玩"
+msgstr "{name} plays alone this time"
 
 #: web/choices.js
 msgid "{name}在等{mate}，长按加入"
 msgstr "{name} is waiting for {mate}: hold to join"
+
+#: web/choices.js
+msgid "这次听{name}的"
+msgstr "{name} decides this time"
+
+#: web/choices.js
+msgid "{name}也长按「决胜负」才开打"
+msgstr "The duel starts once {name} holds it too"
+
+#: web/choices.js
+msgid "两个人都长按「决胜负」才开打"
+msgstr "It starts only when both hold “Settle it”"
+
+#: web/choices.js
+msgid "这次{name}说了算"
+msgstr "It's up to {name} this time"
 
 #: web/choices.js
 msgid "{name}赢了，这次{name}说了算"
@@ -2624,32 +2640,28 @@ msgid "石碑已解锁"
 msgstr "Stone unlocked"
 
 #: web/signs.js
-msgid "已探索，石碑未解锁"
-msgstr "Explored, stone still locked"
+msgid "去过，石碑还没点亮，不能快速旅行"
+msgstr "Visited, but its stone is not lit yet: no fast travel"
 
 #: web/signs.js
-msgid "可前往，石碑未解锁"
-msgstr "Within reach, stone still locked"
-
-#: web/signs.js
-msgid "石碑未解锁"
-msgstr "Stone still locked"
+msgid "还没去过，不能快速旅行"
+msgstr "Not visited yet: no fast travel"
 
 #: web/signs.js
 msgid "◆ 当前位置"
 msgstr "◆ You are here"
 
 #: web/signs.js
-msgid "已探索"
-msgstr "Explored"
-
-#: web/signs.js
 msgid "石碑没点亮"
 msgstr "Stone not lit"
 
 #: web/signs.js
-msgid "未解锁"
-msgstr "Locked"
+msgid "还没去过"
+msgstr "Not visited yet"
+
+#: web/signs.js
+msgid "先去点亮石碑"
+msgstr "Light its stone first"
 
 #: web/signs.js
 msgid "要到石碑前"

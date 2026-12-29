@@ -153,6 +153,7 @@ class Play:
             self.press(i, k)
         elif self.f.now-self.end > AGAIN:
             if k == 'a':
+                self.f.town_shut[i] = (self.f.now, self.kind)
                 self.f.town_leave(i)
             elif k == 'x' and self.ending():
                 self.f.town_again(self)

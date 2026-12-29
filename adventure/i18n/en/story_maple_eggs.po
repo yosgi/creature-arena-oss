@@ -251,3 +251,23 @@ msgstr "Take it over"
 #: server/stories/maple_eggs.py
 msgid "他说，好久没在这儿见过菊草叶喽。"
 msgstr "He said it had been a long time since he saw a Chikorita here."
+
+#: server/stories/maple_eggs.py
+msgid "枫桥道馆在找试菜员。风车草原上有只小卡比兽，什么都想尝一口。"
+msgstr "The Maple Bridge gym is looking for a taster. A small Snorlax on Windmill Meadow wants a bite of everything."
+
+#: server/stories/maple_eggs.py
+msgid "「试菜员，明天九点」。下面多了一行小字，「饭团多做一份，它要打包。」"
+msgstr "“Taster: nine o'clock tomorrow.” Below it, in small letters: “One more rice ball. It wants some to go.”"
+
+#: server/stories/maple_eggs.py
+msgid "菜单牌背面钉着一张纸，写着「招试菜员一名，胃口要好。阿穗」"
+msgstr "A sheet is pinned to the back of the menu board: “Taster wanted. Good appetite required. Maisie”"
+
+#: server/stories/maple_eggs.py
+msgid "你们身边不是就有一只卡比兽吗？让它走在最前面，带来这儿试试。"
+msgstr "Don't you have a Snorlax with you? Let it take the lead and bring it here."
+
+#: server/stories/maple_eggs.py
+msgid "底下有人用铅笔添了一行，「风车草原上有只小卡比兽，见谁的饭都想尝一口。阿麦」"
+msgstr "Below, somebody added in pencil: “There's a small Snorlax on Windmill Meadow that wants a bite of everyone's lunch. Rye”"

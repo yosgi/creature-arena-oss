@@ -455,6 +455,8 @@ class TideStory(TideScenes, DragonPhoto):
         # Keep the full text for the journal and show it line by line in the dialogue bar.
         dialogue = []
         for line in segments(text) if text else ():
+            if not line.strip():
+                continue  # a blank line only sets the text apart in the journal: no page without words
             speaker, words = spoken(line) or ('旁白', line)
             dialogue.append(dict(speaker=speaker or title, text=words))
         return dict(point, dialogue=dialogue)
@@ -744,7 +746,8 @@ class TideStory(TideScenes, DragonPhoto):
         if key == DRAGON:
             s = SPOTS[key]
             return dict(id=key, name='灯塔下的电龙', z=s['z'], x=s['x'], y=s['y'],
-                        next='它在等一个出海的人。把三份蜂蜜面包拿去给它。' if story['heard'] else
+                        next='把沉船里找到的旧照拿给它看看。它也许认得照片上的人。' if story['choice'][i] else
+                        '它在等一个出海的人。把三份蜂蜜面包拿去给它。' if story['heard'] else
                         '三份面包买齐了。拿去灯塔下给电龙。')
         if key == 'tide_quest':
             z, x, y = self.life.post(4)

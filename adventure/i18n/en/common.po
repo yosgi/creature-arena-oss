@@ -12,7 +12,7 @@ msgstr ", "
 msgid "看看"
 msgstr "Look"
 
-#: server/activities/bond.py server/field/awake.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/fog_data.py server/stories/home_gyms.py server/stories/lake.py server/stories/lake_data.py server/stories/little_one.py server/stories/maple_eggs.py server/stories/maple_story.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py server/stories/valley_words.py web/speakers.js
+#: server/activities/bond.py server/field/awake.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/fog_data.py server/stories/home_gyms.py server/stories/lake.py server/stories/lake_data.py server/stories/lamplight.py server/stories/little_one.py server/stories/maple_eggs.py server/stories/maple_story.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py server/stories/valley_words.py web/speakers.js
 msgid "旁白"
 msgstr "Narrator"
 
@@ -366,10 +366,6 @@ msgstr "Battle alone"
 msgid "推荐编队"
 msgstr "Suggest a team"
 
-#: server/field/panels.py server/stories/north_talks.py
-msgid "已调整编队，首发{mon}。"
-msgstr "Team changed. {mon} goes first."
-
 #: server/field/party.py server/stories/fog.py server/stories/school.py server/stories/valley.py
 msgid "同伴"
 msgstr "your friend"
@@ -381,6 +377,10 @@ msgstr "Friend"
 #: server/field/party.py server/field/release.py server/stories/chapter4.py
 msgid "{mon}：{why}"
 msgstr "{mon}: {why}"
+
+#: server/field/party.py server/stories/north_talks.py
+msgid "已调整编队，首发{mon}。"
+msgstr "Team changed. {mon} goes first."
 
 #: server/field/release.py web/field/crew.js
 msgid "{count} 只伙伴回到了原野。"

@@ -158,8 +158,12 @@ msgid "戴上真好看！路上小心。"
 msgstr "Oh, that looks lovely! Safe journey."
 
 #: server/stories/maple_story.py
-msgid "好的，下次再来玩！"
-msgstr "Of course. Come and see us again!"
+msgid "没关系！路上小心，下次再来玩。"
+msgstr "No problem! Take care, and come again."
+
+#: server/stories/maple_story.py
+msgid "健康手环戴到了{mon}身上。"
+msgstr "{mon} is wearing the health band now."
 
 #: server/stories/maple_story.py
 msgid "问问中央站的站长，有没有见过那个往北走的人。"
@@ -194,5 +198,5 @@ msgid "从一楼大厅出去，回到镇上。"
 msgstr "Leave through the lobby, back into town."
 
 #: server/stories/maple_story.py
-msgid "等往北的货车。站前的时刻板上，会写着它几点开。"
-msgstr "Wait for the freight train north. The board outside the station will show when it leaves."
+msgid "往北的货车一排上，站长就会来叫你们。现在可以在镇上自由地逛逛。"
+msgstr "The station master will come for you as soon as a freight train north is scheduled. Until then, feel free to wander around town."

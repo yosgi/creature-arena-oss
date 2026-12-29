@@ -7,6 +7,7 @@ closes a door: whoever goes to the gym or up the tower first hears the rest late
 from math import dist
 
 from field.awake import awake
+from creatures.field_data import FORMS
 from i18n import say
 from stories.bay_data import PHOTO as HIS_PHOTO
 from stories.episode import Once
@@ -287,7 +288,10 @@ class MapleStory:
         for seat in (0, 1) if self.solo else (i,):
             if 'maple_band:%d' % seat not in self.flags:
                 self.town_set('maple_band', seat, 'yes' if cmd == 'yes' else 'no')
-        self.town_say(DESK, '「戴上真好看！路上小心。」' if cmd == 'yes' else '「好的，下次再来玩！」')
+        self.town_say(DESK, '「戴上真好看！路上小心。」' if cmd == 'yes' else '「没关系！路上小心，下次再来玩。」')
+        if cmd == 'yes':
+            # Her words are one bubble for both: with two answers only the last stays up.
+            self.notice(i, say('健康手环戴到了{mon}身上。', mon=FORMS[self.players[i]['lead']]))
         self.band_close(i)
         self.town_parting[i] = [self.now+GOODBYE, list(self.players[i]['pos'])]  # her words are read before the door
 
@@ -366,7 +370,7 @@ class MapleStory:
         if key == DOOR:  # the lady speaks to whoever goes out, so the way leads through the door
             return dict(SPOTS[BOARD], next='从一楼大厅出去，回镇上等车。' if self.maple_known() else '从一楼大厅出去，回到镇上。')
         if key == BOARD:
-            return dict(SPOTS[key], next='等往北的货车。站前的时刻板上，会写着它几点开。')
+            return dict(SPOTS[key], next='往北的货车一排上，站长就会来叫你们。现在可以在镇上自由地逛逛。')
         return None
 
 
