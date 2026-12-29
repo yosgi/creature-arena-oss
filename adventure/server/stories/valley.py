@@ -10,6 +10,8 @@ choice (the truth at the entrance), then either farewell, fading and ruin (the m
 kept (the village stays for the day) and rest (only foundations from the next day).
 - Stopping: the ending is written the moment the battle is won (flags['village']), so quitting
 loses nothing. If the fading was not finished, loading continues at the farewell.
+- Nobody waits for a friend who has put the controller down (field/awake.py). Whoever missed the farewell is
+told about it afterwards.
 - Two trainers have to choose the same, and both can change until then; a single player decides
 alone. Both endings open the old road.
 - Old saves with only one of the two old values, or with Ninetales caught, are mapped to the
@@ -17,126 +19,35 @@ matching stage, and there is never a second Ninetales.
 """
 from math import dist
 
-from field.awake import has_a_say, waits_for
+from field.awake import awake, has_a_say, waits_for
 from field.dialogue import ALONE, JOINT, VOTES
-from field.movement import direction
 from i18n import say
-from stories import gym_practice
+from stories import eggs, gym_practice
 from stories.episode import Episode, Once
+from stories.valley_folk import HOME, PONY, ValleyFolk
+from stories.valley_guest import EGGS, RED_TABLE, called
+from stories.valley_walk import Walker, ValleyWalk
+from stories.valley_words import (
+    AGAIN_LINES, ALONE_LINES, ALU, AUNTIE, BOWL, CARDS, CHOICE, DAWN, DAWN_HOUR, DAWN_LINES, DAY, DOORS,
+    DOOR_LINES, DOOR_NAMES, ENTER, ENTER_LINES, FADE, FADE_END, FAREWELL, FAREWELL_LINES, FAREWELL_TOLD,
+    FLOWER, FOX, FOX_GRAVE, FOX_MOUTH, FOX_WAITS, GIVE_LINES, GRANNY, GRAVE, GRAVE_BY_ONESELF, GRAVE_LINES,
+    GRAVE_STAND, GRAVE_TALK, GU, GUEST, GUEST_LINE, GUEST_TALK, HOUSE_GAP, HOUSE_TIME, KIDS, LAID, LATE, LEAVE,
+    LEVEL, LOGS, MEAL, MEAL_LINES, MEMORY, MEMORY_LINES, MET, MORE_ODD, MORE_TRUTH, MOUTH, NEAR, NOTE, ODD,
+    PET_JOINED, PET_REST, POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT,
+    SHADOWS, SPOT_KEYS, STANDING, STAY, STAY_LINES, STILL, STOP, STORY, TABLE, TALKS, TINDER, TRACK,
+    TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES, WHOSE_GRAVE)
+from world.boxes import creature, person
 from world.places import SPOTS, TRACKS
-from world.regions import RED_ROCK, VILLAGE, cell, center, clear, route
-
-VALLEY = RED_ROCK
-FOX, WELL = 'village', 'well'  # old place keys, used by Entei, goals and old saves
-GRAVE, GRANNY, ALU, KIDS, GU, GUEST, NOTE, TRACK = (
-    'valley_grave', 'valley_granny', 'valley_alu', 'valley_kids', 'valley_gu', 'valley_guest',
-    'valley_note', 'valley_track')
-DOORS = tuple('valley_door%d' % n for n in range(len(VILLAGE['houses'])))
-SPOT_KEYS = {FOX, WELL, GRAVE, GRANNY, ALU, KIDS, GU, GUEST, NOTE, TRACK, *DOORS}
-# Dialogue steps without a place on the map
-ENTER, GRAVE_TALK, MEMORY, FAREWELL, DAWN, STAY, SEND = (
-    'valley_enter', 'valley_graveside', 'valley_memory', 'valley_farewell', 'valley_dawn',
-    'valley_stay', 'valley_send')
-TALKS = {ENTER, GRAVE_TALK, MEMORY, FAREWELL, DAWN, STAY, SEND}
-STORY = SPOT_KEYS | TALKS
-
-# Shared progress (keys of flags; all values are strings)
-MET, ODD, SEEN_WELL, SEEN_GRAVE = 'valley_met', 'valley_odd', 'valley_well', 'valley_seen_grave'
-CHOICE, FADE, DAY = 'valley_choice', 'valley_fade', 'valley_day'
-REST, LAID = 'valley_rest', 'valley_laid'
-GUEST_TALK, SENT, VISITED = 'valley_guest_talk', 'valley_sent', 'valley_visited'
-FLOWER = 'valley_flower'  # key in seen[i]: this trainer received the flower
-STOP, LEAVE = '散去幻境', '保留幻境'  # the two values of flags['village'], unchanged since old saves
-STANDING = ('live', 'odd', 'choice', 'farewell', 'fading', 'kept')
-
-LEVEL, POWER = 11, 2.4
-# within this distance of the entrance (pixels) one counts as present at the farewell and the
-# fading
-NEAR = 330
-MOUTH, FOX_MOUTH = (29, 34), (30, 34)
-FIELD, GRAVE_STAND, FOX_GRAVE = (28, 32), (21, 29), (18, 29)
-TRACK_STAND, FOX_TRACK = (7, 33), (8, 33)
-STROLL = ((28, 32), (22, 33), (16, 33), (10, 33), (16, 33), (22, 33))
-# Timetable of the fading in seconds, also used by web/valley.js. People can walk on once the
-# houses are gone.
-HOUSE_GAP, HOUSE_TIME = .95, 1.5
-LAMPS, PEOPLE, GRANNY_GOES, PETAL = 5.6, 7.6, 11, 14.5
-CARRY, LAY, RETURN, FADE_END = 16.5, 21, 22, 26
-DAWN_HOUR = 6.6
-
-ALU_LINE = '哎，有客人！正好赶上晚饭，快进来坐！'
-ENTER_LINES = (('A', '这种地方居然有个村子？'), ('B', '好香，好像有人在烤饼。'), ('阿禄', ALU_LINE))
-GIVE_LINES = (('绯婆婆', '路上累了吧？来，拿一枝。今天的花开得特别好。'),
-              ('旁白', '九尾抬头看了你们一眼，又贴回她的脚边。它有九条尾巴，只有一条的尾尖还亮着火。'))
-SAME = {ALU: (('阿禄', ALU_LINE),),
-        KIDS: (('孩子', '哎哟！又是这块石头！'),),
-        GU: (('阿谷', '趁太阳还没下山，把这一架草翻完。'),)}
-DOOR_NAMES = ('村尾人家', '石匠家', '染布的人家', '窗边亮灯的人家', '阿禄家', '绯婆婆家')
-DOOR_LINES = ('门没锁，自己进来吧！哎，手上全是面，走不开。', '等一等，这块石头马上就敲好了。',
-              '别碰外面那几匹布，还没干呢。', '嘘，小的刚睡着。', '阿禄在街上烤饼呢，闻着味就能找到他。',
-              '绯姨出门卖花了，天黑前准回来。')
-STILL = {ALU: '阿禄举着饼，一动不动。九尾的火一晃，他也跟着闪了一下。',
-         KIDS: '两个孩子停在石头边上，一个还保持着要摔倒的样子。',
-         GU: '草叉停在半空，一根草也没有落下来。'}
-MORE_ODD = (('B', '他们踩过去的地方，一点土都没扬起来。'), ('A', '先别声张。我们到处看看。'))
-WELL_LINES = (('旁白', '井里映着一片荒地。墙只剩下半截，井边的木桶早就散了架。'), ('A', '这里早就没有人了。'),
-              ('旁白', '井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」'))
-GRAVE_LINES = (('绯婆婆', '奇怪，我怎么走到这儿来了？每次走到这儿，它都不肯走。'), ('B', '这是谁的墓？'),
-               ('旁白', '九尾趴在墓前，把脸埋进爪子里。石头上刻着一个「绯」字。'))
-GRAVE_ALONE = (('旁白', '一块小石碑，上面刻着一个「绯」字。'), ('B', '这是谁的墓？'))
-MEMORY_LINES = (('旁白', '九尾没有出声。可你们都看见了那一天。搬家的车走远了，绯婆婆坐在门口，把最后半块饼掰给它。'),
-                ('旁白', '后来她睡着了，没有再醒。九尾守了一夜，天快亮的时候，它的尾巴一条一条亮了起来。'))
-TRUTH_LINES = (('A', '整个村子，都是它拿自己的火撑着的……就剩这一条了。再烧下去，它会死的。'),
-               ('B', '可火一停，它就再也见不到她了。'))
-MORE_TRUTH = (('旁白', '尾尖的火晃了一下，暗了一点。街尾的一间房子跟着闪了闪，又回来了。'),
-              ('A', '我想让它活下去。'), ('B', '这种事……该我们替它决定吗？'))
-FAREWELL_LINES = (('绯婆婆', '是你啊。你陪我走了这么远。'), ('绯婆婆', '我想起来了。我那天很暖和，一点也不怕。'),
-                  ('绯婆婆', '别守着我了，去看看别的花。'))
-DAWN_LINES = (('旁白', '太阳升起来了。这座山谷很久没有过早晨了。'),
-              ('旁白', '九尾把花放在墓前，走回来，在你们身边坐下。'))
-STAY_LINES = (('B', '我们不打扰你们了。'), ('绯婆婆', '这就走啦？路上当心。我送你们一程。'))
-SEND_LINES = (('旁白', '绯婆婆把你们送到古道口。九尾跟在她旁边，走得很慢。'), ('绯婆婆', '下次来，花还开着呢。'))
-REST_LINES = (('旁白', '山谷里只剩下墙基。九尾卧在墓边，下巴搁在一枝干了的花上，像是睡着了。'),
-              ('A', '……它等到她了吗？'), ('B', '我想，等到了。'))
-GUEST_LINE = '你们见过一座灯塔吗？有只电龙在下面等我。'
-PET_JOINED = '九尾眯起眼睛，把头往你手心里顶了顶。尾尖的火又亮了一点。'
-PET_REST = '毛还是软的，上面落了一层细细的灰。你一点一点替它拂干净。'
-LOGS = {
-    MET: '红石头的山谷里有个亮着灯的村子，路口的老婆婆送了每人一枝花。',
-    ODD: '村里的人会把同一句话再说一遍，脚下也没有影子。',
-    SEEN_WELL: '村里的井照出了山谷真正的样子，这里早就没有人了。',
-    SEEN_GRAVE: '房子后面有一座墓，石头上刻着「绯」。',
-    'stop': '决定让九尾停下来。它挡在绯婆婆身前。',
-    STOP: '九尾的火停了。绯婆婆想起了那一天。',
-    LEAVE: '决定不去打扰。绯婆婆把你们送到了古道口。',
-    REST: '再回山谷时，那里只剩下墙基。九尾卧在墓边。',
-    LAID: '在绯婆婆的墓前放了一枝花。',
-}
-# Character cards (format in people.py). look is a person or a form drawn by valley.js.
-CARDS = {
-    GRANNY: dict(name='绯婆婆', look='@granny', zone='red_rock_valley', line='今天的花开得特别好。', moments=[
-        (MET, '她踮起脚，把一枝花别在你头上。'),
-        (SEEN_GRAVE, '她总会走到屋后的那座墓前，却不记得那是谁。'),
-        ('village', STOP, '她想起了那一天，说自己很暖和，一点也不怕。'),
-        ('village', LEAVE, '她把你们送到古道口，说下次来花还开着。')]),
-    FOX: dict(name='九尾', look='ninetales', zone='red_rock_valley', line='它总靠在绯婆婆的腿边。', moments=[
-        (MET, '九条尾巴，只有一条的尾尖还亮着火。'),
-        (SEEN_WELL, '整个村子都是它用自己的火撑着的。'),
-        ('village', STOP, '它把最后一枝花放在墓前，等到了山谷的早晨。'),
-        (REST, '它卧在墓边，像是睡着了。'),
-        (LAID, '它的下巴边上，多了一枝新的花。')]),
-    ALU: dict(name='阿禄', look=[7, 'baker'], zone='red_rock_valley', line=ALU_LINE, moments=[
-        (MET, '每次有人进村，他都举起一张刚出炉的饼。'),
-        (ODD, '他挥饼的样子，每一次都分毫不差。')]),
-    GUEST: dict(name='借住的旅人', look='@guest', zone='red_rock_valley', line=GUEST_LINE, moments=[
-        (GUEST_TALK, '他问起一座灯塔，说有只电龙在下面等他。'),
-        ('village', '他留下一张纸条，说自己往北走了。')]),
-}
+from world.regions import TILE, VILLAGE, cell, center
 
 # First the wish of both, then whether they step up or think again.
 JOINT[FOX] = (('stop', 'stay'), ('coop', 'undo'))
 ALONE.add(FOX)
 VOTES.add(FOX)
+
+
+BITE = 2.4  # seconds at the long table until the first bite is swallowed
+ASKS = 25  # seconds: later than that nobody is asked any more whether Ninetales may come along; one can still ask it
 
 
 def register(places):
@@ -150,7 +61,7 @@ def register(places):
     for key, at, name in ((GRAVE, VILLAGE['grave'], '屋后的小石碑'), (GRANNY, MOUTH, '绯婆婆'),
                           (ALU, (23, 34), '阿禄'), (KIDS, VILLAGE['stone'], '跑来跑去的孩子'),
                           (GU, (23, 39), '阿谷'), (GUEST, VILLAGE['bench'], '借住的旅人'),
-                          (TRACK, VILLAGE['track'], '褪色的古道')):
+                          (TRACK, VILLAGE['track'], '褪色的古道'), (AUNTIE, HOME[AUNTIE], '石榴婶'), (TINDER, HOME[TINDER], '小灶')):
         spot(key, VALLEY, *at, name, 'story', transient=True)
     # The note lies under the bench where the traveller sat. It shares his cell and is only
     # visible once he has left.
@@ -165,6 +76,11 @@ def inside(pos, margin=0):
     x, y = cell(pos)
     a, b, c, d = VILLAGE['rect']
     return a-margin <= x <= c+margin and b-margin <= y <= d+margin
+
+
+def in_street(pos):
+    """Down between the houses, from where one sees and hears Lou, not up on the slope behind them."""
+    return inside(pos) and cell(pos)[1] >= 29
 
 
 def house_cells(n):
@@ -183,67 +99,41 @@ def ruin_cells(n):
 VILLAGE_CELLS = {(x, y) for x in range(VILLAGE['rect'][0], VILLAGE['rect'][2]+1)
                  for y in range(VILLAGE['rect'][1], VILLAGE['rect'][3]+1)}
 FIXED = {VILLAGE[k] for k in ('well', 'grave', 'bench', 'lamp')}
-PROPS = {VILLAGE[k] for k in ('oven', 'rack')}
+# The cell between oven and rack is too narrow for anybody. The long table goes with them.
+PROPS = {VILLAGE['oven'], VILLAGE['rack'], (23, 36), *((VILLAGE['table'][0]+n, VILLAGE['table'][1]) for n in range(3))}
 
 
-class Walker:
-    """The two who walk around the village (the old woman and Ninetales). The server moves them,
-    and the client draws and smooths.
-    """
-
-    def __init__(self, at):
-        self.pos, self.goal, self.path = list(center(*at)), at, []
-        self.face, self.moving, self.ready = 0, False, True
-
-    def go(self, at, walls):
-        if at == self.goal and (self.path or self.there()):
-            return
-        self.goal = at
-        self.path = route(self.pos, center(*at), VALLEY, True, walls)
-        if not self.path:
-            self.pos = list(center(*at))
-
-    def there(self):
-        return dist(self.pos, center(*self.goal)) < 1.5
-
-    def turn(self, x, y):
-        if dist(self.pos, (x, y)) > 1:
-            self.face = direction(x-self.pos[0], y-self.pos[1])
-
-    def step(self, length):
-        self.moving = False
-        while self.path and length > .01:
-            u, v = self.path[-1]
-            gap = dist(self.pos, (u, v))
-            if gap <= .01:
-                self.path.pop()
-                continue
-            k = min(1, length/gap)
-            self.turn(u, v)
-            self.pos = [self.pos[0]+(u-self.pos[0])*k, self.pos[1]+(v-self.pos[1])*k]
-            self.moving = True
-            length -= gap*k
-            if k == 1:
-                self.path.pop()
+def boxes(f, *who):
+    """The people a talk is about, for the picture that holds everybody (field/staging.py)."""
+    at = dict(granny=person, fox=lambda x, y: creature(x, y, 56, 46))
+    out = []
+    for name in who:
+        walker = f.valley_granny if name == 'granny' else f.valley_fox
+        out.append(at[name](*cell(walker.pos)) if isinstance(name, str) else person(*name))
+    return out
 
 
-class ValleyStory:
+class ValleyStory(ValleyWalk, ValleyFolk):
     def init_valley(self):
+        self.init_valley_folk()
         # Runtime only.
-        self.valley_granny, self.valley_fox = Walker(MOUTH), Walker(FOX_MOUTH)
+        self.valley_granny, self.valley_fox = Walker(MOUTH), Walker(FOX_MOUTH if MET in self.flags else FOX_WAITS)
         # until when the old woman stands, and which stop she is at
         self.valley_wait, self.valley_stop = 0, 0
         self.valley_fox_wait = 0
-        self.valley_heard = {}  # how often each villager has spoken
+        self.valley_heard = [{}, {}]  # how often each villager has spoken to each trainer
         self.valley_again = [None, None]  # the panel that repeats a talk
         self.valley_votes = {}
-        self.valley_give = None  # (seat, time): the old woman puts a flower on someone
+        self.valley_give = None  # (seat, time, whether on both): the old woman puts a flower on someone
         self.valley_pet = None  # (seat, time): petting Ninetales
         # the seat that petted it in the morning: ask afterwards whether it should come along
         self.valley_ask = None
         self.valley_fading = None
         self.valley_told = set()  # seats that heard the farewell this time
-        self.valley_come = False  # someone reached the grave first and the old woman is on her way
+        self.valley_slept = {}  # seat that had put the controller down when it began: its last press
+        self.valley_come = 0  # since when she is on her way to someone who reached the grave first
+        self.valley_meal = [None, None]  # the sitting at the long table that was told already
+        self.valley_ground = -99  # when somebody last said to look at the ground
         self.valley_extra = {}  # seat -> (panel number, line): the lines behind "talk more"
         self.valley_at = 0
 
@@ -349,6 +239,8 @@ class ValleyStory:
             if phase == 'ruin':
                 return not self.shared_story_claimed(FOX) and self.valley_fox.there()
             return phase == 'rest' or phase == 'choice' and self.valley_fox.there()
+        if k in (AUNTIE, TINDER):
+            return not self.valley_local_in(k)
         if k == GRANNY:
             return phase in ('live', 'odd', 'kept')
         return phase in ('live', 'odd', 'choice', 'kept')
@@ -357,6 +249,8 @@ class ValleyStory:
         k, phase = point['id'], self.valley_phase()
         if k == GRANNY:
             point['x'], point['y'] = cell(self.valley_granny.pos)
+        elif k in (AUNTIE, TINDER):
+            point['x'], point['y'] = cell(self.valley_locals[k].pos)
         elif k == FOX:
             if phase in ('ruin', 'rest'):
                 point.update(x=FOX_GRAVE[0], y=FOX_GRAVE[1])
@@ -398,12 +292,21 @@ class ValleyStory:
         if phase == 'fading':
             out['fade'] = round(self.valley_time(), 2)
             out['watch'] = int(self.valley_watching(i))
+        out['folk'] = self.valley_folk_view()
+        if now-self.valley_ground < 12:
+            out['look'] = 1
+        if BOWL in self.flags:
+            out['bowl'] = 1
+        if called(self) and self.egg_scene.get('bowl') or BOWL in self.flags:
+            out['cup'] = 1
         if phase in ('ruin', 'rest'):
+            out['seeds'] = min(4, self.valley_days())
+            out['sacks'] = int(self.valley_days() > 0)
             out.update(days=min(9, self.valley_days()), claimed=int(self.shared_story_claimed(FOX)),
                        laid=int(LAID in self.flags))
         for name, event in (('give', self.valley_give), ('pet', self.valley_pet)):
             if event and now-event[1] < 6:
-                out[name] = [event[0], round(now-event[1], 2)]
+                out[name] = [event[0], round(now-event[1], 2), *map(int, event[2:])]
         if phase in ('odd', 'choice') and open_at(WELL):
             out['mirror'] = 1
         if open_at(MEMORY):
@@ -450,8 +353,8 @@ class ValleyStory:
         return bool(story['met'] or story['heard']
                     or any('lamplight' in self.seen[i] for i in self.valley_seats()))
 
-    def valley_guest_rows(self):
-        n = int(self.flags.get(GUEST_TALK, '1'))
+    def valley_guest_rows(self, i):
+        n = int(self.seen[i].get(GUEST_TALK) or 1)
         first = ('旅人', GUEST_LINE)
         if n == 2:
             return (('旅人', '等我办完事就回去。它不爱吃饭，得有人劝。'),
@@ -462,7 +365,7 @@ class ValleyStory:
         return (first,)
 
     def valley_point(self, i, key, ticket):
-        title, rows, buttons = '红石头的村子', (), []
+        title, rows, buttons, alone = '红石头的村子', (), [], None
         phase, claimed = self.valley_phase(), self.shared_story_claimed(FOX)
         again = self.valley_again[i] == ticket
         if key == ENTER:
@@ -484,9 +387,8 @@ class ValleyStory:
                 rows = (('旁白', STILL.get(key, '门里没有人应声。窗上的人影停在那里，一动不动。')),)
             else:
                 rows = SAME[key] if n is None else (('屋里的人', DOOR_LINES[n]),)
-                if again:
-                    rows += (('B', '……他刚才是不是说过一遍了？' if key == ALU else '……这句话刚才是不是说过一遍了？'),
-                             ('A', '你看地上。只有我们两个有影子。'))
+                if again and self.told_long(i, SHADOWS, ticket):
+                    rows, alone = rows+AGAIN_LINES, rows+ALONE_LINES[AGAIN_LINES]
                     buttons = [['more', '再聊聊']]
         elif key == WELL:
             title = '水井'
@@ -497,15 +399,23 @@ class ValleyStory:
             else:
                 rows = WELL_LINES
         elif key == GRAVE:
-            title, rows, buttons = self.valley_grave_panel(i, phase, claimed)
+            title, rows, buttons = self.valley_grave_panel(i, phase, claimed, ticket)
+        elif key == MEAL:
+            title, rows, buttons = '长桌', MEAL_LINES, [['more', '再聊聊']]
+            self.told_long(i, SHADOWS, ticket)  # one hears the same here
+        elif key in (AUNTIE, TINDER):
+            title, rows = SPOTS[key]['name'], self.valley_local_words(i, key)
         elif key == GRAVE_TALK:
             title, rows = '绯婆婆', GRAVE_LINES
+            self.told_long(i, WHOSE_GRAVE, ticket)
         elif key == MEMORY:
             title, rows, buttons = '九尾', MEMORY_LINES, [['truth', '继续']]
         elif key == FOX:
-            title, rows, buttons = self.valley_fox_panel(i, phase)
+            title, rows, buttons = self.valley_fox_panel(i, phase, ticket)
         elif key == FAREWELL:
             title, rows = '绯婆婆', FAREWELL_LINES
+            if phase != 'farewell':
+                rows = tuple((who, say(line, mate=self.partner_name(i)) if '{mate}' in line else line) for who, line in FAREWELL_TOLD)
         elif key == DAWN:
             title, rows = '山谷的早晨', DAWN_LINES
             buttons = [] if claimed else [['pet', '摸摸它的头'], ['join', '邀请九尾同行'], ['later', '以后再说']]
@@ -514,7 +424,9 @@ class ValleyStory:
         elif key == SEND:
             title, rows = '绯婆婆', SEND_LINES
         elif key == GUEST:
-            title, rows = '旅人', self.valley_guest_rows()
+            title, rows = '旅人', self.valley_guest_rows(i)
+            if rows[-1][0] == 'B':
+                alone = (rows[0], ('*', rows[-1][1]))
         elif key == NOTE:
             title, rows = '长凳底下的纸条', (('旁白', '纸条上的字很工整。「在这里借住一晚，谢谢款待。往北走。」'),)
         elif key == TRACK:
@@ -526,11 +438,11 @@ class ValleyStory:
                 rows = (('旁白', '石板路走到这里就看不清了。再往前，只有晃动的热气。'),)
         extra = self.valley_extra.get(i)
         if extra and extra[0] == ticket:
-            rows, buttons = extra[1], [b for b in buttons if b[0] != 'more']
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, ticket=ticket)),
+            rows, alone, buttons = extra[1], None, [b for b in buttons if b[0] != 'more']
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, alone or ALONE_LINES.get(rows), ticket=ticket)),
                                      buttons=buttons, form='', level=0))
 
-    def valley_grave_panel(self, i, phase, claimed):
+    def valley_grave_panel(self, i, phase, claimed, ticket):
         title = '小石碑'
         if phase in ('live', 'kept'):
             return title, (('旁白', '屋后立着一块小石碑，字被青苔盖住了。'),), []
@@ -545,14 +457,13 @@ class ValleyStory:
                 rows.append(('旁白', '九尾在墓前坐了一会儿，用鼻尖碰了碰石碑，又走回你身边。'))
             lay = phase == 'rest' and LAID not in self.seen[i]
             return title, tuple(rows), [['lay', '放一枝花']] if lay else []
-        if SEEN_GRAVE in self.flags:
+        if not self.told_long(i, WHOSE_GRAVE, ticket):
             return title, (('旁白', '石碑上刻着一个「绯」字，旁边的土被趴出了一个浅窝。'),), []
-        return title, GRAVE_ALONE, []
+        return title, GRAVE_BY_ONESELF, []
 
-    def valley_fox_panel(self, i, phase):
+    def valley_fox_panel(self, i, phase, ticket):
         if phase == 'rest':
-            rows = ((('旁白', '风把一片花瓣吹到它鼻尖上。它还是睡得很沉。'),) if VISITED in self.flags
-                    and self.valley_again[i] != self.panel[i][1] else REST_LINES)
+            rows = REST_LINES if self.told_long(i, VISITED, ticket) else (('旁白', '风把一片花瓣吹到它鼻尖上。它还是睡得很沉。'),)
             return '九尾', rows, [['pet', '替它拂掉灰'],
                                 *([] if LAID in self.seen[i] else [['lay', '放一枝花']])]
         if phase == 'ruin':
@@ -572,29 +483,39 @@ class ValleyStory:
                          wish=wish[other])),)
         elif mine and not self.solo:
             rows = (('旁白', say('你想{wish}。等同伴也选好，就这么定了。', wish=wish[mine])),)
+        if not (self.solo or has_a_say(self, i)):
+            rows += (('旁白', say('{name}这会儿不在。你来定，等回来再讲给{name}听。', name=self.partner_name(i))),)
         return '九尾', rows, [['stop', '让它停下来'], ['stay', '让它留在这一天'], ['more', '再聊聊']]
 
     def valley_inspected(self, i, key):
         """What follows after inspect opened a panel."""
         phase = self.valley_phase()
         if key == GRANNY and phase in ('live', 'odd') and FLOWER not in self.seen[i]:
-            self.seen[i][FLOWER] = 1
-            self.valley_again[i] = self.panel[i][1]
-            self.valley_give = (i, self.now)
-            self.keep(i, FLOWER, '绯婆婆的花', '她踮起脚，把花别在你头上，说今天的花开得特别好。')
+            # The friend who hears it with them gets one as well.
+            seats = [j for j in self.witnesses(i) if FLOWER not in self.seen[j] and (j == i or self.panel[j] in (None, self.panel[i]))]
+            for j in seats:
+                self.seen[j][FLOWER] = 1
+                self.valley_again[j] = self.panel[i][1]
+                self.keep(j, FLOWER, '绯婆婆的花', '她踮起脚，把花别在你头上，说今天的花开得特别好。')
+            self.valley_give = (i, self.now, len(seats) > 1)
             if MET not in self.flags:
                 self.flags[MET] = '1'
                 self.valley_record(MET)
             self.want_save = True
         elif (key in SAME or key in DOORS) and phase in ('live', 'odd'):
-            self.valley_heard[key] = self.valley_heard.get(
-                key, int(key == ALU and ENTER in self.seen[i]))+1
-            if phase == 'live' and self.valley_heard[key] > 1 and MET in self.flags:
+            for j in self.witnesses(i):  # the friend beside them has heard it as well
+                self.valley_heard[j][key] = self.valley_heard[j].get(key, int(key == ALU and ENTER in self.seen[j]))+1
+            if self.valley_heard[i][key] > 1 and MET in self.flags:
                 self.valley_again[i] = self.panel[i][1]
-                self.valley_notice_odd()
+                if phase == 'live':
+                    self.valley_notice_odd()
+        elif key in (AUNTIE, TINDER):
+            self.valley_locals[key].turn[i] += 1
         elif key == GUEST and phase in ('live', 'odd', 'kept', 'choice'):
-            n = int(self.flags.get(GUEST_TALK, '0'))+1
-            self.flags[GUEST_TALK] = str(min(n, 4))
+            n = int(self.seen[i].get(GUEST_TALK) or 0)+1  # each trainer hears him from the beginning
+            for j in self.witnesses(i):
+                self.seen[j][GUEST_TALK] = max(int(self.seen[j].get(GUEST_TALK) or 0), min(n, 4))
+            self.flags[GUEST_TALK] = str(max(int(self.flags.get(GUEST_TALK, '0')), min(n, 4)))
             self.want_save = True
             if n == 3 and phase == 'live':
                 self.valley_notice_odd()
@@ -605,21 +526,17 @@ class ValleyStory:
             if self.valley_granny.there() and self.valley_granny.goal == GRAVE_STAND:
                 self.valley_meet_grave(i)
             else:
-                self.valley_come = True
+                self.valley_come = self.valley_come or self.now
         elif key == FOX and phase == 'choice' and MEMORY not in self.seen[i]:
             self.tell_team(i, MEMORY, self.valley_free, self.tide_open)
-        elif key == FOX and phase == 'rest' and VISITED not in self.flags:
-            self.flags[VISITED] = '1'
-            self.valley_again[i] = self.panel[i][1]
-            self.want_save = True
 
     def valley_notice_odd(self):
         self.flags[ODD] = '1'
         self.valley_record(ODD)
-        self.valley_wait = 0
+        self.valley_wait, self.valley_ground = 0, self.now
 
     def valley_meet_grave(self, i):
-        self.valley_come = False
+        self.valley_come = 0
         self.tide_open(i, GRAVE_TALK)
         self.flags[SEEN_GRAVE] = '1'
         self.valley_record(SEEN_GRAVE)
@@ -716,7 +633,14 @@ class ValleyStory:
         self.want_save = True
 
     def valley_after_trial(self, trial, outcome):
-        if trial.site.get('id') != FOX or outcome != 'A':
+        if trial.site.get('id') != FOX:
+            return
+        if outcome != 'A':
+            if self.valley_phase() == 'choice':
+                for i in trial.seats:
+                    # The journal says the same, with the level (gym_practice.py).
+                    self.notice(i, '九尾也累了，趴在绯婆婆脚边喘气。村子东边的草地上正好练，练好了再来。'
+                                if gym_practice.missing(self, i, FOX) else '九尾也累了，趴在绯婆婆脚边喘气。歇一口气，再来。')
             return
         if FOX not in self.flags:
             # Write the ending the moment the battle is won; when the farewell or the fading was
@@ -738,6 +662,7 @@ class ValleyStory:
             self.valley_fox = Walker(FOX_GRAVE)
             self.valley_record(REST)
         if not here:
+            self.valley_settled = False
             return
         phase = self.valley_phase()
         for i in here:
@@ -746,35 +671,100 @@ class ValleyStory:
                 self.grace[i] = max(self.grace[i], self.now+1)
         if phase in ('live', 'odd', 'choice'):
             for i in here:
-                if (ENTER not in self.seen[i] and self.valley_free(i)
-                    and inside(self.players[i]['pos'])):
+                if (ENTER not in self.seen[i] and self.valley_free(i) and not self.rest[i]
+                    and not (self.walk_to[i] and self.walk_to[i][1][0] != 'spot')  # on the way to a seat
+                    and in_street(self.players[i]['pos'])):
                     self.tell_team(i, ENTER, self.valley_free, self.valley_tell)
         if phase == 'farewell':
             self.valley_say_goodbye(here)
         elif phase == 'fading' and self.valley_time() >= FADE_END:
             self.valley_morning(here)
-        if self.valley_ask is not None and self.now-self.valley_pet[1] >= 3.5:
+        for i in here:
+            self.valley_supper(i, phase)
+            if self.valley_phase() == 'ruin':
+                self.valley_after_telling(i)
+        waited = self.now-self.valley_pet[1] if self.valley_ask is not None else 0
+        if waited >= 3.5 and (self.valley_free(self.valley_ask) or waited > ASKS or self.valley_ask not in here):
             i, self.valley_ask = self.valley_ask, None
             if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
                 self.stop(i)
                 self.open_talk(i, DAWN)
                 self.valley_extra[i] = (self.panel[i][1], (('旁白', '它抬起头，看着你们，没有走开。'),))
         self.valley_move(self.valley_phase(), dt)
+        self.tick_valley_folk(dt)
+
+    def valley_after_telling(self, i):
+        """Whoever was told about the farewell afterwards still has a say about Ninetales."""
+        if LATE not in self.seen[i] or not self.has_read(i, FAREWELL) or self.panel[i]:
+            return
+        del self.seen[i][LATE]
+        self.want_save = True
+        if not (self.shared_story_claimed(FOX) or self.owes(i, DAWN)):  # one that is owed opens now by itself
+            self.valley_tell(i, DAWN)
+            if self.panel[i]:
+                self.valley_extra[i] = (self.panel[i][1], DAWN_LINES[1:])
+
+    def valley_supper(self, i, phase):
+        """Whoever sits at the long table bites into a flatbread, and the dish is full again."""
+        rest = self.rest[i]
+        if not rest or rest['id'] != TABLE or self.now-rest['at'] < BITE or self.valley_meal[i] == rest['at']:
+            return
+        if phase not in ('live', 'odd') or MET not in self.flags or not self.valley_free(i) or self.egg_scene:
+            return
+        self.valley_meal[i] = rest['at']
+        if phase == 'live':
+            self.valley_notice_odd()
+        elif self.has_read(i, MEAL):
+            return
+        self.valley_ground = self.now
+        self.tide_open(i, MEAL)
+
+    def valley_table_laid(self):
+        """Whether one can sit down there. With a guest at their heels nobody does it before the guest."""
+        egg = eggs.TABLE[RED_TABLE]
+        return self.valley_phase() in ('live', 'odd', 'kept') and not called(self) and not any(
+            self.egg_far(egg, i) < 4*TILE and self.egg_offer(egg, i) == 'on' for i in self.valley_here())
 
     def valley_say_goodbye(self, here):
-        near = [i for i in here if self.valley_close(i, FOX_MOUTH)]
-        for i in near:
-            if self.panel[i] and self.panel[i][0] == FOX:
-                self.panel[i] = None  # the one left at the choice after the friend stepped forward
-            if i not in self.valley_told and self.valley_free(i):
-                self.valley_told.add(i)
-                self.valley_tell(i, FAREWELL)
-        told = [i for i in near if i in self.valley_told]
-        if told and not any((i not in told or self.attends(i, FAREWELL)) and waits_for(self, i) for i in near):
-            self.valley_fading = self.now
-            self.valley_told = set(told)
-            for i in told:
-                self.stop(i)
+        """She says goodbye to everybody who is awake here, in one picture; then the village goes."""
+        if not self.valley_told:
+            for i in here:
+                if self.panel[i] and self.panel[i][0] == FOX:
+                    self.panel[i] = None  # the one left at the choice after the friend stepped forward
+                    self.changes[i] += 1
+            seats = self.gather_scene('valley_farewell', VALLEY, boxes(self, 'granny', 'fox'))
+            if seats:
+                self.valley_told = set(seats)
+                self.valley_slept = {i: self.pressed_at[i] for i in self.valley_seats() if not awake(self, i)}
+            for i in seats:
+                if not self.valley_sleeps(i):
+                    self.open_talk(i, FAREWELL)
+            return
+        if any(self.attends(i, FAREWELL) and waits_for(self, i) for i in self.valley_told if i in here):
+            return
+        self.valley_fading = self.now
+        for i in self.valley_seats():
+            page, slept = self.panel[i] and self.panel[i][0] == FAREWELL, self.valley_sleeps(i)
+            if page:
+                self.panel[i] = None
+                self.changes[i] += 1
+            if slept:
+                self.seen[i].pop('once:'+FAREWELL, None)
+            if slept or page or i not in self.valley_told and not self.has_read(i, FAREWELL):
+                self.owe_talk(i, FAREWELL)  # they are told later, wherever they are now
+                self.seen[i][LATE] = 1
+                for row in self.unread[i]:
+                    if row[0] == FAREWELL:
+                        row[1] = VALLEY
+        self.valley_told |= set(here)  # whoever wakes up now watches with the friend
+        for i in self.valley_told:
+            self.stop(i)
+
+    def valley_sleeps(self, i):
+        """Whether this trainer has put the controller down since before she began to say goodbye. The page is not
+        opened for them, not even on the screen they share: nobody would read it."""
+        return (self.valley_phase() in ('farewell', 'fading') and self.valley_slept.get(i) == self.pressed_at[i]
+                and any(awake(self, j) for j in self.valley_told-{i}))
 
     def valley_morning(self, here):
         """All gone, and a real day begins: set the world clock to the next morning, as when
@@ -794,133 +784,33 @@ class ValleyStory:
         self.valley_fox = Walker(FOX_MOUTH)
         self.want_save = True
         for i in self.valley_seats():
+            if LATE in self.seen[i] and i in here:
+                continue  # first the evening they missed, then the question (valley_after_telling)
             if i in here and i in self.valley_told and self.valley_free(i):
                 self.valley_tell(i, DAWN)
             else:
                 self.notice(i, '赤岩谷的太阳升起来了。')
         self.valley_told.clear()
 
-    def valley_talking(self, *keys):
-        """Whether someone is talking to her or walking up to her."""
-        for i in self.valley_here():
-            if (self.panel[i] and self.panel[i][0] in keys or self.walk_to[i]
-                and self.walk_to[i][1] == ('spot', keys[0])):
-                return i
-        return None
-
-    def valley_move(self, phase, dt):
-        granny, fox, walls = self.valley_granny, self.valley_fox, self.valley_walls()
-        granny.moving = fox.moving = False
-        nearest = min(self.valley_here(), key=lambda i: dist(self.players[i]['pos'], granny.pos))
-        face = self.players[nearest]['pos']
-        if phase in ('ruin', 'rest'):
-            if phase == 'ruin' and self.valley_pet and self.now-self.valley_pet[1] < 4:
-                # being petted, so it stays
-                return fox.turn(*self.players[self.valley_pet[0]]['pos'])
-            seat = next((i for i in self.valley_here() if self.panel[i]
-                         and self.panel[i][0] == DAWN), None)
-            if seat is not None:
-                # Walks up, sits down and waits to be petted.
-                x, y = cell(self.players[seat]['pos'])
-                beside = [q for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1))
-                          if clear(center(*q), VALLEY, walls)]
-                if beside and fox.goal not in beside:
-                    fox.go(beside[0], walls)
-                fox.step(84*dt)
-                if fox.there():
-                    fox.turn(*self.players[seat]['pos'])
-                return
-            fox.go(FOX_GRAVE, walls)
-            fox.step(64*dt)
-            if fox.there():
-                fox.turn(*center(*VILLAGE['grave']))
-            return
-        if phase == 'fading':
-            return
-        if phase in ('choice', 'farewell'):
-            granny.go(MOUTH, walls)
-            fox.go(FOX_MOUTH, walls)
-            granny.step(52*dt)
-            fox.step(84*dt)
-            for a in (granny, fox):
-                if a.there():
-                    a.turn(*face)
-            return
-        seat = self.valley_talking(GRANNY, GRAVE_TALK, STAY)
-        if seat is not None:
-            granny.turn(*self.players[seat]['pos'])
-            return self.valley_heel(dt, walls)
-        if phase == 'kept':
-            granny.go(TRACK_STAND, walls)
-            granny.step(46*dt)
-            if granny.there():
-                granny.turn(*face)
-                for i in self.valley_here():
-                    if (SENT not in self.seen[i] and self.valley_free(i)
-                        and dist(self.players[i]['pos'], granny.pos) < 90):
-                        self.tell_team(i, SENT, self.valley_free,
-                                       lambda j, _: self.valley_tell(j, SEND))
-            return self.valley_heel(dt, walls)
-        if phase == 'live':
-            if MET not in self.flags:
-                granny.go(MOUTH, walls)
-                granny.step(34*dt)
-                if granny.there():
-                    granny.turn(*face)
-                return self.valley_heel(dt, walls)
-            stops = STROLL
-        else:
-            stops = (FIELD, GRAVE_STAND)
-            if self.valley_come and granny.goal != GRAVE_STAND:
-                self.valley_wait, self.valley_stop = 0, 0
-        if granny.there() and not granny.path:
-            if granny.goal == GRAVE_STAND:
-                granny.turn(*center(*VILLAGE['grave']))
-                if self.valley_come:
-                    for i in self.valley_here():
-                        if (dist(self.players[i]['pos'], center(*VILLAGE['grave'])) <= 110
-                            and self.valley_free(i)):
-                            self.valley_meet_grave(i)
-                            break
-                    else:
-                        if not self.valley_talking(GRAVE):
-                            self.valley_come = False
-            if self.now >= self.valley_wait:
-                self.valley_stop = (self.valley_stop+1) % len(stops)
-                granny.go(stops[self.valley_stop], walls)
-                self.valley_wait = 0
-        granny.step((62 if self.valley_come else 34)*dt)
-        if granny.there() and not granny.path and not self.valley_wait:
-            self.valley_wait = self.now+(7 if granny.goal == GRAVE_STAND else 4)
-        self.valley_heel(dt, walls)
-
-    def valley_heel(self, dt, walls):
-        """Ninetales follows the old woman. At the grave it lies down and only follows a while
-        after she left.
-        """
-        granny, fox = self.valley_granny, self.valley_fox
-        if granny.goal == GRAVE_STAND and dist(granny.pos, center(*GRAVE_STAND)) < 60:
-            fox.go(FOX_GRAVE, walls)
-            fox.step(60*dt)
-            if fox.there():
-                fox.turn(*center(*VILLAGE['grave']))
-                self.valley_fox_wait = self.now+2.5
-            return
-        if self.now < self.valley_fox_wait:
-            return
-        gap = dist(fox.pos, granny.pos)
-        if gap > 27:
-            at = cell(granny.pos)
-            if clear(center(*at), VALLEY, walls):
-                fox.go(at, walls)
-            fox.step(min(gap-25, (80 if gap > 60 else 40)*dt))
-        else:
-            fox.path, fox.goal = [], cell(fox.pos)
-
 
 def farewell(field, i, value):
-    field.valley_told.add(i)
-    field.tide_open(i, FAREWELL)
+    """The result is closed; valley_say_goodbye begins once both are ready."""
+    field.refresh = 0
+
+
+def near(f, i, at):
+    return f.valley_close(i, at)
+
+
+def at_grave(f):
+    return f.valley_granny.at(GRAVE_STAND)
+
+
+def valley_people(f, z):
+    """Those the map draws itself (somebody.py knows the ones in the street)."""
+    if z != VALLEY:
+        return ()
+    return [center(*PONY), *(who.pos for key, who in f.valley_locals.items() if key != f.valley_steps and not f.valley_local_in(key))]
 
 
 def valley_hush(f, i):
@@ -944,19 +834,26 @@ EPISODE = Episode(
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
     once={
-        ENTER: Once(still=lambda f, i: f.valley_phase() in ('live', 'odd', 'choice')),
+        ENTER: Once(still=lambda f, i: f.valley_phase() in ('live', 'odd', 'choice'), near=lambda f, i: inside(f.players[i]['pos'], 4),
+                    cast=lambda f, i: [person(*MOUTH), person(23, 34)]),
+        MEAL: Once(still=lambda f, i: f.valley_phase() in ('live', 'odd'), near=lambda f, i: inside(f.players[i]['pos'], 1)),
         **{key: Once(first=repeats, still=lambda f, i: f.valley_phase() in ('live', 'odd'), ready=repeat)
            for key in (GRANNY, *SAME, *DOORS)},
         GUEST: Once(still=lambda f, i: f.valley_phase() in ('live', 'odd', 'choice', 'kept')),
-        GRAVE_TALK: Once(still=lambda f, i: f.valley_phase() in ('odd', 'choice')),
-        MEMORY: Once(still=lambda f, i: f.valley_phase() == 'choice'),
-        FAREWELL: Once(still=lambda f, i: f.valley_phase() == 'farewell', ready=lambda f, i: f.valley_told.add(i)),
+        GRAVE_TALK: Once(still=lambda f, i: f.valley_phase() in ('odd', 'choice'), near=lambda f, i: near(f, i, GRAVE_STAND),
+                         cast=lambda f, i: [person(*VILLAGE['grave']), *(boxes(f, 'granny', 'fox') if at_grave(f) else ())]),
+        MEMORY: Once(still=lambda f, i: f.valley_phase() == 'choice', near=lambda f, i: near(f, i, FOX_MOUTH),
+                     cast=lambda f, i: boxes(f, 'granny', 'fox')),
+        # Told once more after it has happened, but never over the houses that go out.
+        FAREWELL: Once(still=lambda f, i: f.valley_phase() in ('farewell', 'fading', 'ruin'), near=lambda f, i: not (f.valley_fading or f.valley_sleeps(i)),
+                       cast=lambda f, i: boxes(f, 'granny', 'fox') if f.valley_phase() == 'farewell' else None),
         DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
-                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX)),
-        STAY: Once(still=lambda f, i: f.valley_phase() == 'kept'),
+                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX), near=lambda f, i: LATE not in f.seen[i]),
+        STAY: Once(still=lambda f, i: f.valley_phase() == 'kept', near=lambda f, i: near(f, i, FOX_MOUTH)),
         SEND: Once(still=lambda f, i: f.valley_phase() == 'kept'),
-        FOX: Once(first=repeats, still=lambda f, i: f.valley_phase() == 'rest', ready=repeat),
+        FOX: Once(first=lambda f, i, ticket: VISITED in f.tells_long(ticket), still=lambda f, i: f.valley_phase() == 'rest'),
     },
+    told={VISITED: lambda f, i: VISITED in f.flags, WHOSE_GRAVE: lambda f, i: SEEN_GRAVE in f.flags, SHADOWS: lambda f, i: ODD in f.flags},
     visible=lambda f, key: f.valley_visible(key),
     point=lambda f, point: f.valley_spot(point),
     opened=lambda f, i, key: f.valley_inspected(i, key),
@@ -972,6 +869,8 @@ EPISODE = Episode(
     busy=lambda f, i: f.valley_watching(i),
     playing=lambda f: (f.valley_parting() or f.valley_ask is not None and f.valley_here()) and (VALLEY,),
     hush=valley_hush,
+    people=valley_people,
+    eggs=EGGS,
     # Whoever makes Ninetales stop has not won anything to cheer about.
     soft=lambda f, i: f.players[i]['region'] == VALLEY and (f.valley_can_fight() or f.valley_phase() in ('farewell', 'fading')),
     view=lambda f, i, z: f.valley_view(i),

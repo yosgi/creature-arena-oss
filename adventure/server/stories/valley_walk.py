@@ -1,0 +1,216 @@
+"""Where Granny Fei and Ninetales walk in the village without shadows (valley.py)."""
+from math import dist
+
+from field.give_way import give_way
+from field.movement import direction
+from stories.valley_guest import SEAT, SERVES, called
+from stories.valley_words import (
+    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, MET, MOUTH, SEND, SENT, STAY,
+    STROLL, TRACK_STAND, VALLEY)
+from world.regions import VILLAGE, cell, center, clear, route
+
+
+class Walker:
+    """The two who walk around the village (the old woman and Ninetales). The server moves them,
+    and the client draws and smooths.
+    """
+
+    def __init__(self, at):
+        self.pos, self.goal, self.path = list(center(*at)), at, []
+        self.face, self.moving = 0, False
+        self.z, self.aside, self.short = VALLEY, None, False  # as field/give_way.py wants somebody who walks
+
+    @property
+    def waypoints(self):
+        return self.path
+
+    @waypoints.setter
+    def waypoints(self, path):
+        self.path = path
+
+    @property
+    def direction(self):
+        return self.face
+
+    def go(self, at, walls):
+        if at == self.goal and (self.path or self.there()):
+            return
+        self.goal, self.short = at, False
+        self.path = route(self.pos, center(*at), VALLEY, True, walls)
+        if not self.path:
+            self.pos = list(center(*at))
+
+    def there(self):
+        return self.short or dist(self.pos, center(*self.goal)) < 1.5
+
+    def at(self, where):
+        return self.goal == where and self.there()
+
+    def turn(self, x, y):
+        if dist(self.pos, (x, y)) > 1:
+            self.face = direction(x-self.pos[0], y-self.pos[1])
+
+    def step(self, length):
+        self.moving = False
+        while self.path and length > .01:
+            u, v = self.path[-1]
+            gap = dist(self.pos, (u, v))
+            if gap <= .01:
+                self.path.pop()
+                continue
+            k = min(1, length/gap)
+            self.turn(u, v)
+            self.pos = [self.pos[0]+(u-self.pos[0])*k, self.pos[1]+(v-self.pos[1])*k]
+            self.moving = True
+            length -= gap*k
+            if k == 1:
+                self.path.pop()
+
+
+COMES = 12  # seconds after which she is at the grave, however far she had to go
+
+
+class ValleyWalk:
+    """Mixed into ValleyStory."""
+
+    def valley_facing(self, a, b):
+        return direction(b[0]-a[0], b[1]-a[1])
+
+    def valley_step(self, who, length):
+        """One step round whoever is in the way (field/give_way.py). If she has to stop short of a place because
+        somebody stands on it, that is where she stays this time."""
+        if who.path and give_way(self, who, self.valley_walls()):
+            who.moving = False
+            if who.aside:
+                who.goal, who.pos, who.aside = cell(who.pos), list(who.pos), None
+                who.short = True
+            return
+        who.step(length)
+
+    def valley_talking(self, *keys):
+        """Whether someone is talking to her or walking up to her."""
+        for i in self.valley_here():
+            if (self.panel[i] and self.panel[i][0] in keys or self.walk_to[i]
+                and self.walk_to[i][1] == ('spot', keys[0])):
+                return i
+        return None
+
+    def valley_move(self, phase, dt):
+        granny, fox, walls = self.valley_granny, self.valley_fox, self.valley_walls()
+        granny.moving = fox.moving = False
+        nearest = min(self.valley_here(), key=lambda i: dist(self.players[i]['pos'], granny.pos))
+        face = self.players[nearest]['pos']
+        if phase in ('ruin', 'rest'):
+            if phase == 'ruin' and self.valley_pet and self.now-self.valley_pet[1] < 4:
+                # being petted, so it stays
+                return fox.turn(*self.players[self.valley_pet[0]]['pos'])
+            seat = next((i for i in self.valley_here() if self.panel[i]
+                         and self.panel[i][0] == DAWN), None)
+            if seat is not None:
+                # Walks up, sits down and waits to be petted.
+                x, y = cell(self.players[seat]['pos'])
+                beside = [q for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1))
+                          if clear(center(*q), VALLEY, walls)]
+                if beside and fox.goal not in beside:
+                    fox.go(beside[0], walls)
+                fox.step(84*dt)
+                if fox.there():
+                    fox.turn(*self.players[seat]['pos'])
+                return
+            fox.go(FOX_GRAVE, walls)
+            fox.step(64*dt)
+            if fox.there():
+                fox.turn(*center(*VILLAGE['grave']))
+            return
+        if phase == 'fading':
+            return
+        if phase in ('choice', 'farewell'):
+            if phase == 'choice' and self.valley_talking(GRAVE_TALK) is not None:
+                return  # her words at the grave were the last clue: she finishes them there
+            granny.go(MOUTH, walls)
+            fox.go(FOX_MOUTH, walls)
+            granny.step(52*dt)
+            fox.step(84*dt)
+            for a in (granny, fox):
+                if a.there():
+                    a.turn(*face)
+            return
+        seat = self.valley_talking(GRANNY, GRAVE_TALK, STAY)
+        if seat is not None:
+            granny.turn(*self.players[seat]['pos'])
+            return self.valley_heel(dt, walls)
+        if phase == 'kept':
+            granny.go(TRACK_STAND, walls)
+            granny.step(46*dt)
+            if granny.there():
+                granny.turn(*face)
+                for i in self.valley_here():
+                    if (SENT not in self.seen[i] and self.valley_free(i)
+                        and dist(self.players[i]['pos'], granny.pos) < 90):
+                        self.tell_team(i, SENT, self.valley_free,
+                                       lambda j, _: self.valley_tell(j, SEND))
+            return self.valley_heel(dt, walls)
+        if called(self):  # the guest at the long table (valley_guest.py)
+            granny.go(SERVES, walls)
+            granny.step(70*dt)
+            if granny.there():
+                granny.turn(*center(*SEAT))
+            self.valley_wait = self.now+2
+            return self.valley_heel(dt, walls)
+        if phase == 'live':
+            if MET not in self.flags:
+                granny.go(MOUTH, walls)
+                granny.step(34*dt)
+                if granny.there():
+                    granny.turn(*face)
+                return self.valley_heel(dt, walls)
+            stops = STROLL
+        else:
+            stops = (FIELD, GRAVE_STAND)
+            if self.valley_come and granny.goal != GRAVE_STAND:
+                self.valley_wait, self.valley_stop = 0, 0
+            elif self.valley_come and granny.path and self.now-self.valley_come > COMES:
+                granny.pos, granny.path = list(center(*GRAVE_STAND)), []
+        if granny.there() and not granny.path:
+            if granny.goal == GRAVE_STAND:
+                granny.turn(*center(*VILLAGE['grave']))
+                if self.valley_come:
+                    for i in self.valley_here():
+                        if (dist(self.players[i]['pos'], center(*VILLAGE['grave'])) <= 110
+                            and self.valley_free(i)):
+                            self.valley_meet_grave(i)
+                            break
+                    else:
+                        if not self.valley_talking(GRAVE):
+                            self.valley_come = 0
+            if self.now >= self.valley_wait:
+                self.valley_stop = (self.valley_stop+1) % len(stops)
+                granny.go(stops[self.valley_stop], walls)
+                self.valley_wait = 0
+        self.valley_step(granny, (62 if self.valley_come else 34)*dt)
+        if granny.there() and not granny.path and not self.valley_wait:
+            self.valley_wait = self.now+(7 if granny.goal == GRAVE_STAND else 4)
+        self.valley_heel(dt, walls)
+
+    def valley_heel(self, dt, walls):
+        """Ninetales follows the old woman. At the grave it lies down and only follows a while
+        after she left.
+        """
+        granny, fox = self.valley_granny, self.valley_fox
+        if granny.goal == GRAVE_STAND and dist(granny.pos, center(*GRAVE_STAND)) < 90:
+            fox.go(FOX_GRAVE, walls)
+            fox.step(60*dt)
+            if fox.there():
+                fox.turn(*center(*VILLAGE['grave']))
+                self.valley_fox_wait = self.now+2.5
+            return
+        if self.now < self.valley_fox_wait:
+            return
+        gap = dist(fox.pos, granny.pos)
+        if gap > 27:
+            at = cell(granny.pos)
+            if clear(center(*at), VALLEY, walls):
+                fox.go(at, walls)
+            fox.step(min(gap-25, (80 if gap > 60 else 40)*dt))
+        else:
+            fox.path, fox.goal = [], cell(fox.pos)

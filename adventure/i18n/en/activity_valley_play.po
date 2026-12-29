@@ -1,0 +1,100 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/valley_play.py
+msgid "叮——"
+msgstr "Ting..."
+
+#: server/activities/valley_play.py
+msgid "当！"
+msgstr "Clang!"
+
+#: server/activities/valley_play.py
+msgid "铺了一层砖红的。"
+msgstr "You pour in a layer of brick red."
+
+#: server/activities/valley_play.py
+msgid "倒进去一层橘黄的，沙沙响。"
+msgstr "You pour in a layer of orange. It whispers as it falls."
+
+#: server/activities/valley_play.py
+msgid "一层奶白的，像云。"
+msgstr "A layer of milky white, like a cloud."
+
+#: server/activities/valley_play.py
+msgid "一层粉橙的，像傍晚。"
+msgstr "A layer of peach, like the evening."
+
+#: server/activities/valley_play.py
+msgid "一层紫的！不知道是从哪块石头上掉下来的。"
+msgstr "A layer of purple! Who knows which rock it came off."
+
+#: server/activities/valley_play.py
+msgid "一层金黄的，会发亮。"
+msgstr "A layer of gold. It sparkles."
+
+#: server/activities/valley_play.py
+msgid "一层青绿的，凉凉的颜色。"
+msgstr "A layer of teal. A nice cool color."
+
+#: server/activities/valley_play.py
+msgid "篮子「咕咚」一声下去了，里面有几颗蛋。数到十再提上来。"
+msgstr "The basket goes down with a “plop”, with a few eggs in it. Count to ten, then pull it up."
+
+#: server/activities/valley_play.py
+msgid "提早了！蛋黄还是稀的，得用吸的。"
+msgstr "Too early! The yolk is still runny. You have to slurp it."
+
+#: server/activities/valley_play.py
+msgid "刚刚好！蛋黄像小太阳。每人一颗，烫得直吹气。"
+msgstr "Just right! The yolk is like a little sun. One each, and so hot you have to blow on it."
+
+#: server/activities/valley_play.py
+msgid "煮久了，蛋壳全裂开了，倒是更入味。"
+msgstr "Too long! The shells have all cracked, but the eggs taste even better for it."
+
+#: server/activities/valley_play.py
+msgid "提上来"
+msgstr "Pull it up"
+
+#: server/activities/valley_play.py
+msgid "轻轻一推，它就前后摇了起来。"
+msgstr "One gentle push, and it rocks back and forth."
+
+#: server/activities/valley_play.py
+msgid "一只小木马，大概是从搬家的车上掉下来的。你把它扶起来，拍掉了沙子。"
+msgstr "A little rocking horse. It must have fallen off a cart when someone moved away. You set it upright and brush off the sand."
+
+#: server/activities/valley_play.py
+msgid "两瓶沙子并排站在架子上，没有一层是一样的。"
+msgstr "The two bottles of sand stand side by side on the shelf. No two layers are the same."
+
+#: server/activities/valley_play.py
+msgid "你的沙瓶装满了，就摆在架子上。谁来了都看得见。"
+msgstr "Your bottle of sand is full, and it stands on the shelf where everyone can see it."
+
+#: server/activities/valley_play.py
+msgid "最后一层！塞上木塞，摆回架子上。"
+msgstr "The last layer! You put in the cork and set the bottle back on the shelf."
+
+#: server/activities/valley_play.py
+msgid "一人一勺，谁也不等谁。"
+msgstr "One scoop each, and nobody waits for anybody."
+
+#: server/activities/valley_play.py
+msgid "一高一低，两个音正好合上。整面石壁都跟着哼了一声。"
+msgstr "One high, one low, and the two notes fit together. The whole rock wall hums along."
+
+#: server/activities/valley_play.py
+msgid "不知道谁给它戴了顶新帽子。它看起来神气多了。"
+msgstr "Somebody has given it a new hat. It looks much prouder now."
+
+#: server/activities/valley_play.py
+msgid "两只胳膊都平平的。它站得可认真了。"
+msgstr "Both arms are nice and level. It takes its job very seriously."
+
+#: server/activities/valley_play.py
+msgid "你把它耷拉下来的那只胳膊扶平，又用草绳绕了三圈。好啦，站直。"
+msgstr "You lift its drooping arm level again and wind straw rope around it three times. There. Stand up straight."

@@ -84,10 +84,6 @@ msgid "最下面一层专放烤糊的小面包。"
 msgstr "The bottom shelf is for the little buns that got burnt."
 
 #: server/world/furniture.py server/world/rooms/tide_town.py
-msgid "长桌"
-msgstr "Long table"
-
-#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
 
@@ -2820,10 +2816,6 @@ msgstr "Entrance to Persimmon Lane"
 #: server/world/zones.py
 msgid "铁道小路"
 msgstr "Railway Path"
-
-#: server/world/zones.py
-msgid "旧铁路桥"
-msgstr "Old Railway Bridge"
 
 #: server/world/zones.py
 msgid "林间深径"

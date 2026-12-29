@@ -292,20 +292,8 @@ msgid "起身"
 msgstr "Get up"
 
 #: server/activities/map_play.py
-msgid "叮。"
-msgstr "Ting."
-
-#: server/activities/map_play.py
-msgid "咚。"
-msgstr "Dong."
-
-#: server/activities/map_play.py
 msgid "叮咚。"
 msgstr "Ting-dong."
-
-#: server/activities/map_play.py
-msgid "嗡……"
-msgstr "Hummm..."
 
 #: server/activities/map_play.py
 msgid "叮！整个山洞都跟着唱了一声。"
