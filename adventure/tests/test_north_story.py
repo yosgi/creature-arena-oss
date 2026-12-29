@@ -88,8 +88,15 @@ class Map(unittest.TestCase):
             if s['z'] == WIND and k != ACT:
                 # Nobody walks into a person; there is a place beside them instead.
                 at = (s['x'], s['y'])
-                goals = neighbours(*at) if at in f.people_cells(WIND) else [at]
+                goals = neighbours(*at) if at in f.people_cells(WIND) or at == tuple(f.north_machamp()) else [at]
                 self.assertTrue(any(route(center(32, 24), center(*q), WIND, True, walls) for q in goals), k)
+
+    def test_nobody_stands_before_the_face_of_machamp_and_nobody_is_shut_in(self):
+        f = make()
+        here = tuple(f.north_machamp())
+        self.assertIn(here, f.walls(0, WIND))
+        put(f, 0, *here)
+        self.assertNotIn(here, f.walls(0, WIND))
 
     def test_the_gorge_cannot_be_entered_and_the_bridge_opens(self):
         f = make()
