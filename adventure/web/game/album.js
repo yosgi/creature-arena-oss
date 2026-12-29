@@ -53,7 +53,7 @@ function back() {
 }
 function grid(from = 0) {
   frame(photos.length ? tr('{n} 张', { n: photos.length }) : '', photos.length ? '<div class="albumGrid"></div>'
-    : '<div class="albumEmpty"><b>' + tr('还没有照片') + '</b><span>' + tr('冒险时点左边的相机，或按相机上标的键、手柄中间靠左的小键，就能拍一张。') + '</span></div>',
+    : '<div class="albumEmpty"><b>' + tr('还没有照片') + '</b><span>' + (pad.fingers() ? tr('冒险时点左边的相机，就能拍一张。') : tr('冒险时点左边的相机，或按相机上标的键、手柄中间靠左的小键，就能拍一张。')) + '</span></div>',
   kept?.openFolder ? '<button class="lite" id="albumFolder">' + tr('打开照片文件夹') + '</button>' : '')
   const list = box.querySelector('.albumGrid')
   photos.forEach((p, i) => {

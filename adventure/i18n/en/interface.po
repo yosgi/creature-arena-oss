@@ -1400,6 +1400,10 @@ msgid "还没有照片"
 msgstr "No photos yet"
 
 #: web/game/album.js
+msgid "冒险时点左边的相机，就能拍一张。"
+msgstr "Tap the camera on the left during the adventure to take one."
+
+#: web/game/album.js
 msgid "冒险时点左边的相机，或按相机上标的键、手柄中间靠左的小键，就能拍一张。"
 msgstr "While playing, click the camera on the left, press the key shown on it, or press the small button left of centre on your controller."
 

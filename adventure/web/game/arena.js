@@ -459,6 +459,10 @@ let keyHintFor = null
 const keysPlay = () => !couchSeat && !couchHost() && !!state?.fight && !!engine.frame?.classList.contains('active') &&
   !document.documentElement.hasAttribute('data-gamepad') && !document.documentElement.hasAttribute('data-touch')
 function battleKeyHint(again) {
+  if (keyHintFor && pad.fingers()) { // a finger after the keys: the line and the letters on the cards go
+    keyHintFor = null
+    engine.pad({ press: {}, hint: '' })
+  }
   if (!keysPlay() || (!again && keyHintFor === state.fight.id)) return
   keyHintFor = state.fight.id
   engine.pad({ press: {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招 · A / D 选下一只') })

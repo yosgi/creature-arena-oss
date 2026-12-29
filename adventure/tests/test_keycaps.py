@@ -48,6 +48,24 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual([True]*5, got['true'])
         self.assertEqual([False, False, True, True, False], got['false'])
 
+    def test_the_line_of_keys_leaves_a_battle_with_the_first_finger(self):
+        """Solo battle: "E / Q / F / R" stood over the cards for whoever plays by touch."""
+        source = (WEB/'game/arena.js').read_text(encoding='utf-8')
+        code = source[source.index('let keyHintFor'):source.index('// Shows the hint again')]
+        got = node(body="""(()=>{
+          const said=[], root=document.documentElement, pad=P, tr=s=>s, couchSeat=0, couchHost=()=>false, state={fight:{id:7}}
+          const engine={frame:{classList:{contains:()=>true}},pad:o=>said.push(o.hint)}
+          %s
+          at.add('data-touch'); battleKeyHint(); const phone=said.length
+          at.delete('data-touch'); battleKeyHint(); battleKeyHint()
+          at.add('data-touch'); battleKeyHint(); battleKeyHint()
+          return [phone,said.map(s=>!!s)]})()""" % code)
+        self.assertEqual([0, [True, False]], got)
+
+    def test_the_empty_album_names_no_key_on_touch(self):
+        source = (WEB/'game/album.js').read_text(encoding='utf-8')
+        self.assertIn("pad.fingers() ? tr('冒险时点左边的相机，就能拍一张。') : tr('冒险时点左边的相机，或按", source)
+
     def test_every_cap_drawn_by_a_style_sheet_is_off_on_touch(self):
         key = re.compile(r'content:\s*(?:["\'](?:[A-Z]|Esc|LB|RB)["\']|var\(--key-\w\)|attr\(data-(?:pad|shoulder)\))')
         found = 0
