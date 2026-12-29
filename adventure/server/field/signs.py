@@ -171,6 +171,7 @@ class Signposts:
         seats = self.leaving(i, z, ('warp', i, z, flying), far=True)
         if seats is None:
             return
+        by_train = not flying and self.town_platform(i)
         if not flying:
             # By train or from a stone: both ends are lit for both, so there is a way back from either.
             self.light_sign(i, self.players[i]['region'])
@@ -193,7 +194,7 @@ class Signposts:
             self.changes[seat] += 1
         self.set_out(i, seats)
         for seat in seats:
-            self.notice(seat, say('来到了{sign}', sign=SIGNS[z][3]))
+            self.notice(seat, say('坐远途列车来到了{place}。', place=place_name(z)) if by_train else say('来到了{sign}', sign=SIGNS[z][3]))
 
     def sign_act(self, i, action, value):
         if action == 'sign':
@@ -252,11 +253,11 @@ class Signposts:
             out['talk'] = s['talk']  # a resident, who may be anywhere on their round
         z = self.players[i]['region']
         if z != s['z']:
-            out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
             home = s['z'] if s['z'] < OUTDOORS else ROOMS[s['z']-OUTDOORS][0]
             first = next((w for w in (way(self, i, home) for way in hooks('way_on')) if w), None)
             if first:
                 return dict({k: v for k, v in out.items() if k not in ('note', 'talk')}, z=z, **first)
+            out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
         return out
 
     def goal_way(self, i):
