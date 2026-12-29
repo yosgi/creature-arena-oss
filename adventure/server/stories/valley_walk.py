@@ -5,7 +5,7 @@ from field.give_way import STOP, give_way, in_the_way, meets
 from field.movement import direction
 from stories.valley_guest import SEAT, SERVES, called
 from stories.valley_words import (
-    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, GUEST_FOX, MET, MOUTH, SEEN_WELL,
+    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, GUEST_FOX, MET, MOUTH, PET_JOINED, SEEN_WELL,
     SEND, SENT, STAY, STROLL, TRACK_STAND, VALLEY, WELL)
 from world.regions import VILLAGE, cell, center, clear, route
 
@@ -135,6 +135,9 @@ class ValleyWalk:
                     if self.valley_ask[seat] is not None:
                         self.valley_ask[seat] = self.now  # they are asked when it has been stroked
                     return
+                if not self.valley_pet_told and seat in self.valley_here():
+                    self.valley_pet_told = True
+                    self.share(seat, PET_JOINED)
                 return fox.turn(*at)
             seat = next((i for i in self.valley_here() if self.panel[i]
                          and self.panel[i][0] == DAWN), None)

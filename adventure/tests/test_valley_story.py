@@ -1230,6 +1230,8 @@ class QuietMorning(Village):
             self.assertLess(dist(was, f.valley_fox.pos), 14)
             self.assertFalse(f.banter or any(f.speech))
             pet = f.trip_view(0)['valley'].get('pet')
+            said = bool(f.notices[0] and f.notices[0][1] == V.PET_JOINED)
+            self.assertEqual(bool(pet), said)  # not said while it is still on its way
             if pet and pet[1] < 4:
                 self.assertLess(self.away(), 66)
                 stroked += .1

@@ -26,7 +26,7 @@ from stories import eggs, gym_practice, scenes
 from stories.episode import Episode, Once
 from stories.valley_folk import HOME, PONY, ValleyFolk
 from stories.valley_guest import EGGS, RED_TABLE, called
-from stories.valley_walk import Walker, ValleyWalk
+from stories.valley_walk import BESIDE, Walker, ValleyWalk
 from stories.valley_words import (
     AGAIN_LINES, ALONE_LINES, ALU, AUNTIE, BOWL, CARDS, CHOICE, DAWN, DAWN_HOUR, DAWN_LINES, DAY, DOORS,
     DOOR_LINES, DOOR_NAMES, ENTER, ENTER_LINES, FADE, FADE_END, FAREWELL, FAREWELL_LINES, FAREWELL_TOLD,
@@ -158,6 +158,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_pet = None  # (seat, time): petting Ninetales
         self.valley_pet_at = 0  # when they chose to
         self.valley_pet_far = False  # it still comes to them
+        self.valley_pet_told = True  # what it does under their hand was said
         self.valley_calm = 0  # until then nobody chats about anything else
         # by seat, when they petted it in the morning: ask afterwards whether it should come along
         self.valley_ask = [None, None]
@@ -622,7 +623,10 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             if key == DAWN:
                 self.seen[i][STROKED] = 1
                 self.want_save = True
-            return self.share(i, PET_JOINED if phase == 'ruin' else PET_REST)
+            if phase == 'rest':
+                return self.share(i, PET_REST)
+            self.valley_pet_told = dist(self.valley_fox.pos, self.players[i]['pos']) <= BESIDE
+            return self.share(i, PET_JOINED) if self.valley_pet_told else None  # else when it has come to them
         if cmd == 'lay' and phase == 'rest' and LAID not in self.seen[i]:
             # Each trainer lays a flower: together when they stand beside each other.
             seats = [j for j in self.witnesses(i) if LAID not in self.seen[j]]
@@ -847,6 +851,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         elif i in self.valley_here():
             self.valley_pet, self.valley_ask[i] = (i, self.now), self.now
             self.valley_pet_at, self.valley_pet_far, self.valley_calm = self.now, False, self.now+CALM
+            self.valley_pet_told = False
 
     def valley_after_telling(self, i):
         """Whoever was told about the farewell afterwards still has a say about Ninetales."""
