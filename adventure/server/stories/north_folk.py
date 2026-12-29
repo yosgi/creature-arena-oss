@@ -111,8 +111,9 @@ class NorthFolk:
             if key == TANG and 'north_met' not in self.flags and not self.n_show:
                 return SNOWS, 'snow', 0
             return PLACES[key], 'wait', 0
-        if key == MUBO and TOLD not in self.flags:
-            return nm.POST_MUBO, 'post', 2  # he looks at the old post until somebody has asked him
+        if key == MUBO and (TOLD not in self.flags or any(
+                self.attends(i, TOLD) and not self.offline[i] for i in self.north_seats())):
+            return nm.POST_MUBO, 'post', 2  # he looks at the old post until he has told them about it
         if self.sky in RAIN and key in SNOWED:
             return SNOWED[key]
         hour, day = self.life.hour(self.now), DAYS[key]

@@ -723,6 +723,31 @@ class TuftsHome(unittest.TestCase):
                 self.assertEqual({0}, set(f.north_homed()))
 
 
+class AtThePost(unittest.TestCase):
+    def test_he_stays_there_while_he_tells_it(self):
+        """He walked off to his stump as soon as the page opened, and Tang stood on his very place."""
+        for solo in (True, False):
+            for hour in (10, 16.3, 21):
+                with self.subTest(solo=solo, hour=hour):
+                    f = make(solo, at=(31, 8))
+                    finish_gather(f)
+                    f.flags.update({STEP: 'done', 'north_nest': 1, 'bridge': '1', CHOICE: STAY, 'north_met': 1, 'north_day': 0})
+                    f.north_reset()
+                    f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
+                    f.n_folk.clear()
+                    run(f, 3)
+                    self.assertEqual(north_data.TOLD, f.panel[0][0])
+                    run(f, 12)
+                    self.assertEqual(north_data.TOLD, f.panel[0][0])
+                    mubo, tang = (f.north_folk_of(k)['pos'] for k in (MUBO, north_data.TANG))
+                    self.assertEqual(nm.POST_MUBO, cell(mubo))
+                    self.assertGreater(dist(mubo, tang), 48)
+                    for i in (0, 1):
+                        f.panel[i], f.unread[i] = None, []
+                    run(f, 1)
+                    self.assertNotEqual('post', f.north_folk_of(MUBO)['doing'])  # and then he goes on with his day
+
+
 class LastEvening(unittest.TestCase):
     """The supper stays as it is until its last words are read, though the choice is saved at once."""
     def supper(self, solo=True):
