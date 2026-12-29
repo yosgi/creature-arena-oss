@@ -21,6 +21,7 @@ from field.awake import has_a_say, waits_for
 from field.dialogue import ALONE, JOINT, VOTES
 from field.movement import direction
 from i18n import say
+from stories import gym_practice
 from stories.episode import Episode, Once
 from world.places import SPOTS, TRACKS
 from world.regions import RED_ROCK, VILLAGE, cell, center, clear, route
@@ -978,7 +979,7 @@ EPISODE = Episode(
     # Winning is not the end: the farewell still has to be seen, and the road waits for it too.
     goals_over={FOX: lambda f, i: f.valley_phase() in ('ruin', 'rest', 'kept')},
     goal=lambda f, i, home: f.valley_goal(home),
-    goal_location=lambda f, i, key: f.valley_goal_location(key),
+    goal_location=lambda f, i, key: gym_practice.before_the_fox(f, i, key) or f.valley_goal_location(key),
     # Turn the two old choices, or a Ninetales already caught, into the matching stage.
     settle=lambda f, save: f.load_valley(),
     cards=CARDS)

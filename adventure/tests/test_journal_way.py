@@ -13,13 +13,14 @@ from unittest import mock
 
 from battle.encounter import member
 from field.interact import GOODS
+from field.spacing import open_sites
 from field.staging import walkable
 from rooms.room import Room
 from activities.gym_puzzles import LINES
 from battle.readiness import GOALS
 from battle.trials import difficulty
 from creatures.field_data import FORMS
-from stories import gym_practice
+from stories import gym_practice, valley
 from stories.bay_data import BRIGADE
 from stories.gym_practice import PLACES
 from stories.lake import FIRST
@@ -407,9 +408,61 @@ class Defeat(Journal):
     def test_every_place_can_be_walked_to(self):
         for gym, place in PLACES.items():
             z, x, y = place.grass
-            door = next(g for g in GATES[z] if g['to'] == SPOTS[gym]['z'])
+            door = next((g for g in GATES[z] if g['to'] == SPOTS[gym]['z']), GATES[z][0])
             self.assertTrue(route(center(door['x'], door['y']+1), center(x, y), z, travel=True), gym)
             self.assertIn(gym, GOALS)
+            self.assertGreater(len([q for q in open_sites(z) if cell(q) in gym_practice.around(*place.grass)]), 15)
+
+    def test_the_twin_gym_sends_to_the_wood_behind_the_town(self):
+        """Nobody can go there alone, so nothing says so, and the companion comes along by herself."""
+        f = self.f
+        for i in (0, 1):
+            f.seen[i]['wind'] = '胜利'
+        self.catch('sentret', 9)
+        self.catch('hoppip', 9)
+        self.train(9, 9, 9)
+        self.lose('maple')
+        level = GOALS['maple'].level
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f.solo = solo
+                self.train(9, 9, 9)
+                place = gym_practice.goal_location(f, 0, 'maple')
+                self.assertEqual(PLACES['maple'].grass[0], place['z'])
+                self.assertIn(f'都到 {level} 级再去道馆', str(place['next']))
+                self.assertIn('枫林', str(place['next']))
+                self.train(level, level, level)
+                place = gym_practice.goal_location(f, 0, 'maple')
+                self.assertEqual(SPOTS['maple']['z'], place['z'])
+                self.assertNotIn('独自', str(place['next']))
+                self.assertNotIn('邀请同伴', str(place['next']))
+        f.now += gym_practice.CHECK
+        self.train(9, 9, 9)
+        gym_practice.restock(f, 0, 'maple')
+        self.assertEqual(gym_practice.STOCK, len(gym_practice.wild_ones(f, *gym_practice.fitting(f, 0, 'maple'))))
+
+    def test_after_ninetales_the_journal_says_where_to_train_and_lets_go_again(self):
+        f, z = self.f, Z('red_rock_valley')
+        self.stand(z, 30, 32)
+        f.valley_phase = lambda: 'choice'
+        f.flags[valley.CHOICE] = 'stop'
+        at = lambda: next(s for s in (h(f, 0, 'village') for h in hooks('goal_location')) if s)
+        self.assertEqual('village', at()['id'])
+        self.assertNotIn('next', at())
+        self.lose('village')
+        self.assertIsNone(f.gym_offer)  # no "next time take me along" at such a moment
+        self.assertIn('去见九尾', str(at()['next']))
+        self.assertNotIn('道馆', str(at()['next']))
+        self.assertEqual(z, at()['z'])
+        level = GOALS['village'].level
+        self.catch('sentret', level)
+        self.catch('hoppip', level)
+        self.train(level, level, level)
+        self.assertNotIn('next', at())
+        self.train(1, 1, 1)
+        f.flags['village'] = valley.LEAVE  # decided otherwise: nothing to train for
+        f.valley_phase = lambda: 'kept'
+        self.assertFalse(gym_practice.untrained(f, 0, 'village'))
 
     def test_the_way_from_the_leader_to_the_grass(self):
         f, z = self.f, SPOTS['wind']['z']
