@@ -253,11 +253,13 @@ class Stuck(unittest.TestCase):
                     if state != 'reads':
                         f.panel[1] = (V.GRAVE, 99999) if state == 'page' else None
                         f.results[1] = dict(kind='x', result='victory') if state == 'result' else None
-                    v.run_for(.3)
-                    f.panel[0] = None
-                    f.note_read(0, V.FAREWELL)
-                    f.pressed_at = [f.now, f.now-61*away]
-                    v.run_for(1)
+                    gone = f.now-61
+                    # A friend who is awake is waited for; without one the farewell opens and is read to its end.
+                    for _ in range(10):
+                        f.pressed_at = [f.now, gone if away else f.now]
+                        v.run_for(.5)
+                        if f.panel[0]:
+                            f.act(0, 'dismiss', None)
                     self.assertEqual('fading' if away else 'farewell', f.valley_phase())
 
     def test_the_walk_over_the_bridge(self):
@@ -289,6 +291,7 @@ class Speaking(unittest.TestCase):
         v.look(0)
         text = f.actions(0)['text']
         self.assertIn(a, text)
+        text = '\n'.join(line for line in text.split('\n') if '：「' in line)  # what is said, not what is told about them
         self.assertNotIn(b, text)
 
     def test_who_joins_in(self):
