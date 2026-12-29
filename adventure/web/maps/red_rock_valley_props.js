@@ -47,6 +47,12 @@ export const PROPS = {
   // ---- South: the springs and the dry river ----
   // A basket on a line over the hot water; the basket itself hangs in `live`.
   rv_basket: [60, 62, 14, 54, p => { p.post(-3, -40, 5, 41, WOOD); p.line(-2, -38, 30, -44, WOOD, 4, 3); p.line(0, -22, 12, -40, WOOD, 2, 2); p.ball(-1, -41, 3, 2.4, IRON); p.plank(-9, -8, 9, 3, PALE, 4); p.ball(-6, -10, 3, 3.6, CREAM); p.edge().shadow(2, 1, 11, 4) }],
+  // A post in the pool with a line for each year's water; the lowest are under it, the top ones still dry.
+  rv_gauge: [28, 60, 14, 46, p => {
+    p.post(-3, -36, 7, 40, WOOD); p.fill(-3, -36, 7, 2, WOOD, 5)
+    for (let k = 0; k < 8; k++) p.fill(k % 2 ? 0 : -2, -31 + k * 4, k % 2 ? 3 : 5, 1, k < 3 ? CREAM : DARK, k < 3 ? 4 : 1)
+    p.fill(-3, -2, 7, 5, '#456672', 2); p.edge(); p.fill(-9, 3, 19, 1, '#8fa9a6', 3); p.fill(-6, 5, 12, 1, '#6f8f94', 3)
+  }],
   // The frame of the wheel; the wheel turns in `live`.
   rv_mill: [100, 84, 50, 74, p => {
     p.line(-27, 1, -4, -36, WOOD, 3, 4); p.line(27, 1, 4, -36, WOOD, 2, 4); p.plank(-32, -8, 66, 4, WOOD, 3); p.fill(-6, -40, 12, 8, DARK, 3)

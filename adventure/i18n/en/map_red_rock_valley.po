@@ -12,6 +12,27 @@ msgid "温泉篮子"
 msgstr "Hot spring basket"
 
 #: server/world/maps/red_rock_valley.py
+msgid "刻着线的木桩"
+msgstr "Notched Post"
+
+#: server/world/maps/red_rock_valley.py
+msgid "一年刻一道水位。最底下那道旁边写着"
+msgstr "One notch a year, for the water. Beside the lowest is written"
+
+#. said by 一年刻一道水位。最底下那道旁边写着
+#: server/world/maps/red_rock_valley.py
+msgid "湖水从石头缝里渗过来了。村子早就空了。"
+msgstr "Lake water is seeping in through the rocks. The village has long been empty."
+
+#: server/world/maps/red_rock_valley.py
+msgid "夜里听得见，水在石头缝里咕噜咕噜地往外冒。"
+msgstr "At night you can hear it: water gurgling up between the rocks."
+
+#: server/world/maps/red_rock_valley.py
+msgid "雨下了半天，水面还是没碰到最上面那道线。"
+msgstr "It has rained for hours, and the water still hasn't reached the top notch."
+
+#: server/world/maps/red_rock_valley.py
 msgid "躺一会儿"
 msgstr "Lie down"
 

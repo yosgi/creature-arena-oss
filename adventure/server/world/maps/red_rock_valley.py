@@ -6,7 +6,7 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 the story (stories/valley.py) and is not in the drawing.
 """
 
-# K cliff, ~ lava, o hot spring, + stone or crust one can cross, d trodden path, v paving of the village, s steps,
+# K cliff, ~ lava, o the one pool, + stone or crust one can cross, d trodden path, v paving of the village, s steps,
 # b dry riverbed, h hot slab, n old terrace, "," dry grass, . red sand.
 GROUND_PLAN = '''
 KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
@@ -50,10 +50,10 @@ KKKKKK......vvvKvvv............dddbbbbbbbbbbbbbbbbbbbbbbb....KKK
 KKKKK..vvvvvvKK.Kvvvvvvvvvvvvvvdddbbbbbbbbbbbbbbbbbbbb........KK
 KKKKK........KK..........bbbbbbdddbbbbbbbbbbbbbbbb............KK
 KKKKK.........KKK.......bbbbbbbdddb..................,,.......KK
-KK...,,,,,,,bbbbbbbbbbbbbbbbb..ddd..ooooo..........,,,,,,,,,..KK
-KKbbbbbbbbbbbbbbbbbbbbbbbobb...ddd.ooooooo........,,,,,,,,,,..KK
-KKbbbbbbbbbbbbbbbbbbbbbooooo...ddd..oooooooooo....,,,,,,,,,,..KK
-KKKKKKKKKKKKKKKKKKKKKKKoooooKKKKKKKKKKoKKKoooKKKKKKKKKKKKKKKKKKK
+KK...,,,,,,,bbbbbbbbbbbbbbbbb..ddd.....ooo.........,,,,,,,,,..KK
+KKbbbbbbbbbbbbbbbbbbbbbbbbbb...ddd....ooooo.......,,,,,,,,,,..KK
+KKbbbbbbbbbbbbbbbbbbbbbbbbbb...ddd....ooooo.......,,,,,,,,,,..KK
+KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKooKKKKKKKKKKKKKKKKKKKKKK
 KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
 KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
 KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
@@ -70,8 +70,8 @@ SOLID = {
     'rv_cart': ACROSS,
 }
 PROPS = [
-    # South: the springs, the cart of the two who live by the road, and the dry river with its wheel
-    ('rv_basket', 39, 40), ('rv_cart', 37, 35), ('rv_fire', 36, 36), ('rv_pony', 41, 35), ('rv_toy', 36, 33), ('rv_mill', 27, 41),
+    # South: the pool, the cart of the two who live by the road, and the dry river with its wheel
+    ('rv_basket', 39, 40), ('rv_gauge', 42, 42), ('rv_cart', 37, 35), ('rv_fire', 36, 36), ('rv_pony', 41, 35), ('rv_toy', 36, 33), ('rv_mill', 27, 41),
     ('rv_rock', 45, 40, 1), ('rv_cactus', 34, 39, 2), ('rv_rock', 29, 41, 3), ('rv_thorn', 47, 42), ('rv_shell', 9, 42), ('rv_shell', 14, 43, 1),
     ('rv_shell', 41, 38, 1), ('rv_shell', 50, 37), ('rv_shell', 57, 34, 1), ('rv_shell', 45, 37), ('rv_snag', 20, 43), ('rv_thorn', 6, 41, 1),
     ('rv_cactus', 4, 43, 1), ('rv_rock', 12, 43),
@@ -97,6 +97,10 @@ DECALS = [('valley_ground', 0, 0, 63, 47, GROUND_PLAN)]
 # Those that need more than words are in activities/valley_play.py.
 PLAY = [
     dict(id='rr_boil', at=(38, 40), do='boil', verb='煮蛋', name='温泉篮子', aim=(1, 0), stand=((-20, 0, 6), (4, 0, 6))),
+    # The river dried up and the village left; this water came long after, through the rocks from Starfall Lake.
+    dict(id='rr_gauge', at=(43, 42), do='look', verb='看看', name='刻着线的木桩', aim=(-1, 0),
+         lines=dict(day='一年刻一道水位。最底下那道旁边写着：「湖水从石头缝里渗过来了。村子早就空了。」',
+                    night='夜里听得见，水在石头缝里咕噜咕噜地往外冒。', rain='雨下了半天，水面还是没碰到最上面那道线。')),
     dict(id='rr_slab', at=(38, 21), do='seat', verb='躺一会儿', name='热石板', aim=(0, -1),
          seats=[(-22, -30, 'lie', 2, -14), (24, -30, 'lie', 2, -14)],
          lines=dict(day='暖得骨头都软了。云慢慢走，你慢慢烫熟。', night='石板比被窝还热。星星一颗也不用数。', rain='雨一落下来就变成了白汽。背上还是暖的。')),

@@ -108,8 +108,8 @@ export function scene(E) {
   }])
   // At night the fire lights its banks: a few broad lights rather than one for each cell.
   if (dark > .05) for (const [i, j, mid] of near) if (mid && i % 4 === 1 && j % 3 === 1) E.shine?.push({ x: U(i), y: V(j) - 9, r: 92, color: '#ff7a32', glow: .32 * dark })
-  // Steam over the springs, thicker in the cool of the night.
-  for (const [i, j, w, k] of [[25, 43, 60, 1], [37, 42, 80, 2], [42, 43, 70, 4]]) if (seen(E, U(i), V(j), 110)) objects.push([V(j) + 30, () => steam(E, U(i), V(j), 9, 54, w, .8 + dark * .5, k)])
+  // Steam over the pool, thicker in the cool of the night.
+  for (const [i, j, w, k] of [[40, 42, 64, 2]]) if (seen(E, U(i), V(j), 110)) objects.push([V(j) + 30, () => steam(E, U(i), V(j), 9, 54, w, .8 + dark * .5, k)])
   // The vents on the east slope blow one after the other.
   VENTS.forEach(([i, j], n) => {
     const u = U(i), v = V(j) - 6, q = (t + n * 11) % 33
