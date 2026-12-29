@@ -334,20 +334,25 @@ class Panels:
         """A beaten boss or legend is asked to come along with the team. The ball is spent once, by
         the trainer who asks: whoever pressed it, or the one who began the talk when they have none.
         """
-        if self.pressing is not None and self.life.bags[self.pressing]['balls']:
-            i = self.pressing
+        asks = i if self.pressing is None else self.pressing
+        if self.life.bags[asks]['balls']:
+            i = asks
         if self.shared_story_claimed(key):
             return
         # The ball-free gym and the starter's own battle cannot be answered with a befriend
         # offer; on a held day the balls are not at hand.
         if s.get('no_catch'):
-            return self.notice(i, NO_CATCH)
+            return self.notice(asks, NO_CATCH)
         if self.ch4_holding(i):
-            return self.notice(i, HOLDING)
+            return self.notice(asks, HOLDING)
         bag = self.life.bags[i]
         if not bag['balls']:
-            return self.notice(i, '还差一个精灵球。')
+            return self.notice(asks, '还差一个精灵球。')
         bag['balls'] -= 1
         self.join_team(i, key, 'befriend')
         for seat in self.team(i):
-            self.notice(seat, say('{mon}愿意同行了。', mon=FORMS[s['form']]))
+            line = say('{mon}愿意同行了。', mon=FORMS[s['form']])
+            if i != asks:  # not the one who asked: both read whose ball it was
+                line = listing([line, '用的是你的精灵球。' if seat == i else
+                                say('用的是{name}的精灵球。', name=self.partner_name(seat))], '\n')
+            self.notice(seat, line)

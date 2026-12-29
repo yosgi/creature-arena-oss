@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import test_friend_first as friends
 from activities.life import HOUR
 from field.settle import SETTLE
-from stories import lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
+from stories import registry, lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
 from stories.meadow_data import MEADOW
 from test_chapter4_world import field
 from test_maple_town import Town
@@ -55,6 +55,28 @@ class HeldKeys(unittest.TestCase):
         for name in ('game/keyboard.js', 'game/controller.js'):
             asked = set(re.findall(r'\bfield\.(\w+)', (WEB/name).read_text(encoding='utf-8')))
             self.assertEqual(set(), asked-offered-{'js'}, name)
+
+    def test_a_direction_let_go_does_not_count_when_the_same_sheet_opens_again(self):
+        source = (WEB/'game/keyboard.js').read_text(encoding='utf-8')
+        part = source[source.index('const ARROWS'):source.index('// The rows of a talk are held')]
+        at = source.index('window.onkeyup')
+        up = source[at:source.index('\n}\n', at)+3]
+        got = node('''
+          let moved = 0
+          const window = {}, sheet = {tagName: 'DIALOG', contains: () => true}, map = {tagName: 'DIV', contains: () => true}
+          const $ = () => ({}), state = {}, document = {}, beep = () => {}, sideways = () => 0, pressed = {}, steer = () => {}
+          const couchHost = () => null, talkHold = () => {}
+          const pad = {candidates: () => [{matches: () => false}], marked: () => null, preferred: l => l[0], mark: () => moved++}
+          const field = {menuPage: () => false, scrollGuide: () => false}
+          %s
+          %s
+          const k = (root, repeat) => { const m = moved; menuKey({repeat}, 's', root); return moved - m }
+          const out = [k(sheet, false), k(sheet, true)]
+          window.onkeyup({key: 'S'})
+          k(map, false)
+          out.push(k(sheet, true), k(sheet, true), k(sheet, false))
+          console.log(JSON.stringify(out))''' % (part, up))
+        self.assertEqual([1, 1, 0, 0, 1], got)
 
     def test_a_direction_held_from_before_moves_no_cursor(self):
         source = (WEB/'game/controller.js').read_text(encoding='utf-8')
@@ -128,6 +150,28 @@ class OwnTeam(Town):
         self.assertEqual([3, 2], [bag['balls'] for bag in f.life.bags])
 
 
+    def test_who_asked_reads_that_no_ball_is_left_and_whose_was_used(self):
+        for mine, theirs, asked, told in ((0, 0, '还差一个精灵球。', None), (2, 0, '用的是', '用的是你的精灵球。')):
+            with self.subTest(balls=(mine, theirs)):
+                self.setUp()
+                self.talk()
+                f, s = self.f, SPOTS['maple']
+                f.life.bags[0]['balls'], f.life.bags[1]['balls'] = mine, theirs
+                f.join_team = lambda *a, **k: True
+                f.notices, f.pressing = [None, None], 1
+                try:
+                    f.befriend(0, 'maple', dict(s, no_catch=False))
+                finally:
+                    f.pressing = None
+                self.assertIn(asked, str(f.notices[1][1]))
+                self.assertEqual(max(0, mine-1), f.life.bags[0]['balls'])
+                if told:
+                    self.assertIn(told, str(f.notices[0][1]))
+                    self.assertNotIn('你的', str(f.notices[1][1]))
+                else:
+                    self.assertIsNone(f.notices[0])
+
+
 class BothWantTheDuel(unittest.TestCase):
     setUp, hold, quarrel, PAIR = friends.Quarrel.setUp, friends.Quarrel.hold, friends.Quarrel.quarrel, friends.Quarrel.PAIR
 
@@ -140,6 +184,48 @@ class BothWantTheDuel(unittest.TestCase):
         self.assertEqual([SETTLE]*2, [p[0] for p in f.panel])
         f.act(0, 'resolve', [f.panel[0][1], 'go'])  # nor does a plain press
         self.assertEqual([None, None], f.fights)
+
+    def alone(self, cmd):
+        """Seat 0 holds it, and nothing at all comes from the other one."""
+        f = self.f
+        for _ in range(20):
+            if f.panel[0]:
+                f.act(0, 'pledge', [f.panel[0][1], cmd])
+            f.tick(.1)
+
+    def test_a_friend_who_never_comes_back_leaves_the_decision_to_who_is_there(self):
+        for outcome in 'AB':  # their creature fights by itself, and may win
+            with self.subTest(outcome=outcome):
+                self.setUp()
+                self.quarrel()
+                f = self.f
+                self.hold(None, None, .2)
+                f.pressed_at[1] = -999
+                self.alone('go')
+                trial = f.fights[0]
+                self.assertTrue(trial.duel)
+                f.finish_trial(trial, outcome)
+                f.act(0, 'ok', None)
+                f.tick(.1)
+                self.assertEqual((None, None), tuple(f.results))
+                self.assertEqual((0, outcome == 'B'), (f.joint_view(0)['chief'], f.joint_view(0)['gave']))
+                self.alone('sleep')
+                self.assertEqual([None, None], f.panel)
+
+    def test_a_winner_who_puts_the_controller_down_holds_nobody_up(self):
+        self.quarrel()
+        f = self.f
+        self.hold(None, None, .2)
+        self.hold('go', 'go')
+        f.finish_trial(f.fights[0], 'B')
+        f.act(0, 'ok', None)
+        for _ in range(700):
+            f.pressed_at[0] = f.now
+            f.tick(.1)
+        self.assertIsNone(f.results[1])
+        self.assertIsNotNone(f.panel[0])
+        self.alone('sleep')
+        self.assertEqual([None, None], f.panel)
 
     def test_giving_way_counts_at_once_and_nobody_is_said_to_have_won(self):
         self.quarrel()
@@ -177,13 +263,18 @@ class InTheTown(Town):
         for i in (0, 1):
             f.players[i].update(region=s['z'], pos=center(s['x'], s['y']+1))
             f.signs[i].discard(mt.TOWN)
+        f.signs[0].add(tide)
+        f.signs[1].discard(tide)
         f.act(0, 'warp', tide)
         self.assertEqual(tide, f.players[0]['region'])
         for i in (0, 1):
-            self.assertIn(mt.TOWN, f.signs[i])
-        f.players[0]['pos'] = center(*SIGNS[tide][1:3])
-        f.act(0, 'warp', mt.TOWN)
-        self.assertEqual(mt.TOWN, f.players[0]['region'])
+            self.assertLessEqual({mt.TOWN, tide}, f.signs[i])
+        for i in (0, 1, 0):  # there and back again, whoever chooses it
+            for to in (mt.TOWN, tide):
+                z = f.players[i]['region']
+                f.players[i]['pos'] = center(*SIGNS[z][1:3])
+                f.act(i, 'warp', to)
+                self.assertEqual(to, f.players[i]['region'])
 
     def test_no_inner_mark_stands_behind_the_words_of_a_beaten_leader(self):
         f, s = self.f, SPOTS['maple']
@@ -320,7 +411,52 @@ class Parcels(Town):
                 self.assertIsNone(f.town_play[0])
 
 
+    def test_after_a_restart_they_are_told_where_the_parcel_is(self):
+        f = self.f
+        f.town_deliver(0)
+        f.want_save = False
+        f.town_deliver(1)
+        self.assertTrue(f.want_save)
+        f.town_job['done'].add(1)
+        saved = json.loads(json.dumps(registry.saved(f)))
+        self.assertEqual([0], saved['maple_town'])
+        self.setUp()
+        self.f.words = [[], []]
+        registry.load(self.f, saved)
+        self.assertIsNone(self.f.town_job)
+        self.assertEqual([1, 0], [len(row) for row in self.f.words])
+        self.assertIn('送货站', str(self.f.words[0]))
+        for old in (None, 'x', [7, True]):  # saves from before, and damaged ones
+            registry.load(self.f, dict(saved, maple_town=old))
+        self.assertEqual([1, 0], [len(row) for row in self.f.words])
+
+
 class Taster(Town):
+    def test_it_is_there_on_the_next_day_and_the_others_come_as_often_as_before(self):
+        f = self.f
+        f.flags[maple_eggs.WANTED] = '1'
+        for i in (0, 1):
+            f.players[i].update(region=MEADOW, pos=center(20+i, 24))
+        self.run_for(.3)
+        for _ in range(3):
+            f.life.offset += 24*HOUR
+            self.run_for(meadow_road.TASTER_BACK+1)
+            self.assertGreaterEqual(len(self.wild()), 1)
+        kinds = []
+        for flag in (False, True):
+            g = field()
+            g.flags.pop(maple_eggs.WANTED, None)
+            if flag:
+                g.flags[maple_eggs.WANTED] = '1'
+            g.rng.seed(4)
+            g.eco.seed(4)
+            for _ in range(20):
+                for m in list(g.local[MEADOW].values()):
+                    g.take(m)
+                g.populate_wild_day(MEADOW)
+                kinds.append([flag, [m['key'] for m in g.local[MEADOW].values()]])
+        self.assertEqual([k for flag, k in kinds if not flag], [k for flag, k in kinds if flag])
+
     def wild(self):
         return [m for m in self.f.local[MEADOW].values() if m['key'] == 'snorlax']
 

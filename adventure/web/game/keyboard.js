@@ -79,6 +79,7 @@ for (const kind of ['keydown', 'pointerdown']) {
 // Keys let go while another window has the focus are never reported.
 addEventListener('blur', () => {
   for (const key in talkHeld) talkHeld[key] = false
+  for (const key in wentDown) delete wentDown[key]
   if (!couchHost()) field.holdChoice(null)
 })
 window.onkeydown = (e) => {
@@ -230,6 +231,7 @@ window.onkeydown = (e) => {
   }
 }
 window.onkeyup = (e) => {
+  delete wentDown[e.key.toLowerCase()]
   if (!couchHost()) talkHold(e.key.toLowerCase(), false)
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
