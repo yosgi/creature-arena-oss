@@ -611,7 +611,7 @@ class Bridge(unittest.TestCase):
                 f.north_reset()
                 put(f, south, 31, 16)
                 put(f, 1-south, 32, 8)
-                run(f, .1)
+                run(f, .3)
                 for blow in range(4):
                     now = south if blow % 2 == 0 else 1-south
                     self.assertEqual(blow, f.n_nail['done'])
@@ -619,17 +619,44 @@ class Bridge(unittest.TestCase):
                     self.assertEqual('等%s敲' % f.players[now]['name'], str(verb(f, 1-now)))
                     self.assertEqual([now]*2, [f.trip_view(i)['north']['turn'] for i in (0, 1)])
                     tap(f, now)
-                    run(f, .3)
+                    run(f, .4)
 
-    def test_the_partner_at_an_empty_end_is_waited_for_without_words(self):
+    def test_who_hammers_at_an_empty_end_is_named(self):
         f = make()
         finish_gather(f)
         f.flags.update({STEP: 'nail', 'north_nest': 1})
         f.north_reset()
         put(f, 0, 31, 16)
-        run(f, .1)
+        run(f, .3)
         tap(f, 0)
-        self.assertEqual(('敲一下', -1), (str(verb(f, 0)), f.trip_view(0)['north']['turn']))
+        self.assertEqual(('等小火龙敲', -1), (str(verb(f, 0)), f.trip_view(0)['north']['turn']))
+        put(f, 0, 32, 8)
+        run(f, 2)
+        if f.trip_view(0)['north']['turn'] == 0:
+            tap(f, 0)
+        self.assertEqual('等怪力敲', str(verb(f, 0)))
+
+    def test_the_rope_does_not_tie_itself_when_one_page_is_back_first(self):
+        """After a reload Machamp threw three times and the third was caught, all without a key."""
+        for why in ('offline', 'away'):
+            with self.subTest(why):
+                f = make(False)
+                finish_gather(f)
+                f.flags[STEP] = 'rope'
+                f.north_reset()
+                put(f, 0, 31, 16)
+                put(f, 1, 32, 8)
+                for _ in range(600):  # one minute
+                    f.offline[0] = why == 'offline'
+                    f.pressed_at[:] = [f.now if why == 'offline' else -999, f.now]
+                    run(f, .1)
+                self.assertEqual('rope', f.north_step())
+                for _ in range(80):  # the next one lies at their feet: their own key takes it
+                    f.pressed_at[1] = f.now
+                    if str(verb(f, 1)) == '接住':
+                        tap(f, 1)
+                    run(f, .1)
+                self.assertEqual('bird', f.north_step())
 
     def test_the_last_blow_does_not_open_the_old_post(self):
         """The key of the last blow opened the carving over the bridge while Mubo walked across it."""

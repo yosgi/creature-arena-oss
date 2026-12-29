@@ -20,6 +20,7 @@ wood.
 from math import dist
 from random import Random
 
+from creatures.field_data import FORMS
 from field.awake import dozes
 from i18n import say
 from stories import scenes
@@ -388,7 +389,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if at == 'beam':
             return '扶一把'
         if at == 'nail':
-            return '敲一下' if self.north_turn() is None or side == self.n_nail['done'] % 2 else say('等{name}敲', name=self.partner_name(i))
+            if side == self.n_nail['done'] % 2:
+                return '敲一下'
+            helper = '怪力' if side else FORMS[self.players[i]['lead']]
+            return say('等{name}敲', name=helper if self.north_turn() is None else self.partner_name(i))
         return ''
 
     def north_touch(self, i, key):
