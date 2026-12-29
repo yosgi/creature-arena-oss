@@ -208,7 +208,7 @@ const UPPER={
       if(dark>.2) { art.glow(317,72,34,'#ffdf8a'+Math.round(dark*120).toString(16).padStart(2,'0')); art.glow(400,66,20,'#ffd36baa') }
       // Bulbs along the railing.
       for(let n=0;n<17;n++) { const x=20+n*26, y=47+Math.sin(n*PI)*0+(n%2?2:0); objects.push([.2,()=>{ o(x,y,2,2.4,DARK); o(x,y,1.4,1.8,Math.sin(now*2+n)>0?'#ffe9a8':'#ffc870') }]) }
-      if(ids.hoppip!=null) { const x=344+Math.sin(now*.3)*60, y=132+Math.sin(now*.7)*10; objects.push([700,()=>{ o(x,y+34,7,2.4,'#1a122833'); art.sprite(ids.hoppip,x,y+14+Math.sin(now*2)*3,Math.cos(now*.3)>0?6:2,'Idle',.74,now,false,true) }]) }
+      if(ids.hoppip!=null) { const x=118+Math.sin(now*.3)*46, y=182+Math.sin(now*.7)*8; objects.push([700,()=>{ o(x,y+34,7,2.4,'#1a122833'); art.sprite(ids.hoppip,x,y+14+Math.sin(now*2)*3,Math.cos(now*.3)>0?6:2,'Idle',.74,now,false,true) }]) }
     },
     forms:['hoppip']
   },

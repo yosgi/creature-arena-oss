@@ -587,7 +587,7 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
     if(front) for(const k of [-60,0,60]) { oval(u+k,v-22-(k?0:5),5,6,'#5a2222'); oval(u+k,v-22-(k?0:5),4,5,night?'#ffd46a':'#f5a13c') }
   },120)
   // Signs of the loop stops.
-  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[38.9,33.1],[6.5,25.4]][n],(u,v)=>{
+  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[39.7,33.1],[6.5,25.4]][n],(u,v)=>{
     g.font='bold 8px system-ui'; const half=Math.max(24,Math.ceil(g.measureText(s.name).width/2)+5)
     rect(u-1.5,v-34,3,35,DARK); rect(u-half,v-47,half*2,16,DARK); rect(u-half+1,v-46,half*2-2,14,'#b8322f'); rect(u-half+1,v-46,half*2-2,2,GOLD)
     g.fillStyle='#fff6dc'; g.textAlign='center'; g.fillText(s.name,u,v-36)
