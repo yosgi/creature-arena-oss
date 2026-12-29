@@ -35,7 +35,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var tell: Callable         # (unit_id): the player's choice, for the page
 	var _told := 0             # number of the last word the referee knows
 	var _picked_at := -INF
-	var tandem := {}           # the double ultimate (scripts/battle/tandem.gd): {on, first: "me" | "friend" | "", left}
+	var tandem := {}           # the double ultimate (scripts/battle/tandem.gd): {on, first: "me" | "friend" | "", left, busy}
 	var page_hand := false     # the page draws the cards beside the field; then nothing of the hand belongs on it
 	const TAB := 84.0          # a finger's room for each reserve, above the card of the switch
 
@@ -192,10 +192,10 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 
 	# Over the ultimate, charged or not: what to do now, and how long the first press still waits.
 	func _draw_tandem() -> void:
-		if not _tandem_on():
+		var first := str(tandem.get("first", ""))
+		if not _tandem_on() or bool(tandem.get("busy", false)) and first != "me":   # a lit card comes first
 			return
 		var box := get_signature_slot_rect()
-		var first := str(tandem.get("first", ""))
 		var bar := Rect2(box.position.x, box.end.y - 46.0 * _scale, box.size.x, 46.0 * _scale)
 		draw_rect(bar, Color("10262d"))
 		if first != "":

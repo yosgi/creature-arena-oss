@@ -531,8 +531,9 @@ export class SharedHand {
     track.append(fill)
     el.append(status, track)
     this.live.push(() => {
-      const card = cardNow(), { on = false, first = '', left = 0 } = this.data.tandem || {}
-      const asked = !on || !this.playable ? '' : first || 'both', waits = asked === 'me' || asked === 'friend'
+      const card = cardNow(), { on = false, first = '', left = 0, busy = false } = this.data.tandem || {}
+      // One thing at a time: while a card is lit against an attack (busy) this one asks for nothing. A press still counts.
+      const asked = !on || !this.playable || busy && first !== 'me' ? '' : first || 'both', waits = asked === 'me' || asked === 'friend'
       // While somebody waits the bar shows how long still.
       const percent = waits ? Math.round(Math.min(1, left / .9) * 100) : Math.max(0, Math.min(100, card.charge?.percent || 0))
       const ready = this.playable && card.targets.some(t => t.ok)

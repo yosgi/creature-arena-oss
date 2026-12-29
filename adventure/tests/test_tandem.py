@@ -46,6 +46,18 @@ class Hand(unittest.TestCase):
         self.assertNotIn('一起', said[3][1])
 
 
+    def test_a_lit_card_comes_first_and_a_press_counts_all_the_same(self):
+        said = self.page(HAND+"""const out=[]
+          for(const t of [{on:true,first:'friend',left:.9,busy:true},{on:true,first:'',left:0,busy:true},{on:true,first:'me',left:.9,busy:true},{on:true,first:'friend',left:.9,busy:false}]){
+            show(t); out.push([ult().dataset.tandem||'',ult().text,lb()]) }
+          console.log(JSON.stringify(out))""")
+        self.assertEqual(['', '', 'me', 'friend'], [row[0] for row in said])
+        self.assertEqual([1, 1, 0, 1], [row[2] for row in said])
+        for _, text, _ in said[:2]:
+            self.assertNotIn('一起', text)
+            self.assertNotIn('等你', text)
+
+
 class Engine(unittest.IsolatedAsyncioTestCase):
     async def test_two_presses_set_both_off_once(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
@@ -90,8 +102,11 @@ class Engine(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({'tandem_waiting': 1, 'tandem_started': 0}, seen)
             for seat in (0, 1, 1, 0):
                 press(seat, controls)
-            for _ in range(8):
+            for _ in range(60):  # a card of theirs that is lit just now comes first
+                if seen['tandem_started']:
+                    break
                 controls = await step()
+            controls = await step()
             self.assertEqual({'tandem_waiting': 1, 'tandem_started': 1}, seen)
             self.assertFalse(controls[0]['tandem']['on'])
 

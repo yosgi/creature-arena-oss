@@ -266,7 +266,9 @@ func _initialize():
 				# Names in the language of this seat. The simulation itself never reads the locale.
 				Loc.set_locale(str(cmd.get("locales", ["zh_CN", "zh_CN"])[i]))
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
-				packet.controls.tandem = {"on":together.on, "first":"" if together.first == "" else "me" if together.first == sides[i] else "friend", "left":together.left}
+				# Who has pressed waits; who has a lit card is asked for nothing else until that is over (busy).
+				var whose := "" if together.first == "" else "me" if together.first == sides[i] or together.answered else "friend"
+				packet.controls.tandem = {"on":together.on, "first":whose, "left":together.left, "busy":sides[i] in together.busy}
 				packet.controls.next = {"unit":str(runner.sim.next_up.get(sides[i], "")), "n":int(next_n.get(sides[i], 0))}
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,

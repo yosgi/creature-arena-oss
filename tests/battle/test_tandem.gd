@@ -67,6 +67,8 @@ func _initialize() -> void:
 	_test_nobody_presses()
 	_test_against_the_clock()
 	_test_a_last_blow_in_the_wait()
+	_test_one_cue()
+	_test_one_cue_has_an_end()
 	if failures == 0:
 		print("PASS tandem: %d checks" % checks)
 	quit(1 if failures else 0)
@@ -295,3 +297,131 @@ func _test_a_last_blow_in_the_wait() -> void:
 		_check(went == ["a1"], "%s: the one who waited goes alone, once: %s" % [answer, went])
 		_check(fell == int(answer != "shield"), "%s: the friend falls once, or not at all: %d" % [answer, fell])
 		_check(sim.held_ultimates.is_empty() and not tandem.state(sim, US).first == "a1", "%s: nothing is held afterwards" % answer)
+
+
+# An attack on the creature of this side that lands in `left` seconds and has lit the card of its trainer. It is far from
+# beating anybody.
+func _light(sim, side: String, kind: String, left: float) -> int:
+	if sim.timed == null:
+		sim.timed = TimedPress.new()
+		for each in US:
+			sim.timed.seat(each, "on", true)
+	var mine = sim.get_active_unit(side)
+	var foe = sim.units["b1_0"]
+	foe.position = mine.position + Vector2(0, 60)
+	foe.state = "attacking"
+	foe.target_id = mine.id
+	foe.current_move_id = foe.move_ids[0]
+	foe.action_time_left = left
+	sim.timed._open.clear()
+	sim.timed._start(sim, side, mine, {"kind": kind, "foe": foe.id, "move": foe.current_move_id, "left": left, "tele": "", "cast": false})
+	sim.rules.sides[side]["pokeballs"] = 5
+	sim.rules.sides[side]["swap_cd_left"] = 0.0
+	return sim.timed._open[side]["id"]
+
+
+func _answer(sim, side: String, kind: String, id: int) -> void:
+	var mine: String = sim.active[side]
+	var target: String = mine if kind == "guard" else side + "_1"
+	var card: String = {"guard": "shield", "dodge": "swap"}[kind]
+	_check(sim.play_card(side, side + "_" + card, {"unit_id": target}), "%s: the %s can be played" % [side, card])
+	sim.timed.played(sim, side, card, mine, {"prompt": id, "off": 0.0})
+
+
+# a1 waits for a2, whose own card is lit against an attack. presses: what a2 does and when, seconds from the press of a1.
+# opens: when the card lights. Every step is the referee's: tick, then the cards, then the battle, then what the hands show.
+func _cue(kind: String, opens: float, presses: Dictionary, lit_side := "a2") -> Dictionary:
+	var sim = _sim(1.0, 0.4) if lit_side == "a2" else _sim(0.4, 1.0)   # the charge is with the one who stays
+	var tandem = Tandem.new()
+	var id := 0
+	if opens < 0.0:
+		id = _light(sim, lit_side, kind, 0.8)
+		while sim.elapsed < float(sim.timed._open[lit_side]["moment"]) - 0.8 - opens:
+			sim.step()
+	sim.drain_events()
+	var out := {"both": INF, "alone": INF, "called": [], "clash": 0, "over": INF, "arrived": INF, "went": []}
+	var began: float = sim.elapsed
+	_check(tandem.press(sim, US, "a1"), "the first press waits")
+	var todo := presses.duplicate()
+	while sim.elapsed < began + 6.0:
+		tandem.tick(sim, US)
+		var now: float = sim.elapsed - began
+		if id == 0 and opens >= 0.0 and now >= opens:
+			id = _light(sim, lit_side, kind, 0.8)
+		for what in todo.keys():
+			if now >= todo[what]:
+				todo.erase(what)
+				if what == "ult":
+					_check(tandem.press(sim, US, "a2"), "%s %s: the press of the friend counts" % [kind, presses])
+				else:
+					_answer(sim, lit_side, kind, id)
+		sim.step()
+		now = sim.elapsed - began
+		for ev in sim.drain_events():
+			if ev.type == "tandem_started":
+				out["both"] = minf(out["both"], now)
+				out["units"] = ev.units
+			if ev.type == "card_played" and ev.kind == "signature":
+				out["went"].append(ev.side)
+				out["alone"] = minf(out["alone"], now)
+		var shown: Dictionary = tandem.state(sim, US)
+		var lit: bool = sim.timed != null and sim.timed.lit(sim, "a2")
+		if id != 0 and not (sim.timed != null and sim.timed.lit(sim, lit_side)):
+			out["over"] = minf(out["over"], now)
+		if sim.active["a2"] == "a2_1" and sim.units["a2_1"].state != "entering":
+			out["arrived"] = minf(out["arrived"], now)
+		if shown.on and shown.first == "a1" and not shown.answered and not "a2" in shown.busy:
+			out["called"].append([now, shown.left])
+			out["clash"] += int(lit)
+		_check(not lit or "a2" in shown.busy, "a lit card makes its trainer busy")
+	_check(sim.held_ultimates.is_empty(), "%s %s: nothing is held afterwards" % [kind, presses])
+	return out
+
+
+# One trainer is asked for one thing at a time, and whatever they press counts.
+func _test_one_cue() -> void:
+	for opens in [-0.2, 0.0, 0.5]:
+		# Nobody presses anything more: the card first, then the whole time for the friend, then it goes alone.
+		var got := _cue("guard", opens, {})
+		var after: Array = got["called"].filter(func(row): return row[0] >= got["over"])
+		_check(got["clash"] == 0, "lit at %s: never called beside a lit card" % opens)
+		_check(not after.is_empty() and after[0][0] - got["over"] < 0.05 and after[0][1] > Tandem.WAIT - 0.1, "lit at %s: called as soon as the card is over, with the whole time: %s" % [opens, after.slice(0, 1)])
+		_check(got["went"] == ["a1"] and absf(got["alone"] - got["over"] - Tandem.WAIT - Tandem.ON_THE_WAY) < 0.1, "lit at %s: unanswered it goes alone after that, once: %s, %s after %s" % [opens, got["went"], got["alone"], got["over"]])
+		# The card, then the ultimate; and both keys at once, in either order.
+		got = _cue("guard", opens, {"card": maxf(opens, 0.0) + 0.3, "ult": maxf(opens, 0.0) + 0.5})
+		_check(got["both"] < maxf(opens, 0.0) + 0.6 and got["went"].size() == 2, "lit at %s: after the shield the answer sets both off at once: %s" % [opens, got["both"]])
+		got = _cue("guard", opens, {"ult": maxf(opens, 0.0) + 0.1, "card": maxf(opens, 0.0) + 0.3})
+		_check(got["both"] >= maxf(opens, 0.0) + 0.3 and got["both"] < maxf(opens, 0.0) + 0.45 and got["went"].size() == 2, "lit at %s: pressed before the shield both go right after it: %s" % [opens, got["both"]])
+		_check(got["called"].all(func(row): return row[0] < maxf(opens, 0.0) + 0.1), "lit at %s: who has answered is not called again" % opens)
+		got = _cue("guard", opens, {"ult": maxf(opens, 0.0) + 0.1})
+		_check(got["both"] >= got["over"] and got["both"] < got["over"] + 0.1, "lit at %s: without a shield both go when its time is over: %s after %s" % [opens, got["both"], got["over"]])
+	# The switch: whoever comes in goes along.
+	var got := _cue("dodge", 0.0, {"card": 0.4})
+	_check(got["clash"] == 0 and got["arrived"] < INF and got["called"].any(func(row): return row[0] >= got["arrived"] and row[1] > Tandem.WAIT - 0.1), "after a switch the friend is called when the new one is there: %s" % got["arrived"])
+	_check(got["went"] == ["a1"] and got["alone"] > got["arrived"] + 0.8, "and has the whole time")
+	for presses in [{"card": 0.4, "ult": 0.5}, {"ult": 0.3, "card": 0.4}]:
+		got = _cue("dodge", 0.0, presses)
+		_check(got["both"] < got["arrived"] + 0.1 and got.get("units", []).has("a2_1"), "%s: both go with the one who came in: %s, %s" % [presses, got["both"], got.get("units")])
+	# The card of the one who waits: the friend is called as always, and both go after it.
+	got = _cue("dodge", 0.0, {"ult": 0.2, "card": 0.4}, "a1")
+	_check(got["both"] < INF and got["both"] > 0.4 and got.get("units", []).has("a1_1"), "the one who waits may get out of the way first: %s" % got.get("units"))
+
+
+# One card after the other: the first press does not wait for ever.
+func _test_one_cue_has_an_end() -> void:
+	for answered in [false, true]:
+		var sim = _sim(1.0, 0.4)
+		var tandem = Tandem.new()
+		var began: float = sim.elapsed
+		_light(sim, "a2", "guard", 0.8)
+		tandem.press(sim, US, "a1")
+		if answered:
+			tandem.press(sim, US, "a2")
+		var went := []
+		while went.is_empty() and sim.elapsed < began + 8.0:
+			_light(sim, "a2", "guard", 0.8)
+			tandem.tick(sim, US)
+			went = _went(sim)
+			sim.step()
+		went.sort()
+		_check(went == (US if answered else ["a1"]) and sim.elapsed - began <= Tandem.LONGEST + 0.1, "always lit: %s go after %s s" % [went, sim.elapsed - began])
