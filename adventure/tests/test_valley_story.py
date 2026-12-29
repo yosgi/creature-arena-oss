@@ -1152,6 +1152,33 @@ class QuietMorning(Village):
                 else:
                     self.fail('she never tells it')
 
+    def test_a_page_left_open_for_long_does_not_cost_the_question(self):
+        """After 25 seconds with a page open nobody was asked any more."""
+        for solo in (True, False):
+            for open_for in (10, 40):
+                with self.subTest(solo=solo, open_for=open_for):
+                    type(self).solo = solo
+                    self.addCleanup(setattr, type(self), 'solo', True)
+                    self.setUp()
+                    f = self.f
+                    self.to_choice()
+                    self.morning()
+                    f.players[0]['pos'] = center(34, 36)
+                    f.open_talk(0, V.DAWN)
+                    self.run_for(3)
+                    self.pick(0, 'pet')
+                    self.run_for(1)
+                    f.open_talk(0, V.ALU)
+                    for _ in range(open_for*10):
+                        f.pressed_at[:] = [f.now, f.now]
+                        f.tick(.1)
+                    self.assertEqual(V.ALU, f.panel[0][0])
+                    f.act(0, 'dismiss', None)
+                    for _ in range(50):
+                        f.pressed_at[:] = [f.now, f.now]
+                        f.tick(.1)
+                    self.assertEqual(V.DAWN, f.panel[0] and f.panel[0][0])
+
     def test_it_does_not_leave_the_moment_the_page_is_closed(self):
         """Seen in play: the page went without an answer of Ninetales, and it had left the picture before one looked."""
         for how in ('later', 'dismiss'):

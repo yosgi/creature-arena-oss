@@ -795,6 +795,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.valley_after_telling(i)
         for i, since in enumerate(self.valley_ask):
             waited = self.now-since if since is not None else 0
+            if waited > ASKS and i in here and not self.valley_free(i) and waits_for(self, i):
+                continue  # they still read something: asked as soon as that is closed
             if waited < 3.5 or not (self.valley_free(i) or waited > ASKS or i not in here):
                 continue
             self.valley_ask[i] = None
