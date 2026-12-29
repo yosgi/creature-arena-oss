@@ -180,8 +180,11 @@ export function choiceKeys({fresh,leave,start,...held}) {
   const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
   const any=SLOTS.some(slot=>held[slot])
   if(fresh||!any)armed=true
-  stuck=any&&!armed
+  // Holds something down for the friend, who turns the dial (works, stories/sprout.py): that key means no answer here.
+  const works=!!storyPoint?.works&&!now.inSheet
+  stuck=any&&!armed&&!works
   if(leave||(now.out==='start'?start:fresh&&held.x)){leaveChoices(now);return true}
+  if(works){ armed=false; if(!pointed)holdRow(null); return true }
   if(fresh&&down.length&&pressedEarly()){ armed=false; stuck=true; holdRow(null); return true }
   if(down.length)pointed=false
   // The rows moved up under a key that is held (paintStory): it goes on filling the answer it began with.

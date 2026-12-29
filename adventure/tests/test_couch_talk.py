@@ -5,11 +5,12 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from stories import valley as V
+from stories import sprout, valley as V
 from stories.bay_data import CARP, FED
 from stories.fog_data import LEAD, STRAIGHT
 from test_bay_story import BayStoryTest
 from test_fog_story import Helpers as FogStory
+from test_maple_town import Town
 from test_shown_is_done import static
 from test_tide_letters import TideLettersTest
 from test_valley_story import Village
@@ -328,6 +329,44 @@ class TooSoon(Village):
                         pages.run(HOLD+.3)
                         self.assertIsNotNone(f.valley_pet)
                         self.assertNotEqual(V.DAWN, f.panel[seat] and f.panel[seat][0])
+
+
+class HoldsThePage(Town):
+    """In the archive one holds the page of the ledger open and the other turns the dial."""
+
+    def test_who_holds_the_page_is_not_told_to_let_go(self):
+        for reader in (0, 1):
+            with self.subTest(reader=reader):
+                self.setUp()
+                f, other = self.f, 1-reader
+                f.offline[:], f.pressed_at[:] = [False, False], [f.now, f.now]
+                f.players[reader].update(region=sprout.ARCHIVE, pos=center(9, 8), moving=False)
+                f.players[other].update(region=sprout.ARCHIVE, pos=center(15, 7), moving=False)
+                pages = Pages(f)
+                self.addCleanup(pages.close)
+                pages.run(.5)
+                pages.hold(reader, A)
+                f.sprout_touch(reader, sprout.LEDGER)
+                f.sprout_touch(other, sprout.BOX)
+                for turn in range(3):
+                    said = set()
+                    for _ in range(round(4/TICK)):
+                        f.pressed_at[:] = [f.now, f.now]
+                        said.add(pages.tick()['say'])
+                    self.assertTrue(pages.now['rows'])
+                    self.assertFalse([text for text in said if '松开' in text], turn)
+                    self.assertEqual(reader, f.sprout_reader and f.sprout_reader[0])
+                    self.assertEqual(turn, len(f.sprout_dial))  # the key on the page has turned nothing
+                    if turn == 1:  # nor when they let go for a moment and press again
+                        pages.hold(reader, None)
+                        pages.run(.2)
+                        pages.hold(reader, A)
+                        pages.run(HOLD+.5)
+                        self.assertEqual(1, len(f.sprout_dial))
+                    pages.hold(other, 'abyx'[f.sprout_code[turn]])
+                    pages.run(HOLD+.4)
+                    pages.hold(other, None)
+                    pages.run(.2)
 
 
 class Asleep(Village):

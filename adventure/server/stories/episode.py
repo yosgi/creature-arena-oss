@@ -130,6 +130,9 @@ class Episode:
     no_float: Hook = None
     # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
     hands: Hook = None
+    # (field, i) -> True while this trainer holds something down for the friend: a page of the friend that they read
+    # along asks nothing of them.
+    works: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or
     # None: their partner steps out of the way of it. Talks, eggs and things of map_detail.PLAY are known.
     attends: Hook = None
@@ -158,11 +161,11 @@ class Episode:
     goals_over: dict = default(default_factory=dict)
     goal: Hook = None  # (field, i, home) -> next place, asked first; home is the outdoor zone
     later_goal: Hook = None  # (field, i) -> next place when nothing nearer is open
+    # (field, i, z) -> what to go to first on this map, {id, x, y, hint}, when the way to zone z is no gate; else None
+    way_on: Hook = None
     # (field, i, key) -> dict(id, name, z, x, y), or None. Add exact=True to point there even
     # while clues in STEPS are open.
     goal_location: Hook = None
-    # (field, i, z) -> what to go to first on this map, {id, x, y, hint}, when the way to zone z is no gate; else None
-    way_on: Hook = None
     chapter: int = 0  # number of the chapter; its goals come first inside its zones
     chapter_goals: Hook = None  # (field, i) -> places of the chapter's open goals, in order
 
