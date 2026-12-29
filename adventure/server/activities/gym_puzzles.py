@@ -569,10 +569,19 @@ class Maple(Room):
         self.mate_at = f.now+1.5
         self.pause = 0  # a short pause between menus
         self.last = None  # latest packing result, for picture and sound
-        self.menu = self.pick(self.ROUNDS[0])
+        self.rounds = self.ROUNDS
+        self.menu = self.pick(self.rounds[0])
 
     def pick(self, n):
         return self.rng.sample(self.FOODS, n)
+
+    def taste(self):
+        """Somebody at the end of the conveyor eats as fast as they pack: twice as many boxes this time."""
+        if not self.open and not self.tasted():
+            self.rounds = self.ROUNDS*2
+
+    def tasted(self):
+        return len(self.rounds) > len(self.ROUNDS)
 
     def wanted(self):
         """Items still missing from the menu and not on the conveyor."""
@@ -585,13 +594,18 @@ class Maple(Room):
         self.serial += 1
         self.belt.append(dict(id=self.serial, kind=kind, x=x, at=self.f.now))
 
+    def tasting(self):
+        scene = self.f.egg_scene
+        return bool(scene and scene['egg'].z == self.z)
+
     def helper(self):
         """Which half the partner does now: 'pack', 'cut' or '' when no help is needed.
         For one trainer the partner cuts while they stand at the packing table and packs
-        otherwise. For two it steps in after two misses.
+        otherwise. For two it steps in after two misses. Nobody helps while the partner tastes at the
+        end of the belt in an easter egg.
         """
         seats = self.seats()
-        if not seats:
+        if not seats or self.tasting():
             return ''
         at_box = any(self.near(i, self.PACK, 40) for i in seats)
         if self.alone(seats[0]):
@@ -641,13 +655,15 @@ class Maple(Room):
             return
         self.round += 1
         self.mark('done', '')
-        if self.round >= len(self.ROUNDS):
-            return self.unlock('「两份便当，齐活！」饭厅的门推开了，香味一下子涌出来。')
+        if self.round >= len(self.rounds):
+            return self.unlock('「四份便当，齐活！」饭厅的门推开了，香味一下子涌出来。' if self.tasted()
+                               else '「两份便当，齐活！」饭厅的门推开了，香味一下子涌出来。')
         self.pause = self.f.now+2
         self.box, self.belt, self.cuts = [], [], {}
-        self.menu = self.pick(self.ROUNDS[self.round])
+        self.menu = self.pick(self.rounds[self.round])
         for i in self.seats():
-            self.f.notice(i, '第一份装好了！双胞胎又喊了一张新菜单。')
+            self.f.notice(i, '第一份装好了！双胞胎又喊了一张新菜单。' if self.round == 1
+                          else '又一份装好了！双胞胎又喊了一张新菜单。')
 
     def update(self):
         now = self.f.now
@@ -673,6 +689,8 @@ class Maple(Room):
             elif x >= self.END:
                 self.belt.remove(item)
                 self.mark('eat', item['kind'])
+                if self.tasting():
+                    continue
                 if item['kind'] in self.wanted():
                     self.missed += 1
                     if self.missed == 2:

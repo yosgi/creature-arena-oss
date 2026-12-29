@@ -157,7 +157,7 @@ class Layout(unittest.TestCase):
         self.assertEqual([z >= 8 for z in range(12)],
                          [WORLD['looks'][z]['coast'] for z in range(12)])
         self.assertFalse(any(WORLD['looks'][z]['coast'] for z in NEW))
-        self.assertIn((32, 13, 'station'), MAPS[TOWNLET]['buildings'])
+        self.assertIn((32, 13, 'town_station'), MAPS[TOWNLET]['buildings'])
 
 
 class Routes(unittest.TestCase):

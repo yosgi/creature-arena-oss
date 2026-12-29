@@ -15,7 +15,7 @@ from stories.ranch import RETURN
 
 STORIES = Path(story_order.__file__).parent
 # The stories of the maps that are finished. Add those of a chapter when its map is rebuilt.
-FILES = ('tide', 'dragon_photo', 'meadow', 'ranch', 'lake', 'fog', 'bay', 'north', 'egg', 'school', 'pines', 'story_order', 'valley')
+FILES = ('tide', 'dragon_photo', 'meadow', 'ranch', 'lake', 'fog', 'bay', 'north', 'egg', 'school', 'pines', 'story_order', 'valley', 'maple', 'sprout')
 # What says that somebody is busy.
 BUSY = {'panel', 'attends', 'owes', 'results', 'fights', 'busy', 'has_read', 'reads_own', 'bay_occupied', 'fog_free',
         'lake_calm', 'lake_free', 'tide_free_hands', 'egg_free', 'free_to_doze', 'words', 'unread'}
@@ -41,7 +41,9 @@ NO_WAIT = {
     'meadow.close_road_result': 'ends after 10 seconds (tick_road_move)', 'meadow.hands_wait': 'ends after PAGE_TIME',
     'meadow_flour.tick_cart': 'ends after READING', 'meadow.crowd_watches': 'who still looks at it',
     'meadow.tick_crowd': 'ends after CROWD_TIME', 'valley.valley_view': 'only drawn',
-    'valley_folk.tick_valley_folk': 'they stand still while spoken to'}
+    'valley_folk.tick_valley_folk': 'they stand still while spoken to',
+    'maple_story.tick_maple_talks': 'both look north while a page about it is open',
+    'maple_story.tick_band': 'when the lady goes back to her desk'}
 
 
 def names(node):

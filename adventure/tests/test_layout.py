@@ -46,12 +46,17 @@ CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
 # The deep water is a place only while a partner can jump there, and beside Bobber the key is his (lake_carp.py).
 CRAMPED.update((Z('starfall_lake'),frozenset(('lake_deep',other))) for other in ('lake_bobber','pier'))
+# The two at the sugar cake stall stand before it and beside each other (stories/maple_eggs.py).
+CRAMPED.update((Z('maple_bridge'),frozenset(pair)) for pair in
+               [('town_granny','maple_slant'),('town_granny','maple_carries0'),('town_granny','maple_carries1'),('maple_slant','maple_sulk')])
 # Places in the red rock valley that are never there at the same time: Ninetales only follows the
 # old woman while she is there, and the traveller's note is left after they went
 # (stories/valley.py valley_visible).
 NEVER_TOGETHER = {frozenset(pair) for pair in [('village', 'valley_granny'), ('valley_guest', 'valley_note')]}
 # Lapras is a place in the cove only when the men in black are beaten or gone (stories/lake.py: lake_in_cove).
 NEVER_TOGETHER.add(frozenset(('lake_net', 'lake_tied')))
+# Either they do not want to pay, or they already carry flour.
+NEVER_TOGETHER |= {frozenset((a, b)) for a in ('maple_slant', 'maple_sulk') for b in ('maple_carries0', 'maple_carries1')}
 # A hut of the fishing village is a place to look at until it is repaired, then its door.
 NEVER_TOGETHER |= {frozenset((key, 'door%d' % n)) for key, room in zip(HOUSES, BAY_ROOMS)
                    for n, g in enumerate(GATES[REGION_IDS.index('shipwreck_bay')]) if g['to'] == room}

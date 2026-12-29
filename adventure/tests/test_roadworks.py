@@ -7,7 +7,7 @@ from world.regions import GATES, HEIGHT, MAPS, OUTDOORS, PASSABLE, REGION_IDS, W
 # Here the ground beside the road is open as far as the edge of the map, so only the road is closed.
 # Remove a map from this list when its wood, rocks or water close up to the road; never add one.
 OPEN_BESIDE = {('evergreen_wood', (4, 24)), ('rocky_shore', (4, 24)), ('moonview_cave', (32, 5)),
-               ('maple_wood', (59, 24)), ('maple_bridge', (32, 41)), ('maple_bridge', (59, 24))}
+               ('maple_wood', (59, 24))}
 
 
 def outward(g):
