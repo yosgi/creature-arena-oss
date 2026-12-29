@@ -2,8 +2,8 @@
 
     python3 adventure/tools/try_battles.py
 
-Opens the browser and asks: alone or together. Then a wild battle starts, after it a gym battle, and so on in
-turn. The game runs on this computer only, with a new pair of trainers each time; everything it stores lies in a
+Opens the browser and asks: alone or together. Then a wild battle starts, after it a gym battle, then a second gym with
+grown creatures that have their ultimates, and so on in turn. The game runs on this computer only, with a new pair of trainers each time; everything it stores lies in a
 temporary folder that is removed at the end (Ctrl-C). Needs the arena (bash adventure/build_battle.sh).
 The page keeps what it learned about the delay of the screen and the controller as long as the port is the same.
 """
@@ -23,7 +23,9 @@ sys.path[:0] = [str(HERE.parent/'server'), str(HERE/'stage')]
 PAGE = """<!doctype html><meta charset="utf-8"><title>试一试对战</title>
 <style>body{font:20px system-ui;background:#132b33;color:#fff6d2;display:grid;place-content:center;height:100vh;margin:0;text-align:center;gap:18px}
 button{font:inherit;padding:14px 34px;margin:0 8px;border:0;background:#ffe06a;cursor:pointer}p{margin:0;line-height:1.7}</style>
-<p>先一场野外战，再一场道馆战，来回轮流。<br>对手要出重招时，「护盾」牌会亮起来：等牌边走满一圈再按。手柄 B；单人键盘 Q；双人键盘左边 G、右边 L。<br>打完点「继续探索」：手柄 A；单人键盘 E；双人键盘左边 F、右边 K。</p>
+<p>一场野外战，一场道馆战，一场有大招的道馆战，三场轮流。<br>对手要出重招时，「护盾」牌会亮起来：等牌边走满一圈再按。手柄 B；单人键盘 Q；双人键盘左边 G、右边 L。<br>
+换人：先用左右选好下一只（手柄方向键；单人键盘 A / D；双人键盘左边 A / D、右边 ← / →），再按一下就换。对手的大范围绝招来了，亮的是「换上」这张牌，同样等走满一圈再按。手柄 A；单人键盘 E；双人键盘左边 F、右边 K。<br>
+两个人都有大招、其中一个充满时，牌上会写「两边一起按」：手柄 LB；键盘左边 Q、右边 U。<br>打完点「继续探索」：手柄 A；单人键盘 E；双人键盘左边 F、右边 K。</p>
 <div><button onclick="go(1)">一个人</button><button onclick="go(0)">两个人</button></div>
 <script>async function go(solo){
 await fetch('/try/start?solo='+solo,{method:'POST'})
@@ -33,6 +35,8 @@ if(!solo)localStorage.setItem('couch2.summer.%(code)s','%(two)s')
 location.href=solo?'/#%(code)s':'/couch.html?resume=%(code)s'}</script>"""
 # Grown already: at this level a young one would evolve after the first battle and hold up the next.
 TEAM = ('charmeleon', 'flaaffy', 'furret'), ('wartortle', 'pikachu', 'furret')
+GROWN = 'venusaur', 'blastoise'  # lead the third battle: only grown ones have an ultimate
+KINDS = 'wild', 'tide', 'wind_rematch'
 PAUSE = 2.5  # seconds in the field before the next battle
 
 
@@ -45,15 +49,30 @@ def ready(stage, solo):
     for seat, team in enumerate(TEAM):
         for key in reversed(team):
             stage.lead(key, 6, seat)
+        front = f.party[seat][:3]
+        grown = stage.lead(GROWN[seat], 12, seat)
+        f.party[seat] = front+[grown]
     stage.quiet()
     return f
 
 
-def begin(stage, wild):
+def order(stage, big):
+    """The grown one walks in front for the third battle and waits at the end for the others."""
+    f = stage.f
+    for seat, form in enumerate(GROWN):
+        grown = next(n for n in f.party[seat] if f.books[seat][n]['form'] == form)
+        rest = [n for n in f.party[seat] if n != grown]
+        f.party[seat] = [grown]+rest if big else rest+[grown]
+        f.players[seat].update(slot=f.party[seat][0], lead=f.books[seat][f.party[seat][0]]['form'])
+        f.changes[seat] += 1
+
+
+def begin(stage, kind):
     f = stage.f
     stage.quiet()
-    if not wild:
-        return f.begin_trial(0, 'tide', not stage.solo)
+    order(stage, kind == 'wind_rematch')
+    if kind != 'wild':
+        return f.begin_trial(0, kind, not stage.solo)
     me = f.players[0]
     f.start(0, f.spawn(me['region'], me['pos'].copy(), 'geodude'))
     if not stage.solo:
@@ -73,8 +92,8 @@ async def director(stage, state):
         calm = 0 if busy else calm+.25
         if calm >= PAUSE:
             calm = 0
-            begin(stage, state['wild'])
-            state['wild'] = not state['wild']
+            begin(stage, KINDS[state['turn'] % len(KINDS)])
+            state['turn'] += 1
 
 
 def make(folder):
@@ -86,7 +105,7 @@ def make(folder):
     stage_server = util.module_from_spec(spec)
     spec.loader.exec_module(stage_server)
     app = server.make_app()
-    stage, state = stage_server.Stage(app), dict(on=False, wild=True)
+    stage, state = stage_server.Stage(app), dict(on=False, turn=0)
     app['try'] = stage, state
 
     @web.middleware
@@ -103,7 +122,7 @@ def make(folder):
                 or request.headers.get('Origin', 'http://'+request.host) != 'http://'+request.host):
             raise web.HTTPForbidden()
         ready(stage, request.query.get('solo') == '1')
-        state.update(on=True, wild=True)
+        state.update(on=True, turn=0)
         return web.Response()
 
     async def direct(_):
