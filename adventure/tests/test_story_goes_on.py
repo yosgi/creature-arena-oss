@@ -9,7 +9,8 @@ import test_north_story as mountain
 import test_red_rock_valley_presses as valley
 from presses import FULL, equip
 from stories import maple_story as ms, maple_town as mt, north_data as nd, school as sc, valley_words as vw
-from story_course import Course, go_now, keep_open
+from story_course import Course, comes, go_now, keep_open
+from world.north_map import BRIDGE
 from world.regions import TILE, center, sign_landing
 
 
@@ -136,11 +137,14 @@ def told(f, key):
 
 COURSES = {
     'valley': Course({s: in_valley(s) for s in ('new', 'live', 'odd', 'choice', 'guard', 'farewell', 'kept', 'ruin', 'rest')},
-                     lambda f: f.valley_phase() in ('ruin', 'rest', 'kept')),
-    'mountain': Course({s: on_mountain(s) for s in ('new', *nd.ORDER)}, lambda f: f.flags.get(nd.STEP) == 'done', mountain_hands),
+                     lambda f: f.valley_phase() in ('ruin', 'rest', 'kept'), maps=(vw.VALLEY,)),
+    'mountain': Course({s: on_mountain(s) for s in ('new', *nd.ORDER)}, lambda f: f.flags.get(nd.STEP) == 'done' and not f.north_evening(), mountain_hands, (nd.WIND,),
+                       ((nd.WIND, BRIDGE),)),
     **{f'pines {z}': Course({s: in_school(s, z) for s in ('quiet', 'hide0', 'hide1', 'hide2', 'last', 'play', 'choice', 'together', 'stay')},
-                            lambda f: f.school_over(), school_hands) for z in (sc.FOREST, sc.SCHOOL)},
-    **{f'town {z}': Course({s: in_town(s, z) for s in maple.READ}, lambda f: told(f, ms.RAILS), town_hands)
+                            lambda f: f.school_over(), school_hands, (sc.FOREST, sc.SCHOOL),
+                            ((sc.SCHOOL, sc.LAST_DOOR),)) for z in (sc.FOREST, sc.SCHOOL)},
+    **{f'town {z}': Course({s: in_town(s, z) for s in maple.READ}, lambda f: told(f, ms.RAILS), town_hands,
+                             (mt.TOWN, mt.LOBBY, ms.ROOF, mt.STATION))
        for z in (mt.TOWN, mt.LOBBY, ms.ROOF, ms.GYM, mt.STATION)},
 }
 # The last goal of the town is behind a door: from the roof to the page of the wristband.
@@ -163,6 +167,32 @@ class GoNow(unittest.TestCase):
                 for seed in range(1, 4 if FULL else 2):
                     with self.subTest(name, solo=solo, seed=seed):
                         go_now(self, course, solo, seed)
+
+
+class ByItself(unittest.TestCase):
+    """The talks nobody has to ask for. The other tests press the button of the same talk and would not miss them."""
+
+    def test_the_old_woman_is_met_at_the_grave(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                def make():
+                    f = in_valley('odd')(solo)
+                    f.flags[vw.SEEN_WELL] = '1'
+                    return f
+                x, y = vw.GRAVE_STAND
+                comes(self, make, vw.VALLEY, (x+2, y+1), vw.GRAVE_TALK)
+
+    def test_the_twins_speak_after_the_battle(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                def make():
+                    f = in_town('before', ms.GYM)(solo)
+                    for seen in f.seen:
+                        seen['maple'] = '胜利'
+                    f.tick(.1)  # the room of the gym is made when somebody is in it
+                    f.gym_rooms[ms.GYM].unlock('test')
+                    return f
+                comes(self, make, ms.GYM, (ms.STAGE[0], ms.STAGE[1]+3), ms.ASKED)
 
 
 if __name__ == '__main__':

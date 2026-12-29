@@ -2,7 +2,9 @@
 
     Course(states, over, hands)      states: {step: make(solo)}, in order; over(f): whether its story is told
     keep_open(self, course)          every page stays open while the story moves on to every other step
-    go_now(self, course, solo)       a trainer who only presses "go now" and answers pages gets to the end
+    go_now(self, course, solo)       a trainer who only presses "go now" and answers pages gets to the end; then every
+                                     road, door and thing of the maps of the story can be walked to
+    comes(self, make, z, at, key)    whoever just stands there, and presses nothing, is told something
 
 Both look at the real message of rooms/sending.py, for a page that cannot be sent leaves a dead screen and only a line in
 the log. docs/map_polish.md: a new map adds its row to COURSES in test_story_goes_on.py.
@@ -11,6 +13,7 @@ import json
 import logging
 import random
 from dataclasses import dataclass
+from math import dist
 from types import SimpleNamespace
 from typing import Callable, Optional
 
@@ -21,6 +24,7 @@ from rooms.room import Room
 from rooms.sending import Sending
 from rooms.session import Adventure
 from world.places import SPOTS
+from world.regions import GATES, REGION_IDS, center
 
 BUTTONS = 4  # pressed on a page that has become old
 LIMIT = 1200  # seconds of the game until "go now" has to be at the end
@@ -33,6 +37,8 @@ class Course:
     # (field, i, seconds played, random) -> True when it did something: what needs hands or luck and no way leads to,
     # such as a game or the button of the thing one stands at.
     hands: Optional[Callable] = None
+    maps: tuple = ()  # all of the story: nothing stays closed there when it is told
+    opens: tuple = ()  # (map, cells) of the ways the story itself opens, even if there is a longer way round
 
 
 def game_of(f):
@@ -137,6 +143,7 @@ def go_now(case, course, solo, seed=1):
             if course.over(f):
                 f.tick(.2)
                 send(f)
+                case.assertEqual([], closed(f, course), 'closed after the story')
                 return f.now-begun
             for i in (0,) if solo else (0, 1):
                 if f.now >= ready[i]:
@@ -148,6 +155,36 @@ def go_now(case, course, solo, seed=1):
         logging.getLogger().removeHandler(log)
     goals = [(f.goal(i) or {}).get('id') for i in (0, 1)]
     case.fail(f'{log.rows[0] if log.rows else "not at the end"}: goals {goals}, pages {f.panel}, last presses {last}')
+
+
+def closed(f, course):
+    """What nobody can walk to: exits that are open, and things that can be used now."""
+    out = [(REGION_IDS[z], q) for z, cells in course.opens for q in sorted(set(cells)-f.way_out(0, z))]
+    for z in course.maps:
+        for i in (0, 1):
+            walk = f.way_out(i, z)
+            for g in GATES[z]:
+                if (g['kind'] != 'gate' or f.gate_open(z, g['to'])) and (g['x'], g['y']) not in walk:
+                    out.append((REGION_IDS[z], i, g['name']))
+            for s in f.spots_for(i, z):
+                if not any(dist((s['x'], s['y']), at) < 3 for at in walk):
+                    out.append((REGION_IDS[z], i, s['id']))
+    return out
+
+
+def comes(case, make, z, at, key, seconds=60):
+    """Trainer 0 stands there and presses nothing: this page opens by itself."""
+    f = make()
+    f.panel = [None, None]
+    for i, p in enumerate(f.players):
+        f.stop(i)
+        p.update(region=z, pos=list(center(at[0]+i, at[1])), moving=False)
+    begun = f.now
+    while f.now-begun < seconds:
+        f.tick(.1)
+        if f.panel[0]:
+            break
+    case.assertEqual(key, f.panel[0] and f.panel[0][0])
 
 
 def _press(f, i, luck, course, played):
