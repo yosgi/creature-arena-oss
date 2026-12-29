@@ -9,6 +9,7 @@ import { Pix } from './maps/pix.js'
 import { FEET, HIGH, SMALL, WIDE, paintBread, paintFolk, petal } from './maps/red_rock_valley_folk.js'
 import { HOMES, HOUSE_PROPS, bars } from './maps/red_rock_valley_houses.js'
 import { nearBy } from './world/watcher.js'
+import { keepFree } from './world/labels.js'
 
 const T = 24
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
@@ -26,6 +27,10 @@ export const owns = id => OWN.test(id)
 // ---- State: the server sends it eight times a second; walking and vanishing are smoothed here
 // ----
 let now = -1, walkers = {}, clock = null, events = {}, stopped = 0
+// The two children run round the well. While somebody says "look at the ground" they run on to the open place west
+// of it and stop there, side by side (PLAYING in server/stories/valley_words.py).
+const RUN = 1.15, APART = 1.1, HALT = Math.PI - APART
+let ring = 0, halted = false
 function advance(v, t) {
   if (t === now && clock?.v === v) return
   const dt = clamp(t - now, 0, .2), k = 1 - Math.exp(-dt * 9)
@@ -47,6 +52,12 @@ function advance(v, t) {
   }
   // Villagers who stand still: time has stopped for them, and they vanish in that same pose.
   if (!['choice', 'farewell', 'fading'].includes(v.phase)) stopped = t
+  if (stopped === t) {
+    const left = ((HALT - ring) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), go = dt * RUN
+    halted = !!v.look && (halted || left <= go * 2)
+    if (halted) ring += Math.min(go, left < 1 ? left : 0)
+    else ring += go * (v.look && left > 1.5 ? 2 : 1)
+  }
   now = t
 }
 const elapsed = t => clock?.start == null ? 0 : t - clock.start
@@ -80,7 +91,7 @@ export function mood(map, trip, centre) {
   if (!v || !STANDING.has(v.phase)) return { k: 0, sky: null }
   const k = closeness(map, centre)
   let own = 1
-  let dusk = ['choice', 'farewell'].includes(v.phase) ? [.8, .42] : [1, .24]
+  let dusk = ['choice', 'farewell'].includes(v.phase) ? [.8, .42] : [1, .1]
   if (v.phase === 'fading') {
     // Evening, then the lamps go out one by one and only Ninetales' fire is left, then light at the
     // pass, then morning.
@@ -306,9 +317,9 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   if (shown(du + 24, dv)) {
     layer(dv, supper * flicker(22), () => {
       put(c, 'rv_table', du, dv)
-      for (let k = 0; k < 3; k++) { c.save(); c.translate(du + 16 + k * 8, dv - 21 - k % 2 * 2); c.scale(.8, .8); paintBread(c, 0, 0); c.restore() }
+      if (v.cup) put(c, 'rv_bowl', du + 24, dv - 15)
+      for (let k = 0; k < 3; k++) { c.save(); c.translate(du + (v.cup ? [6, 13, 38][k] : 16 + k * 8), dv - 21 - k % 2 * 2); c.scale(.8, .8); paintBread(c, 0, 0); c.restore() }
       for (let k = 0; k < 3; k++) { const q = (T2 * .3 + k / 3) % 1; art.oval(du + 18 + k * 6 + Math.sin(q * 5) * 2, dv - 27 - q * 15, 2 + q * 3, 1.5 + q * 2, `rgba(255,248,236,${(.4 * (1 - q)).toFixed(2)})`) }
-      if (v.cup) { put(c, 'rv_bowl', du + 24, dv - 10) }
     })
     if (v.bowl && supper < 1) layer(dv - 1, 1 - supper, () => put(c, 'rv_bowl', V.table[0] * T + 36, dv - 1))
   }
@@ -354,10 +365,10 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     const au = 23 * T + 12, av = 34 * T + 12, beat = still ? .55 : T2 % 4, up = beat < 1.1 ? Math.sin(beat / 1.1 * Math.PI) * 30 : 0
     layer(av + 3, folkA(1), () => { person(c, 'alu', au, av + 3, 0, up > 1 ? '' : 'hold', 0); if (up > 1) paintBread(c, au + 11, av - 3 - up) }); mark('阿禄', au, av) // i18n: skip
     // Children: two run around the well, the third trips over the same stone every six seconds.
-    const ring = [wu, wv + 2]
     for (const n of [0, 1]) {
-      const a = T2 * 1.15 + n * 1.1, u = ring[0] + Math.cos(a) * 44, q = ring[1] + Math.sin(a) * 21
-      layer(q, folkA(2 + n), () => person(c, n ? 'kid2' : 'kid1', u, q, -Math.sin(a) > .35 ? 6 : -Math.sin(a) < -.35 ? 2 : Math.cos(a) > 0 ? 0 : 4, '', still ? 1 : Math.floor(T2 * 8) % 4, .92))
+      const a = ring + n * APART, u = wu + Math.cos(a) * 44, q = wv + 2 + Math.sin(a) * 21
+      if (trip.eggs?.scene) keepFree([u - 10, q - 30, u + 10, q + 4]) // no words of an egg over them
+      layer(q, folkA(2 + n), () => person(c, n ? 'kid2' : 'kid1', u, q, halted ? 0 : -Math.sin(a) > .35 ? 6 : -Math.sin(a) < -.35 ? 2 : Math.cos(a) > 0 ? 0 : 4, '', still || halted ? +still : Math.floor(T2 * 8) % 4, .92))
     }
     const run = T2 % 6, from = su + 58, u = run < 2 ? mix(from, su + 9, run / 2) : run < 3.6 ? su - 4 : run < 5.6 ? mix(su - 4, from, (run - 3.6) / 2) : from, down = run > 2 && run < 3.4
     layer(sv + 5, folkA(5), () => person(c, 'kid3', u, sv + 5, run < 3.4 ? 2 : run < 5.6 ? 6 : 0, down ? 'fall' : '', down || run > 5.6 ? 0 : Math.floor(T2 * 8) % 4, .92)); mark('孩子', u, sv + 5, 28) // i18n: skip
@@ -377,6 +388,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       drift(c, G, t, v.phase)
     })
     mark('绯婆婆', G.x, G.y + 5, 34) // i18n: skip
+    if (trip.eggs?.scene) keepFree([G.x - 11, G.y - 34, G.x + 11, G.y + 6])
     // the flower flies from her hand to the player's hair, and one to the friend beside them
     for (const target of give && q > 1 && q < 1.8 ? [players[give.seat], give.both && players[1 - give.seat]] : []) if (target) objects.push([Math.max(G.y, target[1]) + 9, () => { const k = ease((q - 1) / .8); wear(c, mix(G.x, target[0], k) - 6, mix(G.y - 6, target[1], k) - Math.sin(k * 3.1) * 8, 0) }])
   }
