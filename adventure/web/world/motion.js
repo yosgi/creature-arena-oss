@@ -138,11 +138,12 @@ export function ground(R,scene) {
   }
   return {shut,walkable}
 }
-export function trailCompanion(R,key,x,y,face,side,dt,scene) {
+// apart: pixels to the trainer, where whoever walks along asks for more than usual.
+export function trailCompanion(R,key,x,y,face,side,dt,scene,apart=0) {
   const {indoor}=R, g=scene.gym, {shut,walkable}=ground(R,scene)
   const old=companions.get(key)?.pos
   if(old && g && shut(Math.floor(old[0]/tile),Math.floor(old[1]/tile)) && !shut(Math.floor(x/tile),Math.floor(y/tile))) companions.delete(key)
-  const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
+  const spacing=apart||(key.startsWith('escort')?(indoor?44:62):(indoor?30:44))
   const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
   companions.set(key,next)
   return next

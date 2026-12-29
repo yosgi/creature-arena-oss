@@ -411,7 +411,7 @@ export function frame(t,list) {
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     const calls=ranchHerder(trip,companions.get('escort'+i),placed[i],dt)
     if(calls) companions.set('escort'+i,calls)
-    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
+    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])
     else companions.delete('escort'+i)
     // No dust while separated: both cameras share the particles, which would give the partner's
     // steps away.
@@ -971,7 +971,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
         const look=escortLook(escort[0])
         if(look!==null)hero(look,ex,ey-(look===12?talkHop(o=>o.who==='阿牧'):0),companion.face,companion.moving?t*8:null,.95)
-        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
+        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',escort[2]||.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
         c.restore()
       }])
     }

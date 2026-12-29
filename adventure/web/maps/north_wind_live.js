@@ -4,7 +4,7 @@
 import { clamp } from './pix.js'
 import { CHIMES } from './north_wind_props.js'
 import { PANES } from './north_wind_houses.js'
-import { TILE, sway, wind } from './north_wind_kit.js'
+import { TILE, lowSun, sway, wind } from './north_wind_kit.js'
 
 const inView = ({ view }, x, y, w = 70, h = 130) => x > view.x - w && x < view.x + view.w + w && y > view.y - 30 && y < view.y + view.h + h
 // What was pressed when. Houses are drawn without E.row, so they use the one of the last picture.
@@ -19,17 +19,8 @@ function panes(E, kind, u, v) {
   for (const [x, y, w, h] of PANES[kind]) { art.rect(u + x, v + y, w, h, '#ffd98a'); art.rect(u + x, v + y, w, 3, '#ffe9b8'); art.rect(u + x + (w >> 1), v + y, 1, h, '#8a6a4a'); art.rect(u + x, v + y + (h >> 1), w, 1, '#8a6a4a') }
   c.restore()
 }
-function answer(E, u, v) {
-  // Somebody has knocked: three noses at the window of the barn.
-  const ago = (played('north_door')?.ago ?? 99) - .4
-  if (ago < 0 || ago > 4) return
-  const { art, c } = E, up = clamp(Math.min(ago * 3, (4 - ago) * 3), 0, 1)
-  c.save(); c.beginPath(); c.rect(u + 30, v - 23, 13, 11); c.clip(); art.rect(u + 30, v - 23, 13, 11, '#ffe2a0')
-  for (let n = 0; n < 2; n++) { const x = u + 33 + n * 7, y = v - 8 - up * 8 + Math.sin(E.t * 5 + n * 2); art.oval(x, y, 4.4, 4.4, '#f6e7b4'); art.oval(x, y + 1, 2.4, 2.6, '#6f8fc4'); art.rect(x - 1.5, y, 1, 1.4, '#2a2436'); art.rect(x + 1, y, 1, 1.4, '#2a2436') }
-  c.restore()
-}
 export const live = {
-  north_farm: (E, u, v) => { panes(E, 'north_farm', u, v); answer(E, u, v) },
+  north_farm: (E, u, v) => { panes(E, 'north_farm', u, v) },
   north_forge: (E, u, v) => {
     const { art, t } = E, ago = played('north_bellows')?.ago ?? 99, hot = ago < 3 ? 1 - ago / 3 : 0
     panes(E, 'north_forge', u, v); smoke(E, u - 34, v - 110, 1.35)
@@ -212,12 +203,23 @@ export function extras(E) { played = E.row; lamp(E); geode(E); steps(E); pond(E)
 
 // ---- The evening of the story ----
 // Gold while Mubo crosses the bridge, night while they eat, only around the bridge and the yard: further off the real
-// hour goes on. After the soup it fades with the distance alone, so nothing jumps.
-export function sky(trip, [x, y]) {
+// hour goes on. After the last words it fades within five seconds.
+let evening = -99
+// The colours of the hour multiplied with blue snow would be grey: the snow stays pale, and north_wind_air.js lays the gold on it.
+function hours(north, weather) {
+  const [k] = lowSun(north, weather)
+  return k ? { k: k * .8, sky: { k: k * .8, twilight: .3, night: 0 }, long: 1 + k * .8 } : null
+}
+export function sky(trip, [x, y], t) {
   const north = trip?.north
-  if (!north || north.step !== 'walk' && north.step !== 'soup') return null
-  const far = Math.hypot((x - 960) * .8, y - 210), near = 1 - clamp((far - 330) / 260, 0, 1), walk = north.step === 'walk' ? north.walk || 0 : 26
-  const k = near * clamp(walk / 4, 0, 1), dark = clamp((walk - 20) / 6, 0, 1)
+  if (!north) return null
+  const story = north.step === 'walk' || north.step === 'soup'
+  if (story) evening = t
+  const fades = 1 - (t - evening) / 5
+  if (!story && !(fades > 0)) return hours(north, trip.sky)
+  const far = Math.hypot((x - 960) * .8, y - 210), near = 1 - clamp((far - 330) / 260, 0, 1), walk = north.step === 'walk' ? north.walk || 0 : 26 // seconds of it
+  const k = near * clamp(walk / 4, 0, 1) * (story ? 1 : fades), dark = clamp((walk - 20) / 6, 0, 1)
+  if (k < .02) return hours(north, trip.sky)
   const much = k * (.42 + dark * .4) // the rose of a full evening would make the snow pink
   return { k: much, sky: { k: much, twilight: 1 - dark * .6, night: dark * .62 }, long: 1 + k * (1 - dark) * .8 }
 }

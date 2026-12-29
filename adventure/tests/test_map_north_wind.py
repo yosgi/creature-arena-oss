@@ -206,6 +206,81 @@ class ComingOver(unittest.TestCase):
         self.assertLess(dist(before, f.players[1]['pos']), 24*6)
 
 
+class Door(unittest.TestCase):
+    """Nobody answers from inside the barn while she and the sheep can be seen outside."""
+    def test_who_answers(self):
+        from activities import north_play
+        for hour, inside in ((9, False), (15, False), (19, False), (23, True), (3, True)):
+            f = make()
+            f.flags.update({'north_step': 'done', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0, 'bridge': '1'})
+            f.life.offset += (hour-f.life.hour(f.now))*HOUR % (24*HOUR)
+            f.n_folk.clear()
+            said = []
+            f.share = lambda i, text: said.append(text)
+            for _ in range(3):
+                north_play.knock(f, 0, dict(id='north_door'))
+            self.assertEqual([north_play.INSIDE]*3 if inside else sorted(north_play.YARD), said if inside else sorted(said), hour)
+
+
+class Aron(unittest.TestCase):
+    def drawn(self, *rows):
+        """The scale at which the page draws somebody who walks along (web/world.js)."""
+        world = (WEB.parent/'world.js').read_text(encoding='utf-8')
+        line = next(row for row in world.splitlines() if 'sprite(ids[escort[0]]' in row).strip().removeprefix('else ')
+        code = """
+const ids = {aron: 'aron', pup: 'pup'}, ex = 0, ey = 0, companion = {face: 0, moving: false, idlePhase: 0}, out = []
+const sprite = (id, x, y, face, anim, scale) => out.push(scale)
+for (const escort of %s) { %s }
+console.log(JSON.stringify(out))""" % (json.dumps(rows), line)
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-800:])
+        return json.loads(out.stdout)
+
+    def test_only_who_brings_a_size_is_drawn_in_it(self):
+        self.assertEqual([.62, .62, 1.33], self.drawn(['pup', 0], ['pup', 1, None], ['aron', 1, 1.33]))
+
+    def test_only_who_asks_for_it_walks_further_behind(self):
+        """On the narrow paths the partner covered the lower half of the one behind it."""
+        code = """
+(await import('%s')).setCatalog({field: {tile: 24, forms: {}}, partners: []}, {})
+const {trailCompanion, companions} = await import('%s'), rows = Array.from({length: 60}, () => '.'.repeat(12)), out = []
+for (const escort of [['pup', 0], ['aron', 0, 1.33, 88]]) {
+  for (let y = 200, k = 0; k < 200; k++, y += 4) {
+    trailCompanion({map: {rows}, z: 0}, 'f0', 120, y, 0, -18, .033, {})
+    trailCompanion({map: {rows}, z: 0}, 'escort0', 120, y, 0, 25, .033, {}, escort[3])
+  }
+  const [a, b] = ['f0', 'escort0'].map(k => companions.get(k).pos)
+  out.push(Math.round(a[1] - b[1]))
+  companions.clear()
+}
+console.log(JSON.stringify(out))""" % ((WEB.parent/'world/catalog.js').as_uri(), (WEB.parent/'world/motion.js').as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([18, 44], json.loads(out.stdout))
+        world = (WEB.parent/'world.js').read_text(encoding='utf-8')
+        self.assertEqual(1, world.count("trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])"))
+
+    def test_it_is_as_large_behind_a_trainer_as_at_the_pot(self):
+        from PIL import Image
+        import xml.etree.ElementTree as xml
+        home = WEB.parents[2]/'assets/pokemon/aron'
+        if not (home/'AnimData.xml').exists():
+            self.skipTest('the pictures are not installed')
+        idle = next(a for a in xml.parse(home/'AnimData.xml').getroot().iter('Anim') if a.findtext('Name') == 'Idle')
+        a, b, c, d = Image.open(home/'Idle-Anim.png').convert('RGBA').crop((0, 0, int(idle.findtext('FrameWidth')), int(idle.findtext('FrameHeight')))).getbbox()
+        homes = (WEB/'north_wind_homes.js').read_text(encoding='utf-8')
+        self.assertEqual({'24'}, set(re.findall(r"mon\(art, ids, 'aron', [^)]*?, (\d+), t", homes)))
+        self.assertAlmostEqual(24/max(c-a, d-b), 1.33, delta=.01)
+
+    def test_every_page_and_every_language_takes_it_and_no_save_holds_it(self):
+        f = make()
+        f.solo = False
+        f.flags['north_trail'] = 6
+        for i in (0, 1):
+            self.assertEqual([['aron', 0, 1.33, 88]], json.loads(json.dumps(f.trip_view(i)['escorts'])))
+        self.assertNotIn('escorts', f.flags)
+
+
 class Lit(unittest.TestCase):
     def test_the_snow_lamp_shines_until_the_next_day(self):
         f = make()

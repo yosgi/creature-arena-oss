@@ -70,6 +70,17 @@ def step(name, *at, apart=None, then=None, flags=(), **more):
     return play
 
 
+def both_choose(s, f, choice):
+    f.tick(.05)
+    f.n_votes[1] = choice
+    f.north_vote(0, choice)
+
+
+def aron_eats(f):
+    f.n_pot = list(center(49, 28))
+    f.n_aron.update(mode='eat', pos=[f.n_pot[0]+15, f.n_pot[1]], face=2, t=f.now+1e6)
+
+
 DONE = {'bridge': '1', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0}
 
 
@@ -116,6 +127,11 @@ SCENES = {
     'nw-tea-back': lambda s: ready(s, 24, 34, flags={'north_met': 1, 'timber': '1', 'north_hop': '012'}),
     'nw-slope': lambda s: ready(s, 14, 33, flags={'north_met': 1}),
     'nw-den': lambda s: ready(s, 49, 31, flags={'north_met': 1, 'north_trail': 5}),
+    'nw-aron-eat': lambda s: aron_eats(ready(s, 47, 28, apart=(51, 27), flags={'north_met': 1, 'north_trail': 5})),
+    'nw-aron-follow': lambda s: ready(s, 50, 26, apart=(52, 25), flags={'north_met': 1, 'north_trail': 6}),
+    'nw-aron-pass': lambda s: ready(s, 4, 8, apart=(4, 6), flags={'north_met': 1, 'north_trail': 6}),
+    'nw-aron-door': lambda s: ready(s, 39, 22, apart=(41, 22), flags={'north_met': 1, 'north_trail': 6}),
+    'nw-aron-home': lambda s: ready(s, 54, 20, apart=(55, 21), flags={'north_met': 1, 'stone': '1', 'north_trail': 6}),
     'nw-bird': step('bird', 30, 17, apart=(34, 17)),
     **{f'nw-nest{n}': nest(n) for n in (1, 3, 5, 7, 8)},
     'nw-beam': step('beam', 32, 14, apart=(32, 8)),
@@ -123,16 +139,20 @@ SCENES = {
     **{f'nw-walk{n}': step('walk', 29, 16, apart=(35, 8), then=lambda s, f, n=n: held(f, n)) for n in (3.5, 8.3, 10, 13, 16, 19.8, 20.6, 24, 25.6)},
     **{f'nw-rest-{a}{b}': step('walk', *p, apart=q, then=lambda s, f: held(f, 25.6)) for a, b, p, q in (
         ('1p', '', (32, 8), (36, 17)), ('2p', '', (29, 16), (32, 8)), ('2p', '-post', (29, 16), (30, 7)), ('both', '', (31, 8), (34, 7)))},
+    'nw-cross': step('walk', 32, 14, apart=(33, 14)), 'nw-cross-north': step('walk', 32, 14, apart=(32, 8)),
     'nw-walk-live': step('walk', 29, 16, apart=(35, 8), then=lambda s, f: setattr(f, 'n_walk', 15.5)),
     'nw-soup': step('soup', 45, 6, apart=(47, 6), hour=19, flags={'bridge': '1', 'north_choice': 'stay'}),
     'nw-soup-day': step('soup', 45, 6, apart=(47, 6), flags={'bridge': '1', 'north_choice': 'stay'}),
     'nw-soup-night': step('soup', 38, 6, apart=(47, 6), hour=22, flags={'bridge': '1', 'north_choice': 'stay'}),
     'nw-soup-snow': step('soup', 45, 6, apart=(47, 6), hour=19, sky='阵雨', flags={'bridge': '1', 'north_choice': 'stay'}),
+    **{f'nw-end-{choice}': step('soup', 45, 6, apart=(47, 6), hour=11, flags={'bridge': '1'}, then=lambda s, f, choice=choice: both_choose(s, f, choice)) for choice in ('go', 'stay')},
+    'nw-qiu': lambda s: ready(s, 20, 22, apart=(24, 24), flags={'north_met': 1}),
     'nw-told': step('done', 31, 8, apart=(32, 7), flags={**DONE, 'north_told': 0}, hour=20),
-    **{f'nw-day{h}': step('done', 36, 6, apart=(39, 6), flags=DONE, hour=h) for h in (9, 15, 18, 22)},
+    **{f'nw-day{h}': step('done', 36, 6, apart=(39, 6), flags=DONE, hour=h) for h in (7, 9, 15, 17, 18, 22)},
     'nw-south15': step('done', 30, 19, apart=(28, 19), flags=DONE, hour=15),
     'nw-yard-snow': step('done', 36, 6, apart=(39, 6), flags=DONE, sky='阵雨'),
     'nw-sled': play_at(36, 27, apart=(35, 27)), 'nw-echo': play_at(25, 15, apart=(25, 7)), 'nw-cart': play_at(58, 19),
+    'nw-door': play_at(7, 20, apart=(9, 21)), 'nw-door-night': play_at(7, 20, apart=(9, 21), hour=22), 'nw-bench-snow': play_at(50, 5, sky='阵雨'),
     'nw-harp': play_at(55, 4), 'nw-bench': play_at(50, 5), 'nw-saw': play_at(43, 19), 'nw-bellows': play_at(49, 17), 'nw-logs': play_at(14, 41),
     'nw-ice': play_at(50, 37), 'nw-man': play_at(41, 15), 'nw-hut': play_at(22, 5), 'nw-fall': play_at(13, 5), 'nw-cellar': play_at(22, 38), 'nw-flower': play_at(31, 38),
     'nw-lamp': play_at(10, 33), 'nw-lamp-night': play_at(10, 33, hour=22), 'nw-geode': play_at(56, 28), 'nw-geode-night': play_at(56, 28, hour=22),

@@ -109,20 +109,20 @@ msgid "腕力们的圆木"
 msgstr "The Machop's log"
 
 #: server/world/maps/north_wind.py
-msgid "你抬起一头，另一头还赖在雪里。三只腕力看着你，点了点头。"
-msgstr "You lift one end. The other end stays in the snow. Three Machop look at you and nod."
+msgid "你抬起一头，另一头还赖在雪里。旁边的脚印又小又深，不知道是谁练到这么晚。"
+msgstr "You lift one end, and the other stays in the snow. The footprints beside it are small and deep. Somebody practises here until late."
 
 #: server/world/maps/north_wind.py
 msgid "嘿——哟——还是只抬起来一头。一个人不行。"
 msgstr "Heave... ho... still just the one end. It takes two."
 
 #: server/world/maps/north_wind.py
-msgid "你歇了口气。最小的那只腕力拍拍圆木，好像在说「它不重，它就是长」。"
-msgstr "You catch your breath. The smallest Machop pats the log, as if to say: it's not heavy, it's just long."
+msgid "你歇了口气，拍拍圆木。它不算重，它就是长。"
+msgstr "You catch your breath and pat the log. It is not that heavy. It is just long."
 
 #: server/world/maps/north_wind.py
-msgid "一人一头，嘿——哟！圆木稳稳地离了地。三只腕力看呆了。"
-msgstr "One at each end, heave, ho! The log comes up nice and level. Three Machop stare."
+msgid "一人一头，嘿——哟！圆木稳稳地离了地，雪从上面哗啦啦地滑下来。"
+msgstr "One at each end, heave-ho! The log rises, steady, and the snow slides off it with a whoosh."
 
 #: server/world/maps/north_wind.py
 msgid "看冰底下"
@@ -185,8 +185,8 @@ msgid "对岸的窗子亮了一扇，又亮了一扇。"
 msgstr "A window lights up on the far side, and then another."
 
 #: server/world/maps/north_wind.py
-msgid "雪大得看不见对岸。喊一声，声音倒是过得去。"
-msgstr "The snow hides the far side. Your voice still gets there, though."
+msgid "雪一片一片，都往对岸飘。喊一声，声音也跟着飘过去了。"
+msgstr "The snowflakes all drift towards the other side. Call out, and your voice drifts along with them."
 
 #: server/world/maps/north_wind.py
 msgid "避避风"

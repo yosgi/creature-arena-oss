@@ -25,7 +25,7 @@ from i18n import say
 from stories import scenes
 from stories.episode import Episode, Once
 from stories.north_data import (ACT, ARON, BIRD, CARDS, CATCH, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
-                                ENDING, FIELD_MID, FLOOR, FOUND, GATE, GO, HOME, LEVEL,
+                                ENDING, EVENING, FIELD_MID, FLOOR, FOUND, GATE, GO, HOME, LEVEL,
                                 LOGS, MACHAMP, MACHAMP_LEVEL, MATERIALS, MEET, MUBO, NEED, NEST,
                                 MISSED, MOM, NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID,
                                 SNOW, SOUP, SPOT_KEYS, STAY, STEP, STORY, STUMP, TANG, TIE, TOLD, TRAIL,
@@ -113,6 +113,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         """Whether Machamp already travels with someone."""
         return self.flags.get(CHOICE) == GO or self.shared_story_claimed(MACHAMP)
 
+    def north_away(self):
+        """Whether the page leaves Machamp out: it goes along once the last words are read."""
+        return self.north_step() == 'done' and self.north_gone() and not any(self.attends(i, ENDING) for i in self.north_crew())
+
     def north_scarf(self):
         """Whether Machamp wears Mubo's old scarf (drawn on every map)."""
         return self.flags.get(CHOICE) == GO
@@ -146,7 +150,24 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         self.n_step_at = self.now
         self.want_save = True
         for i in range(2):
+            page = self.panel[i]
+            if page and page[0] in SPOT_KEYS and not self.north_visible(page[0]):
+                self.panel[i] = None  # what the page is about has gone with this step
             self.changes[i] += 1
+
+    def north_evening(self):
+        """The supper in the yard. It lasts until everybody here has read how it ended, though the choice is made."""
+        return self.north_step() == 'soup' or EVENING in self.flags
+
+    def tick_north_evening(self, crew):
+        reads = [i for i in range(2) if self.attends(i, ENDING)]
+        for i in reads:
+            self.card_at[i] = max(self.card_at[i], self.now+.6)  # the card of Machamp comes after the last words
+        if EVENING in self.flags and crew and not any(i in crew for i in reads):
+            del self.flags[EVENING]
+            self.want_save = True
+            for i in range(2):
+                self.changes[i] += 1
 
     def north_pop(self, kind, pos):
         self.n_fx_id += 1
@@ -205,7 +226,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         # Nobody stands in front of its face; whoever is there already can still walk away.
         if (self.north_visible(MACHAMP) or self.n_rest) and all(p['region'] != WIND or cell(p['pos']) != here for p in self.players):
             gate.add(here)
-        if self.north_step() == 'soup':
+        if self.north_evening():
             return gate | nm.TABLE
         return gate if self.north_past('soup') else gate | nm.BRIDGE
 
@@ -216,7 +237,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return False  # per trainer, see north_acts
         if k == MACHAMP:
             return (at in ('gather', 'rope', 'bird', 'beam', 'nail') or done
-                    and not self.north_gone())
+                    and not self.north_gone() and not self.north_evening())
         if k == TANG and at == 'rope' and self.n_rope['mode'] in ('fly', 'catch'):
             return False  # the button belongs to the rope while it comes; she herself is drawn all the same
         if k in PLACES:
@@ -231,13 +252,13 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if k == DEN:
             return trail == 5 and self.n_aron['mode'] == 'hide'
         if k == ARON:
-            return trail == 7 and at != 'soup'
+            return trail == 7 and not self.north_evening()
         if k in TUFTS:
             n = TUFTS.index(k)
             return (NUAN not in self.flags and n not in self.north_homed()
                     and self.n_tufts[n]['mode'] == 'roam')
         if k == PETS:
-            return NUAN in self.flags and at != 'soup'
+            return NUAN in self.flags and not self.north_evening()
         if k == BIRD:
             return at == 'bird'
         if k == NEST:
@@ -245,9 +266,9 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if k == SOUP:
             return at == 'soup'
         if k == STUMP:
-            return done
+            return done and not self.north_evening()
         if k == SNOW:
-            return at != 'soup'  # the soup is right beside it
+            return not self.north_evening()  # the soup is right beside it
         return True
 
     def north_point(self, point):
@@ -322,7 +343,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return ''
         pos = self.players[i]['pos']
         at = self.north_step()
-        if QIU not in self.flags and self.north_shouter() == i:
+        if self.north_shouter() == i:
             return '喊关门' if self.n_gate else '喊开门'
         if self.north_trail() == 5 and dist(pos, DEN_MID) < 250:
             mode = self.n_aron['mode']
@@ -439,6 +460,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
 
     def tick_north(self, dt):
         crew = self.north_crew()
+        self.tick_north_evening(crew)
         if not crew:
             if any(self.players[i]['region'] == WIND and not self.offline[i]
                    for i in self.north_seats()):
@@ -491,9 +513,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return {}
         at = self.north_step()
         phase, dx, dy, force, since = self.north_wind()
-        out = dict(step=at, mats=[k for k in MATERIALS if k in self.flags], day=self.north_days(),
+        # The page goes on drawing the supper while the last words are read, and Machamp until it has left.
+        out = dict(step='soup' if self.north_evening() else at, mats=[k for k in MATERIALS if k in self.flags], day=self.north_days(),
                    snowmen=self.north_snowmen(), choice=self.flags.get(CHOICE) if at == 'done'
-                   else None, gone=at == 'done' and self.north_gone(), nest='north_nest' in self.flags and self.north_past('beam'),
+                   else None, gone=self.north_away(), nest='north_nest' in self.flags and self.north_past('beam'),
                    met='north_met' in self.flags, since=round(min(99, self.now-self.n_step_at), 2), show=self.north_showing(),
                    cry=self.north_crying(), folk=self.north_folk_view(), machamp=list(self.north_machamp()), minutes=round(self.life.hour(self.now)*60),
                    wind=[phase, round(dx, 3), round(dy, 3), force, round(since, 2)],
@@ -565,7 +588,7 @@ EPISODE = Episode(
     once={
         MEET: Once(still=lambda f, i: f.north_step() == 'gather', cast=lambda f, i: f.north_boxes()),
         TOLD: Once(cast=lambda f, i: f.north_post_boxes()),
-        ENDING: Once(),
+        ENDING: Once(cast=lambda f, i: f.north_end_boxes()),
     },
     again={
         QIU: 'she says it again at the fence',
@@ -593,7 +616,7 @@ EPISODE = Episode(
     people=lambda f, z: f.north_people(z),
     view=lambda f, i, z: dict(f.north_view(i), north_scarf=f.north_scarf()),
     decorate=lambda f, i, spots: f.north_decorate(i, spots),
-    escort=lambda f: None if f.north_follow() is None else ['aron', f.north_follow()],
+    escort=lambda f: None if f.north_follow() is None else ['aron', f.north_follow(), 1.33, 88],  # as large as at the pot and at the forge (north_wind_homes.js), clear of the partner
     # Old saves can hold the win while the last planks are still missing.
     goals_over={MACHAMP: lambda f, i: MACHAMP in f.flags},
     goal=lambda f, i, home: f.north_goal(i, home),

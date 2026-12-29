@@ -3,6 +3,7 @@
 // Mountains, snow, trodden roads, the gorge with its frozen waterfall, the brook, the pond and the sledge run.
 import { noise } from '../terrain.js'
 import { K, bayer, clamp, hash3 } from './pix.js'
+import { lerp } from './north_wind_kit.js'
 import { FALL, WEST, rim, wall } from './north_wind_gorge.js'
 
 const T = 24, W = 64, H = 48
@@ -295,27 +296,37 @@ function run(map, X, Y, k) {
   if (q < 2.7) return SHADE[2]
   return step(SHADE, 4.3 + (Math.abs(u) < 7 ? .5 : 0) - (hash3(X >> 1, Y >> 3, 89) < .14 ? 1 : 0))
 }
-function logs(X, Y, cx, cy) {
-  // Logs side by side across the brook, their ends in the snow.
-  const n = Math.floor(X / 7), u = X - n * 7, y = Y - 5 * T, end = 2 + hash3(n, 1, 91) * 4
-  if (y < end || y > 2 * T - end) return SHADE[3]
-  if (noise(92, X / 8, Y / 9) > .72) return SNOW[4]
-  return step(LOG, [1, 4, 4.4, 3.6, 3, 2, 0][u] + (y < end + 2 ? 1 : 0) - (hash3(n, Y >> 2, 93) < .2 ? 1 : 0))
+// The brook comes out from under the rock, bends a little and widens towards its fall.
+function course(X, Y) {
+  const y = Y - 3 * T, mid = (FALL[0] + FALL[1]) / 2 + Math.sin(y / 17) * 5 * (1 - y / (4 * T)), half = lerp(19, (FALL[1] - FALL[0]) / 2 - 2, clamp(y / (4 * T), 0, 1)) * Math.sqrt(clamp((y + 3) / 16, 0, 1))
+  return .5 + (half - Math.abs(X - mid) + (noise(94, X / 9, Y / 7) - .5) * 11) / 26
+}
+// Long boards laid side by side over it, for those who walk from east to west.
+function deck(X, Y) {
+  const y = Y - 5 * T - 3, row = Math.floor(y / 7), v = y - row * 7
+  if (row < 0 || row > 5) return row === 6 && v < 3 && X > 14 * T && X < 17 * T ? SHADE[1] : null
+  const a = 14 * T - 5 + hash3(row, 1, 91) * 9, b = 17 * T + 5 - hash3(row, 2, 91) * 9
+  if (X < a || X > b) return null
+  if (noise(92, X / 10, Y / 6) > .74) return SNOW[4]
+  if (v === 6) return LOG[0]
+  if (X < a + 1.5 || X > b - 1.5) return LOG[1]
+  if (v === 3 && (Math.abs(X - 14 * T - 7) < 1 || Math.abs(X - 17 * T + 7) < 1)) return LOG[0] // nails
+  return step(PLANK[Math.floor(hash3(row, 5, 91) * 3)], 3.4 + (v === 0 ? 1 : v === 5 ? -1 : 0) - (hash3(X >> 3, Y, 93) < .2 ? 1 : 0))
 }
 
 export function northGround({ data, w, h }, x0, y0, drawing) {
   const map = drawing, R = survey(map)
   for (let cy = y0; cy < y0 + h / T; cy++) for (let cx = x0; cx < x0 + w / T; cx++) {
     if (cx < 0 || cy < 0 || cx >= W || cy >= H) continue
-    const own = at(map, cx, cy), next = kinds => touches(map, cx, cy, kinds)
-    const has = { V: next('VB'), M: next('MK'), d: next('dcbB'), i: next('i'), s: next('s'), v: next('v') }
+    const next = kinds => touches(map, cx, cy, kinds)
+    const has = { V: next('VB'), M: next('MK'), d: next('dcbB'), i: next('i'), s: next('s'), v: next('vb'), b: next('b') }
     const pen = cx > 11 && cx < 18 && cy > 16 && cy < 21
     for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const X = cx * T + i, Y = cy * T + j, o = ((Y - y0 * T) * w + X - x0 * T) * 4
       let c = has.V ? gorge(X, Y) : null, k
-      if (!c && own === 'b') c = logs(X, Y, cx, cy)
+      if (!c && has.b) c = deck(X, Y)
       if (!c && has.M) c = mountain(X, Y, map, R)
-      if (!c && has.v && (k = part(map, X, Y, 'vb', .35)) > .5) c = brook(X, Y, k)
+      if (!c && has.v && (k = course(X, Y)) > .5) c = brook(X, Y, k)
       if (!c && has.i && (k = part(map, X, Y, 'i', .3)) > .5) c = pond(X, Y, k)
       if (!c && has.s && (k = part(map, X, Y, 's', .16)) > .5) c = run(map, X, Y, k)
       if (!c && has.d && (k = part(map, X, Y, 'dcbB', .34)) > .5) c = cy > 38 && cx > 29 && cx < 35 && boards(X, Y, k) || road(X, Y, k, map)

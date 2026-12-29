@@ -223,7 +223,9 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   focus.set(me, [k, t, over])
   if (!k) return [cx, cy]
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
-  let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
+  let u = lerp(cx, DECK, e)
+  // Halfway over the bridge the picture moves up a little: Tang comes to meet him, and there is room for her words.
+  let v = lerp(cy, north?.step === 'walk' ? lerp(306, 276, clamp((clock('walk', north.walk, t) - 8) / 3.5, 0, 1)) : 300, e)
   // While the rope flies, while the bird gets its nest and while Mubo crosses, the two may stand close to the edges, so that one picture has room for both.
   const [foot, head] = north?.shared || north?.show || north?.step === 'walk' ? [8, 46] : [40, 50]
   for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + foot, py + h / 2 - head) }

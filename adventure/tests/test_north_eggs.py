@@ -1,14 +1,15 @@
 """Easter eggs 11 and 12 on North Wind Mountain (stories/north_eggs.py), played to their end."""
 import unittest
+from math import dist
 
 from activities.life import HOUR
 from field.together import AWAY
 from stories import eggs
-from stories.north_data import CHOICE, MATERIALS, SNOW, STUMP, TOLD
+from stories.north_data import CHOICE, MATERIALS, SNOW, STUMP, TANG, TOLD
 from stories.north_eggs import ARMS, EGGS, SHINES, SHORT, SNOWMEN, STOOL
 from test_eggs import EggCase
 from world.places import SPOTS
-from world.regions import Z, center
+from world.regions import TILE, Z, cell, center
 
 WIND = Z('north_wind')
 
@@ -41,6 +42,9 @@ class NorthEggs(EggCase):
             if not f.egg_scene:
                 return said
             said += [w['text'] for w in f.egg_scene['says'] if w.get('text') and w['text'] not in said]
+            for w in f.egg_scene['says']:
+                if w['who'] == TANG:  # she is in the picture with them, and not across the yard
+                    self.assertLess(dist(f.egg_scene['cast'][TANG]['pos'], f.players[0]['pos']), 6*TILE)
             self.calm(f, .05)
         self.fail('The scene does not end')
 
@@ -62,6 +66,15 @@ class NorthEggs(EggCase):
         self.f.life.offset += 72*HOUR
         self.assertTrue(self.f.north_egg_view()['shines'])
         self.assertNotIn(SHORT, self.f.flags)
+
+    def test_tang_walks_back_afterwards_and_does_not_jump(self):
+        self.give('sneasel')
+        self.stand(SNOW)
+        self.scene(SNOW)
+        self.assertLess(self.f.north_folk_of(TANG)['pos'][1], 9*TILE)
+        self.assertGreater(self.f.north_folk_of(TANG)['pos'][0], 40*TILE)
+        self.calm(self.f, 12)
+        self.assertEqual(self.f.north_folk_of(TANG)['goal'], cell(self.f.north_folk_of(TANG)['pos']))
 
     def test_the_three_of_the_family_at_the_stump(self):
         for form, take in (('machop', 'small'), ('machoke', 'middle'), ('machamp', 'big')):

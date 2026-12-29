@@ -7,7 +7,6 @@ they stand in the snow again. The drawing is in web/maps/north_wind_live.js.
 from math import dist
 
 from activities.map_play import HANDLERS, SPOTS, TICKS, VIEWS
-from activities.tide_play import DOORS
 from world.maps.north_wind import GROUND_PLAN
 from world.regions import center
 
@@ -15,13 +14,20 @@ SLED, CART, MAN = 'north_sled', 'north_cart', 'north_man'
 RUN_TIME = 9  # seconds after which a ride is over in any case
 SPRINT = 5
 ROLL = 6.5  # seconds until the cart is back at the top
-DOORS['north_door'] = (('「咩——」门里先应了三声。「听见了听见了！」秋嫂后应的。', '「在喂草呢，手上全是，推门别推我！」', '门缝里挤出三个毛茸茸的鼻子。'),
-                       '「羊都睡啦，小点声。」里面有一只没睡，还在嚼。')
+# At the door of the barn: at night she is inside, by day everybody can see her and the sheep in the yard.
+INSIDE = '「羊都数过了，三只。明天再来吧。」秋嫂在里头小声应了一句。'
+YARD = ('敲了三下，没人应。秋嫂在外头呢。', '门没锁。里面只有干草，暖烘烘的，闻着像太阳。', '你敲一下，屋檐上的雪掉一块。再敲，又掉一块。')
 CALLS = {
     'day': ('「喂——」……喂——喂——。山谷替你喊了三遍。', '「有人吗——」……有人吗——。它问回来了。', '你喊了自己的名字。山谷喊得比你还大声。'),
     'night': ('「晚安——」……安——安——。对岸的一扇窗亮了一下。', '你只小声喊了一句。山谷也小声地回了一句。'),
 }
 DOWN = ('呼——到底了！帽子歪了，雪全灌进了脖子。', '到底啦！这一趟，拐弯的时候差点飞出去。', '刹住了，离彩旗就差一步。')
+
+
+def knock(f, i, s):
+    n = f.toys[s['id']] = f.toys.get(s['id'], -1)+1
+    f.play_at[s['id']] = f.now
+    f.share(i, YARD[n % len(YARD)] if f.north_outside('north_rope') else INSIDE)
 
 
 def track():
@@ -103,6 +109,6 @@ def man(f):
             f.n_cries.append(MAN)
 
 
-HANDLERS.update(sled=ride, echo=shout, cart=push)
-VIEWS.update(sled=view_sled)
+HANDLERS.update(barn=knock, sled=ride, echo=shout, cart=push)
+VIEWS.update(barn=lambda f, row, s: row.update(door=1), sled=view_sled)
 TICKS.extend((slide, man))

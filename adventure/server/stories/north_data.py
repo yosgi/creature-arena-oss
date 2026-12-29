@@ -16,6 +16,7 @@ SPOT_KEYS = {MACHAMP, MUBO, TANG, QIU, GATE, SHEEP, TIE, ARON, DEN, *TRAIL, NUAN
              BIRD, NEST, CARVE, SNOW, SOUP, ACT, MOM, STUMP}
 # Dialogue steps without a place on the map.
 MEET, ENDING, TOLD = 'north_meet', 'north_ending', 'north_told'
+EVENING = 'north_evening'  # flag: the supper goes on while its last words are read
 TALKS = {MEET, ENDING, TOLD}
 STORY = SPOT_KEYS | TALKS
 # Shared progress (keys of flags).
