@@ -84,6 +84,18 @@ class Speaker(Moving):
                 self.assertGreaterEqual(dist(*(p['pos'] for p in self.f.players)), TILE)
                 self.assertIn(self.f.players[0]['face'], (1, 2, 3, 5, 6, 7), 'looks at him, from the side')
 
+    def test_nobody_goes_where_the_friend_is_just_going(self):
+        """Something else had sent the friend there: both ended on one cell."""
+        self.put((1, 2), (0, 1))
+        self.f.turn_aside(0, [center(self.x-1, self.y)], None)
+        self.f.make_way(KEY, PLAIN, self.aside)
+        for _ in range(60):
+            self.f.tick(STEP)
+            self.f.make_way(KEY, PLAIN, self.aside)
+        self.assertEqual((-1, 0), self.at(0))
+        self.well(1)
+        self.assertGreaterEqual(dist(*(p['pos'] for p in self.f.players)), TILE)
+
     def test_whoever_stands_well_stays(self):
         self.put((-1, 0), (2, 1))
         self.opens()

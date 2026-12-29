@@ -32,9 +32,9 @@ def night_leads(f):
 
 
 def ready(f):
-    """Shade itself never leads then: it cannot meet itself."""
+    """Shade itself never leads then: it cannot meet itself. Once it has met the small one (shade_ready), that was it."""
     leads = night_leads(f)
-    return bool(leads) and not any(m.get('bond') == GHOST for m in leads)
+    return bool(leads) and not f.egg_seen(SHADE_ID) and not any(m.get('bond') == GHOST for m in leads)
 
 
 def shade_ready(f):

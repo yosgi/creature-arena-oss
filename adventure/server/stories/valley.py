@@ -34,7 +34,7 @@ from stories.valley_words import (
     GRAVE_MOSS, GRAVE_STAND, GRAVE_TALK, GU, GUEST, GUEST_LINE, GUEST_TALK, HOUSE_GAP, HOUSE_TIME, KIDS, LAID, LATE, LEAVE,
     LEVEL, LOGS, LOOK, LOOKING, LOOK_LINES, MEAL, MEAL_LINES, MEMORY, MEMORY_LINES, MET, MORE_ODD, MORE_TRUTH, MOUTH, NEAR, NOTE, ODD,
     PET_JOINED, PET_REST, PLAYING, POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT,
-    SHADOWS, SPOT_KEYS, STANDING, STAY, STAY_LINES, STILL, STOP, STORY, TABLE, TALKS, TINDER, TRACK,
+    SHADOWS, SPOT_KEYS, STANDING, STAY, STAY_LINES, STILL, STOP, STORY, STROKED, TABLE, TALKS, TINDER, TRACK,
     TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES, WHOSE_GRAVE)
 from world.boxes import Aside, creature, person, union
 from world.places import SPOTS, TRACKS
@@ -619,6 +619,9 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if cmd == 'pet' and phase in ('ruin', 'rest') and not self.shared_story_claimed(FOX):
             self.valley_pet, self.valley_ask[i] = (i, self.now), self.now if key == DAWN else None
             self.valley_pet_at, self.valley_pet_far, self.valley_calm = self.now, False, self.now+CALM
+            if key == DAWN:
+                self.seen[i][STROKED] = 1
+                self.want_save = True
             return self.share(i, PET_JOINED if phase == 'ruin' else PET_REST)
         if cmd == 'lay' and phase == 'rest' and LAID not in self.seen[i]:
             # Each trainer lays a flower: together when they stand beside each other.
@@ -696,6 +699,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
     def valley_joined(self, i):
         self.flags.pop(INVITED, None)
         self.valley_ask = [None, None]
+        for seen in self.seen:
+            seen.pop(STROKED, None)
         for j, note in enumerate(self.notices):
             if note and note[1] == say(WAITS, name=self.partner_name(j)):
                 self.unsay(j)  # nobody is waited for any more, and it would stand beside the card of the new partner
@@ -731,7 +736,10 @@ class ValleyStory(ValleyWalk, ValleyFolk):
     def tick_valley(self):
         dt, self.valley_at = min(.5, max(0, self.now-self.valley_at)), self.now
         here = self.valley_here()
-        if any(p and p[0] == DAWN for p in self.panel):
+        for i in self.valley_seats():
+            if STROKED in self.seen[i] and self.valley_ask[i] is None:
+                self.valley_stroke_again(i)
+        if any(p and p[0] == DAWN for p in self.panel) or any(self.owes(i, DAWN) for i in here):
             self.valley_calm = self.now+CALM
         if self.now < self.valley_calm:
             self.calm = self.now  # the news of somebody's partner waits (activities/bond.py)
@@ -783,6 +791,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             if waited < 3.5 or not (self.valley_free(i) or waited > ASKS or i not in here):
                 continue
             self.valley_ask[i] = None
+            self.seen[i].pop(STROKED, None)
+            self.want_save = True
             if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
                 self.stop(i)
                 self.open_talk(i, DAWN)
@@ -829,6 +839,14 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         x, y = pos
         return any(self.valley_house_up(n) and abs(x-center(a, b)[0]) < half+4 and b*TILE+21-high < y < b*TILE+19
                    for n, ((a, b), (half, high)) in enumerate(zip(VILLAGE['houses'], ROOFS)))
+
+    def valley_stroke_again(self, i):
+        """The game was loaded while they stroked Ninetales: it comes once more, and the question after it."""
+        if self.valley_phase() != 'ruin' or self.shared_story_claimed(FOX) or self.players[i]['region'] != VALLEY:
+            del self.seen[i][STROKED]
+        elif i in self.valley_here():
+            self.valley_pet, self.valley_ask[i] = (i, self.now), self.now
+            self.valley_pet_at, self.valley_pet_far, self.valley_calm = self.now, False, self.now+CALM
 
     def valley_after_telling(self, i):
         """Whoever was told about the farewell afterwards still has a say about Ninetales."""

@@ -538,6 +538,48 @@ class Bridge(unittest.TestCase):
                     run(f, .5)
                 self.assertEqual('walk', f.north_step())
 
+    def test_whoever_presses_gets_on_from_either_side(self):
+        """The first nail is one of the south: whoever pressed in the north, beside a friend who only looked round,
+        got nowhere for ever, and the friend was never told."""
+        for step, limit in (('beam', 30), ('nail', 40)):
+            for hand in (0, 1):
+                with self.subTest(step=step, hand=hand):
+                    f, told = make(False), []
+                    finish_gather(f)
+                    f.flags.update({STEP: step, 'north_nest': 1})
+                    f.north_reset()
+                    put(f, 0, 31, 16)
+                    put(f, 1, 32, 8)
+                    notice = f.notice
+                    f.notice = lambda i, text, *a: (told.append((i, str(text))), notice(i, text, *a))
+                    for _ in range(limit*2):
+                        if f.north_step() != step:
+                            break
+                        f.pressed_at = [f.now]*2  # the friend is there, and moves
+                        tap(f, hand)
+                        run(f, .5)
+                    self.assertNotEqual(step, f.north_step())
+                    if step == 'nail':
+                        self.assertIn((1-hand, north_games.NAIL_HINT), told)
+                        self.assertNotIn((hand, north_games.NAIL_HINT), told)  # it is not their turn
+
+    def test_only_whoever_has_the_turn_is_told(self):
+        f, told = make(False), []
+        finish_gather(f)
+        f.flags.update({STEP: 'nail', 'north_nest': 1})
+        f.north_reset()
+        put(f, 0, 31, 16)
+        put(f, 1, 32, 8)
+        notice = f.notice
+        f.notice = lambda i, text, *a: (told.append((i, str(text))), notice(i, text, *a))
+        run(f, 40)
+        self.assertEqual({(0, north_games.NAIL_HINT)}, set(told))
+        self.assertIn(len(told), (2, 3))
+        tap(f, 0)
+        told.clear()
+        run(f, 6)
+        self.assertEqual([(1, north_games.NAIL_HINT)], told)
+
     def test_two_players_catch_and_take_turns(self):
         f = make(False)
         finish_gather(f)

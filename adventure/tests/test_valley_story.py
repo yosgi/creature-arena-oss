@@ -1,3 +1,5 @@
+import gzip
+import json
 import random
 import tempfile
 import unittest
@@ -1182,6 +1184,75 @@ class QuietMorning(Village):
                     self.assertLess(dist(was, f.valley_fox.pos), 12)  # it walks
                     self.assertFalse(f.banter or any(f.speech), f.now-closed)
                     self.assertLess(f.now, closed+20)
+
+    def loaded(self, stroke):
+        """Saved and loaded at the page of the morning (stroke: a second after they chose to), with news waiting."""
+        self.setUp()
+        self.to_choice()
+        self.win()
+        self.f.mate_grew('cyndaquil', 'quilava')
+        self.f.close_result(0)
+        self.run_for(.3)
+        self.close()
+        self.run_for(V.FADE_END+4)
+        self.assertEqual(V.DAWN, self.f.panel[0][0])
+        if stroke:
+            self.pick(0, 'pet')
+            self.run_for(1)
+        room = Room()
+        room.saved_keys = [saves.digest('one'), saves.digest('two')]
+        self.game.field = self.f
+        room.game = self.game
+        data = json.loads(json.dumps(saves.snapshot(room)))
+        data['keys'] = room.saved_keys
+        with tempfile.TemporaryDirectory() as folder:
+            back = Room()
+            back.path = Path(folder)/'save.gz'
+            back.path.write_bytes(gzip.compress(json.dumps(data).encode()))
+            self.assertTrue(saves.restore(back, 'one'))
+        self.game, self.f = back.game, back.game.field
+        self.f.offline = [False, False]
+        self.f.news_from = self.f.news_next = self.f.calm = 0
+        self.assertTrue(self.f.mate_news)
+        self.assertGreater(self.away(), 300)  # it is at the grave again
+
+    def away(self):
+        return dist(self.f.valley_fox.pos, self.f.players[0]['pos'])
+
+    def comes_and_is_stroked(self):
+        """It runs up without a jump, is stroked, and they are asked again; nobody has other news meanwhile."""
+        self.run_for(.1)  # the first step after loading is a longer one
+        f, start, stroked = self.f, self.f.now, 0
+        while not f.panel[0]:
+            was = list(f.valley_fox.pos)
+            f.tick(.1)
+            self.assertLess(f.now, start+20)
+            self.assertLess(dist(was, f.valley_fox.pos), 14)
+            self.assertFalse(f.banter or any(f.speech))
+            pet = f.trip_view(0)['valley'].get('pet')
+            if pet and pet[1] < 4:
+                self.assertLess(self.away(), 66)
+                stroked += .1
+        self.assertGreater(stroked, 3)
+        self.assertEqual(V.DAWN, f.panel[0][0])
+
+    def test_loaded_while_the_page_was_open(self):
+        self.loaded(False)
+        f = self.f
+        for _ in range(30):
+            f.tick(.1)
+            self.assertFalse(f.banter or any(f.speech))
+            if f.panel[0]:
+                break
+        self.assertEqual(V.DAWN, f.panel[0][0])
+        self.pick(0, 'pet')  # at once, while it is still far away
+        self.comes_and_is_stroked()
+
+    def test_loaded_while_it_was_stroked(self):
+        self.loaded(True)
+        self.comes_and_is_stroked()
+        self.pick(0, 'later')
+        self.assertNotIn(V.STROKED, self.f.seen[0])
 
 
 class Ground(Village):

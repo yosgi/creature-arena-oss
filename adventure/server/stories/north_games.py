@@ -66,7 +66,7 @@ class NorthGames:
         self.north_rope_reset()
         self.n_beam = dict(tilt=.7, grow=0, t=self.now, help=0)
         self.n_nail = dict(done=0, t=self.now, bonk=0)
-        self.n_hint = -99  # when they were last told that it is their turn
+        self.n_hint = [-99, -99]  # by seat: when they were last told that it is their turn
         self.n_walk = 0
 
     def north_rope_reset(self):
@@ -403,21 +403,21 @@ class NorthGames:
             self.north_pop('push', NORTH if side else SOUTH)
         elif at == 'nail':
             self.north_prompted(i)
-            self.north_hammer(side, True)
+            self.n_nail['hands'] = {*self.n_nail.get('hands', ()), side}  # also when it is not their turn
+            self.north_hammer(side)
 
     def north_prompted(self, i):
         """They have found the button: the hint is not said again for a while."""
-        self.n_hint = self.now
+        self.n_hint[i] = self.now
         if self.notices[i] and self.notices[i][1] in (BEAM_HINT, NAIL_HINT):
             self.unsay(i)
 
-    def north_prompt(self, text):
-        """Nothing goes on until somebody lends a hand: they are told so, and again after a while."""
-        if self.now-self.n_hint > HINT_EVERY:
-            self.n_hint = self.now
-            for i in self.north_crew():
-                if self.north_side(i) is not None and not self.panel[i]:
-                    self.notice(i, text)
+    def north_prompt(self, seats, text):
+        """Nothing goes on until one of these lends a hand: they are told so, and again after a while."""
+        for i in seats:
+            if self.now-self.n_hint[i] > HINT_EVERY and not self.panel[i]:
+                self.n_hint[i] = self.now
+                self.notice(i, text)
 
     def north_throw(self, good):
         _, dx, _, force, _ = self.north_wind()
@@ -453,14 +453,12 @@ class NorthGames:
         self.north_record(LOGS['rope'])
         self.north_missed('rope')
 
-    def north_hammer(self, side, hand=False):
+    def north_hammer(self, side):
         n = self.n_nail
         if self.now-n['t'] < .25:
             return
         if side == n['done'] % 2:
             n.update(done=n['done']+1, t=self.now)
-            if hand:
-                n['hands'] = {*n.get('hands', ()), side}
             self.north_pop('clang', NORTH if side else SOUTH)
         elif self.now-n['bonk'] > .8:
             # Took the other one's turn: the hammer hits Machamp's finger. It shakes its hand and
@@ -520,7 +518,7 @@ class NorthGames:
                 b['grow'] = UNTOUCHED
                 if not (south and north):
                     b['tilt'] = max(b['tilt'], .55) if south else min(b['tilt'], -.55)
-                self.north_prompt(BEAM_HINT)
+                self.north_prompt([*south, *north], BEAM_HINT)
             if b['grow'] >= 1:
                 self.n_nail = dict(done=0, t=self.now, bonk=0)
                 self.north_go('nail')
@@ -531,12 +529,12 @@ class NorthGames:
             n = self.n_nail
             turn = n['done'] % 2
             # The partner hammers at an empty end. At a staffed one it is their turn; Machamp only helps when the friend
-            # at the other end hammers and would have to wait for them.
+            # at the other end has tried as well and would have to wait for them.
             staffed = (south, north)[turn]
             if self.now-n['t'] > (.6 if not staffed else 6) and (not staffed or 1-turn in n.get('hands', ())):
                 self.north_hammer(turn)
             elif staffed and self.now-n['t'] > 4:
-                self.north_prompt(NAIL_HINT)
+                self.north_prompt(staffed, NAIL_HINT)
             if n['done'] >= STUDS:
                 self.n_walk = 0
                 self.north_go('walk')

@@ -113,6 +113,10 @@ class Seek(unittest.TestCase):
             self.assertTrue(any('快藏起来' in t for t in told[i]), told[i])
         self.assertTrue(any('小鬼斯' in (t or '') for t in said))
         self.assertTrue(f.view(1)['trip']['school']['four'])
+        # That was the one evening with a fourth figure: another Gengar does not play it once more.
+        del f.books[0][f.players[0]['slot']]['bond']
+        self.assertFalse(f.egg_open(eggs.TABLE[S.ID]))
+        self.assertFalse(f.egg_open(eggs.TABLE[S.SHADE_ID]))
 
     def test_far_away_they_win(self):
         self.press()
