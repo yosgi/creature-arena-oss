@@ -54,7 +54,7 @@ class Layout(unittest.TestCase):
         self.assertEqual([TOWNLET, WASTE, LANE], [ROOMS[z-OUTDOORS][0] for z in (STATION, TOWER, HOME7)])
         # The old landmark of the station is now the front of Maple Bridge station: the same
         # cells, and only one station on the map.
-        self.assertEqual(1, sum(b == (32, 13, 'station') for b in MAPS[TOWNLET]['buildings']))
+        self.assertEqual(1, sum(b == (32, 13, 'town_station') for b in MAPS[TOWNLET]['buildings']))
         for z in NEW:
             self.assertEqual((64, 48), (len(MAPS[z]['rows'][0]), len(MAPS[z]['rows'])))
             self.assertGreaterEqual(sum(g['kind'] == 'gate' for g in GATES[z]), 2)

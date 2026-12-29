@@ -1078,5 +1078,24 @@ console.log(JSON.stringify(out))
         self.assertLess(len(covering), len(cases)*.05, covering[:8])
 
 
+class Front(unittest.TestCase):
+    """A partner of a story and a gravestone are seen whole while somebody uses them."""
+
+    def test_nobody_is_sent_right_before_them(self):
+        g, seen = Ground(), set()
+        for k, s in SPOTS.items():
+            z, x, y = s['z'], s['x'], s['y']
+            if not (s['kind'] == 'boss' or s.get('whole')) or not any(
+                    clear(center(x+d, y+1), z) for d in (-1, 1)):
+                continue  # on a jetty there is only the place before them
+            starts = [q for q in g.starts(z, x, y) if cell(q) != (x, y+1)]  # whoever is there already stays
+            for a, b in itertools.product(starts, starts):
+                for at in g.walk(z, a, b, lambda i, k=k: g.f.visit(i, k), 0):
+                    self.assertNotEqual((x, y+1), cell(at), (k, a, b))
+            if starts:
+                seen.add(k)
+        self.assertLessEqual({'village', 'valley_grave', 'bridge', 'north_bird', 'road'}, seen)
+
+
 if __name__ == '__main__':
     unittest.main()

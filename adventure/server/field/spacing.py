@@ -18,7 +18,7 @@ from field.give_way import past_corners
 from field.trails import TRAILS
 from stories.homeland import STORM_SPOT
 from stories.meadow import ROAD_AWAKE
-from world import maps, north_map
+from world import maps
 from world.places import SPOTS
 from world.regions import (SITES, GATES, MAPS, SIGNS, OUTDOORS, STORM_ZONES, TILE, TOWN, ZONES, cell,
                            center, clear, neighbours, route, route_by_cells)
@@ -95,7 +95,7 @@ def open_sites(z):
 @lru_cache(None)
 def quiet_cells(z):
     """Cells where nothing wild appears or walks: what the map asks for, and the town square."""
-    own = maps.quiet(ZONES[z]['id']) or ZONES[z].get('layout') == 'gorge' and north_map.quiet
+    own = maps.quiet(ZONES[z]['id'])
     return frozenset((x, y) for y, row in enumerate(MAPS[z]['rows']) for x in range(len(row))
                      if own and own(x, y) or z == TOWN and in_square(x, y))
 

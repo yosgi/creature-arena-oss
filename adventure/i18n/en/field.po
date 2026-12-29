@@ -150,6 +150,14 @@ msgstr "Sunny"
 msgid "月瑶"
 msgstr "Celeste"
 
+#: server/field/awake.py
+msgid "{name}这会儿不在。你还想这么定，就再选一次。"
+msgstr "{name} isn't here right now. If you still want it this way, choose it once more."
+
+#: server/field/awake.py
+msgid "你不在的时候，{name}定下来了：{wish}。"
+msgstr "While you were away, {name} settled it: {wish}."
+
 #: server/field/both.py
 msgid "先投球吧，{name}等着你，忙完就一起往下看。"
 msgstr "Throw your ball first. {name} is waiting, and you’ll go on together after that."
@@ -213,6 +221,10 @@ msgstr "You can bring three. Catch {n} more in the tall grass and come back."
 #: server/field/challenges.py
 msgid "先去草丛里练一练，三只都到 {level} 级再来。"
 msgstr "Train in the tall grass first. Come back when all three are level {level}."
+
+#: server/field/challenges.py
+msgid "三只都练得够了。歇一口气，再来一次！"
+msgstr "All three are strong enough. Catch your breath and try again!"
 
 #: server/field/challenges.py
 msgid "换几只不怕它的伙伴，再来试试。"

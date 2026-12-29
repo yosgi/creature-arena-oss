@@ -81,7 +81,8 @@ def register(places):
          ('米栗', 'tapwren', 9,
           '便当剩最后一盒，别争。赢了我，你们一人一半。'),
          ('栖舟', 'nestkeeper', 11,
-          '我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')])
+          '我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')],
+        looks=((3, 'maple_mili'), (2, 'maple_qizhou')))
 
 
 # After the badge Lingye mentions the wind from the lake: the way on, and a first hint of the smell.

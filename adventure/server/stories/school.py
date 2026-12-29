@@ -18,7 +18,7 @@ from math import dist
 from random import Random
 
 from creatures.field_data import FORMS
-from field.awake import dozes, has_a_say
+from field.awake import ask_once_more, dozes, has_a_say, once_more, overruled, tell_overruled
 from field.dialogue import JOINT, UNKNOWN, VOTES as ASKED
 from i18n import say
 from stories.episode import Episode, Once
@@ -520,6 +520,11 @@ class SchoolStory:
             if self.panel[j] and self.panel[j][0] in (HOME_TALK, GHOST):
                 self.tide_open(j, HOME_TALK)
             return
+        theirs = self.flags.get(VOTES[j])
+        if ask_once_more(self, i, HOME_TALK, cmd, theirs):
+            return self.tide_open(i, HOME_TALK)
+        if overruled(self, i, cmd, theirs):
+            tell_overruled(self, i, '带阿影一起放学' if cmd == TOGETHER else '让阿影留下来看门')
         if cmd == TOGETHER:
             return self.school_join(1 if self.flags.get(HAUNT) == '1' and not self.solo else 0)
         self.school_finish(STAY)
@@ -804,7 +809,10 @@ class SchoolStory:
         elif key == HOME_TALK or key == GHOST and stage == 'choice':
             title, form = '阿影', 'gengar'
             mine, theirs = (self.flags.get(VOTES[n]) for n in (i, 1-i))
-            if mine in CHOICES:
+            again = once_more(self, i, HOME_TALK)
+            if again:
+                rows = again
+            elif mine in CHOICES:
                 rows = (('旁白',
                          say('你想让阿影{choice}。等{name}也选一样的，就定下来了。', choice=CHOICES[mine],
                              name=self.school_name(1-i))),)
@@ -812,10 +820,9 @@ class SchoolStory:
                 rows = HOME_LINES
             else:
                 rows = (('旁白', '阿影抱着膝盖，看看你们，又看看窗外的放学小路。'),)
-            if theirs in CHOICES and not self.solo and mine not in CHOICES:
-                rows += (('旁白',
-                          say('{name}想让阿影{choice}。', name=self.school_name(1-i),
-                              choice=CHOICES[theirs])),)
+            if theirs in CHOICES and not self.solo and (again or mine not in CHOICES):
+                want = (('旁白', say('{name}想让阿影{choice}。', name=self.school_name(1-i), choice=CHOICES[theirs])),)
+                rows = want+again if again else rows+want
             if stage == 'choice':
                 buttons = [[k, label] for k, label in CHOICES.items()]
         elif key == GHOST:

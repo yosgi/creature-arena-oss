@@ -18,6 +18,7 @@ from sample_egg import SAMPLE
 from stories import eggs
 from stories.bay_data import BAY, MET
 from stories.lake import NET
+from stories.north_data import STEP, WIND
 from test_eggs import EggCase
 from test_growth import Peer
 from world.places import SPOTS
@@ -489,6 +490,8 @@ class EveryEgg(EggCase):
         self.settle(f)
         if egg.z == BAY:  # it waits for the fire; before, the bay plays the scene of the arrival
             f.flags[MET] = '1'
+        elif egg.z == WIND:  # with the story over, as arms_open asks; before, the mountain plays its first scene
+            f.flags.update({'bridge': '1', STEP: 'done'})
         form = next(form for form, name in egg.who.items() if name == take)
         f.books[0][0].update(member(form, 8, egg.z), form=form)
         f.sync_lead(0)

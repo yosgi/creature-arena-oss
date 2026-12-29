@@ -2,14 +2,14 @@
 from math import dist
 
 from battle.encounter import member
-from battle.readiness import BATTLE_SIZE
+from battle.readiness import BATTLE_SIZE, GOALS, lack
 from battle.trainers import player_names, rival_name
 from battle.trials import POWER, Trial, active_slots
 from creatures.field_data import FORMS, ROOT
 from field.awake import dozes
 from field.dialogue import PRESS
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
-from i18n import say
+from i18n import listing, say
 from stories.chapter5 import PARTNER_WAIT
 from stories.fog import FAR
 from stories import scenes
@@ -86,6 +86,11 @@ class Challenges:
         decide. Whoever is nearby runs over then. In solo play the companion helps.
         """
         beside = team and self.side_by_side(i, key)
+        if team and self.both_chose(i):
+            self.request(i, key, team)
+            if self.fights[1-i]:
+                self.come_over(i)
+            return
         if team and self.takes_along(i, key):
             self.request(i, key, team, ask=False)
             if self.fights[1-i]:
@@ -94,6 +99,12 @@ class Challenges:
         self.request(i, key, team)
         if beside and self.invite and self.invite['before'] == i:
             self.invite['over'] = True
+
+    def both_chose(self, i):
+        """Whether the two have just held the same answer (dialogue.agree): nobody is asked again. One whose friend
+        sleeps answered alone."""
+        j = 1-i
+        return self.agreed and not self.offline[j] and not dozes(self, j) and not self.results[j]
 
     def takes_along(self, i, key):
         """Whether a battle that only two can fight begins without asking: the friend, wherever they are, has put the
@@ -157,7 +168,8 @@ class Challenges:
         return dict(point, buttons=[list(row) for row in kept], shut=shut) if shut else dict(point, buttons=[list(row) for row in kept])
 
     def after_loss(self, i, site):
-        """One line on where to go on after a lost battle of the story. The leaders of gyms say it themselves."""
+        """One line on where to go on after a lost battle of the story. The leaders of gyms say it themselves.
+        Where the journal has a goal for it (readiness.GOALS), the level and whether the team is ready come from there."""
         if site['kind'] not in ('boss', 'gym_staff', 'legend') or site.get('stand') or site.get('starter_only'):
             return None
         team = [self.books[i][n] for n in active_slots(self, i)]
@@ -167,6 +179,13 @@ class Challenges:
             return '能带三只上场呢。电脑箱里还有伙伴，在「队伍」里带上它们，一起来。'
         if len(team) < BATTLE_SIZE:
             return say('能带三只上场呢。去草丛里再抓 {n} 只，一起来。', n=BATTLE_SIZE-len(team)-home)
+        if site['id'] in GOALS:
+            short = lack(self, i, site['id'], team)
+            if short and short.what == 'swap':
+                return say('换{who}上场，再来一次！', who=listing([FORMS[mon['form']] for mon in short.who]))
+            if short:
+                return say('先去草丛里练一练，三只都到 {level} 级再来。', level=short.level)
+            return '三只都练得够了。歇一口气，再来一次！'
         if min(mon['level'] for mon in team) < site['level']:
             return say('先去草丛里练一练，三只都到 {level} 级再来。', level=site['level'])
         return say('换几只不怕它的伙伴，再来试试。')
@@ -219,7 +238,10 @@ class Challenges:
             if not self.wake(j):
                 return
             self.invite = None
-        if not team or self.solo or self.offline[j] or not ask:
+        settled = self.both_chose(i)
+        if settled and team:
+            self.invite = None
+        if not team or self.solo or self.offline[j] or not ask or settled:
             if duel and self.offline[j] and not self.solo:
                 return self.notice(i, '等好友回来再约战吧。')
             return self.begin_trial(i, key, team, rival2, rival3)

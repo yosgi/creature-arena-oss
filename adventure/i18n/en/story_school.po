@@ -294,6 +294,14 @@ msgid "{name}想让阿影{choice}。去最后一间教室一起决定吧。"
 msgstr "“{choice},” says {name}. Go to the last classroom and decide about Shade together."
 
 #: server/stories/school.py
+msgid "带阿影一起放学"
+msgstr "take Shade along after school"
+
+#: server/stories/school.py
+msgid "让阿影留下来看门"
+msgstr "let Shade stay and look after the school"
+
+#: server/stories/school.py
 msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
 msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
 

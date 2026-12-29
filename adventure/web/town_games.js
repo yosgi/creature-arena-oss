@@ -196,7 +196,7 @@ function strip(town) {
   else if(ride) {
     const st=trainAt(clock(state.scene.trip,now())), stop=st.stop!=null
     line=(stop?tr('{name} · 停站中', { name: stops[st.stop].name }):tr('下一站 {name} · {n} 秒', { name: stops[st.next].name, n: Math.max(1,Math.ceil(st.left)) }))+(ride.off&&!stop?' · '+tr('到站就下'):'')
-    list=[['a',ride.car?tr('挥手'):tr('拉汽笛')],['x',tr('换车厢')],...(ride.car===2?[['y',tr('叫醒爷爷')]]:[]),['b',stop?tr('下车'):ride.off?tr('再坐会儿'):tr('下站下车')]]
+    list=[['a',ride.car?tr('挥手'):tr('拉汽笛')],['x',tr('换车厢')],...(ride.car===2&&!town.away?[['y',tr('叫醒爷爷')]]:[]),['b',stop?tr('下车'):ride.off?tr('再坐会儿'):tr('下站下车')]]
   } else if(town.job?.mine && !town.job.done) {
     const p=state.players[seat].pos, j=town.job; point=Math.atan2(j.y*24+12-p[1],j.x*24+12-p[0]); line=tr('把包裹送到{name}', { name: j.name })+(j.arrived?' · '+tr('小机器人已经到了'):'')
   } else { line=tr('{name} · 小火车还有 {n} 秒', { name: stops[town.wait[0]].name, n: Math.max(1,Math.ceil(town.wait[1])) }) }

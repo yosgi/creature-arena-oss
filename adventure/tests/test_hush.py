@@ -14,6 +14,7 @@ from activities.map_play import SPOTS as THINGS
 from battle.encounter import member
 from field.wild import Field
 from sample_egg import SAMPLE
+from test_meadow_story import clock
 from stories import bay, eggs, registry, scenes
 from stories.bay_data import DOWN
 from stories.registry import EPISODES
@@ -181,13 +182,19 @@ class Hush(Case):
                     f.books[0][0].update(member(form, 5, egg.z), form=form)
                     f.party[0] = [0]
                     f.sync_lead(0)
+                    if not f.egg_here(egg, 0, 0):  # some are only there for a part of the day
+                        next(hour for hour in range(24) if clock(f, hour) or f.egg_here(egg, 0, 0))
                     self.stand(0, egg.z, *egg.at)
                     if egg.z < OUTDOORS:
                         self.far(1, egg.z, *egg.at)
                     f.panel, f.title_until = [None, None], [0, 0]
                     f.egg_begin(egg, take, 0, 0)
                     self.assertTrue(f.egg_scene)
-                    self.refused(0, egg.hush or scenes.HUSH)
+                    if egg.z < OUTDOORS:
+                        self.refused(0, egg.hush or scenes.HUSH)
+                    else:  # nothing wild in a house
+                        self.assertEqual(egg.hush or scenes.HUSH, str(f.hushed(0)))
+                        self.assertTrue(f.trip_view(0)['hush'][0])
                     if egg.z < OUTDOORS:
                         self.free(1)
                     self.assertTrue(f.egg_scene)  # it went on through all of this

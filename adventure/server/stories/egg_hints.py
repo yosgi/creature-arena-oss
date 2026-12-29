@@ -10,6 +10,7 @@ from stories import eggs, scenes
 from stories.egg_cast import CLOSE
 from world.regions import TILE, center
 
+PLAYING = '等一下，这一局还没玩完呢。'  # instead of scenes.HUSH while the trainers run about (eggs.roam)
 HEAR = 5*TILE  # how near the murmur of a local is heard
 WATCH = 9*TILE  # who is nearer than this to an actor watches the scene
 MURMUR = (5, 45)  # seconds it stays, and before it comes back: longer each time, up to
@@ -26,7 +27,7 @@ def egg_hush(f, i):
     if not s or s['home'] is not None or p['region'] != s['egg'].z:
         return False
     near = i == s['seat'] or any(dist(p['pos'], a['pos']) < WATCH for a in s['cast'].values())
-    return near and (s['egg'].hush or True)
+    return near and (s['egg'].hush or s.get('roams') and PLAYING or True)
 
 
 class EggHints:

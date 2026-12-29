@@ -253,11 +253,13 @@ class Stuck(unittest.TestCase):
                     if state != 'reads':
                         f.panel[1] = (V.GRAVE, 99999) if state == 'page' else None
                         f.results[1] = dict(kind='x', result='victory') if state == 'result' else None
-                    v.run_for(.3)
-                    f.panel[0] = None
-                    f.note_read(0, V.FAREWELL)
-                    f.pressed_at = [f.now, f.now-61*away]
-                    v.run_for(1)
+                    gone = f.now-61
+                    # A friend who is awake is waited for; without one the farewell opens and is read to its end.
+                    for _ in range(10):
+                        f.pressed_at = [f.now, gone if away else f.now]
+                        v.run_for(.5)
+                        if f.panel[0]:
+                            f.act(0, 'dismiss', None)
                     self.assertEqual('fading' if away else 'farewell', f.valley_phase())
 
     def test_the_walk_over_the_bridge(self):
@@ -289,6 +291,8 @@ class Speaking(unittest.TestCase):
         v.look(0)
         text = f.actions(0)['text']
         self.assertIn(a, text)
+        text = '\n'.join(line for line in text.split('\n') if '：「' in line)  # what is said, not what is told about them
+        self.assertIn(a+'：「', text)  # the one who is there speaks, so there is something to look at
         self.assertNotIn(b, text)
 
     def test_who_joins_in(self):
@@ -365,8 +369,12 @@ class Shared(unittest.TestCase):
         v.to_choice()
         self.assertFalse(v.f.quiet_day(0))
         v.vote('stop')
-        self.assertTrue(v.f.quiet_day(0))
+        self.assertFalse(v.f.quiet_day(0))  # a wild battle to practise is a victory like any other
+        v.f.results[0] = dict(kind='wildResult', result='victory')
+        self.assertFalse(v.f.quiet_day(0))
+        v.f.results[0] = None
         v.pick(0, 'fight')
+        self.assertTrue(v.f.quiet_day(0))
         v.f.finish_trial(v.f.fights[0], 'A')
         self.assertTrue(v.f.quiet_day(0))  # the page of the victory
 

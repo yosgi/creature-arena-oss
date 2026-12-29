@@ -101,13 +101,15 @@ export function createTalk(press, seats = () => []) {
     foot.append(b)
   }
   let picking = null, litAt = 0
+  // The page that speaks for the box: of whoever decides alone while the friend is not there, else the first.
+  const speaker = () => seats().find(seat => seat?.holds?.().own) || seats()[0]
   requestAnimationFrame(function draw() {
     if (picking && !box.hidden) {
       const [one, two] = seats().map(seat => seat?.holds?.())
       // A decision of both comes from the server and is the same on both pages.
       const rows = [...(one?.view || []), ...(two?.view || [])]
       const holds = rows.filter((row, n) => rows.findIndex(other => other.seat === row.seat) === n)
-      if (one) paintChoices(box, holds, one.names, one.hint(picking.say))
+      if (one) paintChoices(box, holds, one.names, (two?.own ? two : one).hint(picking.say))
     }
     requestAnimationFrame(draw)
   })
@@ -159,8 +161,8 @@ export function createTalk(press, seats = () => []) {
       box.classList.toggle('picking', !!picking)
       if (picking) {
         const keys = slot => [...new Set([a, b].map(one => one.picks.keys[slot === a.picks.out ? 'leave' : slot]))]
-        const both = act => { for (const seat of a.picks.joint ? seats().slice(0, 1) : seats()) act(seat) }
-        drawChoices(box, a.picks.rows, keys, n => seats()[0]?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
+        const both = act => { for (const seat of a.picks.joint ? [speaker()] : seats()) act(seat) }
+        drawChoices(box, a.picks.rows, keys, n => speaker()?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
         box.hidden = false
         return
       }
@@ -191,7 +193,6 @@ export function createTalk(press, seats = () => []) {
 // life.js). Everyone else is found by the spot's name.
 const CAST = {
   阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 22], 路过的旅人: ['ranch_fraud', 22], 黑衣人: ['lake_net', 14],
-  木伯: ['north_soup', 20], 暖婆婆: ['north_soup', 13], // those around the soup table
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 16], 铃野: ['wind', 9], 阿穗: ['maple', 17], 阿麦: ['maple', 11],
 }
 const HERDER = ['阿牧', '@12'] // i18n: skip, the herder following a player (trip.escorts)

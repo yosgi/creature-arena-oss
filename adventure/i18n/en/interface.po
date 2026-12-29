@@ -2708,6 +2708,50 @@ msgid "《{title}》"
 msgstr "“{title}”"
 
 #: web/town.js
+msgid "今天的糖饼又多放了糖。"
+msgstr "They put extra sugar in the cakes again today."
+
+#: web/town.js
+msgid "车来了！……不是这班。"
+msgstr "Here it comes! ...No, not this one."
+
+#: web/town.js
+msgid "你们也是来坐小火车的？"
+msgstr "Here for the little train as well?"
+
+#: web/town.js
+msgid "买完糖饼，再去看一眼喷泉。"
+msgstr "First a sugar cake, then one more look at the fountain."
+
+#: web/town.js
+msgid "哎，你的伙伴真精神。"
+msgstr "My, your partner looks lively."
+
+#: web/town.js
+msgid "借过借过，面包要凉了。"
+msgstr "Excuse me, the bread is getting cold."
+
+#: web/town.js
+msgid "灯一亮，就不想回家了。"
+msgstr "Once the lamps are lit, nobody wants to go home."
+
+#: web/town.js
+msgid "再走一圈就回去。……再一圈。"
+msgstr "One more round, then home. ...And one more."
+
+#: web/town.js
+msgid "晚上的风里有糖味。"
+msgstr "The evening air smells of sugar."
+
+#: web/town.js
+msgid "雨声真好听。"
+msgstr "What a lovely sound the rain makes."
+
+#: web/town.js
+msgid "伞下面还有地方！"
+msgstr "There is room under my umbrella!"
+
+#: web/town.js
 msgid "还有 {n} 秒"
 msgstr "{n}s to go"
 
@@ -2726,18 +2770,6 @@ msgstr "Fruit"
 #: web/town.js
 msgid "冰淇淋"
 msgstr "Ices"
-
-#: web/town_art.js
-msgid "茶"
-msgstr "Tea"
-
-#: web/town_art.js
-msgid "枫桥"
-msgstr "MAPLE"
-
-#: web/town_art.js
-msgid "晨 芽 生 物"
-msgstr "DAWNBUD"
 
 #: web/town_games.js
 msgid "同伴邀请你：{name}。离开小活动就能接受。"

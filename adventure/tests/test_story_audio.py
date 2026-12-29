@@ -117,9 +117,10 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual({('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
                           ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm'),
                           ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
-                          ('north.step', 'walk'), ('north.play', True), ('valley.mirror', True)}, flags)
+                          ('north.step', 'walk'), ('north.play', True), ('north.gives', True), ('valley.mirror', True)}, flags)
         north = (HERE / 'stories/north.py').read_text()
         self.assertIn("out = dict(step=at", north)       # trip.north.step
+        self.assertIn("out['gives'] = True", north)
         self.assertIn("self.north_go('walk')", (HERE / 'stories/north_games.py').read_text())
         self.assertIn("out['mirror'] = 1", (HERE / 'stories/valley.py').read_text())
         ch4, ch5 = (HERE / 'stories/chapter4.py').read_text(), (HERE / 'stories/chapter5.py').read_text()

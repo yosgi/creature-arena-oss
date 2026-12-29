@@ -161,7 +161,8 @@ def wait(seconds):
 def roam(seconds, over=None):
     """The trainers run about on this map, for so many seconds at most. over: (field, scene) -> bool, asked in every
     step, ends it before (found, or caught); s['over'] says afterwards whether it did. Nobody has to stay near then,
-    nor for the rest of the scene. A battle, another map or a lost connection ends the scene as always."""
+    nor for the rest of the scene. A battle, another map, a lost connection or a page that opens for the one who began
+    it ends the scene as always: it can be played again."""
     return ('roam', seconds, over)
 
 

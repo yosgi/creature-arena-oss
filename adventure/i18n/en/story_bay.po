@@ -51,10 +51,6 @@ msgstr "Pat it"
 msgid "喂"
 msgstr "Feed it"
 
-#: server/stories/bay.py server/stories/bay_brigade.py
-msgid "浇水"
-msgstr "Water"
-
 #: server/stories/bay.py
 msgid "黑衣人守着舱口，不让人进去。"
 msgstr "A stranger in black stands at the hatch and won't let anyone in."

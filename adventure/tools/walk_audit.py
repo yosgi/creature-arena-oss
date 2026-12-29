@@ -299,10 +299,17 @@ def audit_land(z, f):
         far.append(max(pool, key=lambda n: min(math.dist(n, m) for m in far)))
     goals = list(dict.fromkeys(doors+spots+far))
     stuck, cut = Counter(), []
+
+    def free(c):
+        """This cell, or the nearest beside whoever stands on it just now, like a guest before a stall."""
+        taken = f.people_cells(z)
+        return min((q for q in main if q not in taken), key=lambda q: math.dist(q, c)) if c in taken else c
+
     for n, a in enumerate(dict.fromkeys(doors+far)):
         for m, b in enumerate(goals):
-            if a != b:
-                r = gallop(f, z, center(*a), center(*b), bool((n+m) % 2))
+            here, there = free(a), free(b)
+            if here != there:
+                r = gallop(f, z, center(*here), center(*there), bool((n+m) % 2))
                 if r is False:
                     cut.append((a, b))
                 elif r:

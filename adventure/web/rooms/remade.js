@@ -22,24 +22,6 @@ export const REMADE={
     },
     live({art,g,k,now}) { for(const [u,c] of [[110,'#f0a04a'],[186,'#e87a5a']]) { const a=Math.sin(now+u)*.05; g.save(); g.translate(u,11); g.rotate(a); lantern(k,0,2,12,13,c); g.restore() } }
   },
-  'room.maple_station':{
-    lights:[[48,50,44],[210,60,44],[132,130,50]],
-    paint(k,map) {
-      const {r,o,l,g,poly}=k
-      shell(k,map,{wall:'#ecd9b0',paper:'stripe',low:'#8a3a34',trim:GOLD,beam:'#5a3430',floor:['tiles','#f0e2c4','#d89a78','#c8604e'],mat:'#7a3a32'})
-      // Route map: a loop of rails shaped like a maple leaf.
-      k.frame(24,19,48,38,'#8a5638',()=>{ r(24,19,48,38,'#24485a'); for(let n=0;n<14;n++) r(26+noise(n,1)*44,21+noise(1,n)*34,1,1,'#4f7f92'); g.strokeStyle=GOLD; g.lineWidth=2.4; g.beginPath(); for(const [a,b] of [[48,24],[52,31],[58,29],[57,35],[64,38],[57,42],[58,48],[51,46],[48,54],[45,46],[38,48],[39,42],[32,38],[39,35],[38,29],[44,31]]) g.lineTo(a,b); g.closePath(); g.stroke() }); for(const [x,y,c] of [[48,24,'#e2563f'],[64,38,'#57b79c'],[48,54,'#d8912c'],[32,38,'#7a5a9a']]) { o(x,y,4,4,DARK); o(x,y,3,3,c); o(x-1,y-1,1,1,'#fff') }
-      k.chest(25,76,46,18,'#a9683e',7); for(let n=0;n<3;n++) { r(29+n*14,68,11,10,DARK); r(30+n*14,69,9,8,['#fffaf0','#ffe0a8','#d8ecf0'][n]); r(31+n*14,71,7,1.4,'#c8483c'); r(31+n*14,74,5,1,'#8a7a70') }
-      // Frames on the wall, by the young painter.
-      for(let n=0;n<4;n++) { const x=86+n*25, y=n%2?22:17; r(x-2,y-2,24,28,DARK); r(x-1,y-1,22,26,'#d8a25a'); r(x-1,y-1,22,1,'#ffe0a0'); r(x,y,20,24,'#fffaf0') }
-      // Table of the model train.
-      k.chest(188,56,46,38,'#a9683e',14); r(190,57,42,11,'#8fc07a'); k.doors(190,74,42,17,2,'#a9683e'); for(const [u,v] of [[193,60],[228,60]]) { r(u-.6,v,1.4,2,'#6a4334'); poly([[u-3,v],[u,v-7],[u+3,v]],'#3f7a4a') }
-      // Waiting bench like a carriage, luggage, a line for queueing.
-      k.shadow(170,170,70); r(169,143,72,28,DARK); r(170,144,70,14,'#c8553a'); r(170,144,70,2,'#ff9a7a'); r(170,150,70,1.6,GOLD); for(let n=0;n<4;n++) { r(174+n*17,146,12,8,DARK); r(175+n*17,147,10,6,'#ffe9b8') } r(170,158,70,7,'#e0a868'); r(170,158,70,2,'#ffd8a0'); for(const u of [176,196,216,234]) { o(u,168,3.6,3.6,DARK); o(u,168,1.8,1.8,GOLD) }
-      for(const [x,y,w,h,c] of [[25,148,26,18,'#5a7a92'],[29,136,18,12,'#c8964a'],[54,154,17,12,'#8a5638']]) { o(x+w/2,y+h,w/2+2,2.4,'#1a122838'); k.block(x,y,w,h,c,1.4); r(x+4,y,2,h,shade(c,-.3)); r(x+w-6,y,2,h,shade(c,-.3)); o(x+w/2,y+3,1.4,1.4,GOLD) } 
-    },
-    live({art,g,k,now,s}) { const {r,o,l}=k, m=s.scene.minutes??720; l(150,11,150,16,DARK,2) ; o(196,34,11,11,DARK); o(196,34,9.6,9.6,GOLD); o(196,34,8,8,'#fffaf0'); const a=m/720*PI*2-PI/2, b=m/60*PI*2-PI/2; l(196,34,196+Math.cos(a)*4,34+Math.sin(a)*4,DARK,1.8); l(196,34,196+Math.cos(b)*6.4,34+Math.sin(b)*6.4,DARK,1); const c=mod(now,60)/60*PI*2-PI/2; l(196,34,196+Math.cos(c)*6.6,34+Math.sin(c)*6.6,'#d8483c',.7) }
-  },
   'room.maple_bakery':{
     lights:[[59,96,56,'#ff9a4a'],[138,50,44],[215,80,44]],
     paint(k,map) {
