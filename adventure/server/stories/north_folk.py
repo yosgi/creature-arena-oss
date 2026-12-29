@@ -30,7 +30,7 @@ WALK = 40
 # (from this hour, cell, what they do, which way they look). The last row also holds for the hours before the first.
 DAYS = {
     MUBO: ((8, (36, 5), 'carve', 0), (14, (26, 18), 'stump', 0), (20, (39, 19), 'home', 4)),
-    TANG: ((6, SNOWS, 'snow', 0), (9, (37, 5), 'grandpa', 2), (14, (34, 16), 'south', 4), (16, (30, 7), 'north', 0), (18, (41, 6), 'home', 4)),
+    TANG: ((6, SNOWS, 'snow', 0), (9, (37, 5), 'grandpa', 2), (14, (34, 16), 'south', 4), (16, (35, 8), 'north', 0), (18, (41, 6), 'home', 4)),
     MOM: ((7, (37, 20), 'lunch', 4), (8, (41, 6), 'home', 4), (11, (38, 5), 'gloves', 0), (14, (41, 6), 'home', 4)),
     QIU: ((6, (20, 21), 'sheep', 2), (18, (9, 21), 'evening', 0), (21, (7, 19), 'home', 4)),
     TIE: ((6, (55, 18), 'forge', 0), (20, (26, 33), 'tea', 0), (22, (52, 17), 'home', 4)),
