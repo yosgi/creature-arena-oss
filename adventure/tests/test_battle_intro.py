@@ -82,6 +82,21 @@ class Pure(unittest.TestCase):
             ask % ('false', '"water"'), ask % ('false', '"grass"'), ask % ('false', '"sand"'),
             ask % ('false', '"neutral"'), ask % ('true', '"water"'), 'm.sceneryFor({frost:1},false,false,"neutral")'))))
 
+    def test_behind_the_battle_grows_what_grows_on_the_map(self):
+        """Pines and mist in the pine woods, autumn in Maple Town; the green maps stay as they were."""
+        from world.looks import LOOKS
+        kinds = dict(zip(LOOKS, node('return [' + ','.join(f'm.wildsOf({json.dumps(look)})' for look in LOOKS.values()) + ']')))
+        self.assertEqual({'mist_pines', 'starfall_lake', 'fog_woods', 'deepwood'}, {z for z, k in kinds.items() if k['trees'] == 'pine'})
+        self.assertEqual({'maple_wood', 'maple_bridge', 'persimmon_lane'}, {z for z, k in kinds.items() if k['trees'] == 'maple'})
+        self.assertTrue(kinds['mist_pines']['mist'] and kinds['fog_woods']['mist'])
+        plain = kinds['tide_town']
+        for z in ('ranch', 'windmill_meadow', 'evergreen_wood', 'orchard_slope'):  # the ranch has one maple, on green grass
+            self.assertEqual(plain, kinds[z], z)
+        green = lambda hex: int(hex[3:5], 16) > int(hex[1:3], 16)
+        for z in ('maple_wood', 'maple_bridge'):
+            self.assertFalse(green(kinds[z]['far']) or green(kinds[z]['cover']), z)
+        self.assertTrue(green(plain['far']) and green(plain['cover']))
+
     def test_smoke_hangs_over_burning_houses_day_and_night(self):
         for minute in (12*60, 23*60):
             over, clear = node(f'const o=m.skyOver({minute});return [m.smoky(o),o]')
@@ -210,10 +225,11 @@ class Lifecycle(unittest.TestCase):
                 self.assertIn('.battleIntro:not([data-opening])', rule)
 
     def test_every_scene_is_built(self):
-        looks = [dict(), dict(particles='snow', detail='snow'), dict(roof=1), dict(crystal=1)]
+        looks = [dict(), dict(particles='snow', detail='snow'), dict(roof=1), dict(crystal=1),
+                 dict(pine=True, haze=True), dict(maple='all')]
         got = node(FAKE_PAGE + "let n=0;const it=make();for(const look of %s)for(const indoor of [false,true])for(const weather of ['','薄雾','雷雨'])for(const minutes of [undefined,0,414,1080]){"
                    "begin(it,{id:'f'+n++,look,indoor,weather,minutes})}return n" % json.dumps(looks))
-        self.assertEqual(96, got)
+        self.assertEqual(144, got)
 
     def test_reduced_motion_opens_without_an_ending(self):
         got = node(FAKE_PAGE + 'const it=make({reduced:()=>true});begin(it);return [it.busy,it.ready(3),nodes.every(n=>n.gone),queue.length]')
