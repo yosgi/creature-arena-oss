@@ -336,14 +336,10 @@ msgid "九尾愿意跟着你们，去看看别的花。"
 msgstr "Ninetales wants to go with you both and see some other flowers."
 
 #: server/stories/valley.py
-#, fuzzy
-#| msgid "九尾也累了，趴在绯婆婆脚边喘气。先去把伙伴练强一点，再来。"
 msgid "九尾也累了，趴在绯婆婆脚边喘气。村子东边的草地上正好练，练好了再来。"
 msgstr "Ninetales is worn out too, and lies panting at Granny Fei's feet. The grass east of the village is a good place to train. Come back when you are ready."
 
 #: server/stories/valley.py
-#, fuzzy
-#| msgid "九尾也累了，趴在绯婆婆脚边喘气。先去把伙伴练强一点，再来。"
 msgid "九尾也累了，趴在绯婆婆脚边喘气。歇一口气，再来。"
 msgstr "Ninetales is worn out too, and lies panting at Granny Fei's feet. Catch your breath, then try again."
 
