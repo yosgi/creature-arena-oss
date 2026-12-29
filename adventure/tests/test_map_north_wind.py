@@ -206,6 +206,22 @@ class ComingOver(unittest.TestCase):
         self.assertLess(dist(before, f.players[1]['pos']), 24*6)
 
 
+class Door(unittest.TestCase):
+    """Nobody answers from inside the barn while she and the sheep can be seen outside."""
+    def test_who_answers(self):
+        from activities import north_play
+        for hour, inside in ((9, False), (15, False), (19, False), (23, True), (3, True)):
+            f = make()
+            f.flags.update({'north_step': 'done', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0, 'bridge': '1'})
+            f.life.offset += (hour-f.life.hour(f.now))*HOUR % (24*HOUR)
+            f.n_folk.clear()
+            said = []
+            f.share = lambda i, text: said.append(text)
+            for _ in range(3):
+                north_play.knock(f, 0, dict(id='north_door'))
+            self.assertEqual([north_play.INSIDE]*3 if inside else sorted(north_play.YARD), said if inside else sorted(said), hour)
+
+
 class Lit(unittest.TestCase):
     def test_the_snow_lamp_shines_until_the_next_day(self):
         f = make()

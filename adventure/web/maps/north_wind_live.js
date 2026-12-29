@@ -19,17 +19,8 @@ function panes(E, kind, u, v) {
   for (const [x, y, w, h] of PANES[kind]) { art.rect(u + x, v + y, w, h, '#ffd98a'); art.rect(u + x, v + y, w, 3, '#ffe9b8'); art.rect(u + x + (w >> 1), v + y, 1, h, '#8a6a4a'); art.rect(u + x, v + y + (h >> 1), w, 1, '#8a6a4a') }
   c.restore()
 }
-function answer(E, u, v) {
-  // Somebody has knocked: three noses at the window of the barn.
-  const ago = (played('north_door')?.ago ?? 99) - .4
-  if (ago < 0 || ago > 4) return
-  const { art, c } = E, up = clamp(Math.min(ago * 3, (4 - ago) * 3), 0, 1)
-  c.save(); c.beginPath(); c.rect(u + 30, v - 23, 13, 11); c.clip(); art.rect(u + 30, v - 23, 13, 11, '#ffe2a0')
-  for (let n = 0; n < 2; n++) { const x = u + 33 + n * 7, y = v - 8 - up * 8 + Math.sin(E.t * 5 + n * 2); art.oval(x, y, 4.4, 4.4, '#f6e7b4'); art.oval(x, y + 1, 2.4, 2.6, '#6f8fc4'); art.rect(x - 1.5, y, 1, 1.4, '#2a2436'); art.rect(x + 1, y, 1, 1.4, '#2a2436') }
-  c.restore()
-}
 export const live = {
-  north_farm: (E, u, v) => { panes(E, 'north_farm', u, v); answer(E, u, v) },
+  north_farm: (E, u, v) => { panes(E, 'north_farm', u, v) },
   north_forge: (E, u, v) => {
     const { art, t } = E, ago = played('north_bellows')?.ago ?? 99, hot = ago < 3 ? 1 - ago / 3 : 0
     panes(E, 'north_forge', u, v); smoke(E, u - 34, v - 110, 1.35)

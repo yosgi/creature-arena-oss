@@ -4,20 +4,20 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/north_play.py
-msgid "「咩——」门里先应了三声。「听见了听见了！」秋嫂后应的。"
-msgstr "“Baa!” The door answers three times. “Coming, coming!” Auntie Autumn answers fourth."
+msgid "「羊都数过了，三只。明天再来吧。」秋嫂在里头小声应了一句。"
+msgstr "“All three sheep are counted. Come back tomorrow.” Auntie Autumn answers softly from inside."
 
 #: server/activities/north_play.py
-msgid "在喂草呢，手上全是，推门别推我！"
-msgstr "I'm feeding them and my hands are full of hay. Come in, but don't bump me!"
+msgid "敲了三下，没人应。秋嫂在外头呢。"
+msgstr "Three knocks, and no answer. Auntie Autumn is outside."
 
 #: server/activities/north_play.py
-msgid "门缝里挤出三个毛茸茸的鼻子。"
-msgstr "Three fluffy noses squeeze out through the gap in the door."
+msgid "门没锁。里面只有干草，暖烘烘的，闻着像太阳。"
+msgstr "The door is not locked. There is only hay in there, warm and smelling of sunshine."
 
 #: server/activities/north_play.py
-msgid "「羊都睡啦，小点声。」里面有一只没睡，还在嚼。"
-msgstr "“The sheep are asleep. Hush, now.” One of them is not. It is still chewing."
+msgid "你敲一下，屋檐上的雪掉一块。再敲，又掉一块。"
+msgstr "You knock, and a lump of snow drops from the roof. You knock again, and down comes another."
 
 #: server/activities/north_play.py
 msgid "「喂——」……喂——喂——。山谷替你喊了三遍。"
