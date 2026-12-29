@@ -6,6 +6,7 @@ import re
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from battle import timing
 from battle.bridge import Match
@@ -60,6 +61,28 @@ class NoPress(unittest.TestCase):
             field.act(0, 'pass', dict(fight=battle.game.id, prompt=2))
             self.assertEqual({0: dict(seat=0, prompt=2)}, battle.game.passes)
             self.assertEqual([3, 3], field.pressed_at)
+
+    def test_after_the_battle_it_changes_nothing_on_the_map(self):
+        # It may arrive when the battle is over: on the result, in a talk, in a scene, or on the way somewhere.
+        def quiet(field, name):
+            before = field.panel[:], field.notices[:], field.on_way[:], field.results[:], [p[:] for p in field.paths], field.by_hand
+            with mock.patch.object(type(field), 'trip_action', side_effect=AssertionError(name)):
+                field.act(0, 'pass', dict(fight='gone', prompt=2))
+            self.assertEqual(before, (field.panel[:], field.notices[:], field.on_way[:], field.results[:],
+                                      [p[:] for p in field.paths], field.by_hand), name)
+        for solo in (True, False):
+            field, _ = fight(solo)
+            field.fights = [None, None]
+            quiet(field, 'walking about')
+            field.on_way[0], field.paths[0] = ('goal', 1), [field.players[0]['pos'][:]]
+            quiet(field, 'on the way')
+            field.on_way[0], field.panel[0] = None, ('sign', 1)
+            quiet(field, 'reading')
+            field.panel[0], field.results[0] = None, dict(outcome='won')
+            quiet(field, 'the result')
+            field.results[0] = None
+            with mock.patch('field.wild.scenes.refuses', side_effect=AssertionError('asked a scene')):
+                quiet(field, 'a scene')
 
 
 class Trainer(unittest.TestCase):

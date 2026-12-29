@@ -162,6 +162,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        if action == 'pass' and not self.fights[i]:
+            return  # said by the page about a lit card (web/game/timing.js), and the battle is over: nobody did anything
         goal = action == 'goal'
         if goal:  # "go now" in the journal: from here on the same as pressing it on the map
             way = self.goal_way(i)
