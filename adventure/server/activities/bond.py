@@ -102,6 +102,7 @@ class Bond:
         self.speech_id = SystemRandom().randrange(1<<20)
         self.banter = []  # the rest of the exchange: (seat, text)
         self.banter_next = 0
+        self.chatted = set()  # which lines in `speech` belong to small talk
         self.banter_from = 40
         # What the solo companion has yet to tell: [kind, old form, new form, time], oldest first.
         self.mate_news = []
@@ -210,7 +211,8 @@ class Bond:
         """Whether a story shows something around one of them, or did a moment ago. Whoever presses the
         key then is reading on or looking, and does not mean the friend."""
         shown = [scenes.scene_of(self, i, but='map_play')[0] for i in range(1 if self.solo else 2)]
-        if any(name and name != 'bond' for name in shown):
+        if (any(name and name != 'bond' for name in shown) or self.asides
+                or any(self.cast_of(i) for i in range(1 if self.solo else 2) if not self.panel[i])):
             self.scene_until = self.now+AFTER
         return self.now < self.scene_until
 
@@ -339,12 +341,15 @@ class Bond:
         ease = (self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
                 and not dozes(self, 0) and not dozes(self, 1))
         gap = self.bond_gap()
-        if not ease or gap is None or gap > HEAR*1.6:
+        if not ease or gap is None or gap > HEAR*1.6 or self.bond_scene():
             self.calm = self.now
             self.telling = None  # she tells it again
-            if self.banter:
+            if self.banter or self.chatted and self.bond_scene():
                 self.banter = []
-                self.speech = [None, None]
+                # In a scene the last line of a chat goes as well, but never what the story lets them say.
+                self.speech = [None if row and row[1] in self.chatted else row for row in self.speech] \
+                    if self.bond_scene() else [None, None]
+                self.chatted.clear()
             return
         if self.banter:
             if self.now >= self.banter_next:
@@ -356,6 +361,7 @@ class Bond:
                     self.news_next = self.now+self.bond_rng.uniform(*NEWS_GAP)
                     self.telling = None
                 self.banter_next = self.speak_up(seat, line)+.15
+                self.chatted.add(self.speech_id)
             return
         news = self.mate_news and self.news_ready()
         if (self.now < self.banter_from and not news or self.now-self.calm < CALM or gap > HEAR

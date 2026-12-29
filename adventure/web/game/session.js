@@ -57,11 +57,11 @@ let sending = () => {}
 export function onSend(fn) {
   sending = fn
 }
-// Reading and menus send nothing; the server still has to know that somebody is there
+// Reading, menus and watching a battle send nothing; the server still has to know that somebody is there
 // (server/field/together.py, wake).
 let seenAt = 0
 export function present() {
-  if (performance.now() - seenAt < 9000 || state?.scene.kind !== 'field') return
+  if (performance.now() - seenAt < 9000 || !['field', 'wildFight'].includes(state?.scene.kind)) return
   seenAt = performance.now()
   send('here')
 }

@@ -48,5 +48,5 @@ html.sized[data-couch] #saveFlash { transform-origin:50% 0 }
 #mapTag { transform:scale(var(--ui)); transform-origin:50% 0 }
 #photoButton { transform:scale(var(--ui)); transform-origin:0 50% }
 /* In a battle it stays clear of the panels below it. */
-html.sized body:is([data-battle],.shared-battle) #photoButton { top:46%; transform:none }
+html.sized body[data-battle] #photoButton { top:46%; transform:none }
 #photoNote { transform:scale(var(--ui)); transform-origin:0 50% }

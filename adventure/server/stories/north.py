@@ -22,6 +22,7 @@ from random import Random
 
 from field.awake import dozes
 from i18n import say
+from stories import scenes
 from stories.episode import Episode, Once
 from stories.north_data import (ACT, ARON, BIRD, CARDS, CATCH, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
                                 ENDING, EVENING, FIELD_MID, FLOOR, FOUND, GATE, GO, HOME, LEVEL,
@@ -605,6 +606,7 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.north_resolve(i, key, cmd),
     start=lambda f: f.init_north(),
     tick=lambda f, dt: f.tick_north(dt) or f.tick_north_folk(dt),
+    soft=lambda f, i: scenes.battles(f, i, BIRD),  # calmed down, not beaten
     foes={BIRD: lambda f, site: f.north_site(site)},
     after_battle=lambda f, trial, outcome: f.north_after_trial(trial, outcome),
     walls=lambda f, z: f.north_walls(z),

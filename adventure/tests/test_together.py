@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 from activities.gym_puzzles import GYM_ZONES
+from battle import timing
 from field.trails import TRAILS
 from field.wild import Field
 from stories.fog import LEAD, LEAD_REACH, ROUTE, START, STRAIGHT
@@ -256,6 +257,14 @@ class Together(unittest.TestCase):
                         self.assertIs(f.fights[0], f.fights[1])
                         self.assertIsNone(f.panel[1] or f.results[1] or f.invite)
                         self.assertEqual(where, (f.players[1]['region'], list(f.players[1]['pos'])))
+                        # Nobody is asked to press for the one who is not there, until they touch anything.
+                        for touched, asked in ((False, [True, False]), (True, [True, True])):
+                            for action in ('load', 'mount') + ('here',) * touched:
+                                f.act(1, action, None)
+                            timing.prepare(f, f.fights[0])
+                            f.now += .1
+                            order = [f.fights[0].seats.index(i) for i in (0, 1)]
+                            self.assertEqual(asked, [f.fights[0].game.timing[n] is not None for n in order], touched)
 
     def test_at_an_opponent_just_beaten_one_reads_that_the_story_waits(self):
         """Weezing was still drawn there while its talk said that the place was empty."""

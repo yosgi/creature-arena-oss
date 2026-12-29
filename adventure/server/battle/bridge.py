@@ -175,6 +175,7 @@ class Match:
         # the seats that have pressed in time once.
         self.presses = []
         self.timing = [None, None]
+        self.resting = {}  # seat -> last press of a trainer who put the controller down before the battle, or None
         self.timed = []
         self.frames = None
         self.over = 0

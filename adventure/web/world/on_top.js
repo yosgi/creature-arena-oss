@@ -8,15 +8,16 @@ let canvas = null, waiting = []
 export function begin(c) { canvas = c; waiting.length = 0 }
 // draw() runs later with the transform and alpha of now. Outside a view, on another canvas or while
 // the texts are being painted it runs at once.
-// late: above the others, for the names of the trainers.
-export function onTop(c, draw, late = false) {
+// level: SIGNS, then the NAMES of the trainers, then what somebody SAYS: a name never lies on the words.
+export const SIGNS = 0, NAMES = 1, SAYS = 2
+export function onTop(c, draw, level = SIGNS) {
   if (!canvas || c !== canvas) return draw()
-  waiting.push([c.getTransform(), c.globalAlpha, draw, late])
+  waiting.push([c.getTransform(), c.globalAlpha, draw, +level])
 }
 export function paint(c) {
   if (!canvas || c !== canvas) return
   canvas = null
-  const list = waiting.some(q => q[3]) ? [...waiting.filter(q => !q[3]), ...waiting.filter(q => q[3])] : waiting
+  const list = [SIGNS, NAMES, SAYS].flatMap(level => waiting.filter(q => q[3] === level))
   waiting = []
   for (const [at, alpha, draw] of list) {
     c.save()

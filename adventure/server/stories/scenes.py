@@ -48,6 +48,12 @@ def regions(field, episode):
     return frozenset(own_regions(episode))
 
 
+def battles(field, i, key):
+    """Whether this trainer is in the battle at this place or reads its result. An Encounter in the wild has no site."""
+    trial, result = field.fights[i], field.results[i]
+    return bool(getattr(trial, 'site', {}).get('id') == key or result and result.get('site') == key)
+
+
 def playing(field, but=''):
     """Every region where a story shows something; but: the name of a story that does not count."""
     return frozenset().union(*(regions(field, e) for e in episodes() if e.playing and e.name != but))

@@ -65,6 +65,10 @@ class StoryAudio(unittest.TestCase):
         for cue in ('victory', 'knockDown', 'caught', 'levelUp', 'evolveFanfare', 'badge', 'itemGet', 'keyItem', 'questAccept'):
             self.assertEqual(['back', {'delay': .2, 'volume': .4, 'pitch': -7}], res['cues'][cue], cue)
         self.assertIsNone(res['cues']['questComplete'])
+        for cue in ('timingGood', 'timingPerfect', 'timingBoth'):  # soft, and no higher with a streak
+            self.assertEqual([cue, {'delay': .2, 'volume': .4, 'pitch': 0}], res['cues'][cue])
+        for cue in ('timingLead', 'timingPress'):  # they help to press in time
+            self.assertEqual([cue, {'delay': .2}], res['cues'][cue])
         self.assertTrue(all(row is None or row[0] in self.data['cues'] for row in res['cues'].values()))
         self.assertEqual('talk', res['cues']['talk'][0])
         self.assertTrue(res['usual'])
