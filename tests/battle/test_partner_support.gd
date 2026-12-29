@@ -117,6 +117,12 @@ func _initialize() -> void:
 	renderer.setup(Vector2(480, 576), 32.0)
 	for terrain_id in ["electric", "sand", "ice", "lava"]:
 		_check(renderer.get_terrain_texture(terrain_id) != null, "%s has a terrain texture" % terrain_id)
+	# Grounds of the adventure that are only drawn: baked when first needed, and known to no rule.
+	for look in TerrainRenderer.LOOKS:
+		_check(renderer.get_terrain_texture(look) == null, "%s costs nothing before it is needed" % look)
+		renderer.set_terrain(look, false)
+		_check(renderer.get_terrain() == look and renderer.get_terrain_texture(look) != null, "%s is drawn" % look)
+		_check(not cfg.data["terrains"].has(look), "%s is no terrain of the rules" % look)
 	# Baking takes hundreds of milliseconds in the browser: the next battle must reuse the pictures.
 	var second = TerrainRenderer.new()
 	second.use_atlas = false
