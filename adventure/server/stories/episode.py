@@ -31,6 +31,9 @@ class Once:
     # (field, i) -> boxes in pixels of all who matter in this talk (field/staging.py): both trainers come to them, and one
     # picture shows everybody. None once they are gone.
     cast: Hook = None
+    # (field, i) -> Aside (world/boxes.py, field/beside.py): whom nobody may hide and where somebody will walk; trainers and partners
+    # step to the side when the talk opens. None: nothing now.
+    aside: Hook = None
     mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
 
 
