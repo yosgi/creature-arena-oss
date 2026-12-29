@@ -569,6 +569,28 @@ class Games(Town):
             self.assertIn('delivery', self.town(0)['stamps'])
             self.until(lambda: not f.town_job, 60)
 
+    def test_the_robot_waits_only_at_the_door_it_went_to(self):
+        f = self.f
+        self.go(0, 'game_delivery')
+        self.go(1, 'game_delivery')
+        job, heard = f.town_job, [set(), set()]
+        self.assertNotEqual(*job['goals'].values())
+        for _ in range(round(60/STEP)):
+            f.tick(STEP)
+            for i, note in enumerate(f.notices):
+                if note:
+                    heard[i].add(note[1])
+            if job['robotDone']:
+                break
+        self.assertTrue(job['robotDone'])
+        self.assertIn('小机器人先到了，它在门口等着你。', heard[0])
+        self.assertFalse(any('小机器人' in s for s in heard[1]), heard[1])
+        self.assertEqual([True, False], [self.town(i)['job']['there'] for i in (0, 1)])
+        _, x, y, _ = mt.PARCELS[job['goals'][1]]
+        f.players[1]['pos'] = center(x, y)
+        f.tick(STEP)
+        self.assertTrue(f.notices[1][1].startswith('也送到了！\n'))
+
     def test_the_telescopes_start_apart_and_between_two_places(self):
         self.go(0, 'game_ferris')
         self.go(1, 'game_ferris')

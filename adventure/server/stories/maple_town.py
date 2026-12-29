@@ -651,7 +651,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
                 job['robotDone'] = self.now
                 if not job['end']:
                     for i in job['goals'].keys()-job['done']:
-                        self.notice(i, '小机器人先到了，它在门口等着你。')
+                        if job['goals'][i] == job['to']:  # the friend goes to another house
+                            self.notice(i, '小机器人先到了，它在门口等着你。')
         if job['end']:
             if self.now-job['end'] > (6 if job['robotDone'] else 45):
                 self.town_job = None
@@ -679,7 +680,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             if len(job['done']) == len(job['goals']):
                 job['end'] = self.now
             line = ('两个包裹都送到了！' if job['end'] and len(job['goals']) > 1 else
-                    '比小机器人先到！' if not job['robotDone'] else '也送到了！小机器人和你碰了碰拳。')
+                    '比小机器人先到！' if not job['robotDone'] else
+                    '也送到了！小机器人和你碰了碰拳。' if job['goals'][i] == job['to'] else '也送到了！')
             self.town_stamp(i, 'delivery')
             old = self.notices[i][1] if self.notices[i] and self.notices[i][0] == self.now else ''
             self.notice(i, line+'\n'+thanks+('\n'+old if old else ''))
@@ -955,6 +957,7 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             seats = [n for n in job['goals'] if n not in job['done']]
             out['job'] = dict(name=name, x=x, y=y, robot=[round(v) for v in job['robot']],
                               face=job['face'], arrived=bool(job['robotDone']),
+                              there=bool(job['robotDone']) and job['goals'].get(i, job['to']) == job['to'],
                               mine=i in seats, done=bool(job['end']), seats=seats)
         if z == LOBBY and self.town_shy[i] is not None:
             out['shy'] = self.town_shy[i]

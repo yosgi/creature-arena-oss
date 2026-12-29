@@ -504,6 +504,10 @@ msgid "也送到了！小机器人和你碰了碰拳。"
 msgstr "You made it too! The little robot gives you a fist bump."
 
 #: server/stories/maple_town.py
+msgid "也送到了！"
+msgstr "You made it too!"
+
+#: server/stories/maple_town.py
 msgid "小火车还有 {eta} 秒到{name}，在这儿等一等。"
 msgstr "The little train will be at {name} in {eta} {eta|second|seconds}. Wait here for it."
 
