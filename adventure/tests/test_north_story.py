@@ -601,6 +601,45 @@ class Bridge(unittest.TestCase):
         run(f, 6)
         self.assertEqual([(1, north_games.NAIL_HINT)], told)
 
+    def test_both_see_whose_blow_is_next(self):
+        """One arrow in the colour of 1P went from side to side, and both buttons looked the same."""
+        for south in (0, 1):
+            with self.subTest(south=south):
+                f = make(False)
+                finish_gather(f)
+                f.flags.update({STEP: 'nail', 'north_nest': 1})
+                f.north_reset()
+                put(f, south, 31, 16)
+                put(f, 1-south, 32, 8)
+                run(f, .1)
+                for blow in range(4):
+                    now = south if blow % 2 == 0 else 1-south
+                    self.assertEqual(blow, f.n_nail['done'])
+                    self.assertEqual('敲一下', str(verb(f, now)))
+                    self.assertEqual('等%s敲' % f.players[now]['name'], str(verb(f, 1-now)))
+                    self.assertEqual([now]*2, [f.trip_view(i)['north']['turn'] for i in (0, 1)])
+                    tap(f, now)
+                    run(f, .3)
+
+    def test_the_partner_at_an_empty_end_is_waited_for_without_words(self):
+        f = make()
+        finish_gather(f)
+        f.flags.update({STEP: 'nail', 'north_nest': 1})
+        f.north_reset()
+        put(f, 0, 31, 16)
+        run(f, .1)
+        tap(f, 0)
+        self.assertEqual(('敲一下', -1), (str(verb(f, 0)), f.trip_view(0)['north']['turn']))
+
+    def test_the_last_blow_does_not_open_the_old_post(self):
+        """The key of the last blow opened the carving over the bridge while Mubo walked across it."""
+        f = make(False)
+        finish_gather(f)
+        put(f, 0, 29, 9)
+        for step, seen in (('beam', True), ('nail', False), ('walk', False), ('soup', True), ('done', True)):
+            f.flags[STEP] = step
+            self.assertEqual(seen, f.north_visible(north_data.CARVE), step)
+
     def test_two_players_catch_and_take_turns(self):
         f = make(False)
         finish_gather(f)

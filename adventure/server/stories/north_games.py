@@ -406,6 +406,10 @@ class NorthGames:
             self.n_nail['hands'] = {*self.n_nail.get('hands', ()), side}  # also when it is not their turn
             self.north_hammer(side)
 
+    def north_turn(self):
+        """The seat whose blow is next, or None when the partner or Machamp hammers there. Two at that end: the first."""
+        return next(iter(self.north_hands()[self.n_nail['done'] % 2]), None)
+
     def north_prompted(self, i):
         """They have found the button: the hint is not said again for a while."""
         self.n_hint[i] = self.now

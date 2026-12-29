@@ -388,7 +388,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if at == 'beam':
             return '扶一把'
         if at == 'nail':
-            return '敲一下'
+            return '敲一下' if self.north_turn() is None or side == self.n_nail['done'] % 2 else say('等{name}敲', name=self.partner_name(i))
         return ''
 
     def north_touch(self, i, key):
@@ -597,6 +597,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             out['beam'] = [round(self.n_beam['tilt'], 2), round(min(1, self.n_beam['grow']), 2)]
         elif at == 'nail':
             out['studs'] = self.n_nail['done']
+            turn = self.north_turn()
+            out['turn'] = -1 if turn is None else turn
         elif at == 'walk':
             out['walk'] = round(self.n_walk, 2)
             if self.n_rest:
