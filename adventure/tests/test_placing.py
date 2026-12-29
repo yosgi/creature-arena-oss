@@ -981,8 +981,9 @@ console.log(JSON.stringify([!!p, A.cost([...p, 14], at, own, [[60, 100]], [], al
         rule = world[world.index('function partnerAside('):]
         rule = rule[:rule.index('\n}\n')+3]
         code = """
-const WIDE = 10, BESIDE = 56, placed = [[132, 132], null], companions = new Map(), gyms = {}, ground = () => ({}), outOfWay = {body() {}, step: (i, at) => at || null}
-""" + rule + """
+import { kept } from '%s'
+const WIDE = 10, BESIDE = 56, placed = [[132, 132], null], companions = new Map(), gyms = {}, ground = () => ({}), outOfWay = {body() {}, kept, step: (i, at) => at || null}
+""" % (WEB/'world/aside.js').as_uri() + rule + """
 const who = [{p: {region: 0}}, {}], beside = spot => !!partnerAside({}, {trip: {spots: [{x: 6, y: 5, ...spot}]}}, who, 0, .03)
 console.log(JSON.stringify([beside({form: 'weezing'}), beside({form: '', young: true}), beside({form: ''})]))
 """

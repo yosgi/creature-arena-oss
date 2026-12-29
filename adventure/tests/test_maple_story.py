@@ -117,6 +117,9 @@ class Together(Story):
         self.awake_both()
         self.run_for(1)
         self.assertEqual([ms.RAILS]*2, [p and p[0] for p in f.panel])
+        self.run_for(3)
+        self.assertEqual([(6, 3), (9, 3)], [tuple(cell(p['pos'])) for p in f.players], 'at the railing')
+        self.assertEqual([4, 4], [p['face'] for p in f.players])
         self.close(0, 1)
         self.run_for(1)
         self.assertEqual([None, None], f.panel)
@@ -219,7 +222,7 @@ class Wristband(Story):
                 self.leave(first)
                 self.assertEqual(mt.TOWN, f.players[first]['region'], 'never asked twice')
 
-    def test_both_stop_inside_and_leave_room_for_the_lady(self):
+    def test_both_stop_inside_on_either_side_of_the_lady(self):
         for places in (((5, 12), (6, 11)), ((6, 11), (5, 12)), ((4, 12), (5, 12))):
             with self.subTest(places):
                 self.setUp()
@@ -228,7 +231,10 @@ class Wristband(Story):
                     self.put(i, mt.LOBBY, x, y)
                 self.leave(0)
                 self.run_for(3)
-                self.assertEqual(list(ms.INSIDE), [tuple(cell(p['pos'])) for p in f.players])
+                left, right = sorted((p['pos'] for p in f.players), key=lambda q: q[0])
+                self.assertLess(left[0]+11, ms.INSIDE.beside[0]+4)
+                self.assertGreater(right[0]-11, ms.INSIDE.beside[2]-4)
+                self.assertTrue(all(q[1] < center(5, 12)[1]-6 for q in (left, right)), 'off the doormat')
                 self.assertEqual([ms.BAND]*2, [p and p[0] for p in f.panel])
 
     def test_an_answer_never_changes_an_earlier_one(self):
@@ -295,7 +301,7 @@ class Wristband(Story):
                     self.assertEqual(ms.BAND, f.panel[0][0])
                     self.run_for(3)
                     self.assertEqual(ms.BAND, f.panel[0][0], 'the page stays')
-                    self.assertEqual([ms.LADY]*2, [f.attention(i) for i in (0, 1)], 'partners keep out of her way')
+                    self.assertTrue(f.clear_view(mt.LOBBY), 'partners keep out of her way')
                     self.answer(0, 'yes')
                     if not solo:
                         self.answer(1, 'no')

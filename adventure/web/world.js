@@ -196,13 +196,16 @@ const partnerSize=bounds=>bounds ? clamp(34/Math.max(bounds.width,bounds.height)
 function partnerAside(R,scene,who,i,dt) {
   const p=who[i].p, j=1-i, other=who[j]?.p
   const creatures=(scene.trip?.spots||[]).filter(q=>(q.form||q.young) && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12,WIDE])
-  const busy=scene.attend?.[i], at=busy ? creatures.find(q=>Math.hypot(q[0]-busy[0],q[1]-busy[1])<6)||busy
+  // Whom nobody may hide just now and where somebody is about to walk (server/field/beside.py).
+  const keep=!p.moving && outOfWay.kept(scene.trip?.clear,placed[i])
+  const busy=scene.attend?.[i], at=keep ? keep.at : busy ? creatures.find(q=>Math.hypot(q[0]-busy[0],q[1]-busy[1])<6)||busy
     : !p.moving && creatures.find(q=>Math.hypot(q[0]-placed[i][0],q[1]-placed[i][1])<BESIDE)
   if(!at) return outOfWay.step(i)
   const friend=other?.region===p.region && placed[j] && !scene.trip?.apart
   const look=friend && !other.moving ? [outOfWay.body(j,placed[j])] : []
   const near=[...(scene.people||[]).map(q=>[q[3]*24+12,q[4]*24+12]),
     ...creatures,
+    ...keep ? keep.near : [],
     ...R.gym && gyms.besideLeader(R,scene) || [],
     ...[friend && companions.get('f'+j)].filter(f=>f && !f.moving).map(f=>f.pos)]
     .filter(q=>Math.abs(q[0]-placed[i][0])<90 && Math.abs(q[1]-placed[i][1])<90 && Math.hypot(q[0]-at[0],q[1]-at[1])>6)
