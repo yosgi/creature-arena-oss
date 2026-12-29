@@ -507,7 +507,7 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
     return
   }
   // It has counted to the end: while everybody thinks about the way home it holds its drawing up instead.
-  if(indoors&&!q&&S.stage==='choice') return sheet(c,view,CHAIR[0],CHAIR[1]-55,.34,Math.sin(t*1.1)*.03)
+  if(indoors&&!q&&S.stage==='choice') return sheet(c,view,CHAIR[0],CHAIR[1]-82,.34,Math.sin(t*1.1)*.03)
   if(q||!S.count) return
   // The counting voice restarts at nine until it has been found, a little closer after each find;
   // with the children there it reaches ten.
