@@ -1,6 +1,7 @@
 // What moves on the houses of Maple Town: smoke, clocks, light behind the panes. Everything follows from the
 // time, so two cameras in one frame agree.
 import { HOUSES } from './maple_bridge_houses.js'
+import { SHAFT } from './maple_bridge_tall.js'
 
 const TAU = Math.PI * 2, INK = '#3a2c34', at = (n, m) => ((n % m) + m) % m
 const hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -72,15 +73,15 @@ const LIVE = {
       if ((minutes > 1290 || minutes < 330) && f !== 4) continue
       const old = c.globalAlpha
       c.globalAlpha = old * dark * .5
-      art.rect(u - 49, v - 194 + f * 20, 98, 13, '#eafff0')
+      art.rect(u - 49 + SHAFT, v - 194 + f * 20, 98, 13, '#eafff0')
       c.globalAlpha = old
     }
-    if (dark > .05) art.oval(u, v - 148, 26, 24, `rgba(240,255,246,${.5 * dark})`)
-    art.glow(u + 41, v - 232, 5 + Math.sin(t * 1.6) * 2, '#ff8a7a99')
+    if (dark > .05) art.oval(u + SHAFT, v - 148, 26, 24, `rgba(240,255,246,${.5 * dark})`)
+    art.glow(u + 41 + SHAFT, v - 232, 5 + Math.sin(t * 1.6) * 2, '#ff8a7a99')
   },
 }
 export const houses = Object.fromEntries(Object.entries(HOUSES).map(([kind, h], n) => [kind, {
   paint: [...h.size, h.paint], plate: h.plate || null,
-  lamps: h.lamps || (kind === 'sprout' ? [[0, -120, 92, '#d8fff0'], [0, -26, 84, '#e8fff0']] : h.panes.slice(0, 3).map(([x, y, w, q]) => [x + w / 2, y + q / 2, 34, '#ffc870'])),
+  lamps: h.lamps || (kind === 'sprout' ? [[SHAFT, -120, 92, '#d8fff0'], [0, -26, 84, '#e8fff0']] : h.panes.slice(0, 3).map(([x, y, w, q]) => [x + w / 2, y + q / 2, 34, '#ffc870'])),
   live(E, u, v) { if (kind !== 'sprout') lit(E, u, v, h.panes, n * 7); LIVE[kind]?.(E, u, v) },
 }]))

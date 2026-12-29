@@ -294,9 +294,11 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   return s.flee ? drawn[0] ? [drawn[0].x, drawn[0].top] : null : near(s, drawn, 72)
 }
 
+const OUTWARD = new Set(['maple_rails']) // talks in which both look at the distance, not at each other
 // The way somebody at (x, y) looks while a line is on screen: to whoever speaks, or to the thing the
 // story tells about. Null: as they stand. spot: its middle in pixels; players: where both stand.
 export function lookAt(talk, i, [x, y], players, spot) {
+  if (OUTWARD.has(talk.spot)) return null
   const said = talk.who && lastAt.get(talk.who), mate = !talk.who && talk.seat === 1 - i && players[1 - i]
   const to = mate || (said && !Number.isNaN(said[0]) ? [said[0], said[1] + 32] : spot)
   if (!to) return null

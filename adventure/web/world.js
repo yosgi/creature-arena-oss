@@ -45,6 +45,7 @@ import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
+import { roomAbove } from './rooms/sprout.js'
 import * as rooms from './rooms/rooms.js'
 import {
   drawsBoulder, hash3, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES, FOAM_COLUMNS
@@ -554,9 +555,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.fixed||[])]
-  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there,
+  // A gym has a high wall above its plan (rooms/shell.js: head), the roof of the tower the sky; the camera may look up there,
   // and does so the nearer somebody is to the stage below it.
-  const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)
+  const head=!indoor ? 0 : R.room ? rooms.headOf(R.room) : roomAbove(index.regionIds?.[region]), raise=v=>v-head*.95*clamp((250-v)/170,0,1)
   const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(raise(v)-h/2,-head,Math.max(-head,height-h))]
   // The upper left corner of a camera kept on the map; low: how far it may go beyond the lower edge.
   const corner=(u,v,low=0)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),

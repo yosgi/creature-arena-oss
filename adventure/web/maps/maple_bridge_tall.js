@@ -160,12 +160,14 @@ TALLS.gym_maple = { size: [168, 146, 84, 134], plate: [58, 'red'], panes: [[-54,
   p.edge().shadow(4, 2, 74, 9)
 } }
 
+// How far right of the middle of its hall the tower stands, so that the star house beside it is all to be seen.
+export const SHAFT = 22
 // Sprout Biotech: a tower of white tiles and mint glass, spotless, without a leaf on its roof garden out of line.
-TALLS.sprout = { size: [212, 262, 106, 248], plate: [71, 'green'], panes: range2(6, f => [-39, -192 + f * 20, 78, 12]), paint: p => {
+TALLS.sprout = { size: [212, 262, 106, 248], plate: [71, 'green'], panes: range2(6, f => [-39 + SHAFT, -192 + f * 20, 78, 12]), paint: p => {
   const tileWall = (x, y) => [K('#e4efec'), at(x, 12) === 0 || at(y, 10) === 0 ? 3.2 : 4.3 - (hash3(Math.floor(x / 12) + 99, Math.floor(y / 10) + 99, 4) < .2 ? .35 : 0)], M = '#57b79c', glass = '#8ccbc8'
   const shape = (x, y, w, h, r) => (i, j) => { const u = Math.min(i, w - 1 - i), v = j; return u >= 0 && (v >= r || u >= r || Math.hypot(r - u - .5, r - v - .5) <= r) }
   const block = (x, y, w, h, r, tex, foot) => { const inside = shape(x, y, w, h, r); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (inside(i, j)) { const [R, v] = tex(x + i, y + j), u = i / w; p.set(x + i, y + j, mix(R, v + .5 - u * 1.5 - (u > .93 ? .8 : 0) + (u < .02 ? .5 : 0) - (foot && j > h - 14 ? (j - h + 14) * .06 : 0) + (patch(x + i, y + j, 21, 8) - .5) * .5)) } }
-  block(-55, -218, 110, 214, 25, tileWall, false)
+  block(-55 + SHAFT, -218, 110, 214, 25, tileWall, false)
   // Seven floors behind ribbons of glass that run round the corner; people and plants stand behind them.
   for (let f = 0; f < 7; f++) { const y = -194 + f * 20
     for (let j = 0; j < 13; j++) for (let x = -49; x < 49; x++) {
@@ -174,16 +176,16 @@ TALLS.sprout = { size: [212, 262, 106, 248], plate: [71, 'green'], panes: range2
       let c = mix(K(lit > .72 ? '#e8d3a0' : glass), 2.7 + (1 - (x + 49) / 98) * 1.4 - (j < 2 ? 1.3 : 0) + (shine < 7 ? 1 : shine < 10 ? .5 : 0))
       const inRoom = at(x + 49, 14) - 7, kind = Math.floor(hash3(f, Math.floor((x + 49) / 14), 9) * 5)
       if (kind === 0 && (Math.hypot(inRoom, j - 6) < 2.4 || j > 8 && Math.abs(inRoom) < 3.4)) c = K('#5f9a9a')[2]; if (kind === 1 && j > 6 && Math.hypot(inRoom, (j - 10) * .8) < 3.6) c = K('#5f9e6a')[inRoom < 0 ? 3 : 2]; if (kind === 2 && j > 9 && Math.abs(inRoom) < 5) c = K('#cfe0dc')[3]
-      p.set(x, y + j, post ? K('#dfecea')[x < 0 ? 5 : 3] : c)
+      p.set(x + SHAFT, y + j, post ? K('#dfecea')[x < 0 ? 5 : 3] : c)
     }
-    range(98, i => { p.set(-49 + i, y - 1, K('#c4d8d4')[2]); p.set(-49 + i, y + 13, K('#ffffff')[5] || K(CREAM)[5]); dim(p, -49 + i, y + 14, .88) })
+    range(98, i => { p.set(-49 + SHAFT + i, y - 1, K('#c4d8d4')[2]); p.set(-49 + SHAFT + i, y + 13, K('#ffffff')[5] || K(CREAM)[5]); dim(p, -49 + SHAFT + i, y + 14, .88) })
   }
   // The round sign with two leaves.
-  p.ball(0, -148, 29, 27, '#cfe2de', { flat: .45 }); p.ball(0, -148, 26, 24, '#f8fbf6', { flat: .8, lo: 4 })
-  for (const s of [-1, 1]) for (let y = -170; y < -136; y++) for (let x = 0; x < 26; x++) { const a = (x - 12 - (y + 153) ) * .7071, b = (x - 12 + (y + 153)) * .7071, d = Math.hypot(a / 14, b / (6.6 - a * .12)); if (d <= 1) p.set(s * x, y, mix(K(s > 0 ? M : '#8fd0a0'), Math.abs(b) < .8 ? 1.9 : 3.3 - b * .12 - s * .2)) }
-  p.fill(-1, -142, 3, 13, M, 3); p.fill(-1, -142, 1, 13, M, 5)
+  p.ball(SHAFT, -148, 29, 27, '#cfe2de', { flat: .45 }); p.ball(SHAFT, -148, 26, 24, '#f8fbf6', { flat: .8, lo: 4 })
+  for (const s of [-1, 1]) for (let y = -170; y < -136; y++) for (let x = 0; x < 26; x++) { const a = (x - 12 - (y + 153) ) * .7071, b = (x - 12 + (y + 153)) * .7071, d = Math.hypot(a / 14, b / (6.6 - a * .12)); if (d <= 1) p.set(SHAFT + s * x, y, mix(K(s > 0 ? M : '#8fd0a0'), Math.abs(b) < .8 ? 1.9 : 3.3 - b * .12 - s * .2)) }
+  p.fill(SHAFT - 1, -142, 3, 13, M, 3); p.fill(SHAFT - 1, -142, 1, 13, M, 5)
   // Roof garden: clipped round, all of one size.
-  range(9, k => p.leaves([[-34 + k * 8.5, -221 - (k % 2) * 2, 6]], '#6db07c', k + 2, .35)); p.fill(-40, -217, 80, 3, '#e4efec', 5); p.fill(41, -231, 1, 16, IRON, 3); p.ball(41, -232, 1.8, 1.8, RED)
+  range(9, k => p.leaves([[SHAFT - 34 + k * 8.5, -221 - (k % 2) * 2, 6]], '#6db07c', k + 2, .35)); p.fill(SHAFT - 40, -217, 80, 3, '#e4efec', 5); p.fill(SHAFT + 41, -231, 1, 16, IRON, 3); p.ball(SHAFT + 41, -232, 1.8, 1.8, RED)
   // The wide hall at the foot: glass, a mint band, revolving door, a screen that shows a creature growing.
   block(-84, -62, 168, 62, 11, tileWall, true); p.fill(-84, -52, 168, 4, M, 3); p.fill(-84, -52, 168, 1, M, 5); range(168, i => dim(p, -84 + i, -48, .8))
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = s < 0 ? -78 + k * 18 : 26 + k * 18; for (let j = 0; j < 36; j++) for (let i = 0; i < 16; i++) p.set(x + i, -44 + j, i < 1 || j < 1 ? K('#b7cfcb')[2] : mix(K(j > 20 && patch(x + i, j, 7, 5) > .55 ? '#6da87a' : glass), 2.6 + (at(i + j, 21) < 4 ? 1.5 : at(i + j, 21) < 7 ? .7 : 0) + (1 - j / 36) * .8 - s * .25)); p.fill(x, -8, 16, 1, '#ffffff', 4) }

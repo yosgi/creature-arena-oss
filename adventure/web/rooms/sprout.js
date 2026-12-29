@@ -187,9 +187,11 @@ const UPPER={
     live({art,g,k,now,objects,s,ids,view,acts}) {
       const {r,o,l,poly}=k, m=s.scene.minutes??720, h=m/60, dark=clamp((Math.abs(h-12)-5.5)/2,0,1), dusk=clamp(1-Math.abs(Math.abs(h-12)-6)/1.6,0,1)
       const mix=(a,b,q)=>'#'+[1,3,5].map(n=>Math.round(parseInt(a.slice(n,n+2),16)*(1-q)+parseInt(b.slice(n,n+2),16)*q).toString(16).padStart(2,'0')).join('')
-      for(let n=0;n<6;n++) r(12,8+n*9,432,9,mix(mix(['#6fb8e4','#82c4e8','#98d0ec','#aedcee','#c4e6ee','#dcf0ea'][n],['#5a5a9a','#7a64a0','#b0749a','#e08a80','#f6ae74','#ffd08a'][n],dusk),['#141c48','#18224f','#1e2a58','#263462','#2e3e6c','#384874'][n],dark))
-      if(dark>.3) for(let n=0;n<40;n++) { g.globalAlpha=dark*(.4+.5*Math.abs(Math.sin(now*(.6+noise(n,1))+n))); r(16+noise(n,6)*420,10+noise(6,n)*26,1,1,'#fff6d8') } g.globalAlpha=1
-      for(let n=0;n<4;n++) { const x=mod(n*127+now*3,480)-30; g.globalAlpha=.75*(1-dark*.7); o(x,17+n%2*9,16,4,'#ffffff'); o(x+8,14+n%2*9,9,4,'#ffffff'); g.globalAlpha=1 }
+      for(let n=0;n<6;n++) r(12,n*17-LOFT,432,17,mix(mix(['#6fb8e4','#82c4e8','#98d0ec','#aedcee','#c4e6ee','#dcf0ea'][n],['#5a5a9a','#7a64a0','#b0749a','#e08a80','#f6ae74','#ffd08a'][n],dusk),['#141c48','#18224f','#1e2a58','#263462','#2e3e6c','#384874'][n],dark))
+      if(dark>.3) for(let n=0;n<40;n++) { g.globalAlpha=dark*(.4+.5*Math.abs(Math.sin(now*(.6+noise(n,1))+n))); r(16+noise(n,6)*420,6-LOFT+noise(6,n)*72,1,1,'#fff6d8') } g.globalAlpha=1
+      g.save(); g.beginPath(); g.rect(12,-LOFT,432,HIGH); g.clip()
+      for(let n=0;n<4;n++) { const x=mod(n*127+now*3,480)-30; g.globalAlpha=.75*(1-dark*.7); o(x,16-LOFT+n%2*16,22,5,'#ffffff'); o(x+10,12-LOFT+n%2*16,13,6,'#ffffff'); g.globalAlpha=1 }
+      g.restore()
       skyline(art,g,dark,now)
       // The weather vane beside the lift.
       objects.push([.6,()=>{ r(250,14,4,50,DARK); r(251,14,2,48,'#dfe9ea'); r(243,58,18,6,DARK); r(244,59,16,4,'#c8a45a'); const a=Math.sin(now*.6)*.35+Math.sin(now*1.7)*.12, w=Math.cos(a)*17, y=18+Math.sin(a)*4; l(252-w,y+2,252+w,y-2,DARK,4); l(252-w,y+2,252+w,y-2,GOLD,2); poly([[252+w+6,y-2.6],[252+w-3,y-8],[252+w-3,y+3]],GOLD); poly([[252-w-6,y-3],[252-w+4,y+2],[252-w-6,y+7]],'#e2566a'); o(252,14,3,3,GOLD) }])
@@ -214,41 +216,47 @@ const UPPER={
 // Looking north from the roof: the last houses, then maple woods, and the railway from under the building through
 // all of them to a line as thin as a hair before the snowy mountains.
 let north=null
-const FAR=15   // height of the horizon in the picture, which is 60 high; the wall of the roof hides the lowest part
-const RAIL=v=>{ const k=(60-v)/(60-FAR); return [184-44*k*k*k+26*k,19*(1-k)**1.5+.4] } // height -> middle and half its width
+// The picture is much higher than the wall of a room: the sky goes on above the plan (LOFT), and the camera looks up there
+// from the railing (world.js: head).
+const LOFT=110, HIGH=66+LOFT, FAR=94, LAND=HIGH-FAR, K=LAND/45 // FAR: the horizon; the wall of the roof hides the lowest part
+export const roomAbove=id=>id===TOWER[TOP] ? LOFT : 0
+const RAIL=v=>{ const k=(HIGH-v)/LAND; return [184-44*k*k*k+26*k,32*(1-k)**1.5+.5] } // height -> middle and half its width
 function skyline(art,g,dark,now) {
-  north||=art.bake(864,120,q=>{
+  north||=art.bake(864,HIGH*2,q=>{
     q.scale(2,2)
     const {r,o,poly}=kit(art,q)
     // Mountains: far ones pale, near ones with snow down to the shoulders.
-    for(const [c,snow,base,step,high,s] of [['#a9c3da','#dfeaf4',FAR+1,30,9,3],['#86a5c4','#f7fbff',FAR+2,46,14,8]]) for(let n=-1;n<16;n++) {
-      const x=n*step+noise(n,s)*20, h=high*(.55+noise(s,n)*.6), w=step*.8
+    for(const [c,snow,base,step,high,s] of [['#a9c3da','#dfeaf4',FAR+1,54,27,3],['#86a5c4','#f7fbff',FAR+2,88,46,8]]) for(let n=-1;n<10;n++) {
+      const x=n*step+noise(n,s)*34, h=high*(.55+noise(s,n)*.5), w=step*.8
       poly([[x-w,base],[x-w*.35,base-h*.6],[x,base-h],[x+w*.42,base-h*.52],[x+w,base]],c)
+      poly([[x,base-h],[x+w*.42,base-h*.52],[x+w,base],[x+w*.3,base]],shade(c,-.09))
       poly([[x-w*.35,base-h*.6],[x,base-h],[x+w*.42,base-h*.52],[x+w*.2,base-h*.46],[x+w*.06,base-h*.62],[x-w*.1,base-h*.42],[x-w*.2,base-h*.56]],snow)
       poly([[x,base-h],[x+w*.42,base-h*.52],[x+w*.2,base-h*.46],[x+w*.06,base-h*.62]],shade(c,.25))
     }
-    for(let v=FAR;v<60;v++) r(0,v,432,1.2,v<FAR+4?'#a3b8a8':v<FAR+12?'#97ab7e':'#8a9c62')
+    for(let v=FAR;v<HIGH;v++) r(0,v,432,1.2,v<FAR+4*K?'#a3b8a8':v<FAR+12*K?'#97ab7e':'#8a9c62')
     // Woods in rows, smaller and bluer towards the mountains. The line runs through a broad clearing.
-    for(let row=0;row<12;row++) { const k=row/11, y=FAR+1+k*k*36+k*5, size=1.5+k*6.5
-      for(let n=0;n<432/size;n++) { const x=n*size*1.2+noise(n,row)*size, [m,half]=RAIL(Math.min(59,y+2))
+    for(let row=0;row<16;row++) { const k=row/15, y=FAR+1+(k*k*36+k*5)*K, size=(1.5+k*5)*K
+      for(let n=0;n<432/size;n++) { const x=n*size*1.2+noise(n,row)*size, [m,half]=RAIL(Math.min(HIGH-1,y+2))
         if(Math.abs(x-m)<half*1.7+size+1) continue
         const warm=['#d9763a','#c9542f','#e2a03e','#b8693a','#7f9a5a'][Math.floor(noise(row,n+3)*5)], c=k<.25?['#8fa6a0','#a09a8c','#8a9a90'][n%3]:warm
-        o(x,y+size*.5,size*.95,size*.8,shade(c,-.28)); o(x-.3,y,size*.85,size*.72,c); if(k>.4) o(x-size*.3,y-size*.3,size*.34,size*.26,shade(c,.3)) } }
+        o(x,y+size*.5,size*.95,size*.8,shade(c,-.28)); o(x-.3,y,size*.85,size*.72,c)
+        if(k>.4) { o(x-size*.3,y-size*.3,size*.34,size*.26,shade(c,.3)); o(x+size*.34,y+size*.12,size*.26,size*.2,shade(c,-.13)); o(x-size*.05,y+size*.3,size*.24,size*.16,shade(c,.12)) } } }
     // The bed of stones, the sleepers and two bright rails.
-    for(let v=60;v>FAR;v-=.5) { const [x,half]=RAIL(v); r(x-half*1.35,v,half*2.7,.6,'#c9b796'); r(x-half*1.35,v,half*.2,.6,'#a8926f'); r(x+half*1.15,v,half*.2,.6,'#a8926f') }
-    for(let z=1;z<26;z+=.62) { const v=FAR+45/z, [x,half]=RAIL(v); if(half>.8) r(x-half,v-.8/z,half*2,Math.max(.35,2.6/z),'#6b4a35') }
-    for(let v=60;v>FAR;v-=.25) { const [x,half]=RAIL(v), w=Math.max(.4,half*.11); for(const s of [-1,1]) { r(x+s*half*.7-w/2,v,w,.35,'#54606f'); r(x+s*half*.7-w/2,v,w*.45,.35,'#eef4fa') } }
+    for(let v=HIGH;v>FAR;v-=.5) { const [x,half]=RAIL(v); r(x-half*1.35,v,half*2.7,.6,'#c9b796'); r(x-half*1.35,v,half*.2,.6,'#a8926f'); r(x+half*1.15,v,half*.2,.6,'#a8926f') }
+    for(let z=1;z<40;z+=.42) { const v=FAR+LAND/z, [x,half]=RAIL(v); if(half>.8) r(x-half,v-1.3/z,half*2,Math.max(.35,4/z),'#6b4a35') }
+    for(let v=HIGH;v>FAR;v-=.25) { const [x,half]=RAIL(v), w=Math.max(.4,half*.11); for(const s of [-1,1]) { r(x+s*half*.7-w/2,v,w,.35,'#54606f'); r(x+s*half*.7-w/2,v,w*.45,.35,'#eef4fa') } }
     // Roofs of the last houses below.
-    for(const [x,w,c] of [[22,34,'#c8553a'],[62,28,'#5a7a92'],[98,30,'#a8483c'],[262,34,'#5a7a92'],[306,28,'#d8924a'],[346,36,'#a8483c'],[392,30,'#7a5a82']]) { const y=46; poly([[x-3,y+9],[x+4,y],[x+w-4,y],[x+w+3,y+9]],shade(c,-.35)); poly([[x-1.6,y+8.4],[x+4.6,y+1],[x+w-4.6,y+1],[x+w+1.6,y+8.4]],c); r(x-1,y+9,w+2,6,'#ecd8b4'); for(let n=0;n<w-6;n+=4) r(x+3+n,y+3+n%8/4,2.4,.8,shade(c,.22)); r(x+w*.68,y-4,4,6,'#8a5a48'); r(x+w*.68-.6,y-4.6,5.2,1.4,'#5b3d35') }
+    q.translate(0,HIGH-60)
+    for(const [x,w,c] of [[22,34,'#c8553a'],[62,28,'#5a7a92'],[98,30,'#a8483c'],[262,34,'#5a7a92'],[306,28,'#d8924a'],[346,36,'#a8483c'],[392,30,'#7a5a82']]) { const y=32; poly([[x-3,y+9],[x+4,y],[x+w-4,y],[x+w+3,y+9]],shade(c,-.35)); poly([[x-1.6,y+8.4],[x+4.6,y+1],[x+w-4.6,y+1],[x+w+1.6,y+8.4]],c); r(x-1,y+9,w+2,22,'#ecd8b4'); for(let n=0;n<w-6;n+=4) r(x+3+n,y+3+n%8/4,2.4,.8,shade(c,.22)); r(x+w*.68,y-4,4,6,'#8a5a48'); r(x+w*.68-.6,y-4.6,5.2,1.4,'#5b3d35') }
   })
-  g.imageSmoothingEnabled=true; g.drawImage(north,12,6,432,60); g.imageSmoothingEnabled=false
+  g.imageSmoothingEnabled=true; g.drawImage(north,12,-LOFT,432,HIGH); g.imageSmoothingEnabled=false
   // Now and then a wisp of cloud drifts before the mountains.
-  for(let n=0;n<3;n++) { const x=12+mod(now*1.3+n*170,470)-30; g.save(); g.beginPath(); g.rect(12,6,432,60); g.clip(); g.globalAlpha=.4*(1-dark); art.oval(x,18+n%2*2,26,1.6,'#ffffff'); art.oval(x+12,17+n%2*2,14,1.4,'#ffffff'); g.restore() }
+  for(let n=0;n<3;n++) { const x=12+mod(now*1.3+n*170,470)-30, y=FAR-LOFT-12-n%2*9; g.save(); g.beginPath(); g.rect(12,-LOFT,432,HIGH); g.clip(); g.globalAlpha=.4*(1-dark); art.oval(x,y,40,2.4,'#ffffff'); art.oval(x+18,y-2,22,2.2,'#ffffff'); g.restore() }
   if(dark>.1) {
-    g.globalAlpha=dark*.6; art.rect(12,6,432,60,'#141c48'); g.globalAlpha=dark
+    g.globalAlpha=dark*.6; art.rect(12,FAR-LOFT-50,432,LAND+50,'#141c48'); g.globalAlpha=dark
     // At night the line is a string of signal lamps.
-    for(let n=1;n<9;n++) { const v=FAR+42/(n*n*.35+.65), [x,half]=RAIL(v), y=v+5, size=1.8/(1+n*.12), on=mod(now*.5-n*.16,3)>.4; art.oval(12+x+half*1.6,y,size,size,on?'#ffe08a':'#b8925a'); if(on) art.glow(12+x+half*1.6,y,8/(1+n*.12),'#ffd98a99') }
-    for(const x of [42,80,116,284,326,366,410]) art.rect(x,62,3,3,'#ffd98a')
+    for(let n=1;n<11;n++) { const v=FAR+LAND/(1.1+n*n*.22), [x,half]=RAIL(v), y=v-LOFT, size=2.4/(1+n*.12), on=mod(now*.5-n*.16,3)>.4; art.oval(12+x+half*1.6,y,size,size,on?'#ffe08a':'#b8925a'); if(on) art.glow(12+x+half*1.6,y,11/(1+n*.12),'#ffd98a99') }
+    for(const x of [46,84,122,286,328,370,414]) art.rect(x,51,4,4,'#ffd98a')
     g.globalAlpha=1
   }
 }
