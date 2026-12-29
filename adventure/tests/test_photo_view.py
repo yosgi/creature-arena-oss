@@ -126,6 +126,32 @@ class NotInABattle(unittest.TestCase):
         want = [[a or b, [i for i, free in enumerate((a, b)) if free], ' · '.join(key for key, free in (('1', a), ('0', b)) if free)] for a in self.FREE for b in self.FREE]
         self.assertEqual(want, shown)
 
+    def test_a_battle_that_begins_shows_nothing_of_the_picture_before(self):
+        """The picture flew over the opening of the battle, and "saved" stood there. It is saved all the same."""
+        source = (WEB / 'photo/camera.js').read_text('utf-8')
+        body = source[source.index('export function createCamera'):].replace('export ', '', 1)
+        for how in ('never', 'before the picture is ready', 'while it flies', 'while it says so', 'only the friend'):
+            with self.subTest(how):
+                got = self.node(self.CAMERA+"""
+                  const how=%s, there=new Set(), saved=[], AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=String, offscreen=()=>false
+                  const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(()=>{})}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
+                  const plain=page, compose=page
+                  document.createElement=page
+                  const parent={append:(...a)=>a.forEach(e=>there.add(e))}
+                  let on=true, painted, save
+                  globalThis.requestAnimationFrame=f=>{painted=f}; globalThis.clearTimeout=()=>0
+                  const encodeHere=async()=>{ painted(); if(how==='before the picture is ready') begins(); return {small:page(),thumb:1,photo:1} }
+                  const store=async()=>({save:async()=>{ if(how==='while it flies') begins(); saved.push(1) }})
+                  %s
+                  const camera=createCamera({parent,ready:()=>on,look:()=>({place:'',names:[]}),sound(){},keys:()=>'P'})
+                  const begins=()=>{ if(how==='only the friend') camera.clear(); else { on=false; camera.refresh() } }
+                  performance.now=()=>1e6
+                  await camera.take()
+                  if(how==='while it says so'||how==='only the friend') begins()
+                  const seen=[...there].filter(e=>/photoFl/.test(e.className)).length, note=[...there].find(e=>e.id==='photoNote')
+                  console.log(JSON.stringify([saved.length,seen,!note.hidden]))""" % (json.dumps(how), body))
+                self.assertEqual([1, 2, True] if how == 'never' else [1, 0, False], got)
+
     def test_whoever_fights_takes_none_with_the_key(self):
         self.assertIn('if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()', (WEB / 'couch.js').read_text('utf-8'))
 

@@ -59,12 +59,21 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   note.setAttribute('role', 'status')
   note.hidden = true
   parent.append(button, note)
+  const lit = new Set() // the light and the picture on the screen now
+  let stage = 0 // goes up with every battle: what a picture from before it would still show is left out
   let last = -AGAIN, busy = false, told = false, noteTimer = 0, warmed = false
+  // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same.
+  function clear() {
+    stage++
+    lit.forEach(el => el.remove())
+    lit.clear()
+    note.hidden = true
+  }
   // Called with every state too: at the start of a battle the button goes at once, and after it it is back.
   function refresh() {
     const off = !ready()
+    if (off && !button.hidden) clear()
     if (button.hidden !== off) button.hidden = off
-    if (off && !note.hidden) note.hidden = true
     return off
   }
   setInterval(() => {
@@ -95,7 +104,8 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     const el = document.createElement('div')
     el.className = 'photoFlash'
     parent.append(el)
-    el.animate([{ opacity: still() ? .25 : .8 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.finally(() => el.remove())
+    lit.add(el)
+    el.animate([{ opacity: still() ? .25 : .8 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.finally(() => { el.remove(); lit.delete(el) })
   }
   function fly(small) {
     const el = plain(small.width, small.height), to = button.getBoundingClientRect()
@@ -103,12 +113,14 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     small.close?.()
     el.className = 'photoFly'
     parent.append(el)
+    lit.add(el)
     const r = el.getBoundingClientRect(), x = to.left + to.width / 2 - r.left - r.width / 2, y = to.top + to.height / 2 - r.top - r.height / 2
     const frames = still() ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }]
       : [{ transform: 'scale(1.1) rotate(-2deg)', opacity: 0 }, { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .16 },
         { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .6, easing: 'cubic-bezier(.6,0,.8,.4)' }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(.12) rotate(8deg)', opacity: .3 }]
     el.animate(frames, { duration: 1150 }).finished.finally(() => {
       el.remove()
+      if (!lit.delete(el)) return
       if (!still()) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 })
     })
   }
@@ -127,23 +139,28 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     if (busy || now - last < AGAIN || !ready()) return false
     last = now
     busy = true
+    refresh() // from here on the button going means that a battle began
+    const at = stage
     try {
       const job = shoot()
-      requestAnimationFrame(() => { sound(); flash() })
+      requestAnimationFrame(() => { sound(); if (at === stage) flash() })
       const got = await job
       if (!got) return false
-      fly(got.small)
+      if (at === stage) fly(got.small)
+      else got.small.close?.()
       await (await store()).save({ place: got.shot.place, names: got.shot.names }, got.thumb, got.photo)
-      if (!told) say(tr('存进相册了，标题页可以看。'))
-      told = true
+      if (!told && at === stage) {
+        say(tr('存进相册了，标题页可以看。'))
+        told = true
+      }
       return true
     } catch (e) {
       console.error('photo', e)
-      say(reason(e))
+      if (at === stage) say(reason(e))
       return false
     } finally {
       busy = false
     }
   }
-  return { take, button, refresh }
+  return { take, button, refresh, clear }
 }

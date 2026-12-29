@@ -614,6 +614,7 @@ function step(now) {
   ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
   const beside = splitBattle([a, b].map(x => !!(x && guard(() => x.inBattle()))), swapped)
   if ((document.body.dataset.splitBattle || '') !== beside) {
+    if (beside) camera.clear() // also when only one of the two begins to fight
     document.body.dataset.splitBattle = beside
     camera.refresh()
   }
