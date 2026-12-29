@@ -20,8 +20,8 @@ from world.zones import ZONES
 #          keep a straight stone rim there, all other shores are curves (web/shores.js)
 # music    family and variant of the generated music (STYLES and VARIANTS in audio.js)
 LOOKS = {
-    'mist_pines': dict(land='#60947a', rock='#777075', boulder='#75676b', pine=True, maple='some',
-                       particles='fireflies', mist=True, detail='mushroom-purple',
+    'mist_pines': dict(land='#b3834a', rock='#8a7868', boulder='#94806c', water='#6fb3b8', dirt='#dfc28c', pine=True,
+                       soil=True, particles='fireflies',
                        music=dict(family='forest')),
     'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True,
                        particles='snow', detail='snow', music=dict(family='mountain')),

@@ -12,7 +12,7 @@ from stories import school
 from stories.school import (
     BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND,
     FRAME_X, GHOST, HAUNT, HOME_TALK, KEEPER, LIGHT, PHOTO, PLAYED, SCHOOL, SHUT, SPOT_KEYS,
-    START, STAY, STOLEN_TALK, SWING, TOGETHER, TREE,
+    LAST_LEFT, NORTH, NORTH_TALK, START, STAY, STOLEN_TALK, SWING, TOGETHER, TREE,
 )
 from test_story_order import hear
 from world.places import SPOTS, TRACKS
@@ -110,6 +110,8 @@ class Helpers(unittest.TestCase):
         self.tick(4)
 
     def find_shadow(self):
+        for i in self.seats():
+            self.put(i, (21, 4))  # it hides with somebody who is inside
         seat = self.f.school_haunted()
         self.put(seat, (22, 4))
         if not self.f.solo:
@@ -146,7 +148,14 @@ class Helpers(unittest.TestCase):
         self.count()
         for i in self.seats():
             self.pick(i, end)
-        self.tick(5)
+        self.settle()
+
+    def settle(self):
+        """Watch the goodbye, close the card of the new friend and read about the drawing."""
+        self.tick(7.5)
+        self.f.gains = [None, None]
+        self.tick(.5)
+        self.shut()
 
 
 class Opening(Helpers):
@@ -160,6 +169,9 @@ class Opening(Helpers):
         self.tick()
         self.assertIn('推不开', self.f.actions(0)['text'])
         read_all(self.f)
+        self.put(1, (33, 25), FOREST)
+        self.tick(1)
+        self.shut()  # the friend has heard the counting as well
         self.steal()
         read_all(self.f)
         self.tick(.1)
@@ -379,6 +391,146 @@ class Count(Helpers):
         self.assertIn(DONE, [row[0] for row in TRACKS])
 
 
+class Traveller(Helpers):
+    """In both endings somebody with a pack appears on the blackboard, and is talked about."""
+
+    def test_both_endings_end_with_the_drawing(self):
+        for end, kind in ((TOGETHER, 'leave'), (STAY, 'sit')):
+            for solo in (False, True):
+                self.g = self.game(solo=solo)
+                self.f = self.g.field
+                self.finds()
+                self.duel()
+                self.count()
+                self.assertFalse(self.view()['north'])
+                for i in self.seats():
+                    self.pick(i, end)
+                self.assertEqual(kind, self.view()['scene']['kind'])
+                self.assertTrue(self.view()['north'])
+                self.assertIsNone(self.panel(0))
+                self.tick(7.5)
+                self.f.gains = [None, None]
+                self.tick(.5)
+                self.assertEqual([NORTH_TALK]*len(self.seats()), [self.panel(i) for i in self.seats()], (end, solo))
+                self.assertIn('电龙的主人', self.f.actions(0)['text'])
+
+    def test_the_card_comes_first_and_nothing_is_lost(self):
+        self.finds()
+        self.duel()
+        self.count()
+        for i in (0, 1):
+            self.pick(i, TOGETHER)
+        self.tick(7.5)
+        self.assertEqual('gengar', self.f.gains[0][2])
+        for i in (0, 1):
+            self.assertTrue(self.panel(i) == NORTH_TALK or self.f.owes(i, NORTH_TALK), i)
+
+    def test_an_old_save_finds_it_at_the_board_once(self):
+        f = self.f
+        f.flags.update({START: '1', DONE: school.NOTE, COUNTED: '1', END: STAY, END_DAY: -1})
+        self.touch(0, BOARD)
+        self.assertEqual(NORTH_TALK, self.panel(0))
+        self.assertIn(NORTH, f.flags)
+        self.shut()
+        self.touch(0, BOARD)
+        self.assertEqual(BOARD, self.panel(0))
+
+    def test_a_friend_outside_is_told_there_and_not_fetched(self):
+        self.finds()
+        self.duel()
+        self.count()
+        self.put(1, (30, 24), ELSEWHERE)
+        self.shut()
+        self.touch(0, GHOST)
+        self.pick(0, STAY)
+        self.assertNotIn(END, self.f.flags)  # asked, wherever they are
+        self.assertIn('最后一间教室', self.f.notices[1][1])
+        self.f.pressed_at = [self.f.now+9999, self.f.now-9999]  # but nobody waits for one who has gone to sleep
+        self.pick(0, STAY)
+        self.assertEqual(ELSEWHERE, self.f.players[1]['region'])
+        self.assertEqual([0], self.f.school_scene['hold'])
+
+
+class Friends(Helpers):
+    """One of the two may be busy, asleep or somewhere else."""
+
+    def doze(self, i):
+        self.f.pressed_at[i] = self.f.now-9999
+        self.f.pressed_at[1-i] = self.f.now+9999
+
+    def test_the_theft_waits_for_free_hands_but_not_for_ever(self):
+        for i in (0, 1):
+            self.put(i, (BLUE_DOOR[0]+i, BLUE_DOOR[1]+2), FOREST)
+        self.f.pressed_at = [self.f.now+9999]*2
+        self.f.seen[1]['school_counting'] = self.f.seen[0]['school_counting'] = 1
+        self.f.results[1] = dict(open=True)
+        self.tick(1)
+        self.assertNotIn(START, self.f.flags)
+        self.f.results[1] = None
+        self.tick(.3)
+        self.assertIn(START, self.f.flags)
+        self.assertEqual({0, 1}, set(self.f.school_scene['hold']))
+
+    def test_nobody_waits_for_one_who_sleeps(self):
+        self.finds()
+        self.duel()
+        self.touch(0, GHOST)
+        self.doze(1)
+        self.pick(0, 'count')
+        self.tick(1)
+        self.assertIn(COUNTED, self.f.flags)
+
+    def test_the_page_of_one_who_sleeps_waits_for_the_last_scene(self):
+        self.finds()
+        self.duel()
+        self.count()
+        self.doze(1)
+        self.f.panel[1] = None
+        self.pick(0, STAY)
+        self.tick(1)
+        self.assertEqual('sit', self.f.school_scene['kind'])
+        self.assertFalse(self.f.words[1] or self.f.panel[1])
+        self.tick(6)
+        self.assertIsNone(self.f.school_scene)
+        self.assertTrue(self.f.words[1] or self.f.panel[1])
+
+    def test_the_shadow_moves_to_somebody_inside(self):
+        self.steal()
+        self.find_desk()
+        self.find_frame()
+        for seat in (0, 1):
+            self.f.flags[HAUNT] = str(seat)
+            self.put(seat, (34, 25), FOREST)
+            self.put(1-seat, (22, 4))
+            self.assertEqual(1-seat, self.f.school_haunted())
+
+    def test_both_press_different_answers_and_go_on(self):
+        self.finds()
+        self.duel()
+        self.count()
+        self.pick(0, TOGETHER)
+        self.pick(1, STAY)
+        self.tick(1)
+        self.assertNotIn(END, self.f.flags)
+        self.assertIsNone(self.f.school_scene)
+        self.pick(1, TOGETHER)
+        self.assertEqual(TOGETHER, self.f.flags[END])
+
+    def test_the_count_waits_until_a_battle_is_over(self):
+        self.finds()
+        self.duel()
+        self.touch(0, GHOST)
+        self.put(1, (39, 13))
+        self.f.results[1] = dict(open=True)
+        self.f.pressed_at = [self.f.now+9999]*2
+        self.f.school_ten(0)
+        self.assertNotIn(COUNTED, self.f.flags)
+        self.f.results[1] = None
+        self.tick(.3)
+        self.assertIn(COUNTED, self.f.flags)
+        self.assertTrue(all(p['pos'][0] > LAST_LEFT for p in self.f.players))
+
+
 class Endings(Helpers):
     def ghosts(self):
         return [(i, m) for i in (0, 1) for m in self.f.books[i] if m.get('bond') == GHOST]
@@ -423,7 +575,7 @@ class Endings(Helpers):
             self.assertIsNone(f.gains[0])
             if interrupt:
                 f.school_play('again', 1)
-            self.tick(5)
+            self.tick(7.5)
             self.assertEqual(f.gains[0][2], 'gengar')
 
     def test_stay_then_play_again_and_invite_later(self):

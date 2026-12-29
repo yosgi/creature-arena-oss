@@ -18,10 +18,11 @@ from math import dist
 from random import Random
 
 from creatures.field_data import FORMS
-from field.awake import has_a_say
-from field.dialogue import JOINT, UNKNOWN
+from field.awake import dozes, has_a_say
+from field.dialogue import JOINT, UNKNOWN, VOTES as ASKED
 from i18n import say
 from stories.episode import Episode, Once
+from world.boxes import creature
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, Z, cell, center
 
@@ -39,8 +40,8 @@ FRAMES, LIGHT, SHUT = 'school_frames', 'school_light', 'school_shut'
 BOARD, PHOTO = 'school_board', 'school_photo'
 SPOT_KEYS = {GHOST, KEEPER, BELL, SWING, TREE, *DESKS, FRAMES, LIGHT, SHUT, BOARD, PHOTO}
 # Dialogue steps without a place on the map.
-STOLEN_TALK, EARS_TALK, HOME_TALK = 'school_stolen', 'school_ears', 'school_home'
-TALKS = {STOLEN_TALK, EARS_TALK, HOME_TALK}
+STOLEN_TALK, EARS_TALK, HOME_TALK, NORTH_TALK = 'school_stolen', 'school_ears', 'school_home', 'school_north_talk'
+TALKS = {STOLEN_TALK, EARS_TALK, HOME_TALK, NORTH_TALK}
 STORY = SPOT_KEYS | TALKS
 
 # Shared progress (keys of flags).
@@ -56,6 +57,7 @@ COUNTED = 'school_counted'
 VOTES = ('school_vote0', 'school_vote1')
 END = 'school_end'
 END_DAY = 'school_end_day'
+NORTH = 'school_north'  # the traveller has appeared on the blackboard
 TOGETHER, STAY = 'together', 'stay'
 CHOICES = {TOGETHER: '一起放学', STAY: '留下来看门'}
 
@@ -74,13 +76,20 @@ COUNT_WINDOW = 8  # seconds: the two may press "count to ten" this far apart
 ROUND_LIMIT = 600  # seconds: in a later round it wins when nobody has searched for this long
 BARK_EVERY = 9
 SCENES = {'theft': 6.2, 'again': 1.8, 'pop': 3.6, 'fall': 3.8, 'peel': 3.8, 'hug': 8.4,
-          'leave': 4.6, 'pat': 2.4, 'ring': 5.0}
+          'leave': 7.0, 'sit': 5.0, 'pat': 2.4, 'ring': 5.0}
+
+# Who and what has to be in the picture of a scene or a talk (field/staging.py): the blue door with the shadow
+# before it, and the last classroom from its blackboard to the little chair.
+AT_DOOR = (creature(32, 18, 90, 50),)
+IN_CLASS = (creature(40, 11, 120, 96),)
+CASTS = {'theft': AT_DOOR, 'hug': IN_CLASS, 'leave': IN_CLASS, 'sit': IN_CLASS}
 
 NOTE = '数到了十。阿影被找到了，放学小路也通了。'
 STOLEN_LINES = (
     ('A', '我的手记！'),
     ('B', '它刚才是不是冲我们吐舌头了？'),
 )
+STOLEN_ALONE = (('*', '我的手记！'), ('*', '它还冲我吐舌头！'))
 LAST_LINES = (
     ('旁白', '黑板上有一行褪色的粉笔字，「阿影，我们毕业啦。你藏得最好，我们认输。」'),
     ('旁白', '字的下面，画满了一道一道的线。它数了很多年。'),
@@ -90,6 +99,12 @@ HOME_LINES = (
     ('A', '找到你了，阿影。'),
     ('旁白', '手记还回来了，里面多了一页它画的画，三个歪歪扭扭的小人手拉着手。'),
 )
+NORTH_LINES = (
+    ('旁白', '黑板上多出了几笔。一个背着包的人，一支箭头，一座尖尖的山。'),
+    ('B', '等一下，你看。这个人也往北走。'),
+    ('A', '会不会就是电龙的主人？'),
+)
+NORTH_ALONE = (NORTH_LINES[0], ('*', '这个人也往北走……会不会就是电龙的主人？'))
 DESK_TEXT = (
     '桌底刻着一行字，数到十，别忘了喊我的名字。',
     '桌面中间画了一条线，写着「过线的是小狗」。',
@@ -135,6 +150,7 @@ CARDS = {
 }
 
 JOINT[HOME_TALK] = JOINT[GHOST] = (TOGETHER, STAY)
+ASKED.update((HOME_TALK, GHOST))  # a friend elsewhere is asked too, and comes to answer
 
 
 def register(places):
@@ -171,6 +187,7 @@ class SchoolStory:
         self.school_missed = False
         self.school_visits = 0
         self.school_rung = False
+        self.school_due = None  # who counted to ten, until everybody has their hands free to watch
         self.school_rng = Random()
 
     def load_school(self):
@@ -198,9 +215,9 @@ class SchoolStory:
         return [0] if self.solo else [0, 1]
 
     def school_here(self):
-        """Connected seats in the misty pines or the school."""
+        """Seats in the misty pines or the school who play: connected, and not asleep beside a friend who goes on."""
         return [i for i in self.school_seats() if self.players[i]['region'] in AREA
-                and not self.offline[i]]
+                and not self.offline[i] and not dozes(self, i)]
 
     def school_mate(self, i):
         """The human friend who can play with i, or None."""
@@ -246,10 +263,11 @@ class SchoolStory:
                                                                else 2)
 
     def school_haunted(self):
-        """Whose shadow Gengar hides in; when that trainer is away, someone who is here."""
+        """Whose shadow Gengar hides in; when that trainer is away, asleep or outside, someone who is in there."""
         if self.school_hide() != 2:
             return None
         here = self.school_here()
+        here = [i for i in here if self.players[i]['region'] == SCHOOL] or here
         flag = str(self.school_round['haunt'] if self.school_round else self.flags.get(HAUNT, '0'))
         seat = 1 if flag == '1' else 0
         return seat if seat in here else here[0] if here else None
@@ -317,10 +335,15 @@ class SchoolStory:
         for i in range(2):
             self.changes[i] += 1
         for i in scene['hold']:
-            if scene['then'] and self.offline[i]:
+            if not scene['then'] or self.players[i]['region'] != scene['z'] and not self.offline[i]:
+                continue
+            # The card of a new friend first: what is owed opens when it is closed.
+            if self.busy(i) or self.cards_due[i] or self.gains[i]:
                 self.owe_talk(i, scene['then'])
-            elif (scene['then'] and self.players[i]['region'] == scene['z'] and not self.busy(i)):
+            else:
                 self.tide_open(i, scene['then'])
+        for i, text in scene.get('news', ()):
+            self.big(i, text)
         if scene.get('note'):
             for i in self.school_here():
                 self.notice(i, scene['note'])
@@ -330,17 +353,14 @@ class SchoolStory:
         for i in range(2):
             self.changes[i] += 1
 
-    def school_steal(self, i):
+    def school_steal(self, i, seats):
         self.flags[START] = '1'
         self.flags[WHERE] = '%d:%d' % (self.school_rng.randrange(6),
                                        self.school_rng.randrange(1, 4))
         self.flags[HAUNT] = (str(self.school_rng.randrange(2)) if self.school_mate(i) is not None
                              else str(i))
         self.school_record(LOGS[START])
-        near = [n for n in self.school_here() if self.players[n]['region'] == FOREST
-                and dist(self.players[n]['pos'], self.players[i]['pos']) < 420
-                and (n == i or self.school_free(n))]
-        self.school_play('theft', i, near, STOLEN_TALK)
+        self.school_play('theft', i, seats, STOLEN_TALK)
 
     def school_enter(self, i):
         stage = self.school_stage()
@@ -418,6 +438,8 @@ class SchoolStory:
             return
         told = self.school_told
         if not told or told['seat'] != seat:
+            if told:  # the ears jump over
+                self.school_mark('bark', seat)
             told = self.school_told = dict(seat=seat, at=self.now, next=self.now+1.5, asked=False,
                                            told=False)
         p = self.players[seat]
@@ -448,6 +470,8 @@ class SchoolStory:
         reads along has no button of their own.
         """
         mate = self.school_mate(i)
+        if mate is not None and self.players[mate]['region'] != SCHOOL:
+            mate = None  # nobody waits for a friend who is out in the wood
         other = self.school_press[mate] if mate is not None else None
         if mate is None or alone or self.listen[mate] == i or other is not None and self.now-other <= COUNT_WINDOW:
             return self.school_ten(i)
@@ -459,19 +483,26 @@ class SchoolStory:
             self.school_tell(mate, GHOST)
 
     def school_ten(self, i):
+        """The two count. It begins as soon as whoever is on this map has free hands and stands in the picture."""
         if COUNTED in self.flags:
             return
+        self.school_due = i
+        for n in self.school_here():
+            if self.panel[n] and self.panel[n][0] == GHOST:
+                self.panel[n] = None
+        seats = self.gather_scene('school_ten', SCHOOL, IN_CLASS)
+        if not seats:
+            return
+        self.school_due = None
+        i = i if i in seats else seats[0]
         self.flags[COUNTED] = '1'
         self.flags[DONE] = NOTE
         self.school_press = [None, None]
         self.school_record(NOTE)
-        near = [n for n in self.school_here() if self.players[n]['region'] == SCHOOL
-                and self.players[n]['pos'][0] > LAST_LEFT and not self.fights[n]
-                and not self.results[n]]
         for n in self.school_seats():
-            if n not in near:
+            if n not in seats:
                 self.big(n, '远处的旧铃响了一声。手记回来了，放学小路也通了。')
-        self.school_play('hug', i, near or [i], HOME_TALK)
+        self.school_play('hug', i, seats, HOME_TALK)
 
     def school_choose(self, i, cmd):
         """Both have to choose the same, and can change until then. Alone or with the friend
@@ -492,8 +523,33 @@ class SchoolStory:
         if cmd == TOGETHER:
             return self.school_join(1 if self.flags.get(HAUNT) == '1' and not self.solo else 0)
         self.school_finish(STAY)
+        seen = self.school_goodbye('sit', i)
         for n in self.school_seats():
-            self.big(n, '阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。')
+            if n not in seen:
+                self.school_news(n, '阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。')
+
+    def school_goodbye(self, kind, seat):
+        """The last scene in the classroom, for all who are in there: while it runs, the traveller appears on the
+        blackboard. Whoever is elsewhere finds the drawing later (school_touch). Returns who sees it."""
+        here = [n for n in self.school_here() if self.players[n]['region'] == SCHOOL and not self.fights[n]
+                and not self.results[n]]
+        if self.players[seat]['region'] != SCHOOL or not here:
+            return []
+        self.bring_all(here, IN_CLASS)
+        self.flags[NORTH] = '1'
+        for n in here:
+            self.notices[n] = None  # what the friend would like is settled
+        self.school_play(kind, seat, here, NORTH_TALK)
+        return here
+
+    def school_news(self, i, text):
+        """How it ended, for one who is not in the last scene. Asleep in the same room, both look at one screen: the
+        page waits until the scene is over instead of telling its end over it."""
+        scene = self.school_scene
+        if scene and scene['z'] == self.players[i]['region']:
+            scene.setdefault('news', []).append((i, text))
+        else:
+            self.big(i, text)
 
     def school_finish(self, end):
         self.flags[END] = end
@@ -518,15 +574,11 @@ class SchoolStory:
             return self.announce(HOLDING)
         self.school_finish(TOGETHER)
         self.school_rung = True
-        here = [i for i in self.school_here()
-                if self.players[i]['region'] == self.players[seat]['region']]
-        scene = seat in here and self.players[seat]['region'] == SCHOOL
-        if scene:
-            self.school_play('leave', seat, here)
-        self.join_team(seat, GHOST, 'befriend', SCENES['leave'] if scene else 0)
+        seen = self.school_goodbye('leave', seat)
+        self.join_team(seat, GHOST, 'befriend', SCENES['leave'] if seen else 0)
         for i in self.school_seats():
-            if i != seat:
-                self.big(i, '阿影在你们两个的影子里钻来钻去，一起放学了。')
+            if i != seat and i not in seen:
+                self.school_news(i, '阿影在你们两个的影子里钻来钻去，一起放学了。')
 
     def school_after_trial(self, trial, outcome):
         """A playful battle: win, loss, draw, retreat and disconnect all count, so nobody gets
@@ -549,6 +601,20 @@ class SchoolStory:
             and COUNTED not in self.flags):
             self.tide_open(i, GHOST)
 
+    def school_window(self):
+        """What one hears at the window behind the school."""
+        stage = self.school_stage()
+        if stage == STAY:
+            return '里面有人在小声数数，数到十，自己先笑了。'
+        if stage == TOGETHER:
+            return '里面静静的。黑板上的粉笔灰，还在太阳里飘。'
+        return {'choice': '里面有人抱着膝盖，等你们回来。', 'play': '里面有人笑得喘不过气。', 'last': '里面有铅笔的声音，一道，又一道。',
+                'quiet': '「七……八……九……」玻璃后面，有谁又从头数起了。'}.get(stage, '里面有谁捂着嘴。憋得好辛苦。')
+
+    def school_plays(self):
+        """Whether it is out at the old pine with somebody of its own kind (pines_seek.py)."""
+        return bool(self.egg_scene and self.egg_scene['egg'].id == 'fourth_figure')
+
     def school_place(self, key):
         return SPOTS[key]
 
@@ -557,7 +623,7 @@ class SchoolStory:
         if k == GHOST:
             return stage in ('last', 'play', 'choice')
         if k == KEEPER:
-            return stage == STAY and not self.school_round
+            return stage == STAY and not self.school_round and not self.school_plays()
         if k == LIGHT:
             return self.school_hide() == 2
         if k == SHUT:
@@ -604,6 +670,8 @@ class SchoolStory:
         """
         z = self.players[i]['region']
         out = dict(stolen=self.school_stolen(i), page=COUNTED in self.flags or self.school_over())
+        if self.egg_seen('fourth_figure'):
+            out['four'] = True
         if z not in AREA:
             return dict(school=out)
         stage, hide = self.school_stage(), self.school_hide()
@@ -612,7 +680,7 @@ class SchoolStory:
                    if self.school_round or stage in ('hide1', 'hide2', 'last') else 'warm'
                    if stage in ('play', 'choice') else '',
                    count=10 if self.school_kids() else 9 if not self.school_over() else 0,
-                   kids=self.school_kids(), busy=bool(self.school_round),
+                   kids=self.school_kids(), north=NORTH in self.flags, busy=bool(self.school_round) or self.school_plays(),
                    doodle=self.school_visits % len(DOODLES), won=self.flags.get(PLAYED) == 'A',
                    tally=COUNTED not in self.flags and DONE not in self.flags)
         if hide == 0:
@@ -634,7 +702,7 @@ class SchoolStory:
         scene = self.school_scene
         if scene and scene['z'] == z:
             out['scene'] = {k: v for k, v in scene.items()
-                            if k not in ('at', 'z', 'then', 'note')} | dict(
+                            if k not in ('at', 'z', 'then', 'note', 'news')} | dict(
                 id=round(scene['at'], 2), t=round(self.now-scene['at'], 2))
         return dict(school=out)
 
@@ -674,7 +742,7 @@ class SchoolStory:
         if hide == 0:
             name = '教室里有张课桌在憋笑'
         elif hide == 1:
-            name = '画像的眼睛会转，一左一右盯住它'
+            name = '画像的眼睛会转，一左一右盯住它' if self.solo or self.school_mate(i) is not None else '画像的眼睛会转，盯住它'
         elif hide == 2:
             seat = self.school_haunted()
             if seat == i and self.school_mate(i) is not None:
@@ -707,6 +775,11 @@ class SchoolStory:
                 self.notice(i, '阿影抢先坐了上去，荡得比谁都高。')
             elif stage != TOGETHER:
                 self.notice(i, '秋千荡了出去。明明没人推，它又自己多荡了几下。')
+        elif key == BOARD and self.school_over() and NORTH not in self.flags:
+            # A save from before the drawing, or somebody who was outside when it appeared.
+            self.flags[NORTH] = '1'
+            self.want_save = True
+            self.tide_open(i, NORTH_TALK)
         elif key == BELL:
             self.school_mark('bell', DONE in self.flags)
             if DONE not in self.flags:
@@ -719,8 +792,11 @@ class SchoolStory:
         title, rows, buttons, form = '旧校舍', (), [], ''
         stage = self.school_stage()
         mate = self.school_mate(i)
+        alone = None  # other words while the friend is not there (field/cast.py)
         if key == STOLEN_TALK:
-            rows = STOLEN_LINES
+            rows, alone = STOLEN_LINES, STOLEN_ALONE
+        elif key == NORTH_TALK:
+            title, rows, alone = '黑板', NORTH_LINES, NORTH_ALONE
         elif key == EARS_TALK:
             rows = (('旁白', say('{name}的影子头顶上，冒出了一对尖耳朵。', name=self.school_name(1-i))),
                     ('AB'[i], '别动……你的影子，有耳朵。'),
@@ -792,7 +868,7 @@ class SchoolStory:
                     ('旁白', '背面写着「阿影和我，放学后」。'))
         elif key in DESKS:
             title, rows = '课桌', (('旁白', DESK_TEXT[DESKS.index(key)]),)
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, ticket=ticket)),
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, alone, ticket=ticket)),
                                      buttons=buttons, form=form, level=0))
 
     def school_resolve(self, i, key, cmd):
@@ -849,12 +925,17 @@ class SchoolStory:
                 self.changes[i] += 1
         if self.school_scene:
             return
-        if START not in self.flags and DONE not in self.flags:
+        if self.school_due is not None:
+            if self.players[self.school_due]['region'] == SCHOOL:
+                return self.school_ten(self.school_due)
+            self.school_due = None
+        if START not in self.flags and DONE not in self.flags and not self.school_over():
             for i in here:
                 p = self.players[i]
                 if (p['region'] == FOREST and dist(p['pos'], center(*BLUE_DOOR)) < NEAR_DOOR
                     and self.school_free(i)):
-                    return self.school_steal(i)
+                    seats = self.gather_scene('school_theft', FOREST, AT_DOOR)
+                    return self.school_steal(i if i in seats else seats[0], seats) if seats else None
             return
         if self.school_round and self.now-self.school_round['at'] > ROUND_LIMIT:
             self.school_round = None
@@ -882,6 +963,12 @@ def bars(field, i, gate):
     return shut
 
 
+def school_stage_of(f, i):
+    """The picture of a scene that runs, for everybody who is held by it."""
+    scene = f.school_scene
+    return CASTS.get(scene['kind']) if scene and i in scene['hold'] else None
+
+
 def school_hush(f, i):
     """Near one of those it is about; a friend further away goes on."""
     scene, p = f.school_scene, f.players[i]
@@ -897,9 +984,10 @@ EPISODE = Episode(
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
     once={
-        STOLEN_TALK: Once(still=lambda f, i: f.school_stage() == 'hide0'),
+        STOLEN_TALK: Once(still=lambda f, i: f.school_stage() == 'hide0', cast=lambda f, i: AT_DOOR),
         EARS_TALK: Once(both=False, still=lambda f, i: f.school_hide() == 2),
-        HOME_TALK: Once(still=lambda f, i: f.school_stage() == 'choice'),
+        HOME_TALK: Once(still=lambda f, i: f.school_stage() == 'choice', cast=lambda f, i: IN_CLASS),
+        NORTH_TALK: Once(cast=lambda f, i: IN_CLASS),
     },
     again={
         GHOST: 'it waits in the last classroom',
@@ -916,6 +1004,9 @@ EPISODE = Episode(
     results={'schoolStory': lambda f, i, value: f.school_result_closed(i)},
     playing=lambda f: f.school_scene and (f.school_scene['z'],),
     hush=school_hush,
+    # No button for the door or a sign while the scene holds them.
+    hands=lambda f, i: bool(f.school_scene and i in f.school_scene['hold']),
+    stage=school_stage_of,
     walls=lambda f, z: f.school_walls(z),
     bars=bars,
     view=lambda f, i, z: f.school_view(i),

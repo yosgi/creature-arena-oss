@@ -1,0 +1,272 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/mist_pines.py
+msgid "拍一下"
+msgstr "Pat it"
+
+#: server/world/maps/mist_pines.py
+msgid "数字木牌"
+msgstr "Number board"
+
+#: server/world/maps/mist_pines.py
+msgid "躲起来"
+msgstr "Hide"
+
+#: server/world/maps/mist_pines.py
+msgid "出来"
+msgstr "Come out"
+
+#: server/world/maps/mist_pines.py
+msgid "最粗的那棵松树"
+msgstr "The thickest pine"
+
+#: server/world/maps/mist_pines.py
+msgid "藏好了！……帽子露出来一点。没关系，没人看见。"
+msgstr "Well hidden! ...A bit of hat is sticking out. Never mind, nobody saw."
+
+#: server/world/maps/mist_pines.py
+msgid "树后面黑黑的，正好藏人。别出声。"
+msgstr "It is dark behind the tree, just right for hiding. Not a sound."
+
+#: server/world/maps/mist_pines.py
+msgid "树又粗又高，雨也找不到你。"
+msgstr "The tree is so big that even the rain cannot find you."
+
+#: server/world/maps/mist_pines.py
+msgid "耙一下"
+msgstr "Rake"
+
+#: server/world/maps/mist_pines.py
+msgid "松针堆"
+msgstr "Heap of needles"
+
+#: server/world/maps/mist_pines.py
+msgid "哗啦！整个人陷进去了。松针扎扎的，香香的。"
+msgstr "Whoosh! In up to the neck. The needles prickle and smell lovely."
+
+#: server/world/maps/mist_pines.py
+msgid "蹲下看看"
+msgstr "Crouch and look"
+
+#: server/world/maps/mist_pines.py
+msgid "起跑线"
+msgstr "Starting line"
+
+#: server/world/maps/mist_pines.py
+msgid "白线描过好多遍，最底下那层是蓝色的。"
+msgstr "The white line was painted over many times. The lowest coat is blue."
+
+#: server/world/maps/mist_pines.py
+msgid "线后面有两排小脚印，都把脚尖踩在线上。"
+msgstr "Behind it are two rows of small footprints, all with their toes on the line."
+
+#: server/world/maps/mist_pines.py
+msgid "「各就各位——」谁也没喊，可你的脚自己站好了。"
+msgstr "“On your marks...” Nobody said it, but your feet are ready."
+
+#: server/world/maps/mist_pines.py
+msgid "你们一起看着对面那条线。谁先笑，谁就输了。"
+msgstr "You both stare at the far line. Whoever laughs first loses."
+
+#: server/world/maps/mist_pines.py
+msgid "投一个"
+msgstr "Throw one"
+
+#: server/world/maps/mist_pines.py
+msgid "松果筐"
+msgstr "Pine cone basket"
+
+#: server/world/maps/mist_pines.py
+msgid "松果画了一个弯，进了！"
+msgstr "The cone flies in a curve, and it is in!"
+
+#: server/world/maps/mist_pines.py
+msgid "又进了。筐子晃了一下。"
+msgstr "In again. The basket wobbles."
+
+#: server/world/maps/mist_pines.py
+msgid "三个全进！筐子自己清空了，再来。"
+msgstr "All three! The basket emptied itself. Once more."
+
+#: server/world/maps/mist_pines.py
+msgid "你一个，我一个，两颗松果在半空中碰了一下。"
+msgstr "One for you, one for me. The two cones bump in mid-air."
+
+#: server/world/maps/mist_pines.py
+msgid "跑道边的长凳"
+msgstr "Bench by the track"
+
+#: server/world/maps/mist_pines.py
+msgid "凳子上刻着一排名次。第一名，第一名，第一名……全是第一名。"
+msgstr "A list of places is carved into the bench. First, first, first... everybody came first."
+
+#: server/world/maps/mist_pines.py
+msgid "跑道上只剩月亮在慢慢地走。"
+msgstr "Only the moon is still going round the track, slowly."
+
+#: server/world/maps/mist_pines.py
+msgid "雨点在跑道上赛跑，谁也没停。"
+msgstr "The raindrops race along the track, and none of them stops."
+
+#: server/world/maps/mist_pines.py
+msgid "百叶箱"
+msgstr "Weather box"
+
+#: server/world/maps/mist_pines.py
+msgid "浇一浇"
+msgstr "Water it"
+
+#: server/world/maps/mist_pines.py
+msgid "二年级种的小松树"
+msgstr "Little pine of the second years"
+
+#: server/world/maps/mist_pines.py
+msgid "望雪坡的长凳"
+msgstr "Bench with a view of the snow"
+
+#: server/world/maps/mist_pines.py
+msgid "树在这儿让开了一条缝。风从东边来，凉凉的，有雪的味道。"
+msgstr "The trees leave a gap here. The wind comes from the east, cool, and smells of snow."
+
+#: server/world/maps/mist_pines.py
+msgid "东边的天比别处亮一点。是雪在发光。"
+msgstr "The sky is a little brighter in the east. That is the snow shining."
+
+#: server/world/maps/mist_pines.py
+msgid "这边下雨，那边的山上，大概正在下雪。"
+msgstr "It rains here. Up on that mountain it is probably snowing."
+
+#: server/world/maps/mist_pines.py
+msgid "放学木牌"
+msgstr "The way home board"
+
+#: server/world/maps/mist_pines.py
+msgid "一排矮矮的箭头，都指着草原。最低的那个，要蹲下来才看得见。"
+msgstr "A row of low arrows, all pointing to the meadow. You have to crouch to see the lowest."
+
+#: server/world/maps/mist_pines.py
+msgid "摸一摸，箭头还在。天黑了也不会走错。"
+msgstr "You can feel the arrows. Nobody goes wrong even in the dark."
+
+#: server/world/maps/mist_pines.py
+msgid "雨水顺着箭头，一滴一滴往家的方向流。"
+msgstr "Drop by drop the rain runs along the arrows, towards home."
+
+#: server/world/maps/mist_pines.py
+msgid "抓一把"
+msgstr "Take a handful"
+
+#: server/world/maps/mist_pines.py
+msgid "枫叶桶"
+msgstr "Tub of maple leaves"
+
+#: server/world/maps/mist_pines.py
+msgid "哗——红的黄的，落了一头。"
+msgstr "Whoosh, red and yellow, all over your head."
+
+#: server/world/maps/mist_pines.py
+msgid "里面有一片大得能当帽子。"
+msgstr "One of them is big enough for a hat."
+
+#: server/world/maps/mist_pines.py
+msgid "最底下那片，还是绿的。它不着急。"
+msgstr "The one at the bottom is still green. It is in no hurry."
+
+#: server/world/maps/mist_pines.py
+msgid "你抓一把，我抓一把，两个人站在一小场雨里。"
+msgstr "A handful from you, a handful from me, and you stand in a little rain of leaves."
+
+#: server/world/maps/mist_pines.py
+msgid "校舍的后窗"
+msgstr "Back window of the school"
+
+#: server/world/maps/mist_pines.py
+msgid "买一个"
+msgstr "Buy one"
+
+#: server/world/maps/mist_pines.py
+msgid "松果小卖部"
+msgstr "Pine cone shop"
+
+#: server/world/maps/mist_pines.py
+msgid "松果，一片叶子一个。你放下一片叶子。"
+msgstr "Cones, one leaf each. You put down a leaf."
+
+#: server/world/maps/mist_pines.py
+msgid "橡子买三送一。那「一」是一颗小石头。"
+msgstr "Acorns: buy three, get one free. The free one is a pebble."
+
+#: server/world/maps/mist_pines.py
+msgid "罐子上写着「不要偷看」。里面写着「叫你别看」。"
+msgstr "The jar says “No peeking”. Inside it says “I told you so”."
+
+#: server/world/maps/mist_pines.py
+msgid "你当老板，我当客人。……换我当老板。"
+msgstr "You keep the shop and I buy. ...Now I keep the shop."
+
+#: server/world/maps/mist_pines.py
+msgid "劈得整整齐齐的。最上面那根画着一张笑脸。"
+msgstr "Neatly split. The top one has a smiling face drawn on it."
+
+#: server/world/maps/mist_pines.py
+msgid "柴堆里有谁翻了个身，又睡了。"
+msgstr "Somebody turns over in the woodpile and goes back to sleep."
+
+#: server/world/maps/mist_pines.py
+msgid "棚子底下，一根都没湿。"
+msgstr "Under the roof not a single log got wet."
+
+#: server/world/maps/mist_pines.py
+msgid "钻进去"
+msgstr "Crawl in"
+
+#: server/world/maps/mist_pines.py
+msgid "树枝小屋"
+msgstr "Hut of branches"
+
+#: server/world/maps/mist_pines.py
+msgid "门上写着「大人不许进」。里面刚好坐得下两个人。"
+msgstr "The door says: no grown-ups. There is just room for two inside."
+
+#: server/world/maps/mist_pines.py
+msgid "谁留了一盏小灯。小屋里暖暖的，像还有人在等。"
+msgstr "Somebody left a small lamp on. It is warm in here, as if someone were still waiting."
+
+#: server/world/maps/mist_pines.py
+msgid "屋顶漏了一滴，又漏一滴。往中间挤一挤，就淋不着了。"
+msgstr "A drop comes through the roof, and another. Squeeze up in the middle and you stay dry."
+
+#: server/world/maps/mist_pines.py
+msgid "旧矿车"
+msgstr "Old mine cart"
+
+#: server/world/maps/mist_pines.py
+msgid "最后一车没装石头，装了土。花是自己来的。"
+msgstr "The last load was soil, not stones. The flowers came by themselves."
+
+#: server/world/maps/mist_pines.py
+msgid "花都合上了。车轮在月亮底下亮了一点点。"
+msgstr "The flowers have closed. The wheels gleam a little in the moonlight."
+
+#: server/world/maps/mist_pines.py
+msgid "车底有个洞，雨水漏得慢慢的，花正好喝。"
+msgstr "There is a hole in the bottom. The rain drips out slowly, just right for the flowers."
+
+#: server/world/maps/mist_pines.py
+msgid "旧花盆"
+msgstr "Old flower pots"
+
+#: server/world/maps/mist_pines.py
+msgid "古道的石板到这儿就断了。不知道是谁留了两盆花，等人回来。"
+msgstr "The slabs of the old road end here. Somebody left two pots of flowers, to wait for whoever comes back."
+
+#: server/world/maps/mist_pines.py
+msgid "白花在夜里比灯还好找。"
+msgstr "At night the white flowers are easier to find than a lamp."
+
+#: server/world/maps/mist_pines.py
+msgid "花盆底下躲着一只小虫子。你们假装没看见它。"
+msgstr "A small bug hides under the pot. You pretend not to see it."

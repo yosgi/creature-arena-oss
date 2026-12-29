@@ -344,7 +344,7 @@ class ReachableTest(unittest.TestCase):
         """No place beside the friend can be reached, or only by a long way round."""
         for rid, thing, mine, theirs in (('moonview_cave', [33, 43], [804, 1020], [804, 1068]),
                                          ('ranch', [61, 22], [1476, 516], [1476, 564]),
-                                         ('mist_pines', [13, 27], [324, 708], [324, 636])):
+                                         ('mist_pines', [11, 9], [276, 276], [276, 204])):
             f, z = field(), Z(rid)
             f.players[0].update(region=z, pos=list(mine))
             f.players[1].update(region=z, pos=list(theirs))
