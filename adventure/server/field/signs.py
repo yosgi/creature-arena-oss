@@ -71,15 +71,17 @@ class Signposts:
         if z not in self.signs[i]:
             # Unlocking a signpost is a key moment: the room saves as soon as it sees want_save.
             self.want_save = True
-            # The client shows the unlock card when `signs` changes; here it only goes into the
-            # journal.
-            for seat in self.team(i):
-                if z not in self.signs[seat]:
-                    self.signs[seat].add(z)
-                    self.record(seat, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
-                    self.changes[seat] += 1
-            return
+            return self.light_sign(i, z)
         self.notice(i, self.sign_report(i, z))
+
+    def light_sign(self, i, z):
+        """The client shows the unlock card when `signs` changes; here it only goes into the journal."""
+        for seat in self.team(i):
+            if z not in self.signs[seat]:
+                self.want_save = True
+                self.signs[seat].add(z)
+                self.record(seat, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
+                self.changes[seat] += 1
 
     def sign_report(self, i, z):
         # Story places that only appear for a while (circling, footprints, a talk in the woods) do
@@ -169,6 +171,8 @@ class Signposts:
         seats = self.leaving(i, z, ('warp', i, z, flying), far=True)
         if seats is None:
             return
+        if not flying:
+            self.light_sign(i, self.players[i]['region'])  # by train from a station whose stone nobody has lit: there is a way back
         for seat in seats:
             if seat != i and (self.fights[seat] or self.players[seat].get('battling')):
                 continue
