@@ -668,7 +668,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.grace[i] = max(self.grace[i], self.now+1)
         if phase in ('live', 'odd', 'choice'):
             for i in here:
-                if (ENTER not in self.seen[i] and self.valley_free(i) and not self.rest[i] and not self.walk_to[i]
+                if (ENTER not in self.seen[i] and self.valley_free(i) and not self.rest[i]
+                    and not (self.walk_to[i] and self.walk_to[i][1][0] != 'spot')  # on the way to a seat
                     and in_street(self.players[i]['pos'])):
                     self.tell_team(i, ENTER, self.valley_free, self.valley_tell)
         if phase == 'farewell':

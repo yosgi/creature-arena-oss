@@ -511,6 +511,17 @@ class Locals(Village):
 
 
 class Flowers(Village):
+    def test_whoever_goes_straight_to_her_sees_the_village_first(self):
+        f = self.f
+        self.put(0, 33, 33)
+        self.put(1, 34, 33)
+        f.act(0, 'site', V.GRANNY)
+        for _ in range(60):
+            f.tick(.05)
+            if f.panel[0]:
+                break
+        self.assertEqual(V.ENTER, f.panel[0][0])
+
     def test_both_get_one_when_they_stand_together_and_later_ones_their_own(self):
         f = self.f
         self.enter()
