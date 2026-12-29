@@ -84,6 +84,14 @@ func _run() -> void:
 	hud.choose("player_0")
 	hud.known({"unit": "player_1", "n": 5})
 	_check(hud.framed == "player_0", "nor an answer that was on its way while the player chose")
+	# On a wide screen the page has the hand: nothing of it lies on the field.
+	_check(not hud.tabs().is_empty(), "upright the reserves are there")
+	hud.page_hand = true
+	_check(hud.tabs().is_empty(), "beside a hand in the page they are not")
+	hud.tandem = {"on": true, "first": "", "left": 0.0}
+	_check(not hud._tandem_on(), "nor the frame of the double ultimate")
+	hud.tandem = {}
+	hud.page_hand = false
 	# Both ultimates at once: the slot can be pressed although it is not charged, but only with the offer and once.
 	var ids := []
 	var note := func(id, _target): ids.append(id)

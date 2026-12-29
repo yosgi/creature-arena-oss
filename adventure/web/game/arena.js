@@ -318,6 +318,8 @@ export const engine = (window.prologueEngine = {
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       frame.quiet = !!state.quiet
       this.lastFrame = frame
+      // Then the arena draws nothing of the hand over the field.
+      frame.pageHand = !!shapeBattle() || document.body.dataset.sharedBattle === '1'
       if (endsQuietly(frame, state.quiet)) {
         this.endedQuietly = fight.id
         this.mixAudio()

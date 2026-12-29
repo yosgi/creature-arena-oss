@@ -36,6 +36,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var _told := 0             # number of the last word the referee knows
 	var _picked_at := -INF
 	var tandem := {}           # the double ultimate (scripts/battle/tandem.gd): {on, first: "me" | "friend" | "", left}
+	var page_hand := false     # the page draws the cards beside the field; then nothing of the hand belongs on it
 	const TAB := 84.0          # a finger's room for each reserve, above the card of the switch
 
 	func _init() -> void:
@@ -134,7 +135,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		var able := reserves()
 		var slot := lit_slot("swap")
 		var out := {}
-		if able.size() < 2 or not slot.has_area() or _overlay_visible:
+		if page_hand or able.size() < 2 or not slot.has_area() or _overlay_visible:
 			return out
 		var side := TAB * _scale
 		for i in able.size():
@@ -187,7 +188,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		_swap(slot["card"], (slot["rect"] as Rect2).get_center())
 
 	func _tandem_on() -> bool:
-		return bool(tandem.get("on", false)) and signature_slot_unlocked() and not _overlay_visible
+		return not page_hand and bool(tandem.get("on", false)) and signature_slot_unlocked() and not _overlay_visible
 
 	# Over the ultimate, charged or not: what to do now, and how long the first press still waits.
 	func _draw_tandem() -> void:
@@ -406,6 +407,7 @@ func _process(_delta):
 	screen.arena_view._timing.calm = bool(packet.get("calm", false))
 	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
 	if packet.has("controls"):
+		screen.hud.page_hand = bool(packet.get("pageHand", false))
 		screen.hud.known(packet.controls.get("next", {}))
 		screen.hud.tandem = packet.controls.get("tandem", {})
 		screen.arena_view._timing.tandem = screen.hud.tandem
