@@ -120,9 +120,14 @@ export function jointHint(joint, holds, names) {
   const [a, b] = [0, 1].map(seat => holds.find(h => h.seat === seat))
   if (joint.host != null) {
     const alone = holds.find(h => h.at === 1)
-    return alone ? tr('{name}想一个人玩', { name: names[joint.host] }) : tr('{name}在等{mate}，长按加入', { name: names[joint.host], mate: names[1 - joint.host] })
+    return alone ? tr('这次让{name}自己玩', { name: names[joint.host] }) : tr('{name}在等{mate}，长按加入', { name: names[joint.host], mate: names[1 - joint.host] })
   }
-  return joint.chief != null ? tr('{name}赢了，这次{name}说了算', { name: names[joint.chief] })
+  const yields = joint.settle && holds.find(h => h.at === 1)
+  if (yields) return tr('这次听{name}的', { name: names[1 - yields.seat] })
+  if (joint.settle && a && !b || joint.settle && b && !a) return tr('{name}也长按「决胜负」才开打', { name: names[a ? 1 : 0] })
+  if (joint.settle) return tr('两个人都长按「决胜负」才开打')
+  return joint.chief != null && joint.gave ? tr('这次{name}说了算', { name: names[joint.chief] })
+    : joint.chief != null ? tr('{name}赢了，这次{name}说了算', { name: names[joint.chief] })
     : joint.split && !a && !b ? tr('刚才没谈拢。再选得不一样，就比一场决定！')
     : !joint.here ? tr('等{name}过来，两个人一起决定', { name: joint.mate })
     : a && b && a.at !== b.at ? tr('你们选的不一样，再商量一下')

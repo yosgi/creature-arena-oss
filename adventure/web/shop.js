@@ -54,8 +54,8 @@ const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 const effectsOf = a => Object.fromEntries((a.effects || []).map(([k, s]) => [k, s]))
 
 // ---- Shop ----
-// A shop opens with the cursor on its first item. The presses that led through the talk must not buy it:
-// nothing is sold until no key was pressed for a moment.
+// A shop opens with the cursor on "back", so buying takes a step to the item first. The presses that led through
+// the talk do nothing at all, neither buy nor leave, until no key was pressed for a moment.
 export const BUY_REST = 600 // ms
 let buyFrom = -Infinity, freshTimer = 0
 export function shopOpens(box) {
@@ -68,6 +68,8 @@ export function shopOpens(box) {
     else box.classList.remove('freshShop')
   }, BUY_REST)
 }
+// For the confirm key: is this press left over from the talk?
+export const shopRests = () => !!$('fieldSheet')?.open && $('fieldSheet').classList.contains('freshShop') && buyRests()
 export function buyRests() {
   const now = performance.now()
   if (now >= buyFrom) return false

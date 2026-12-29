@@ -10,6 +10,7 @@ import { BAY_HOMES } from './bay_homes.js'
 import { REMADE } from './remade.js'
 import { nearBy } from '../world/watcher.js'
 import { keepFree, resident } from '../world/labels.js'
+import { onTop, SAYS } from '../world/on_top.js'
 
 const ALL={...TOWN_HOMES,...BAY_HOMES,...REMADE}, pieces=new Map(), clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const isHome=id=>!!ALL[id]
@@ -64,19 +65,29 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
     keepFree(resident(x,y))
     objects.push([y,()=>art.hero(art.dressed(q.trainer,q.outfit),x,y-hop,face,null,.95)])
   }
-  // Lines last, over everything.
-  for(const [key,text] of h.says) {
+  // Lines last, over everything. The newest keeps its place; one said just before moves up out of its way, or
+  // goes when there is no room.
+  const placed=[]
+  for(const [key,text] of [...h.says].reverse()) {
     const q=trip.spots.find(p=>p.id===key)
     if(!q) continue
     const {image,w,h:tall}=saying(art,g,text), at=q.x*24+12, low=BELOW.has(key) || key==='sprout_guide' && !!trip.sprout && (!!trip.sprout.show || trip.sprout.pads.some(p=>p>=0)), // above the guide are those who stand before the mirror
       side=view.w-w>BUTTONS*2?BUTTONS:3
     const x=clamp(at,view.x+w/2+side,Math.max(view.x+w/2+side,view.x+view.w-w/2-side)), foot=clamp(at,x-w/2+9,x+w/2-9)
-    const y=low?q.y*24+36:Math.max(view.y+3,q.y*24+12-(q.outfit?37:room.over?.[key]??40)-tall-6), edge=low?y+1.4:y+tall-1.4, tip=low?y-6:y+tall+6
+    let y=low?q.y*24+36:Math.max(view.y+3,q.y*24+12-(q.outfit?37:room.over?.[key]??40)-tall-6)
+    const over=placed.filter(([a,b,c,d])=>x-w/2<c+3 && x+w/2>a-3 && y<d+8 && y+tall>b-8)
+    if(over.length) {
+      const up=Math.min(...over.map(r=>r[1]))-tall-9
+      if(low || up<view.y+3 || y-up>46) continue
+      y=up
+    }
+    placed.push([x-w/2,y,x+w/2,y+tall])
+    const edge=low?y+1.4:y+tall-1.4, tip=low?y-6:y+tall+6
     keepFree([x-w/2,y,x+w/2,y+tall]) // the key hints of the players stay off what is said
-    objects.push([9999,()=>{
+    onTop(g,()=>{ // above the name tags, which else lie on the words
       g.fillStyle='#5a2c26'; g.beginPath(); g.moveTo(foot-5,edge); g.lineTo(foot+5,edge); g.lineTo(foot+(at-foot)*.2,tip); g.fill(); g.imageSmoothingEnabled=true; g.drawImage(image,x-w/2,y,w,tall); g.imageSmoothingEnabled=false
       g.fillStyle='#fffdf6'; g.beginPath(); g.moveTo(foot-3.2,edge); g.lineTo(foot+3.2,edge); g.lineTo(foot+(at-foot)*.2,tip+(low?2.4:-2.4)); g.fill()
-    }])
+    },SAYS)
   }
   return !!ALL[id] && !REMADE[id]  // town_rooms.js adds what happens in those
 }

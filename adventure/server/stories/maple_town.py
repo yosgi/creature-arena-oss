@@ -20,7 +20,7 @@ from creatures.field_data import FORMS
 from i18n import listing, say
 from stories import maple_eggs
 from stories.episode import Episode
-from stories.maple_eggs import LINES_OF, MapleEggs
+from stories.maple_eggs import LINES_OF, TASTING, MapleEggs
 from stories.maple_folk import DRIVER, HOME, PEOPLE, MapleFolk
 from stories.maple_story import ASKED, BOARD, GYM, HINT, HIS_CAR, LOST, ONCE, RAILING, RAILS, ROOF, TALKS, VIEW, MapleStory
 from world import town_map
@@ -45,6 +45,7 @@ STAMPS = [('koi', '捞鲤鱼王'), ('ring', '套圈'), ('drums', '踩鼓'), ('ra
 STAMP_NAMES = dict(STAMPS)
 CROWN_AT, CROWN = 5, 'maple_crown'
 CARRIAGE = 'maple_carriage'
+CLOSING = .8  # seconds after the last page of a game in which a press begins none
 DAILY = 8  # coins for the first round of each game per day
 
 LIFT = 'sprout_lift'
@@ -76,7 +77,7 @@ def place(key, z, x, y, name, label, form='', **extra):
 
 
 for n, s in enumerate(STATIONS):
-    place('stop_'+s['id'], TOWN, *s['wait'], s['name'], '坐小火车', stop=n)
+    place('stop_'+s['id'], TOWN, *s['wait'], s['name'], '坐小火车', stop=n, reach=GAME_REACH)
 place('stamp_desk', TOWN, 35, 15, '站长', '看集章卡', trainer=0, outfit='maple_master')
 place(BOARD, TOWN, 28, 13, '时刻板', '看看时刻板')
 place('town_painter', TOWN, 39, 17, '小画家', '让小画家画一张', trainer=5, outfit='maple_painter')
@@ -113,6 +114,7 @@ place('sprout_desk', LOBBY, 10, 7, '前台', '打个招呼')
 for n, (key, z) in enumerate(zip(LIFTS, FLOORS)):
     place(key, z, 3, 3, '电梯', '坐电梯', floor=n)
 place(PHOTO, LOBBY, 10, 3, '墙上的相框', '看看照片')
+place(TASTING, GYM, 21, 14, '招试菜员', '看看那张纸')
 place('sprout_exam', CLINIC, 9, 6, '体检台', '给伙伴体检')
 place('sprout_sort', LAB, 16, 9, '分拣台', '帮忙分拣')
 place('sprout_lin', CANTEEN, 8, 8, '林知夏', '打个招呼', trainer=3, outfit='labcoat')
@@ -160,6 +162,22 @@ CARDS = {
 }
 
 
+def decorate(f, i, spots):
+    """What the main key is for where several things are close together."""
+    p = f.players[i]
+    if p['region'] != TOWN:
+        return
+    stopped = town_train.state(f.rail_time())[1]
+    for s in spots:
+        near = dist(p['pos'], center(s['x'], s['y']))
+        # The line about the freight train comes before the flaps of the same board.
+        if s['id'] == BOARD and near <= 46:
+            s['first'] = True
+        # Whoever waits for the little train is not kept from it by somebody who stops beside them.
+        elif s.get('stop') is not None and near <= GAME_REACH and (stopped == s['stop'] or f.town_wait[i] == s['stop']):
+            s['first'] = True
+
+
 def register(places):
     for row, extra in ROWS:
         places.spot(*row, **extra)
@@ -203,6 +221,7 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
         self.town_wave = [0, 0]
         self.town_shy = [None, None]
         self.town_push = [0, 0]
+        self.town_shut = [(-9, None), (-9, None)]  # when each closed the last page of which game; '*': no game begins
         self.town_was = [None, None]
         self.town_turn = {}
 
@@ -279,7 +298,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             lines = TALKERS.get(key) or self.maple_folk_lines(i, key)
             return self.town_say(key, lines[n % len(lines)])
         if key == BOARD:
-            return self.town_say(key, '往北的货车那一行还空着，没写几点开。')
+            return self.town_say(key, '往北的货车那一行还空着。站长说，一排上就来叫我们。' if self.has_read(i, LOST) else
+                                 '往北的货车那一行还空着，没写几点开。')
         if key == VIEW:
             if self.maple_wants(i) == RAILS:
                 return self.tide_open(i, RAILS)
@@ -314,6 +334,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             return self.town_say(key, '「欢迎来到晨芽生物！让每一位伙伴，都长成最好的样子。」')
         if key == 'long_train':
             return  # the client opens the world map itself (warp knows this platform)
+        if key == TASTING:
+            self.taster_read(i)
         self.ticket += 1
         self.panel[i] = (key, self.ticket)
 
@@ -350,6 +372,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
                        if n != here]+[['b1', '地下一层 · 停车场']]
         elif key == PHOTO:
             text = '年轻的创始人抱着一只菊草叶，两个都笑得很开心。相框擦得很干净。'
+        elif key == TASTING:
+            text = self.taster_notice()
         elif key == 'town_drawings':
             text = ('小画家的画，一张都不像，一张都没舍得摘。' if any(self.town_drawing(n) for n in (0, 1))
                     else '贴着好多张画。最下面留了两个空位，铅笔写着「给下两位」。')
@@ -372,7 +396,13 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             and dist(center(SPOTS[key]['x'], SPOTS[key]['y']), self.players[i]['pos']) <= 60):
             if cmd == 'b1':
                 return self.notice(i, '滴——地下一层要刷员工卡。')
-            self.town_lift(i, int(cmd[-1]))
+            # Whoever chose the floor goes there as well, also when the friend had called the lift.
+            chose = self.pressing is not None and self.pressing != i
+            self.following = i if chose else None
+            try:
+                self.town_lift(i, int(cmd[-1]))
+            finally:
+                self.following = None
 
     def town_lift(self, i, floor):
         z = FLOORS[floor]
@@ -415,6 +445,13 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
     def town_begin(self, i, kind, asked=False):
         other = self.town_play[1-i] if not self.solo else None
         game = GAMES[kind]
+        if not asked:
+            self.tick_job(0)  # a parcel for this place is handed over first
+        shut, what = self.town_shut[i]
+        if not asked and self.now-shut < CLOSING and what in (kind, '*'):
+            # One press more on "OK" does not begin the next round: only after a short pause.
+            self.town_shut[i] = (self.now, what)
+            return
         if not asked and not other and not game.solo_only:
             if self.ask_together(i, game.title, ('town_answered', (i, kind))):
                 return
@@ -540,8 +577,8 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             self.town_effect('stamp', *self.players[i]['pos'], i, n)
             if n >= CROWN_AT and CROWN not in self.life.wardrobe[i]:
                 self.life.wardrobe[i].append(CROWN)
-                self.players[i].setdefault('accessories', {})['head'] = CROWN
-                lines.append('五个章！红叶头饰戴上了')
+                # What the trainer chose to wear stays on.
+                lines.append('五个章！红叶头饰放进了衣柜，想戴随时能换')
             if n == len(STAMPS) and CARRIAGE not in self.flags:
                 self.flags[CARRIAGE] = '1'
                 text = '小火车多挂了一节新车厢，上面写着我们俩的名字。'
@@ -672,9 +709,10 @@ class MapleTown(MapleStory, MapleEggs, MapleFolk):
             _, x, y, thanks = PARCELS[job['goals'][i]]
             goal = center(x, y)
             if (self.players[i]['region'] != TOWN or self.town_ride[i]
-                    or dist(self.players[i]['pos'], goal) >= 34):
-                continue
+                    or dist(self.players[i]['pos'], goal) > GAME_REACH):
+                continue  # as far as the button of what stands there: the parcel comes first
             job['done'].add(i)
+            self.town_shut[i] = (self.now, '*')  # beside the wheel the press meant for the parcel begins no ride
             if job['won'] is None:
                 job['won'] = not job['robotDone']
             if len(job['done']) == len(job['goals']):
@@ -987,6 +1025,7 @@ EPISODE = Episode(
         'sprout_band': 'the front desk asks until it is answered',
     },
     visible=lambda f, key: f.town_visible(key),
+    decorate=decorate,
     touch=touch,
     panel=lambda f, i, key, ticket: f.town_panel(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.town_resolve(i, key, cmd),

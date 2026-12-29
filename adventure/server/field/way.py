@@ -41,7 +41,8 @@ class Way:
             self.for_both(key) and self.says_once(i, key, ticket))
 
     def staged(self, i):
-        return bool(self.held(i) or scene_of(self, i)[0])
+        # town_parting: the lady at the desk is still saying goodbye, and her words are read first
+        return bool(self.held(i) or scene_of(self, i)[0] or self.town_parting[i])
 
     def why_not(self, i, told):
         """Just pressed: they go, something opens, or one line says why not. told: the notice before."""

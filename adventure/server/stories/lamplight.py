@@ -68,7 +68,19 @@ class Lamplight:
             return COMMON
         if self.seen[i].get('lamplight') == 'done':
             return
+        if self.tide_story['active']:
+            # They sit down beside it first. The words come when that is over, and only then the presents: told once,
+            # it must not lie behind the page on which it was chosen.
+            self.tide_play('sit', self.tide_near_seats(i))
+            self.tide_scene['after'] = ('dusk', i)
+        else:
+            self.lamp_answer(i)
+
+    def lamp_answer(self, i):
+        if self.seen[i].get('lamplight') == 'done':
+            return
         self.mark(i, 'lamplight', 'done')
+        self.want_save = True
         for seat in self.team(i):
             bag = self.life.bags[seat]
             # Balls received on a held day go to the homing society first and come back together.
@@ -76,8 +88,7 @@ class Lamplight:
                 bag['balls'] = min(30, bag['balls']+3)
             self.life.coins[seat] += 20
             self.record(seat, say('灯塔的约定 · {story}', story=LAMP_END))
-            self.big(seat, LAMP_END+'\n乔叔送来 3 个精灵球和 20 金币。')
-        self.inspect(i, key)
+            self.tell(seat, [('旁白', line) for line in (LAMP_END, '乔叔送来 3 个精灵球和 20 金币。')], '电龙', both=False)
 
     def lamp_decorate(self, i, spots):
         for s in spots:

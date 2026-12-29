@@ -631,8 +631,8 @@ class ActionButton(unittest.TestCase):
           const back=el('closeSheet',200), open=el('nextPage',0,{tab:1,gold:1}), other=el('localPage',0,{tab:1})
           console.log(JSON.stringify([p.preferred([other,open,back]).id,p.preferred([open,el('row',50),back]).id,
             p.preferred([el('buy',50,{buy:1,gold:1}),back]).id]))""")
-        # the shop starts on what can be bought: "back" would close it with one press too many
-        self.assertEqual(['nextPage', 'row', 'buy'], r)
+        # the shop starts on "back": presses left over from the talk must not pay for anything
+        self.assertEqual(['nextPage', 'row', 'closeSheet'], r)
 
     def test_down_from_the_way_out_wraps_to_the_first_item(self):
         r = self.run_node(self.PAGE + """

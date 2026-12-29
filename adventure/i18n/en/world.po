@@ -252,20 +252,12 @@ msgid "两个坐垫挨在一起，中间放着一副筷子。"
 msgstr "Two cushions side by side, with one pair of chopsticks between them."
 
 #: server/world/furniture.py server/world/gym_plans.py
-msgid "票价牌"
-msgstr "Ticket prices"
+msgid "菜单牌"
+msgstr "Menu board"
 
 #: server/world/furniture.py server/world/gym_plans.py
-msgid "「枫桥 → 潮汐镇"
-msgstr "“Maple Bridge → Tide Town"
-
-#: server/world/furniture.py server/world/gym_plans.py
-msgid "末班 18:10"
-msgstr "Last train 18:10"
-
-#: server/world/furniture.py server/world/gym_plans.py
-msgid "首班 6:10」"
-msgstr "First train 6:10”"
+msgid "「今日便当：枫叶饭团，配煎蛋。」下面画着两双筷子。"
+msgstr "“Today's bento: maple leaf rice balls with fried egg.” Two pairs of chopsticks are drawn below."
 
 #: server/world/furniture.py server/world/rooms/maple_bridge.py server/world/zones.py
 msgid "线路图"

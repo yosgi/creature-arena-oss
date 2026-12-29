@@ -68,7 +68,7 @@ export {
 export { cardWaits, dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, resultClosed, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, holdsAlone, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
+  readOn, resultClosed, lineHeld, choosing, storyTicket, choiceKeys, holdChoice, holdView, holdHint, holdNames, holdsAlone, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -236,12 +236,9 @@ function updateLife(a) {
   }
   if(!sheet.open){
     sheet.showModal()
-    // On the first thing one can buy: "back" would close the shop with one press too many.
+    // Not on something to buy: the presses of the talk would pay for it.
     shopUi.shopOpens(sheet)
-    const ware=sheet.querySelector('#sheetBody :is([data-buy],#purchase):not(:disabled)')
-    if($('sheetBody').querySelector('.boutique')) {
-      if(!document.activeElement?.matches('#sheetBody button:not(#purchase)')) $('closeSheet').focus({preventScroll:true})
-    } else (ware||$('closeSheet')).focus({preventScroll:true})
+    if(!$('sheetBody').querySelector('.boutique')||!document.activeElement?.matches('#sheetBody button:not(#purchase)')) $('closeSheet').focus({preventScroll:true})
   }
 }
 // Interaction state the picture needs (bindField in world.js).
@@ -665,4 +662,5 @@ export function reelPulled(key) { fishing.pulled(key) }
 // the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
 export const townShared=()=>townUi.sharedInfo(), townShare=on=>townUi.share(on)
+export const shopRests=()=>shopUi.shopRests()
 export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=(x,y)=>townUi.steer(x,y), townPress=k=>townUi.press(k)

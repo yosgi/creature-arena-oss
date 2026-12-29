@@ -49,7 +49,7 @@ class TideScenes:
     """Mixed into TideStory."""
 
     def init_tide_scenes(self):
-        self.tide_scene = None  # dict(kind, at, seats, start, marks)
+        self.tide_scene = None  # dict(kind, at, seats, start, marks), and after: what it leads to instead
         self.tide_moment = None  # dict(kind, at, seats), and until when eating was cut short
         self.tide_errand = None  # what Uncle Qiao is running for: dict(steps, act, wait)
         self.tide_away = True  # a trainer was gone, or the save was just opened: tide_resume()
@@ -171,6 +171,8 @@ class TideScenes:
             self.tide_story['letters']['shown'] = self.want_save = True
         for n in s['seats']:
             self.players[n]['moving'] = False
+        if 'after' in s:  # an evening beside it, long after the first one (lamplight.py)
+            return self.lamp_answer(s['after'][1])
         self.tide_after(s['kind'], [n for n in s['seats'] if not (self.solo and n)])
 
     def tide_camera_side(self):

@@ -10,12 +10,12 @@ const {body, modal, choosing, key} = JSON.parse(process.argv[1]), calls = []
 const log = n => () => { calls.push(n) }, card = {open: modal}
 const field = {rewardOpen: () => true, dismissReward: () => { calls.push('close card'); return true },
   titleSkip: () => false, choosing: () => choosing, choiceKeys: log('hidden choice'), storyActive: () => true,
-  talkNext: () => ({click: log('hidden page')}), readsOn: () => false, talkHeld: () => false}
+  talkNext: () => ({click: log('hidden page')}), talkHeld: () => false}
 const env = {field, ui: {querySelector: () => modal ? card : null, querySelectorAll: () => modal ? [card] : []},
   present() {}, couchSeat: 0, enabled: false, ceremony: {active: () => false},
   state: {scene: {kind: 'field'}, ready: [false, false]}, me: 0, pause: {hidden: true}, padSneakOff() {},
   tapIf: () => false, inTheDark: () => false, engine: {}, document: {body: {dataset: {}}}, watchPadMenu() {}, pad: {clear() {}},
-  padBadges() {}, padHint() {}, walkHint() {}, padMenu: root => calls.push(root === card ? 'card' : 'other menu'),
+  freshNav: p => p, padBadges() {}, padHint() {}, walkHint() {}, padMenu: root => calls.push(root === card ? 'card' : 'other menu'),
   $: id => id === 'catchReward' ? card : null, setStick() {}, padWalking: false, padArenaHint: ''}
 new Function(...Object.keys(env), 'p', body + ';padInput(p)')(...Object.values(env), {held: {[key]: true}, press: {[key]: true}, nav: ''})
 console.log(JSON.stringify(calls))

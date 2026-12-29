@@ -251,7 +251,7 @@ func _draw() -> void:
 	for b in badges:
 		top = minf(top, (b[0] as Rect2).position.y)
 	var text := pad_hint if signature_slot_unlocked() else pad_hint.replace(" · %s 绝招" % _pad_name("lb"), "").replace(" · LB Ultimate", "")
-	_pad_hint_line(text + (" · 左右 换一组" if pages > 1 else ""), Vector2(_main_w() * 0.5, _field_rect.end.y - px * 0.9 if _wide() else top - 10.0 * _scale), px)
+	_pad_hint_line(text + (" · 左右 换一组" if pages > 1 else ""), Vector2(_main_w() * 0.5, _field_rect.end.y - px * 0.9 if _wide() else top - px * 0.45 - 4.0 * _scale), px)  # its lower edge above the cards
 	_draw_badges(badges)
 
 func _draw_keys() -> void:

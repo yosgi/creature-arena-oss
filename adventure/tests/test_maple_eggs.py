@@ -106,7 +106,7 @@ class Eggs(Town):
 
     def test_the_taster_doubles_the_lunch_and_comes_again_the_next_day(self):
         f = self.f
-        self.begin(mt.GYM, (20, 16), 'egg.'+me.TASTER, 'snorlax')
+        self.begin(mt.GYM, (20, 16), me.TASTING, 'snorlax')
         self.assertIsNotNone(f.egg_scene)
         room = f.gym_rooms[mt.GYM]
         self.assertFalse(room.tasted())

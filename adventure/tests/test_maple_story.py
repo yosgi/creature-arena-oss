@@ -225,6 +225,26 @@ class Wristband(Story):
                 self.leave(first)
                 self.assertEqual(mt.TOWN, f.players[first]['region'], 'never asked twice')
 
+    def test_a_walk_to_the_goal_waits_for_what_the_lady_says(self):
+        for answer in ('no', 'yes'):
+            with self.subTest(answer):
+                self.setUp()
+                f = self.f
+                f.players[1].update(region=mt.TOWN)
+                f.town_set('maple_band', 1, 'no')
+                f.act(0, 'goal', None)
+                self.assertTrue(f.on_way[0])
+                self.run_for(4)
+                self.assertEqual(ms.BAND, f.panel[0][0], 'she asks before the door')
+                self.answer(0, answer)
+                self.assertTrue(str(f.town_bubbles['sprout_desk'][1]))
+                there = list(f.players[0]['pos'])
+                for _ in range(24):
+                    self.run_for(.1)
+                    self.assertEqual((mt.LOBBY, there), (f.players[0]['region'], f.players[0]['pos']), 'still listening')
+                self.run_for(2)
+                self.assertEqual(mt.TOWN, f.players[0]['region'])
+
     def test_both_stop_inside_on_either_side_of_the_lady(self):
         for places in (((5, 12), (6, 11)), ((6, 11), (5, 12)), ((4, 12), (5, 12))):
             with self.subTest(places):

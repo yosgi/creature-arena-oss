@@ -306,7 +306,7 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     tile.dataset.terrain=p.kind
     tile.style.gridColumn=p.x+1
     tile.style.gridRow=p.y+1
-    tile.setAttribute('aria-label',p.name+'，'+(here?tr('当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索，石碑未解锁'):revealed?tr('可前往，石碑未解锁'):tr('石碑未解锁')))
+    tile.setAttribute('aria-label',p.name+'，'+(here?tr('当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('去过，石碑还没点亮，不能快速旅行'):tr('还没去过，不能快速旅行')))
     if(selectable) {
       tile.type='button'
       tile.onclick=()=>onSelect(p.z)
@@ -319,11 +319,11 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     const label=document.createElement('strong')
     label.textContent=p.name
     const status=document.createElement('small')
-    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('石碑没点亮'):tr('未解锁')
+    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('石碑没点亮'):tr('还没去过')
     // On the map of the menu nobody travels: a press on a lit place says where they can, on another one what is missing.
     if(elsewhere) {
       tile.type='button'
-      tile.onclick=()=>{ tile.classList.add('told');if(!open){status.textContent=tr('石碑没点亮');return}status.textContent=tr('要到石碑前');tile.setAttribute('aria-label',p.name+'，'+tr('在任意已点亮的石碑前，都能快速旅行到这里')) }
+      tile.onclick=()=>{ tile.classList.add('told');if(!open){status.textContent=explored.has(p.z)?tr('先去点亮石碑'):tr('还没去过');return}status.textContent=tr('要到石碑前');tile.setAttribute('aria-label',p.name+'，'+tr('在任意已点亮的石碑前，都能快速旅行到这里')) }
     }
     tile.append(icon,label,status)
     board.append(tile)

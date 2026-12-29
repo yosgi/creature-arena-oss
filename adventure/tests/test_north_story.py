@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from activities.life import HOUR
+from battle.encounter import member
 from field.beside import covers, in_way
 from field.spacing import battle_cells
 from rooms.room import Room
@@ -611,6 +612,31 @@ class Bridge(unittest.TestCase):
         pick(f, 1, 'join')
         self.assertTrue(f.story_claimed(1, 'bridge'))
         self.assertEqual(GO, f.flags[CHOICE])
+
+
+class SuggestedTeam(unittest.TestCase):
+    def test_whoever_presses_it_before_skarmory_changes_only_their_own_team(self):
+        for seat in (0, 1):
+            with self.subTest(seat=seat):
+                f = make(False)
+                f.flags.update(dict.fromkeys(MATERIALS, '1'), north_met=1, north_step='bird')
+                f.north_reset()
+                for i in (0, 1):
+                    for root in ('charmander', 'mareep', 'machop'):
+                        f.add_mon(i, member(root, 20, WIND))
+                    f.party[i][:] = [0]
+                    f.sync_lead(i)
+                at = SPOTS[BIRD]
+                put(f, 0, at['x'], at['y']+2)
+                put(f, 1, at['x']+1, at['y']+2)
+                f.act(0, 'site', BIRD)
+                run(f, 1)
+                self.assertEqual([BIRD]*2, [p and p[0] for p in f.panel])  # the friend reads the same page
+                self.assertIn('recommend', [cmd for cmd, *_ in f.point_of(seat)['buttons']])
+                mine, theirs, lead = list(f.party[seat]), list(f.party[1-seat]), f.players[1-seat]['lead']
+                f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
+                self.assertNotEqual(mine, f.party[seat])
+                self.assertEqual((theirs, lead), (f.party[1-seat], f.players[1-seat]['lead']))
 
 
 class FaceToFace(unittest.TestCase):

@@ -162,7 +162,7 @@ class NorthTalks:
                 buttons = self.fight_buttons(i)
                 if self.solo:
                     buttons.reverse()
-                if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
+                if self.could_suggest(i, key):
                     buttons.append(['recommend', '推荐编队'])
         elif key == NEST:
             form = 'skarmory'
@@ -242,10 +242,7 @@ class NorthTalks:
                 return
             self.story_fight(i, key, cmd == 'coop')
         elif cmd == 'recommend' and key == BIRD:
-            team = self.suggested(i, key)
-            self.party[i][:] = team
-            self.manage(i, ['lead', team[0]])
-            self.notice(i, say('已调整编队，首发{mon}。', mon=FORMS[p['lead']]))
+            self.use_suggested(i, key)  # of whoever pressed it
             self.inspect(i, key)
         elif cmd == 'join' and key == MACHAMP and at == 'done':
             self.north_join(i)

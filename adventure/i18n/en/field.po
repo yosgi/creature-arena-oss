@@ -379,8 +379,8 @@ msgid "{name}，一起来玩「{title}」吧！"
 msgstr "{name}, let's play {title}!"
 
 #: server/field/dialogue.py
-msgid "一个人玩"
-msgstr "Play alone"
+msgid "让{name}自己玩"
+msgstr "Let {name} play alone"
 
 #: server/field/dialogue.py
 msgid "有点困了。一起睡到早上八点吗？"
@@ -563,10 +563,6 @@ msgid "已找到 {found} / {count}"
 msgstr "Found {found} / {count}"
 
 #: server/field/panels.py
-msgid "已战胜"
-msgstr "Beaten"
-
-#: server/field/panels.py
 msgid "已经加入了队伍。"
 msgstr "It has joined your team."
 
@@ -637,6 +633,14 @@ msgstr "Shiny"
 #: server/field/party.py
 msgid "队伍已满，先选一只换下来。"
 msgstr "Your team is full. Choose someone to swap out first."
+
+#: server/field/party.py
+msgid "你的编队已经是推荐的样子了。"
+msgstr "Your team is already the suggested one."
+
+#: server/field/party.py
+msgid "已调整编队，首发{mon}。"
+msgstr "Team changed. {mon} goes first."
 
 #: server/field/points.py
 msgid "刚才的动静消失了。"
@@ -799,8 +803,8 @@ msgid "一决胜负"
 msgstr "Settle it"
 
 #: server/field/settle.py
-msgid "咱俩想不到一块儿去呀。"
-msgstr "We just can't agree, can we?"
+msgid "咱俩想的还是不一样。"
+msgstr "We still don't agree."
 
 #: server/field/settle.py
 msgid "那我们来决胜负吧，赢的人说了算！"

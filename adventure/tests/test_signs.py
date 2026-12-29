@@ -343,7 +343,7 @@ class RegionTiles(unittest.TestCase):
         """ % json.dumps((Path(__file__).resolve().parents[1]/'web/signs.js').as_uri())
         run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
         self.assertEqual('', run.stderr)
-        self.assertEqual([['div', False, '◆ 当前位置'], ['button', True, '要到石碑前'], ['button', True, '石碑没点亮']],
+        self.assertEqual([['div', False, '◆ 当前位置'], ['button', True, '要到石碑前'], ['button', True, '先去点亮石碑']],
                          json.loads(run.stdout))
 
 
