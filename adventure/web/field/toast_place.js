@@ -108,9 +108,11 @@ function other() {
     return page?.document.body.dataset.half ? page.document.getElementById('toast') : null
   } catch { return null }
 }
-// Whether the other half already shows this text; it then moves to the middle for both.
+// Whether the other half already shows this text; it then moves to the middle for both. Not while a cut runs between
+// the two trainers: there is no middle, and whoever is far away would not know that it is for them as well.
 export function saidThere(text) {
   const el = other()
+  if (el && parent.document.body.hasAttribute('data-apart')) return false
   if (!el || el.hidden || el.hasAttribute('popover') || el.textContent !== text) return false
   el.dataset.both = '1'
   el.dispatchEvent(new Event(HOME))
