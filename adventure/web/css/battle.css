@@ -192,11 +192,15 @@ body[data-timed] #battleInfo, body[data-timed] #encounterBar { opacity:.38 }
 .timed-word strong::before { content:"!"; display:inline-grid; place-content:center; width:1.2em; height:1.2em; margin-right:8px; background:#ff6f61; color:#2b1419; font-weight:800 }
 .timed-word[data-at=above] { translate:0 -100% }
 .timed-word[data-at=beside] { max-width:240px }
+#sharedControls .shared-card.refused { animation:card-refused .3s ease-in-out }
+@keyframes card-refused { 20%,60% { translate:-5px 0 } 40%,80% { translate:5px 0 } }
+@keyframes card-refused-calm { 50% { opacity:.55 } }
 @keyframes timed-rise { from { transform:none } to { transform:translateY(-6px) scale(1.06) } }
 @keyframes timed-key { from { transform:none } to { transform:translateY(-6px) } }
 @keyframes timed-word { from { transform:translateX(60px); opacity:0 } }
 @media (prefers-reduced-motion:reduce) {
   #sharedControls .shared-card.lit, #sharedControls .shared-card.lit .shared-key, .timed-word { animation:none }
+  #sharedControls .shared-card.refused { animation:card-refused-calm .4s ease-in-out }
 }
 
 /* Who comes in next (SharedHand.choose): the frame on the reserve, with an arrow on both sides while

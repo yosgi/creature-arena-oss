@@ -177,6 +177,7 @@ class Match:
         # Whom each trainer wants to come in next: the last word of each seat, and those not sent yet.
         self.next_n = [0, 0]
         self.next_up = {}
+        self.passes = {}  # seat -> its prompt that was not answered in time, for the next step
         self.resting = {}  # seat -> last press of a trainer who put the controller down before the battle, or None
         self.timed = []
         self.frames = None
@@ -208,6 +209,12 @@ class Match:
                     and type(n) is int and self.next_n[i] < n < 1 << 31):
                 self.next_n[i] = n
                 self.next_up[i] = dict(seat=i, unit=unit, n=n)
+
+        elif name == 'pass' and not self.winner and isinstance(val, dict):
+            # Always about the seat that says it.
+            prompt = val.get('prompt')
+            if val.get('fight') == self.id and type(prompt) is int and 0 < prompt < 1 << 31:
+                self.passes[i] = dict(seat=i, prompt=prompt)
 
     def close(self):
         # A fight can end (retreat, lost connection) while its referee is still starting. advance()
@@ -303,9 +310,11 @@ class Match:
         """Send what the seats did and wait for the answer."""
         proc = self.process
         self.write(dict(cards=self.inbox, assist=self.assist, delta=delta, join=join,
-                        locales=self.locales, timing=self.timing, next_up=list(self.next_up.values())))
+                        locales=self.locales, timing=self.timing, next_up=list(self.next_up.values()),
+                        passes=list(self.passes.values())))
         self.inbox = []
         self.next_up = {}
+        self.passes = {}
         await proc.stdin.drain()
         while True:
             raw = await proc.stdout.readline()

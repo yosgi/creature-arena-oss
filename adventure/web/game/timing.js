@@ -35,8 +35,19 @@ function lead() {
     }, wait * 1000))
   }
 }
+// When the time for a press is over and none was made, the referee hears it: a creature that is about to fall waits for
+// nothing else. A press that would count with the learned delay (habit) is still waited for.
+let quiet = 0
+const FRAME = .03 // a controller is read once a picture
+function pass() {
+  clearTimeout(quiet)
+  if (open.passed) return
+  const { prompt } = open, late = Math.max(0, ...['touch', 'pad', 'keys'].map(kind => habit(kind).shift))
+  quiet = setTimeout(() => { if (open?.prompt !== prompt) return; open.passed = true; send('pass', { fight: fighting, prompt }) }, Math.max(0, open.moment + open.good + late + FRAME - seconds()) * 1000)
+}
 function close() {
   open = null
+  clearTimeout(quiet)
   ticked = 0
   hush()
 }
@@ -110,6 +121,7 @@ export function read(frame) {
   open.guesses = [...open.guesses, seconds() + open.at - frame.state.elapsed].slice(-RECENT)
   open.moment = Math.min(...open.guesses)
   lead()
+  pass()
 }
 // Prompts are numbered anew in every battle, and the state between two battles may be lost on a slow line.
 let fighting = null

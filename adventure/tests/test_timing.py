@@ -43,6 +43,25 @@ class Card(unittest.TestCase):
                           dict(seat=1, card=dict(card_id='s', target={}))], match.inbox)
 
 
+class NoPress(unittest.TestCase):
+    def test_a_seat_speaks_for_itself_and_for_this_battle_only(self):
+        match = Match([['charmander'], ['squirtle']], False, opponents=[], gates=[[], []])
+        match.action(1, 'pass', dict(fight=match.id, prompt=4, seat=0, side='a1'))
+        self.assertEqual({1: dict(seat=1, prompt=4)}, match.passes)
+        for value in (None, 4, dict(prompt=5), dict(fight='another', prompt=5), dict(fight=match.id, prompt='5'), dict(fight=match.id, prompt=True),
+                      dict(fight=match.id, prompt=0), dict(fight=match.id, prompt=1 << 40)):
+            match.action(0, 'pass', value)
+        self.assertEqual({1: dict(seat=1, prompt=4)}, match.passes)
+
+    def test_it_reaches_the_battle_and_is_no_sign_of_a_hand(self):
+        for solo in (True, False):
+            field, battle = fight(solo)
+            field.now, field.pressed_at = 100, [3, 3]
+            field.act(0, 'pass', dict(fight=battle.game.id, prompt=2))
+            self.assertEqual({0: dict(seat=0, prompt=2)}, battle.game.passes)
+            self.assertEqual([3, 3], field.pressed_at)
+
+
 class Trainer(unittest.TestCase):
     def test_setting_and_experience_reach_the_referee(self):
         field, battle = fight()
@@ -98,7 +117,7 @@ class Page(unittest.TestCase):
           const tr=x=>x, pad={fingers:()=>%s}, couchSeat=%d, couchHost=()=>null, state=null, me=0
           const field={formName:x=>x}, document={documentElement:{hasAttribute:()=>%s},querySelectorAll:()=>[]}
           const setTimeout=(fn,ms)=>timers.push({fn,at:now+ms/1000}), clearTimeout=n=>{timers[n-1]=null}
-          const beep=n=>played.push(n), send=()=>{}, press=()=>{const a=answer('shield'); if(a) sent.push(a.claim); return a}, safeGet=k=>store[k]??null, remember=(k,v)=>{store[k]=v}
+          const told=[], beep=n=>played.push(n), send=(a,v)=>told.push([a,v,Math.round(now*1000)/1000]), press=()=>{const a=answer('shield'); if(a) sent.push(a.claim); return a}, safeGet=k=>store[k]??null, remember=(k,v)=>{store[k]=v}
           const run=to=>{ timers.filter(t=>t&&t.at<=to&&!t.done).forEach(t=>{t.done=true;t.fn()}); now=to }
           """ % (json.dumps(stored or {}), json.dumps(device == 'touch'), seat, json.dumps(device == 'pad'))
         body = re.sub(r'^(import .*|export )', '', source, flags=re.M)
@@ -211,6 +230,26 @@ class Page(unittest.TestCase):
         for broken in ('x', '3', 'null', '{"last":["a",null],"shift":"9"}', '[]'):
             self.assertEqual([.1], self.habit([.1], stored={'timing.keys': broken})['told'])
         self.assertEqual([.38], self.habit([.5], stored={'timing.keys': '{"last":[],"shift":9}'})['told'])
+
+    def test_the_page_says_once_when_nobody_pressed_in_time(self):
+        opened = json.dumps(self.event())
+        start = "battle('f'); read({side:'a',state:{elapsed:5},events:[%s]});" % opened
+        steps = "for (let t=.01;t<2;t+=.01) { run(t); %s }"
+        said = lambda extra='', **how: self.page(start+steps % extra+' return told', **how)
+        (action, value, at), = said("if (t>.85) read({side:'a',state:{elapsed:5.8},events:[]})")
+        self.assertEqual(['pass', dict(fight='f', prompt=1)], [action, value])
+        self.assertTrue(.99 <= at <= 1.03, at)
+        # Pressed, taken back, or a battle that is over: no word.
+        self.assertEqual([], said("if (Math.abs(t-.9)<.001) press()"))
+        self.assertEqual([], said("if (Math.abs(t-.5)<.001) read({side:'a',state:{elapsed:5.5},events:[%s]})" % json.dumps(self.event('closed'))))
+        self.assertEqual([], said("if (Math.abs(t-.9)<.001) forget()"))
+        # A press that the learned delay still makes good is waited for.
+        late = said(stored={'timing.pad': '{"last":[],"shift":0.12}'})[0][2]
+        self.assertTrue(1.11 <= late <= 1.15, late)
+        # A moment that moves takes the word along.
+        moved = said("if (Math.abs(t-.3)<.001) read({side:'a',state:{elapsed:5.3},events:[%s]})" % json.dumps(self.event('moved', time=5.3, left=.7)))
+        self.assertEqual(1, len(moved))
+        self.assertTrue(1.19 <= moved[0][2] <= 1.23, moved)
 
     def test_a_shared_moment_sounds_once_for_a_couch(self):
         for seat, sounds in ((1, 1), (2, 0)):

@@ -234,6 +234,7 @@ export class SharedHand {
     }
     this.root.hidden = false
     this.render()
+    for (const event of frame.events || []) if (event.type === 'card_rejected' && event.side === frame.side && event.reason === 'target_fainted') this.refuse(event.card_id)
     if (this.info.parentNode !== parent) parent.appendChild(this.info)
     this.renderInfo(frame)
   }
@@ -377,6 +378,14 @@ export class SharedHand {
     }
     for (const write of this.live) write()
     this.shine()
+  }
+  // The card came too late for the creature it was meant for: it shakes its head, and nothing was spent.
+  refuse(id) {
+    const card = this.cards.find(c => c.id === id), el = card && this.root.querySelector('.shared-card[data-kind="' + card.kind + '"]')
+    if (!el) return
+    el.classList.remove('refused')
+    void el.offsetWidth
+    el.classList.add('refused')
   }
   // The card to light (timing.lit()), or null. Asked with every state of the battle.
   light(lit) {

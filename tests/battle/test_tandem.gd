@@ -6,6 +6,7 @@ extends SceneTree
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
 const Tandem := preload("res://scripts/battle/tandem.gd")
+const TimedPress := preload("res://scripts/battle/timed_press.gd")
 const US := ["a1", "a2"]
 
 var failures := 0
@@ -65,6 +66,7 @@ func _initialize() -> void:
 	_test_messages()
 	_test_nobody_presses()
 	_test_against_the_clock()
+	_test_a_last_blow_in_the_wait()
 	if failures == 0:
 		print("PASS tandem: %d checks" % checks)
 	quit(1 if failures else 0)
@@ -243,3 +245,53 @@ func _test_against_the_clock() -> void:
 		_wait(sim, tandem, US, n * 0.1)
 		tandem.press(sim, US, "a1")
 		_check(_wait(sim, tandem, US, 3.0) == ["a1"] and sim.held_ultimates.is_empty(), "unanswered after %s s it goes alone, once" % (n * 0.1))
+
+
+# One waits for the friend, and just then a blow that would beat the friend makes the field stand still. The order of the
+# steps is the referee's: while the field stands still the waiting stands still as well.
+func _test_a_last_blow_in_the_wait() -> void:
+	for answer in ["", "shield", "word"]:
+		var sim = _sim(1.0, 0.4)
+		sim.timed = TimedPress.new()
+		for side in US:
+			sim.timed.seat(side, "on", true)
+		var tandem = Tandem.new()
+		var mine = sim.units["a2_0"]
+		var foe = sim.units["b1_0"]
+		foe.position = mine.position + Vector2(0, 60)
+		foe.state = "attacking"
+		foe.target_id = mine.id
+		foe.current_move_id = foe.move_ids[0]
+		foe.action_time_left = 0.6
+		mine.hp = 1
+		sim.rules.sides["a2"]["pokeballs"] = 3
+		sim.timed._open.clear()
+		sim.timed._start(sim, "a2", mine, {"kind": "guard", "foe": foe.id, "move": foe.current_move_id, "left": 0.6, "tele": "", "cast": false})
+		var id: int = sim.timed._open["a2"]["id"]
+		for n in 9:
+			sim.step()
+		_check(tandem.press(sim, US, "a1"), "%s: the first press waits" % answer)
+		sim.drain_events()
+		var went := []
+		var still := 0
+		var fell := 0
+		for n in 75:
+			if not sim.timed.is_standing():
+				tandem.tick(sim, US)
+			else:
+				still += 1
+				if still == 3 and answer == "shield":
+					mine.hp = 400   # what a shield can save
+					sim.play_card("a2", "a2_shield", {"unit_id": mine.id})
+					sim.timed.played(sim, "a2", "shield", mine.id, {"prompt": id, "off": 0.0})
+				if still == 3 and answer == "word":
+					sim.timed.let_go("a2", id)
+			for ev in sim.drain_events():
+				if ev.type == "card_played" and ev.kind == "signature":
+					went.append(ev.side)
+				fell += int(ev.type == "unit_fainted" and ev.unit_id == mine.id)
+			sim.step()
+		_check(still > 0, "%s: the field stood still in the wait" % answer)
+		_check(went == ["a1"], "%s: the one who waited goes alone, once: %s" % [answer, went])
+		_check(fell == int(answer != "shield"), "%s: the friend falls once, or not at all: %d" % [answer, fell])
+		_check(sim.held_ultimates.is_empty() and not tandem.state(sim, US).first == "a1", "%s: nothing is held afterwards" % answer)

@@ -18,6 +18,7 @@ const RESULT_LIFE := 1.5
 const FADE := 0.16
 const RECENT := 5              # snapshots that tell the time of the moment; older ones know nothing of a stall since
 const WAIT := 1.2              # how long a played card waits for the referee
+const SLOW := 0.25             # speed of the picture while a last blow waits
 const HOLD := 0.09             # a perfect shield holds the own creature this long, in the picture alone
 const DARK := 0.55
 const SPOTS := 4
@@ -74,6 +75,12 @@ var quiet := false              # a sad day in the story: a good play is seen, b
 var calm := false               # the player asked for less motion: no flicker, no shake, no flying lights
 
 
+var _held := {}                 # creatures whose last blow waits for a press (timed_press.gd) -> how much of their leap is left
+var _held_at := -1.0            # time of the battle that stands still meanwhile
+var _held_until := 0.0          # in case the word that it goes on gets lost
+var _pace := 1.0
+
+
 func _init(p_stage: ArenaStage) -> void:
 	_stage = p_stage
 	_spots.resize(SPOTS)
@@ -115,8 +122,30 @@ func lit(side: String) -> Dictionary:
 	return {"card": CARDS.get(p.kind, ""), "share": clampf((now - p.opened) / maxf(0.05, p.moment - p.opened), 0.0, 1.0), "hot": absf(now - p.moment) <= p.good}
 
 
+# The field stands still for a moment before a creature falls: the picture slows down as if the blow took its time, and
+# goes on at once when the battle does. Returns the speed of the picture.
+func pace(delta: float) -> float:
+	if not _held.is_empty() and (_stage.sim.elapsed > _held_at + 0.001 or _now() > _held_until):
+		_held.clear()
+	_pace = move_toward(_pace, SLOW, delta * 6.0) if not _held.is_empty() else move_toward(_pace, 1.0, delta * 12.0)
+	return _pace
+
+
+# A creature that waits for its last blow does not hang in the air: it comes down.
+func settle_down(uid: String, height: float, delta: float) -> float:
+	if not _held.has(uid):
+		return height
+	_held[uid] = maxf(0.0, float(_held[uid]) - delta * 8.0)
+	return height * float(_held[uid])
+
+
 func handle(ev: Dictionary) -> void:
 	var type := str(ev["type"])
+	if type == "timing_held":
+		_held[str(ev.get("unit_id", ""))] = 1.0
+		_held_at = float(ev.get("time", _stage.sim.elapsed))
+		_held_until = _now() + 1.5
+		return
 	if type == "timing_together":
 		for side in ev.get("sides", []):
 			if _keys.has(str(side)) and _prompts.has(str(side)):

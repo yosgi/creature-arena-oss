@@ -175,7 +175,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 and type(value[1]) is bool)
         # The client sends its settings and an idle stick by itself.
         if action not in ('run', 'timingMode') and not menu and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
-            if action not in ('load', 'mount'):  # the page sends these by itself when a battle begins
+            if action not in ('load', 'mount', 'pass'):  # the page sends these by itself in a battle
                 self.pressed_at[i] = self.now
             if not goal and action not in READING:
                 self.end_way(i)

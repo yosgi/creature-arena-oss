@@ -41,6 +41,8 @@ func _run() -> void:
 	_test_the_card_must_be_there()
 	_test_slow_blows()
 	_test_the_last_blow()
+	_test_no_press_said()
+	_test_the_last_blow_of_all()
 	_test_nobody_else_counts()
 	_test_put_back()
 	_test_ultimates()
@@ -479,7 +481,7 @@ func _test_the_card_must_be_there() -> void:
 # Attacks that hurt a beat after their windup: the card lights at once, stays lit until the blow, and the moment is right.
 # A real blow of a real battle that is more than the lit creature has left. press: seconds after the moment, or INF; late: how
 # long that press is on its way; hp: what the creature has left, as a share of the blow.
-func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare := false) -> Dictionary:
+func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare := false, pass_at := INF, setup := Callable()) -> Dictionary:
 	var sim = _sim(["player"], "on", true, _blow_seed, ["squirtle", "charmander"], ["bulbasaur", "charmander"])
 	var twin = _sim([], "on", true, _blow_seed, ["squirtle", "charmander"], ["bulbasaur", "charmander"])
 	for each in [sim, twin]:
@@ -505,7 +507,7 @@ func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare :
 		ahead.put_back()
 	if hit == 0:   # no such blow before the first creature fell: another battle
 		_blow_seed += 1
-		return _last_blow(press, late, share, kind, bare)
+		return _last_blow(press, late, share, kind, bare, pass_at, setup)
 	prompt = sim.timed._open["player"]
 	prompt["kind"] = kind
 	var id: int = prompt["id"]
@@ -515,11 +517,17 @@ func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare :
 		each.rules.sides["player"]["pokeballs"] = 3
 		each.rules.sides["player"]["pokeball_progress"] = 0.0
 		each.rules.sides["player"]["swap_cd_left"] = 0.0
+	if setup.is_valid():
+		setup.call(sim)
+		setup.call(twin)
 	sim.drain_events()
-	var out := {"hit": hit, "full": full, "grade": "", "still": 0, "same": true, "events": [], "played": false, "refused": false, "paid": 0.0, "heard": true}
+	var out := {"hit": hit, "full": full, "grade": "", "still": 0, "same": true, "events": [], "played": false, "refused": false, "paid": 0.0, "heard": true, "start_energy": 3.0}
 	var clock := 0.0
 	var due: float = prompt["moment"] - sim.elapsed + press + late
+	var word: float = prompt["moment"] - sim.elapsed + pass_at
 	for n in 90:
+		if clock >= word:
+			sim.timed.let_go("player", id)
 		if not out["played"] and clock >= due:
 			out["played"] = true
 			var claim: Variant = null if bare else {"prompt": id, "off": press}
@@ -545,6 +553,7 @@ func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare :
 		if out["played"] and sim.elapsed > float(prompt["moment"]) + 0.3:
 			break
 	out["alive"] = mine.is_alive()
+	out["end_energy"] = sim.rules.sides["player"]["pokeballs"] + sim.rules.sides["player"]["pokeball_progress"]
 	out["hp"] = mine.hp
 	out["active"] = sim.active["player"]
 	out["newcomer_shield"] = sim.units["player_1"].has_shield()
@@ -578,16 +587,56 @@ func _test_the_last_blow() -> void:
 			var name := "beyond any shield, %s s off, %s s on the way" % [off, late]
 			_check(not got["alive"] and _count(got, "unit_fainted") == 1, "%s: it falls, once" % name)
 			_check(not got["newcomer_shield"], "%s: whoever comes in has no shield from it" % name)
-			if got["still"] > 0:
-				_check(got["grade"] == "" and _count(got, "timing_result") == 0 and is_zero_approx(got["paid"]), "%s: no praise, and it cost nothing: %s %s" % [name, got["grade"], got.get("paid")])
+			_check(got["grade"] == "" and _count(got, "timing_result") == 0 and _count(got, "timing_guarded") == 0, "%s: no praise for a fall: %s" % [name, got["grade"]])
+			_check(got["end_energy"] >= got["start_energy"] - 0.001, "%s: and it cost nothing: %s to %s" % [name, got["start_energy"], got["end_energy"]])
 	# Too late, even for the standstill.
 	var missed := _last_blow(0.0, 0.8)
+	var falls: Array = missed["events"].filter(func(ev): return ev.type in ["timing_result", "timing_guarded"])
+	_check(falls.is_empty(), "and nothing is praised")
 	_check(missed["refused"] and not missed["alive"] and not missed["newcomer_shield"], "a press that comes after the fall is refused and shields nobody")
 	# The switch.
 	for late in [0.0, 0.2]:
 		var got := _last_blow(0.0, late, 0.9, "dodge")
 		_check(got["grade"] == "perfect" and got["alive"] and got["active"] == "player_1" and _count(got, "unit_fainted") == 0, "the switch gets it out in time, %s s on the way: %s" % [late, got["grade"]])
 		_check(got["heard"] and (late == 0.0 or got["still"] > 0), "the referee plays that card while the field stands still, and no other")
+
+
+# The page says that nobody pressed: the field goes on at once. It speaks only for its own seat and its own prompt.
+func _test_no_press_said() -> void:
+	var cap := _last_blow(INF)
+	for at in [0.2, 0.25, 0.3]:
+		var got := _last_blow(INF, 0.0, 0.9, "guard", false, at)
+		_check(not got["alive"] and got["same"] and got["still"] < cap["still"], "said after %s s: %d steps instead of %d, and every tick the same" % [at, got["still"], cap["still"]])
+	var early := _last_blow(INF, 0.0, 0.9, "guard", false, -0.4)
+	_check(early["still"] == 0 and early["same"] and not early["alive"], "said before the blow there is no standstill at all")
+	var after := _last_blow(0.0, 0.3, 0.9, "guard", false, 0.2)
+	_check(not after["alive"] and _count(after, "timing_guarded") == 0 and not after["newcomer_shield"], "a press that comes after the word does not count")
+	var sim = _guard()
+	sim.timed.let_go("opponent", sim.timed._open["player"]["id"])
+	sim.timed.let_go("player", 999)
+	_check(not sim.timed._open["player"].get("passed", false), "neither another seat nor another number ends this prompt")
+	sim.timed.let_go("player", sim.timed._open["player"]["id"])
+	sim.elapsed += 0.6
+	_check(_play(sim, "player", 0.0) == "late", "after the word even a claimed good moment is late")
+
+
+# The last creature of a trainer, and one that would evolve from the same blow.
+func _test_the_last_blow_of_all() -> void:
+	var alone := func(sim): sim.units["player_1"].hp = 0; sim.units["player_1"].state = "fainted"
+	var none := _last_blow(INF, 0.0, 0.9, "guard", false, INF, alone)
+	_check(none["same"] and none["still"] > 0 and _count(none, "unit_fainted") == 1 and _count(none, "battle_ended") == 1, "the last blow of a battle waits, then ends it once")
+	var saved := _last_blow(0.0, 0.2, 0.9, "guard", false, INF, alone)
+	_check(saved["alive"] and saved["grade"] == "perfect" and _count(saved, "battle_ended") == 0, "answered in time the battle goes on")
+	var lost := _last_blow(0.0, 0.2, 0.05, "guard", false, INF, alone)
+	_check(not lost["alive"] and _count(lost, "timing_result") == 0 and _count(lost, "battle_ended") == 1, "beyond any shield it ends, once and without praise")
+	var grows := func(sim):
+		sim.comeback = Comeback.new()
+		sim.comeback.allow("player", [{"comeback": {"family": "squirtle", "stage": 2}}, {}])
+		sim.units["player_0"].max_hp = roundi(sim.units["player_0"].hp * 1.5)   # above half before the blow, below it after a shield
+	none = _last_blow(INF, 0.0, 0.9, "guard", false, INF, grows)
+	_check(none["same"] and none["still"] > 0 and _count(none, "comeback_started") == 0 and _count(none, "unit_fainted") == 1 and not none["alive"], "unanswered it falls before it can evolve, once")
+	saved = _last_blow(0.0, 0.2, 0.9, "guard", false, INF, grows)
+	_check(saved["alive"] and saved["grade"] == "perfect" and saved["still"] > 0 and _count(saved, "comeback_started") == 1 and _count(saved, "unit_fainted") == 0, "saved in time, it lives to evolve")
 
 
 # Only the blow that lit the card is the answered one.

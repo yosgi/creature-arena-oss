@@ -682,7 +682,7 @@ func handle_event(ev: Dictionary) -> void:
 		"evolved":
 			_transitions.on_evolved(ev)
 			_comeback.on_changed(ev)
-		"timing_open", "timing_moved", "timing_closed", "timing_result", "timing_guarded", "timing_together", "tandem_started":
+		"timing_open", "timing_moved", "timing_held", "timing_closed", "timing_result", "timing_guarded", "timing_together", "tandem_started":
 			_timing.handle(ev)
 		"comeback_started":
 			_comeback.on_started(ev)
@@ -979,6 +979,7 @@ func _process(delta: float) -> void:
 	var ts := get_time_scale()
 	if _slowmo_t > 0.0:
 		_slowmo_t = maxf(0.0, _slowmo_t - real)
+	ts *= _timing.pace(real)
 	delta *= ts
 	_fx.time_scale = ts
 	_pfx.time_scale = ts
@@ -1143,6 +1144,7 @@ func _sync_units(delta: float) -> void:
 					var phase := fposmod(float(effect.get("age", 0.0)), interval) / interval
 					v.hop_height = 11.0 if bool(effect.get("continuous_travel", false)) else 30.0 * sin(PI * phase)
 					break
+		v.hop_height = _timing.settle_down(str(uid), v.hop_height, delta)
 		if v.hop_height <= 0.0 and str(_end_beat.get("outcome", "")) == "victory" and (_end_beat["winners"] as Array).has(uid):
 			v.hop_height = _ending.victory_hop(float(_end_beat["t"]))
 		v.visible = on_field or (v.faint_time >= 0.0 and v.alive_view)

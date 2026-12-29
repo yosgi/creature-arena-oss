@@ -136,6 +136,17 @@ class WhatACardIsFor(unittest.TestCase):
         self.assertEqual([], [rule for rule in hidden if '.shared-icon' in rule or '.shared-for' in rule or re.search(r'\.shared-card[^{]*strong', rule)])
 
 
+class TooLate(unittest.TestCase):
+    def test_only_the_refused_card_shakes_and_only_for_its_own_player(self):
+        body = """Object.defineProperty(Node.prototype,'offsetWidth',{get(){return 1}}); const it=(id,kind)=>({id,kind,title:kind,cost:1,targets:[{ok:true,target:{unit_id:'b'},name:'x'}]})
+          const show=events=>hand.update({id:'f',side:'a1',events,controls:{active:'a',energy:3,maxEnergy:5,roster:[mon('a',{active:true}),mon('b')],cards:[it('s','shield'),it('p','partner')]}},true,{appendChild(){}})
+          const shaken=events=>{ show([]); hand.root.querySelector=q=>hand.root.all().find(n=>q.includes('"'+n.dataset.kind+'"'))
+            show(events); const out=hand.root.all().filter(n=>/refused/.test(n.className)).map(n=>n.dataset.kind); hand.root.all().forEach(n=>{n.className=n.className.replace(/ refused/g,'')}); return out }
+          const no={type:'card_rejected',card_id:'s',side:'a1',reason:'target_fainted'}
+          console.log(JSON.stringify([shaken([no]),shaken([]),shaken([{...no,side:'a2'}]),shaken([{...no,reason:'cooldown'}]),shaken([{...no,card_id:'gone'}])]))"""
+        self.assertEqual([['shield'], [], [], [], []], WhoComesNext.page(self, body))
+
+
 class WhoComesNext(unittest.TestCase):
     """A reserve can be framed at any time; one press of the switch brings it in."""
 

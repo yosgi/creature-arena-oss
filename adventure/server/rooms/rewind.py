@@ -26,7 +26,7 @@ from battle.encounter import Encounter
 from stories.eggs import TABLE, Egg
 
 # What the page sends by itself or many times a second. None of it gives or takes anything.
-SMALL = {'axis', 'move', 'approach', 'here', 'title', 'load', 'mount', 'card', 'next'}
+SMALL = {'axis', 'move', 'approach', 'here', 'title', 'load', 'mount', 'card', 'next', 'pass'}
 WALK = 1  # seconds of the game
 STEP = 5  # seconds of the game after which a room without actions is copied
 APART = 10  # seconds of the game after which the older copy is replaced

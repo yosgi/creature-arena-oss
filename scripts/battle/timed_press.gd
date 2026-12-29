@@ -123,7 +123,7 @@ func at_stake(sim) -> bool:
 
 func _may_answer(sim, side: String) -> bool:
 	var prompt: Dictionary = _open.get(side, {})
-	return not prompt.is_empty() and prompt["grade"] == "" and not prompt.get("held", false) and trainers.has(side) \
+	return not prompt.is_empty() and prompt["grade"] == "" and not prompt.get("held", false) and not prompt.get("passed", false) and trainers.has(side) \
 		and can_answer(sim, side, String(prompt["kind"]))
 
 
@@ -137,6 +137,7 @@ func hold(sim, before) -> void:
 	_standing = beaten
 	for side in _standing:
 		_open[side]["held"] = true
+		sim.emit_event("timing_held", {"prompt": _open[side]["id"], "side": side, "unit_id": _open[side]["unit_id"]})
 
 
 # True while the field stands still. The rings of the others stand still with it.
@@ -159,7 +160,7 @@ func standing(sim, delta: float) -> bool:
 
 func _awaited(sim, side: String) -> bool:
 	var prompt: Dictionary = _open.get(side, {})
-	return not prompt.is_empty() and prompt["grade"] == "" and trainers.has(side) \
+	return not prompt.is_empty() and prompt["grade"] == "" and not prompt.get("passed", false) and trainers.has(side) \
 		and sim.elapsed + float(prompt["waited"]) - float(prompt["moment"]) <= float(prompt["good"]) + LATENCY + STEP
 
 
@@ -172,15 +173,24 @@ func missed(side: String, claim: Variant) -> bool:
 	return claim is Dictionary and _fallen.has(side) and (claim.get("prompt") is int or claim.get("prompt") is float) and float(claim["prompt"]) == float(_fallen[side])
 
 
-# Whether the creature is still there after the tick that waits, answered with this grade.
-func _survives(sim, side: String, prompt: Dictionary, grade: String) -> bool:
+# Whether the creature falls to the answered attack although the card was played in time.
+func _doomed(sim, side: String, prompt: Dictionary, grade: String) -> bool:
 	var unit := String(prompt["unit_id"])
 	var before := BattleRewind.take(sim)
 	_answer(sim, side, prompt, grade)
-	sim._step()
-	var out: bool = sim.units[unit].is_alive()
+	while sim.units[unit].is_alive() and not sim.is_over and sim.elapsed <= float(prompt["moment"]) + GUARD_TIME:
+		sim._step()
+	var out: bool = not sim.units[unit].is_alive() and (prompt.get("free", false) or int(prompt["taken"]) > 0)
 	before.put_back()
 	return out
+
+
+# The page of this trainer says that the time for a press is over and none was made: the field need not wait any longer.
+# It speaks for its own prompt alone, and a press that comes afterwards is too late.
+func let_go(side: String, id: int) -> void:
+	var prompt: Dictionary = _open.get(side, {})
+	if not prompt.is_empty() and int(prompt["id"]) == id and prompt["grade"] == "":
+		prompt["passed"] = true
 
 
 # The card did not keep the creature up, so it was free. given: what the good moment has paid already.
@@ -296,6 +306,16 @@ static func _travel(sim, from, to, move: Dictionary) -> float:
 # exceptions are the trainer's creature fainting or leaving the field, a battle that stands still for a story, and its end.
 func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	var over: float = sim.elapsed - float(prompt["moment"])
+	if prompt.get("pending", false):
+		if not sim.units[String(prompt["unit_id"])].is_alive():
+			if not prompt.get("free", false):
+				_free(sim, side, CARDS[prompt["kind"]])
+			_close(sim, side, prompt)
+		elif over > GUARD_TIME:   # somebody else changed what was coming, and it still stands
+			prompt["pending"] = false
+			_praise(sim, side, prompt, prompt["grade"])
+			_open.erase(side)
+		return
 	if String(prompt["grade"]) != "":
 		if over > (COVER if prompt["kind"] == "dodge" else GUARD_TIME) or sim.is_over:
 			_open.erase(side)
@@ -395,11 +415,10 @@ func played(sim, side: String, card_kind: String, unit_id: String, claim: Varian
 	var grade := _judge(sim, prompt, claim)
 	if grade == "":
 		return ""
-	if side in _standing and CUT.has(grade) and not _survives(sim, side, prompt, grade):
-		# Not even this keeps it up: it falls as it would have.
-		_free(sim, side, card_kind)
-		_close(sim, side, prompt)
-		_fallen[side] = prompt["id"]
+	if CUT.has(grade) and _doomed(sim, side, prompt, grade):
+		# Not even this keeps it up. The card works, but nobody is praised for a fall (see _follow_up).
+		prompt["grade"] = grade
+		prompt["pending"] = true
 		return ""
 	return _answer(sim, side, prompt, grade)
 
@@ -407,7 +426,7 @@ func played(sim, side: String, card_kind: String, unit_id: String, claim: Varian
 # While a partner evolves cards wait, but not the one that answers the hit which brought the evolution on.
 func answers(side: String, card_kind: String) -> bool:
 	var prompt: Dictionary = _open.get(side, {})
-	return (card_kind == "shield" or side in _standing) and not prompt.is_empty() and prompt["grade"] == "" and CARDS[prompt["kind"]] == card_kind
+	return (card_kind == "shield" or side in _standing) and not prompt.is_empty() and prompt["grade"] == "" and not prompt.get("passed", false) and CARDS[prompt["kind"]] == card_kind
 
 
 # "" when the card names another prompt.
@@ -421,6 +440,8 @@ func _judge(sim, prompt: Dictionary, claim: Variant) -> String:
 			return ""
 		if (off is int or off is float) and is_finite(float(off)):
 			at = clampf(float(off), arrived - LATENCY, arrived + STEP)
+	if prompt.get("passed", false):
+		return "late"
 	if absf(at) <= float(prompt["perfect"]):
 		return "perfect"
 	if absf(at) <= float(prompt["good"]):
@@ -428,8 +449,7 @@ func _judge(sim, prompt: Dictionary, claim: Variant) -> String:
 	return "early" if at < 0.0 else "late"
 
 
-func _answer(sim, side: String, prompt: Dictionary, grade: String) -> String:
-	prompt["grade"] = grade
+func _praise(sim, side: String, prompt: Dictionary, grade: String) -> void:
 	var event := {"prompt": prompt["id"], "side": side, "unit_id": prompt["unit_id"], "kind": prompt["kind"], "card": CARDS[prompt["kind"]], "grade": grade,
 		"reward": "", "amount": 0.0}
 	if CUT.has(grade):
@@ -437,6 +457,11 @@ func _answer(sim, side: String, prompt: Dictionary, grade: String) -> String:
 		_reward(sim, side, grade, event)
 		prompt["given"] = event["amount"]
 	sim.emit_event("timing_result", event)
+
+
+func _answer(sim, side: String, prompt: Dictionary, grade: String) -> String:
+	prompt["grade"] = grade
+	_praise(sim, side, prompt, grade)
 	if prompt["kind"] == "dodge" and CUT.has(grade):
 		prompt["went"] = prompt["unit_id"]
 		prompt["unit_id"] = String(sim.active.get(side, ""))
@@ -492,7 +517,8 @@ func soften(sim, attacker, target, move_id: String, amount: int) -> int:
 			prompt["free"] = true   # pressed before the blow, and it falls all the same
 			_free(sim, target.side, "shield", float(prompt.get("given", 0.0)))
 		var bare := roundi(amount / maxf(0.05, 1.0 - float(target.shield_reduction))) if target.has_shield() else amount
-		_kept(sim, prompt, maxi(0, sim.hp_loss(target, bare) - sim.hp_loss(target, left)))
+		if not prompt.get("pending", false):
+			_kept(sim, prompt, maxi(0, sim.hp_loss(target, bare) - sim.hp_loss(target, left)))
 		return left
 	if prompt["grade"] == "":
 		if sim.hp_loss(target, amount) >= target.hp:

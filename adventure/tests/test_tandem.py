@@ -99,14 +99,17 @@ class Engine(unittest.IsolatedAsyncioTestCase):
 class Referee(unittest.IsolatedAsyncioTestCase):
     """What the battle engine does with a trainer who switched timed cards off, or who went away."""
 
-    async def battle(self, folder):
+    async def battle(self, folder, health=1, kind='canyon_gym'):
         stage, _ = try_battles.make(folder)['try']
         f = try_battles.ready(stage, False)
         for seat, team in enumerate((('blastoise', 'venusaur', 'raichu'), ('charizard', 'raichu'))):
             for form in reversed(team):
                 stage.lead(form, 24, seat)
-        f.begin_trial(0, 'canyon_gym', True)
+        f.begin_trial(0, kind, True)
         game = f.fights[0].game
+        for party in game.spec['parties'][:2]:
+            for mon in party:
+                mon['health'] = health
         for seat in (0, 1):
             f.act(seat, 'load', None)
         await started(self, f, 0, game)
@@ -116,6 +119,54 @@ class Referee(unittest.IsolatedAsyncioTestCase):
         for _ in range(times):
             packets = await game.ask(.075)
         return [packet['controls'] for packet in packets['packets']]
+
+    async def test_a_card_for_a_creature_that_has_fallen_is_refused(self):
+        """It costs nothing and does not shield whoever came in; the word "no press" ends the standstill of that seat."""
+        seen = dict(refused=0, waited={True: [], False: []})
+        for n in range(12):  # until both kinds have happened; the battles are drawn anew each time
+            word = n % 2 == 1
+            if seen['refused'] and all(seen['waited'].values()):
+                break
+            with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+                game = await self.battle(folder, health=.2, kind='wind_rematch')
+                game.assist = [False, False]
+                game.timing = [dict(mode='on', known=True)]*2
+                lit, held, last = {}, {}, -1
+                for _ in range(900):
+                    out = await game.ask(.075)
+                    packets = {packet['side']: packet for packet in out['packets']}
+                    state = packets['a1']['state']
+                    for event in packets['a1']['events']:
+                        side = event.get('side')
+                        if event['type'] == 'timing_held':
+                            held[side] = 1
+                            lit[side] = event['prompt']
+                            if word:
+                                game.passes[('a1', 'a2').index(side)] = dict(seat=('a1', 'a2').index(side), prompt=event['prompt'])
+                        if event['type'] == 'unit_fainted' and side in held:
+                            seen['waited'][word].append(held.pop(side))
+                    if state['elapsed'] == last:
+                        held = {side: n+1 for side, n in held.items()}
+                    last = state['elapsed']
+                    for side in list(lit):
+                        controls = packets[side]['controls']
+                        shield = next((c for c in controls['cards'] if c['kind'] == 'shield' and c['targets'] and c['targets'][0]['ok']), None)
+                        if side in held or not shield or not controls['active']:
+                            continue
+                        seat, energy = ('a1', 'a2').index(side), controls['energy']
+                        game.inbox.append(dict(seat=seat, card=dict(card_id=shield['id'], target=shield['targets'][0]['target'],
+                                                                    timed=dict(prompt=lit.pop(side), off=0))))
+                        after = (await game.ask(.075))['packets'][seat]
+                        self.assertIn(('card_rejected', 'target_fainted'), [(e['type'], e.get('reason')) for e in after['events']])
+                        self.assertGreaterEqual(after['controls']['energy'], energy)
+                        self.assertFalse([e for e in after['events'] if e['type'] == 'shield_applied' and e.get('side') == side])
+                        seen['refused'] += 1
+                    if out['winner']:
+                        break
+                game.close()
+        self.assertGreater(seen['refused'], 0, seen)
+        self.assertTrue(all(seen['waited'].values()), seen)
+        self.assertLess(max(seen['waited'][True]), max(seen['waited'][False]), seen)
 
     async def test_no_offer_for_somebody_who_switched_timed_cards_off(self):
         lit = {}
