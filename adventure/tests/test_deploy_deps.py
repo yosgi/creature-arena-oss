@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 BUILD = HERE.parents[1] / 'tools/cloudflare/build.sh'
 OPTIONAL = {'PIL', 'numpy', 'aiohttp'}
 # These start the real server, some of them through other modules, so the build leaves them out.
-NEED_SERVER = {'test_lan', 'test_next_up', 'test_photo_view', 'test_photos', 'test_room_limits',
+NEED_SERVER = {'test_balance_probe', 'test_lan', 'test_next_up', 'test_photo_view', 'test_photos', 'test_room_limits',
                'test_stage', 'test_tandem', 'test_try_battles'}
 
 

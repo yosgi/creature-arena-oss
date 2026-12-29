@@ -3,6 +3,9 @@ extends SceneTree
 # half-health rules of referee.gd with the tactics AI on both sides. Input comes from
 # balance_report.py.
 # godot --headless --path . -s adventure/tools/balance_probe.gd -- <cases.json> <out.json>
+#
+# Numbers measured up to 2026-12-29 cannot be compared with later ones wherever a creature begins fully grown (from level 5
+# or 10 on, by its kind): the probe did not deal it its ultimate card, so neither side had one in those battles.
 const Runner = preload("res://server/battle_runner.gd")
 const Factory = preload("res://server/battle_sim_factory.gd")
 const Comeback = preload("res://scripts/battle/comeback.gd")
@@ -29,6 +32,7 @@ func _initialize() -> void:
 		var total := 0.0
 		var left := 0.0
 		var issues := ""
+		var hands := {}
 		var evolved := 0
 		var asked := 0
 		var charged := 0.0
@@ -38,6 +42,7 @@ func _initialize() -> void:
 			if r.has("issue"):
 				issues = r.issue
 				break
+			hands = r.hands
 			wins += int(r.winner == "A")
 			draws += int(r.winner == "draw")
 			total += float(r.time)
@@ -49,7 +54,7 @@ func _initialize() -> void:
 				charges += 1
 		var played := maxi(1, int(c.get("seeds", 8)))
 		out.append({"name": c.name, "wins": wins, "draws": draws, "games": played,
-			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "asked": asked, "charged": charged, "charges": charges, "issue": issues})
+			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "asked": asked, "charged": charged, "charges": charges, "hands": hands, "issue": issues})
 		print("PROBE %s %d/%d draws=%d t=%.1f hp_left=%.2f %s" % [c.name, wins, played, draws, total / played, left / played, issues])
 	var f := FileAccess.open(args[1], FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
@@ -91,6 +96,12 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), {
 				"start_stage": int(m.stage), "stat_mult": {"hp": boost * float(m.get("health", 1)), "attack": boost * float(m.get("strength", 1)), "defense": boost}})
 			unit.evolution_gates = [5, 10]
+	# As in referee.gd: the stages are set after the first deal, so a final form gets its ultimate card here.
+	for side in sides:
+		runner.sim.rules.ensure_signature_cards(runner.sim, side)
+	var hands := {}
+	for side in sides:
+		hands[side] = runner.sim.rules.get_hand(side).size()
 	var enemy: String = "b1" if coop else "opponent"
 	runner.sim.comeback = Comeback.new()
 	for k in sides.size():
@@ -159,4 +170,4 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			hp += maxf(0.0, float(u.hp))
 			mx += float(u.max_hp)
 	return {"winner": runner.winner_team() if runner.is_over() else "draw", "time": t, "left": hp / maxf(1.0, mx),
-		"evolved": runner.sim.comeback.done.size(), "asked": asked, "charged": charged}
+		"evolved": runner.sim.comeback.done.size(), "asked": asked, "charged": charged, "hands": hands}
