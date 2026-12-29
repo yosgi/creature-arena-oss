@@ -34,6 +34,10 @@ body.shared-battle #photoButton { top:76px; left:calc(var(--seatWidth) - 56px); 
 html.big-battle body.shared-battle #photoButton { top:112px }
 @media (max-height:800px) { html.big-battle body.shared-battle #photoButton { visibility:hidden } }
 body.shared-battle #photoNote { top:130px; left:10px; max-width:calc(var(--seatWidth) - 20px); box-sizing:border-box; transform:none }
+/* Alone on a phone held upright the field is as wide as the window: the free line under the name of the opponent. */
+@media (max-width:600px) and (min-aspect-ratio:1/3) and (max-aspect-ratio:3/4) {
+  body:not(.shared-battle):has(#game.combat) #photoButton { top:58px; width:42px; height:42px; transform:none }
+}
 /* On a split screen with a battle in the left half: under the cards beside the field, or hidden where there is no such
    place (a narrow half, a low window, larger panels). */
 body[data-split-battle=other] #photoButton { visibility:hidden }
