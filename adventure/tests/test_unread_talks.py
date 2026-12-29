@@ -10,7 +10,7 @@ from field.dialogue import RETURNS
 from field.wild import Field
 from rooms import saves
 from rooms.room import join, leave
-from stories import bay_data, fog, lake, ranch, registry, school, valley
+from stories import bay_data, fog, lake, north_data, ranch, registry, school, valley
 from stories.dragon_photo import PHOTO_FLAG
 from stories.episode import Once
 from test_growth import Peer
@@ -207,6 +207,38 @@ class ComesBack(Talks):
         await self.back()
         self.steps(2)
         self.assertIsNone(self.key())
+
+    async def test_the_question_at_the_supper_table_is_asked_there_again(self):
+        """The friend wanted something else and is gone. The page that asks once more says so, and says it again to
+        whoever lost the connection over it, at the table and not by itself."""
+        for mine, theirs, wish in ((north_data.STAY, north_data.GO, '想带怪力一起走'), (north_data.GO, north_data.STAY, '想让怪力留下来')):
+            with self.subTest(mine):
+                f = await self.start()
+                f.flags.update({north_data.STEP: 'soup', 'north_met': 1, 'bridge': '1'})
+                for i, x in enumerate((45, 47)):
+                    f.players[i].update(region=Z('north_wind'), pos=center(x, 6))
+                    f.pressed_at[i] = f.now
+                    f.seen[i][north_data.MEET] = 1
+                    f.panel[i] = None
+                f.tide_open(1, north_data.SOUP)
+                self.press('resolve', [f.point_of(1)['ticket'], theirs], 1)
+                self.assertEqual(theirs, f.n_votes[1])
+                self.drop(1)
+                f.tide_open(0, north_data.SOUP)
+                self.press('resolve', [f.point_of(0)['ticket'], mine])
+                self.assertNotIn(north_data.CHOICE, f.flags)
+                self.assertEqual(north_data.SOUP, self.key())
+                asked = str(f.point_of(0)['text'])
+                self.assertIn(wish, asked)
+                self.assertIn('再选一次', asked)
+                self.drop()
+                await self.back()
+                self.steps(1)
+                self.assertIsNone(self.key())
+                f.inspect(0, north_data.SOUP)
+                self.assertEqual(asked, str(f.point_of(0)['text']))
+                self.press('resolve', [f.point_of(0)['ticket'], mine])
+                self.assertEqual(mine, f.flags[north_data.CHOICE])
 
 
 class Waits(Talks):
@@ -786,7 +818,7 @@ class Registered(unittest.TestCase):
     def test_the_reader_finds_every_way(self):
         found = story_talks.opened(story_talks.modules(), set(registry.TALK_OWNERS), set(registry.RESULTS))
         for key in ('tide_opening', 'meadow_result', ranch.CALL, ranch.RETURN, lake.AFTERMATH, fog.ENDING,
-                    school.HOME_TALK, valley.SEND, bay_data.RAINED, 'sprout_band', 'north_gift'):
+                    school.HOME_TALK, valley.SEND, bay_data.RAINED, 'sprout_band', north_data.ENDING, north_data.SOUP):
             self.assertIn(key, found)
 
     def test_a_talk_that_is_not_registered_is_found(self):

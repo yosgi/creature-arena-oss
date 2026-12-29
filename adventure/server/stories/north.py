@@ -594,6 +594,7 @@ EPISODE = Episode(
         QIU: 'she says it again at the fence',
         TIE: 'he says it again at the forge',
         NUAN: 'she says it again at the tea house',
+        SOUP: 'the table stands there until the question is answered, and asks again',
     },
     visible=lambda f, key: not f.north_outside(INDOORS[key][0]) if key in INDOORS else f.north_visible(key),
     point=lambda f, point: dict(point, face=INDOORS[point['id']][3]) if point['id'] in INDOORS else f.north_point(point),
