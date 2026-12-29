@@ -8,6 +8,7 @@ night, one meets them in the workshop and in Tang's house (world/rooms/north_win
 """
 from math import atan2, dist, pi
 
+from field.awake import waits_for
 from field.movement import direction
 from i18n import say
 from stories.north_data import MOM, MUBO, NUAN, QIU, STEP, TANG, TIE, TOLD, WIND
@@ -112,7 +113,7 @@ class NorthFolk:
                 return SNOWS, 'snow', 0
             return PLACES[key], 'wait', 0
         if key == MUBO and (TOLD not in self.flags or any(
-                self.attends(i, TOLD) and not self.offline[i] for i in self.north_seats())):
+                self.attends(i, TOLD) and waits_for(self, i) for i in self.north_seats())):
             return nm.POST_MUBO, 'post', 2  # he looks at the old post until he has told them about it
         if self.sky in RAIN and key in SNOWED:
             return SNOWED[key]
