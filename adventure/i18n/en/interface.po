@@ -1896,8 +1896,8 @@ msgid "战斗按键时机"
 msgstr "Timed press in battle"
 
 #: web/game/settings.js
-msgid "光圈合拢时按一下，出招更强。"
-msgstr "Press as the ring closes for a stronger move."
+msgid "光圈合拢时按一下：绝招或能量攒得更快，挡下的那一击也轻一些。"
+msgstr "Press as the ring closes: your ultimate or energy fills faster, and a blocked hit hurts less."
 
 #: web/game/settings.js
 msgid "返回标题画面"

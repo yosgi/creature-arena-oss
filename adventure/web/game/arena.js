@@ -287,6 +287,7 @@ export const engine = (window.prologueEngine = {
       })
   },
   sync({ fight, frame }) {
+    timing.battle(fight.id)
     if ((this.loaded || this.controlOnly) && this.started !== fight.id) {
       send('load')
       this.started = fight.id
@@ -299,12 +300,16 @@ export const engine = (window.prologueEngine = {
       frame.timing = timing.keys(fight.trainers)
       timing.read(frame)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
+      frame.quiet = !!state.quiet
       this.lastFrame = frame
       if (endsQuietly(frame, state.quiet)) {
         this.endedQuietly = fight.id
         this.mixAudio()
       }
-      if (!this.controlOnly) this.push(frame)
+      if (!this.controlOnly) {
+        this.push(frame)
+        if (couchHost()) couchHost().stopRing = ring => this.push({ ring })
+      }
     }
     if (this.controlOnly && this.lastFrame?.id === fight.id && this.lastFrame.controls && this.showing !== fight.id) {
       this.showing = fight.id
@@ -330,7 +335,15 @@ export const engine = (window.prologueEngine = {
   },
   // A tap on the closing ring in the arena (battle.html).
   tap() {
-    timing.press()
+    this.answer('touch')
+  },
+  // The button of the timed press. The ring stops at once, in the arena that draws it: while both
+  // seats look at one picture that is the friend's.
+  answer(kind) {
+    const ring = timing.press(kind)
+    if (!ring) return
+    if (this.controlOnly) couchHost()?.stopRing?.(ring)
+    else this.push({ ring })
   },
   next() {
     toast(tr('结算中…'))
@@ -449,7 +462,7 @@ export function battleKeyDown(e, k) {
   e.preventDefault()
   if (e.repeat) return true
   if (key === 'rb') {
-    timing.press()
+    engine.answer()
     return true
   }
   if (document.body.dataset.battle) {
