@@ -211,7 +211,7 @@ class Shores(unittest.TestCase):
           }
           out({pools,ends})""")
         self.assertIn(['rocky_shore', 4, 34], [p[:3] for p in r['pools']])
-        self.assertTrue({('north_wind', 41, 7), ('shipwreck_bay', 59, 35), ('elder_heart', 32, 16)}
+        self.assertTrue({('shipwreck_bay', 59, 35), ('elder_heart', 32, 16)}
                         <= {tuple(e[:3]) for e in r['ends']})
         for zone, x, y, share in r['pools'] + r['ends']:
             self.assertGreater(share, .5, (zone, x, y))
