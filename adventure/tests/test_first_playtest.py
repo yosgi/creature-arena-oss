@@ -239,7 +239,7 @@ class BothWantTheDuel(unittest.TestCase):
                 self.assertEqual([None, None], f.panel)
 
     def test_a_friend_who_is_back_for_the_result_closes_it_and_decides_when_they_won(self):
-        for outcome in ('A', 'B', 'error'):
+        for outcome in ('A', 'B', 'draw', 'error'):
             for first in (0, 1):  # who closes their page first
                 with self.subTest(outcome=outcome, first=first):
                     self.setUp()
@@ -261,27 +261,31 @@ class BothWantTheDuel(unittest.TestCase):
                     f.act(1-first, 'ok', None)
                     f.tick(.1)
                     self.assertEqual([None, None], f.results)
-                    if outcome == 'error':
+                    if outcome in ('draw', 'error'):
                         self.assertEqual((None, [None, None]), (f.settling, f.panel))
                     else:
                         winner = 'AB'.index(outcome)
                         self.assertEqual((winner, False), (f.joint_view(0)['chief'], f.joint_view(0)['gave']))
 
     def test_a_duel_that_breaks_off_leaves_no_page_of_who_is_not_there(self):
-        """Their open page kept both from ever sleeping again."""
-        for outcome in ('error', 'retreat'):
-            with self.subTest(outcome=outcome):
+        """Their open page kept both from ever sleeping again. Every end without a winner, and gone before or after it."""
+        for outcome, there in ((o, t) for o in ('draw', 'error', 'retreat') for t in (False, True)):
+            with self.subTest(outcome=outcome, there=there):
                 self.setUp()
                 self.quarrel()
                 f = self.f
                 self.hold(None, None, .2)
-                f.pressed_at[1] = -999
-                self.alone('go')
+                if there:
+                    self.hold('go', 'go')
+                else:
+                    f.pressed_at[1] = -999
+                    self.alone('go')
                 f.finish_trial(f.fights[0], outcome)
                 f.act(0, 'ok', None)
-                for _ in range(10):
+                for _ in range(700 if there else 10):  # who fought and then went counts as gone after a minute
+                    f.pressed_at[0] = f.now
                     f.tick(.1)
-                self.assertEqual(([None, None], None), (f.results, f.settling))
+                self.assertEqual(([None, None], None, [None, 0]), (f.results, f.settling, f.split))
                 before = f.life.offset
                 f.life.rest(f, 0, 20)
                 for _ in range(700):  # the friend counts as gone a minute after the battle

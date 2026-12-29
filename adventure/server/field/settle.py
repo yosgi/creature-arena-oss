@@ -84,12 +84,8 @@ class Settling:
         self.settling['duel'] = None
         if self.settling.get('idle'):
             self.settling['idle'] = (self.settling['idle'][0], self.now)  # the end counted as a press of both
-        if outcome in ('A', 'B'):
-            self.settling['winner'] = trial.host if outcome == 'A' else 1-trial.host
-        elif outcome == 'error' and self.settling.get('idle'):
-            self.settling['winner'] = None  # until the page of who is not there is closed (tick_settle)
-        else:
-            self.settling, self.split = None, [None, 0]
+        # None for every other end, whatever it is called: then it only lasts until both pages are closed (tick_settle).
+        self.settling['winner'] = {'A': trial.host, 'B': 1-trial.host}.get(outcome)
 
     def tick_settle(self):
         if not self.settling:
