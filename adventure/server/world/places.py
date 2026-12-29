@@ -31,7 +31,7 @@ TRACK_ENDS = {('village', 'red_rock_valley'): (6, 32)}
 # Shortcuts: [flag that opens it, name, zone, zone].
 TRACKS = [[key, name, Z(a), Z(b)] for key, name, a, b in [
     ['bay', '潮汐暗道', 'shipwreck_bay', 'starfall_lake'],
-    ['bridge', '山脊石桥', 'north_wind', 'red_rock_valley'],
+    ['bridge', '山脊小道', 'north_wind', 'red_rock_valley'],
     ['road', '麦田小径', 'windmill_meadow', 'ranch'],
     ['village', '褪色的古道', 'red_rock_valley', 'mist_pines'],
     ['school', '放学小路', 'mist_pines', 'windmill_meadow'],

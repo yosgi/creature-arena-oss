@@ -55,6 +55,8 @@ NEVER_TOGETHER.add(frozenset(('lake_net', 'lake_tied')))
 # A hut of the fishing village is a place to look at until it is repaired, then its door.
 NEVER_TOGETHER |= {frozenset((key, 'door%d' % n)) for key, room in zip(HOUSES, BAY_ROOMS)
                    for n, g in enumerate(GATES[REGION_IDS.index('shipwreck_bay')]) if g['to'] == room}
+# On North Wind the snowmen are looked at on all days but the evening of the soup (stories/north.py).
+NEVER_TOGETHER.add(frozenset(('north_snow', 'north_soup')))
 # Even the pairs in CRAMPED keep this distance.
 CRAMPED_FLOOR = 2
 # Places that were moved to make room: besides the distance, check that each is on a free cell

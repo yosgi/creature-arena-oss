@@ -1,0 +1,85 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/north_play.py
+msgid "「咩——」门里先应了三声。「听见了听见了！」秋嫂后应的。"
+msgstr "“Baa!” The door answers three times. “Coming, coming!” Auntie Autumn answers fourth."
+
+#: server/activities/north_play.py
+msgid "在喂草呢，手上全是，推门别推我！"
+msgstr "I'm feeding them and my hands are full of hay. Come in, but don't bump me!"
+
+#: server/activities/north_play.py
+msgid "门缝里挤出三个毛茸茸的鼻子。"
+msgstr "Three fluffy noses squeeze out through the gap in the door."
+
+#: server/activities/north_play.py
+msgid "「羊都睡啦，小点声。」里面有一只没睡，还在嚼。"
+msgstr "“The sheep are asleep. Hush, now.” One of them is not. It is still chewing."
+
+#: server/activities/north_play.py
+msgid "「喂——」……喂——喂——。山谷替你喊了三遍。"
+msgstr "“Hello!” ...ello! ...ello! The valley calls it three times for you."
+
+#: server/activities/north_play.py
+msgid "「有人吗——」……有人吗——。它问回来了。"
+msgstr "“Anybody there?” ...body there? It is asking you back."
+
+#: server/activities/north_play.py
+msgid "你喊了自己的名字。山谷喊得比你还大声。"
+msgstr "You shout your own name. The valley shouts it even louder."
+
+#: server/activities/north_play.py
+msgid "「晚安——」……安——安——。对岸的一扇窗亮了一下。"
+msgstr "“Good night!” ...night! ...night! A window lights up on the far side."
+
+#: server/activities/north_play.py
+msgid "你只小声喊了一句。山谷也小声地回了一句。"
+msgstr "You only whisper it. The valley whispers back."
+
+#: server/activities/north_play.py
+msgid "呼——到底了！帽子歪了，雪全灌进了脖子。"
+msgstr "Whoosh! You're down! Your hat's crooked and your collar is full of snow."
+
+#: server/activities/north_play.py
+msgid "到底啦！这一趟，拐弯的时候差点飞出去。"
+msgstr "Down! You nearly took off on that last bend."
+
+#: server/activities/north_play.py
+msgid "刹住了，离彩旗就差一步。"
+msgstr "You stop one step short of the bunting."
+
+#: server/activities/north_play.py
+msgid "一前一后，走咯——！"
+msgstr "One in front, one behind, and off we go!"
+
+#: server/activities/north_play.py
+msgid "坐稳了，走咯——！"
+msgstr "Hold on tight, and off we go!"
+
+#: server/activities/north_play.py
+msgid "对岸有人喊：「喂——听得见吗——」石头那儿可以喊回去。"
+msgstr "Somebody is calling from the far side: “Hello! Can you hear me?” You can shout back from the stone."
+
+#: server/activities/north_play.py
+msgid "矿车正慢慢地自己往回溜。等它一下。"
+msgstr "The mine cart is creeping back up by itself. Give it a moment."
+
+#: server/activities/north_play.py
+msgid "骨碌碌——咣！撞上木头，蹦出来一块矿石。"
+msgstr "Rattle, rattle, clang! It hits the log and out hops a lump of ore."
+
+#: server/activities/north_play.py
+msgid "骨碌碌碌——咣！铁叔在那边喊"
+msgstr "Rattle, rattle, clang! Uncle Iron shouts from over there"
+
+#. said by 骨碌碌碌——咣！铁叔在那边喊
+#: server/activities/north_play.py
+msgid "慢点推！"
+msgstr "Go easy on it!"
+
+#: server/activities/north_play.py
+msgid "骨碌碌——咣！矿石底下压着一把啃了一半的勺子。"
+msgstr "Rattle, clang! Under the ore lies a spoon, half eaten."

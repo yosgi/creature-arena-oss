@@ -1,13 +1,13 @@
 """Draws the ground of an outdoor zone, cell by cell, from its entry in world/zones.py.
 
 The result only depends on the tables and the seed of the zone, so every server builds the same
-map. Maple town and the gorge draw their own ground in town_map.py and north_map.py.
+map. Maple town draws its own ground in town_map.py.
 """
 from collections import deque
 from math import atan2, cos, hypot, sin
 from random import Random
 
-from world import map_detail, maps, north_map, town_map
+from world import map_detail, maps, town_map
 from world.zones import (GATES, HEIGHT, OUTDOORS, PASSABLE, REGION_IDS, ROOMS, TOWN, UPSTAIRS, WIDTH,
                          ZONES, center, neighbours)
 
@@ -299,8 +299,6 @@ def landscape(z):
         lakeside(rows, pave)
     elif ZONES[z].get('layout') == 'village':
         village(rows, pave)
-    elif ZONES[z].get('layout') == 'gorge':
-        north_map.shape(rows)
     if ZONES[z].get('layout') in ('canals', 'belfry') or ZONES[z]['id'] == 'ranch':
         x, y = ZONES[z]['sign']
         rows[y][x] = '.'  # A grass patch for the signpost, on the square or beside the dairy path
@@ -335,7 +333,7 @@ def landscape(z):
     for gate in GATES[z]:
         if (gate['x'], gate['y']) not in reached:
             raise ValueError((z, gate))
-    sites, own_quiet = [], maps.quiet(ZONES[z]['id']) or ZONES[z].get('layout') == 'gorge' and north_map.quiet
+    sites, own_quiet = [], maps.quiet(ZONES[z]['id'])
     for y, row in enumerate(rows):
         for x, kind in enumerate(row):
             if kind in PASSABLE and (x, y) not in reached:

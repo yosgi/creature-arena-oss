@@ -10,10 +10,11 @@ from rooms.session import Adventure
 from stories import north_data, north_games
 from stories.north_data import (
     ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN,
-    PETS, QIU, SHEEP, SNATCH, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND,
+    PETS, QIU, SHEEP, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND,
 )
 from stories.north_games import wind_at
 from world import north_map as nm
+from world.maps import north_wind as ground
 from world.places import SPOTS
 from world.regions import GATES, MAPS, cell, center, clear, neighbours, route
 
@@ -87,8 +88,45 @@ class Map(unittest.TestCase):
             if s['z'] == WIND and k != ACT:
                 # Nobody walks into a person; there is a place beside them instead.
                 at = (s['x'], s['y'])
-                goals = neighbours(*at) if at in f.people_cells(WIND) else [at]
+                goals = neighbours(*at) if at in f.people_cells(WIND) or at == tuple(f.north_machamp()) else [at]
                 self.assertTrue(any(route(center(32, 24), center(*q), WIND, True, walls) for q in goals), k)
+
+    def test_nobody_stands_before_the_face_of_machamp_and_nobody_is_shut_in(self):
+        f = make()
+        here = tuple(f.north_machamp())
+        self.assertIn(here, f.walls(0, WIND))
+        put(f, 0, *here)
+        self.assertNotIn(here, f.walls(0, WIND))
+
+    def test_the_way_to_machamp_ends_beside_it_and_opens_the_talk(self):
+        f = make(at=(32, 20))
+        f.trip_action(0, 'site', MACHAMP)
+        run(f, 6)
+        self.assertIn(tuple(cell(f.players[0]['pos'])), {(29, 16), (31, 16)})
+        self.assertEqual(MACHAMP, f.panel[0][0])
+
+    def test_machamp_ends_the_walk_where_nobody_stands(self):
+        for at, friend in (((32, 8), (31, 17)), ((31, 17), (32, 8)), ((30, 7), (34, 7)), ((30, 8), (35, 8)), ((31, 7), (33, 7))):
+            f = make(False)
+            f.flags.update({STEP: 'walk', 'north_nest': 1})
+            put(f, 0, *at)
+            put(f, 1, *friend)
+            f.n_walk = 22.3
+            run(f, .5)
+            rest = f.north_machamp()
+            for p in f.players:
+                self.assertGreaterEqual(dist(p['pos'], center(*rest)), 48, (at, friend, rest))
+            self.assertEqual(rest, tuple(f.trip_view(0)['north']['rest']))
+            self.assertIn(rest, f.walls(0, WIND))
+            self.assertTrue(route(center(32, 8), center(32, 6), WIND, True, f.walls(0, WIND)))
+
+    def test_the_eleventh_snowman_stays_once_it_is_rolled(self):
+        f = make()
+        seen = []
+        for step in ('gather', 'rope', 'bird', 'beam', 'nail', 'walk', 'soup', 'done'):
+            f.flags[STEP] = step
+            seen.append(f.north_snowmen())
+        self.assertEqual([9, 9, 9, 10, 10, 10, 11, 11], seen)
 
     def test_the_gorge_cannot_be_entered_and_the_bridge_opens(self):
         f = make()
@@ -105,7 +143,7 @@ class Map(unittest.TestCase):
 
     def test_quiet_zones_have_no_wild_spawns(self):
         from world.regions import SITES
-        self.assertFalse([s for s in SITES[WIND] if nm.quiet(*cell(s))])
+        self.assertFalse([s for s in SITES[WIND] if ground.quiet(*cell(s))])
         self.assertIn((30, 15), battle_cells(WIND))
 
 
@@ -148,9 +186,13 @@ class Sheep(unittest.TestCase):
         self.assertEqual(QIU, f.panel[0][0])
         self.assertTrue(f.visible_spot(SPOTS[SHEEP]))
 
+    def test_nobody_is_asked_to_shout_at_the_bridge_or_the_crossroads(self):
+        for at in ((29, 17), (32, 14), (32, 22)):
+            self.assertNotEqual('喊开门', verb(make(at=at), 0), at)
+
     def test_two_players_split_the_work(self):
         f = make(False, at=(24, 18))
-        put(f, 1, 19, 16)
+        put(f, 1, 19, 17)
         self.assertEqual('', verb(f, 0))
         self.assertIsNotNone(self.herd(f, [0, 1]))
 
@@ -284,10 +326,11 @@ class Bridge(unittest.TestCase):
         self.assertEqual('build', f.trip_view(0)['north']['helper'][4])
         run(f, .75)
         tap(f, 0)
-        run(f, 2.5)
+        run(f, 1.6)
+        self.assertEqual('tie', f.trip_view(0)['north']['rope'][0])  # it winds itself round the post first
+        run(f, 2)
         self.assertEqual('bird', f.north_step())
-        self.assertEqual(SNATCH, f.panel[0][0])
-        f.panel[0] = None
+        self.assertIsNone(f.panel[0])  # nobody is stopped by a page while they build
         put(f, 0, 32, 20)
         tap(f, 0, BIRD)
         self.assertIn('fight', [b[0] for b in f.actions(0)['buttons']])
@@ -296,9 +339,13 @@ class Bridge(unittest.TestCase):
         self.assertLess(f.north_site(dict(SPOTS[BIRD]))['power'], north_data.POWER)
         win(f, 0)
         self.assertEqual('beam', f.north_step())
-        self.assertEqual(north_data.GIFT, f.panel[0][0])
-        f.panel[0] = None
+        self.assertIsNone(f.panel[0])
         put(f, 0, 32, 15)
+        run(f, 1)
+        self.assertEqual('nest', f.trip_view(0)['north']['show'][0])
+        self.assertEqual('', verb(f, 0))  # the nest is looked at first
+        run(f, north_data.NEST_TIME)
+        self.assertIn('north_nest', f.flags)
         run(f, 40)  # it gets finished slowly even without pressing anything
         self.assertIn(f.north_step(), ('nail', 'walk', 'soup'))
         for _ in range(80):
@@ -310,12 +357,12 @@ class Bridge(unittest.TestCase):
         self.assertTrue(nm.BRIDGE <= f.walls(0, WIND))
         run(f, 6)
         self.assertGreater(f.trip_view(0)['north']['walk'], 5)
-        run(f, 13)
+        run(f, north_data.WALK_TIME-5)
         self.assertEqual('soup', f.north_step())
         self.assertIn('bridge', f.flags)
         self.assertTrue(f.open_track('bridge'))
         self.assertFalse(nm.BRIDGE & f.walls(0, WIND))
-        put(f, 0, 25, 35)
+        put(f, 0, 46, 6)
         tap(f, 0, SOUP)
         pick(f, 0, GO)
         self.assertEqual(ENDING, f.panel[0][0])
@@ -331,15 +378,19 @@ class Bridge(unittest.TestCase):
         put(f, 0, 32, 15)
         put(f, 1, 33, 16)
         f.flags[STEP] = 'rope'
-        self.assertEqual('', verb(f, 0))
-        self.assertTrue(f.north_stuck())
+        run(f, .1)
+        # Both in the south: the partner in front runs over, so nobody has to wait for a friend to walk round.
+        self.assertEqual('抛绳', verb(f, 0))
+        self.assertEqual('build', f.trip_view(0)['north']['helper'][4])
         put(f, 1, 32, 8)
         run(f, .5)
         f.n_rope['t'] = f.now-.75
         tap(f, 0)
         run(f, .6)
         self.assertEqual('接住', verb(f, 1))
+        self.assertNotIn('helper', f.trip_view(0)['north'])
         tap(f, 1)
+        run(f, 2)
         self.assertEqual('bird', f.north_step())
         f.panel[:] = [None, None]
         f.flags[STEP] = 'nail'
@@ -360,7 +411,7 @@ class Bridge(unittest.TestCase):
         for _ in range(3):
             f.n_rope['t'] = f.now
             tap(f, 0)
-            run(f, 2.5)
+            run(f, 4.5)
         self.assertEqual('bird', f.north_step())
 
     def test_walk_waits_for_someone_to_watch(self):
@@ -374,10 +425,10 @@ class Bridge(unittest.TestCase):
         self.assertNotIn('bridge', f.flags)
 
     def test_the_two_must_agree_and_may_change_their_minds(self):
-        f = make(False, at=(25, 35))
+        f = make(False, at=(45, 6))
         f.flags.update({STEP: 'soup', 'bridge': '通了'})
         for i in (0, 1):
-            put(f, i, 25, 35)
+            put(f, i, 45+i*2, 6)
             tap(f, i, SOUP)
         pick(f, 0, GO)
         pick(f, 1, STAY)
@@ -386,7 +437,8 @@ class Bridge(unittest.TestCase):
         pick(f, 0, STAY)
         self.assertEqual((STAY, 'done'), (f.flags[CHOICE], f.north_step()))
         self.assertFalse(f.shared_story_claimed('bridge'))
-        put(f, 1, 31, 16)
+        x, y = f.north_machamp()
+        put(f, 1, x, y+1)
         tap(f, 1, MACHAMP)
         self.assertEqual({'pat', 'fight', 'coop', 'join'}, {b[0] for b in f.actions(1)['buttons']})
         pick(f, 1, 'join')
