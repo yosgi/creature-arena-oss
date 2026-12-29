@@ -8,7 +8,7 @@ import logging
 from math import dist
 from zlib import crc32
 
-from field.awake import has_a_say
+from field.awake import dozes, has_a_say
 from field.settle import HOLD, REST, SETTLE
 from field.together import AWAY, HELP, NEAR
 from i18n import say
@@ -848,7 +848,7 @@ class Dialogue:
 
     def chief(self, key):
         """The trainer who won the right to decide this, or None."""
-        return self.decider[1] if self.decider and self.decider[0] == key else None
+        return self.decider[1] if self.decider and self.decider[0] == key and not dozes(self, self.decider[1]) else None
 
     def pledge_view(self):
         rows = [p and [p[1], round(self.now-p[2], 2)] for p in self.pledges]
