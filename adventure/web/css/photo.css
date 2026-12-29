@@ -29,6 +29,8 @@
    the half on the map, and its picture stays there. */
 body[data-split-battle=left] #photoButton { left:calc(50% + 10px) }
 body[data-split-battle=left] #photoNote { left:calc(50% + 10px + 54px*var(--ui)); max-width:calc(50% - 90px) }
+body[data-split-battle=left] .photoFlash { left:50% }
+body[data-split-battle=right] .photoFlash { right:50% }
 body[data-split-battle=left] .photoFly { left:75% }
 body[data-split-battle=right] .photoFly { left:25% }
 body:is([data-split-battle=left],[data-split-battle=right]) .photoFly { width:min(24vw,220px); margin-left:calc(min(24vw,220px) / -2) }

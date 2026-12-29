@@ -137,6 +137,9 @@ class NotInABattle(unittest.TestCase):
         self.assertRegex(css, r'body\[data-split-battle=left\] #photoButton \{ left:calc\(50% \+ \d+px\) \}')
         for half, middle in (('left', 75), ('right', 25)):
             self.assertIn(f'body[data-split-battle={half}] .photoFly {{ left:{middle}% }}', css)
+            # Nor does the light of the shutter reach the battle: it ends at the middle on that side.
+            self.assertIn(f'body[data-split-battle={half}] .photoFlash {{ {half}:50% }}', css)
+        self.assertLess(css.index('.photoFlash { position:fixed; inset:0'), css.index('[data-split-battle=left] .photoFlash'))
         for gone in ('shared-battle', '.combat', 'data-battle'):  # there is no button in a battle that needs a place
             self.assertNotIn(gone, css)
 
