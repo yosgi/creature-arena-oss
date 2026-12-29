@@ -53,6 +53,22 @@ class Layout(unittest.TestCase):
         gaps = {(x, y) for x in M.PLANTED[0] for y in M.PLANTED[1] if ROWS[y][x] != 'T'}
         self.assertLessEqual(gaps, M.LANE)
 
+    def test_the_young_tree_saves_a_long_way_and_never_has_to_be_cut(self):
+        tree, sides = (55, 40), ((54, 40), (56, 40))
+        for q in sides:
+            self.assertIn(q, reach(shut={tree}))
+        for cut in (False, True):  # an old save that cut it, and one that did not
+            f = game()
+            state = f.skill_state()
+            if cut:
+                state['cleared'] = [[[1, f.now]], []]
+            f.load_skills(state)
+            self.assertEqual(not cut, tree in f.walls(0, FOREST))
+            # Whoever was saved where a pine of the row stands now is taken to the signpost.
+            f.players[0].update(region=FOREST, pos=list(center(55, 37)))
+            f.unstick()
+            self.assertTrue(clear(f.players[0]['pos'], FOREST, f.walls(0, FOREST)))
+
     def test_nobody_wild_beside_the_door(self):
         self.assertTrue(M.quiet(32, 18) and not M.quiet(10, 30))
 

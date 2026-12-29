@@ -67,7 +67,8 @@ STONES = [(x, 17) for x in range(18, 24)]
 DECK = (19, 22, 24, 26)  # first and last column, first and last row of the bridge
 # Closed up: the tree of the windy path, what stands beside both young trees that can be cut, and the rows
 # of trees that keep one from walking round a closed road or the fallen trunk.
-WALLS = [(27, 21), (51, 1), (51, 3), (55, 39), (55, 41),
+WALLS = [(27, 21), (51, 1), (51, 3), (55, 41),
+         *((55, y) for y in range(35, 40)),  # the row beyond the young tree: whoever does not cut it walks round
          *((x, y) for x in (41, 42, 43) for y in (29, 30, 31, 33, 34, 35)),
          *((x, y) for x in range(0, 6) for y in (21, 22, 26, 27)), *((x, y) for x in range(58, 64) for y in (21, 22, 26, 27))]
 
@@ -167,7 +168,7 @@ DECALS = [
     ('mp_needles', 2, 2, 61, 45), ('mp_lawn', 2, 2, 61, 45, LAWNS),
     *(('mp_path', 2, 2, 61, 45, curve(joined(p))[::2]) for p in PATHS),
     ('mp_road', 2, 2, 61, 45, [curve(p)[::2] for p, _ in ROADS]),
-    ('mp_track', *TRACK), ('mp_hop', 35, 18, 35, 21), ('mp_slabs', 52, 35, 56, 38),
+    ('mp_track', *TRACK), ('mp_hop', 35, 18, 35, 21), ('mp_slabs', 51, 35, 54, 38),
 ]
 
 
