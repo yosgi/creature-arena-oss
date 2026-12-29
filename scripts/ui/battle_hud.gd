@@ -36,8 +36,6 @@ const BASE_W := 720.0
 const BASE_H := 1280.0
 const TOP_H := 62.0          # panel and field strip
 const TOP_H_2V2 := 62.0      # four-player details live in a drawer
-const RES_ROW_Y := 38.0       # centre of the resource row, from the top of the bottom band
-const GEAR_SIZE := 64.0       # at the right end of the resource row, within reach of the thumb
 const SHAKE_SECONDS := 0.45
 const FLYBACK_SECONDS := 0.22
 const RECYCLE_SECONDS := 0.8
@@ -1045,12 +1043,6 @@ func get_team_dot_center(unit_id: String) -> Vector2:
 			if str((e as Dictionary)["unit_id"]) == unit_id:
 				return (e as Dictionary)["center"]
 	return Vector2(-1, -1)
-
-
-func get_settings_button_rect() -> Rect2:
-	var s: float = _scale
-	var gs: float = GEAR_SIZE * s
-	return Rect2(size.x - PAD * s - gs, get_hand_area().position.y + RES_ROW_Y * s - gs * 0.5, gs, gs)
 
 
 # Empty rect when the card is not in the hand.
