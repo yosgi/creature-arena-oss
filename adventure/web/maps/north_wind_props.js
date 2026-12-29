@@ -127,7 +127,9 @@ export const PROPS = {
   // The snow lamp by how far it is built: a ring of balls, a second one, the top; then a candle that shines through.
   nw_snowlamp: make([42, 42, 21, 35], (p, v) => {
     const ball = (x, y) => p.ball(x, y, 4.6, 4.4, v > 4 ? '#ffe7b4' : '#dfeaf2', { flat: .5 })
-    if (!v) { p.ball(-7, -2, 6, 3, '#dfeaf2', { flat: .5 }); p.ball(5, -2, 7, 4, '#dfeaf2', { flat: .5 }); p.fill(-4, -10, 9, 8, '#c9503f', 3); p.fill(-4, -10, 2, 8, '#c9503f', 5); p.fill(-5, -12, 11, 2, '#e9eff4', 5); p.line(-4, -12, 0, -17, '#6b4a38', 2); p.line(0, -17, 4, -12, '#6b4a38', 2); return }
+    if (!v) {
+      p.line(12, -2, 12, -31, '#7a4b30', 3); for (let n = 0; n < 9; n++) p.fill(3 + n, -31 + (n < 4 ? 3 - n * .7 : 0) | 0, 1, n < 4 ? 2 + n * 1.4 | 0 : 8, '#ffb02e', 4)
+      p.ball(-9, -4, 8, 7, '#cfe0ee', { flat: .3 }); p.ball(-5, -13, 5, 4.6, '#dfeaf2', { flat: .4 }); p.ball(10, -3, 7, 5, '#cfe0ee', { flat: .3 }); p.fill(-4, -10, 9, 10, '#ea4a35', 4); p.fill(-4, -10, 2, 10, '#ff8a6a', 5); p.fill(-5, -12, 11, 2, '#e9eff4', 5); p.line(-4, -12, 0, -17, '#6b4a38', 2); p.line(0, -17, 4, -12, '#6b4a38', 2); return }
     for (const x of [-10, -3.4, 3.4, 10]) ball(x, -4)
     if (v > 1) for (const x of [-6.6, 0, 6.6]) ball(x, -11)
     if (v > 2) { ball(-3.3, -18); ball(3.3, -18); ball(0, -24) }

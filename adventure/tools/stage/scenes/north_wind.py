@@ -42,6 +42,7 @@ def held(f, walk):
     """The walk over the bridge, stopped at this second."""
     f.tick_north_walk = lambda dt: None
     f.n_walk = walk
+    f.north_rest()
 
 
 def look(age, **more):
@@ -120,6 +121,8 @@ SCENES = {
     'nw-beam': step('beam', 32, 14, apart=(32, 8)),
     'nw-nail': step('nail', 32, 14, apart=(32, 8), then=lambda s, f: f.n_nail.update(done=4)),
     **{f'nw-walk{n}': step('walk', 29, 16, apart=(35, 8), then=lambda s, f, n=n: held(f, n)) for n in (3.5, 8.3, 10, 13, 16, 19.8, 20.6, 24, 25.6)},
+    **{f'nw-rest-{a}{b}': step('walk', *p, apart=q, then=lambda s, f: held(f, 25.6)) for a, b, p, q in (
+        ('1p', '', (32, 8), (36, 17)), ('2p', '', (29, 16), (32, 8)), ('2p', '-post', (29, 16), (30, 7)), ('both', '', (31, 8), (34, 7)))},
     'nw-walk-live': step('walk', 29, 16, apart=(35, 8), then=lambda s, f: setattr(f, 'n_walk', 15.5)),
     'nw-soup': step('soup', 45, 6, apart=(47, 6), hour=19, flags={'bridge': '1', 'north_choice': 'stay'}),
     'nw-soup-day': step('soup', 45, 6, apart=(47, 6), flags={'bridge': '1', 'north_choice': 'stay'}),

@@ -105,6 +105,21 @@ class Map(unittest.TestCase):
         self.assertIn(tuple(cell(f.players[0]['pos'])), {(29, 16), (31, 16)})
         self.assertEqual(MACHAMP, f.panel[0][0])
 
+    def test_machamp_ends_the_walk_where_nobody_stands(self):
+        for at, friend in (((32, 8), (31, 17)), ((31, 17), (32, 8)), ((30, 7), (34, 7)), ((30, 8), (35, 8)), ((31, 7), (33, 7))):
+            f = make(False)
+            f.flags.update({STEP: 'walk', 'north_nest': 1})
+            put(f, 0, *at)
+            put(f, 1, *friend)
+            f.n_walk = 22.3
+            run(f, .5)
+            rest = f.north_machamp()
+            for p in f.players:
+                self.assertGreaterEqual(dist(p['pos'], center(*rest)), 48, (at, friend, rest))
+            self.assertEqual(rest, tuple(f.trip_view(0)['north']['rest']))
+            self.assertIn(rest, f.walls(0, WIND))
+            self.assertTrue(route(center(32, 8), center(32, 6), WIND, True, f.walls(0, WIND)))
+
     def test_the_eleventh_snowman_stays_once_it_is_rolled(self):
         f = make()
         seen = []

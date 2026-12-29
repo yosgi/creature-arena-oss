@@ -202,7 +202,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         gate = set(nm.PEN_GATE)  # the low gate for sheep; people cannot pass
         here = tuple(self.north_machamp())
         # Nobody stands in front of its face; whoever is there already can still walk away.
-        if self.north_visible(MACHAMP) and all(p['region'] != WIND or cell(p['pos']) != here for p in self.players):
+        if (self.north_visible(MACHAMP) or self.n_rest) and all(p['region'] != WIND or cell(p['pos']) != here for p in self.players):
             gate.add(here)
         if self.north_step() == 'soup':
             return gate | nm.TABLE
@@ -538,6 +538,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             out['studs'] = self.n_nail['done']
         elif at == 'walk':
             out['walk'] = round(self.n_walk, 2)
+            if self.n_rest:
+                out['rest'] = self.n_rest
         # Which household is playing: switch to lively music.
         if (QIU not in self.flags and near(FIELD_MID, 260) or NUAN not in self.flags
             and near(SLOPE_MID, 260) or TIE not in self.flags and self.north_trail() == 5

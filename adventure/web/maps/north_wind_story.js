@@ -164,15 +164,17 @@ export function sky(art, c, north, t, ids) {
 export const WALK = {
   mubo: [[0, 876, 420, 4], [3, 876, 420, 4], [5.6, 786, 372, 4], [6.6, 780, 340, 4], [7.1, 780, 340, 4], [8, 780, 314, 4], [8.6, 780, 314, 4], [9.5, 780, 290, 4], [10.3, 780, 290, 4], [11.9, 780, 250, 4], [17.6, 780, 250, 4], [19.2, 786, 204, 4], [20.2, 806, 160, 0], [23, 918, 156, 0], [26, 924, 156, 0]],
   tang: [[0, 852, 204, 0], [9, 852, 204, 0], [9.9, 784, 204, 0], [10.4, 780, 222, 0], [17, 780, 222, 0], [17.9, 772, 196, 0], [18.8, 806, 160, 0], [21.4, 944, 156, 0], [26, 948, 156, 0]],
-  mon: [[0, 732, 372, 4], [4.6, 732, 372, 4], [6.9, 776, 372, 4], [7.4, 776, 372, 4], [8.3, 780, 348, 4], [9, 780, 348, 4], [9.8, 780, 326, 4], [10.8, 780, 326, 4], [12.3, 780, 290, 4], [18.4, 780, 290, 4], [19.4, 780, 210, 4], [20, 780, 150, 4], [22.6, 780, 150, 0], [26, 828, 204, 0]],
+  mon: [[0, 732, 372, 4], [4.6, 732, 372, 4], [6.9, 776, 372, 4], [7.4, 776, 372, 4], [8.3, 780, 348, 4], [9, 780, 348, 4], [9.8, 780, 326, 4], [10.8, 780, 326, 4], [12.3, 780, 290, 4], [18.4, 780, 290, 4], [19.4, 780, 210, 4], [20, 780, 150, 4], [22.6, 780, 150, 0], [24.6, 732, 180, 0]],
 }
 export function track(rows, k) {
   const n = Math.max(1, rows.findIndex(r => r[0] > k)), [a, b] = rows.at(-1)[0] <= k ? [rows.at(-1), rows.at(-1)] : [rows[n - 1], rows[n]]
   const p = a === b ? 1 : span(k, a[0], b[0]), dx = b[1] - a[1], dy = b[2] - a[2], go = Math.hypot(dx, dy) > 3
   return [lerp(a[1], b[1], p), lerp(a[2], b[2], p), go, !go ? a[3] : Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 6 : 2 : dy < 0 ? 4 : 0]
 }
-function crossing(art, c, objects, k, t, ids) {
-  const [a, b, go, f] = track(WALK.mubo, k), [u, v, run, g] = track(WALK.tang, k), [x, y, walk, h] = track(WALK.mon, k)
+function crossing(art, c, objects, k, t, ids, rest) {
+  // The server chooses a place where nobody stands.
+  const mon = rest ? [...WALK.mon.slice(0, -1), [24.6, rest[0] * TILE + 12, rest[1] * TILE + 12, 0]] : WALK.mon
+  const [a, b, go, f] = track(WALK.mubo, k), [u, v, run, g] = track(WALK.tang, k), [x, y, walk, h] = track(mon, k)
   // Three pushes with the shoulder, the third breaks the snow in the pass; then it is proud.
   const push = k > 19.6 && k < 20.3 ? Math.abs(Math.sin((k - 19.6) * 13)) * 9 : 0, proud = k > 20.8 && k < 22.6
   objects.push([b, () => person(art, c, 'mubo', a, b, f, { t, step: go ? t * 5 : null, lean: .04 })])
@@ -215,7 +217,7 @@ export function landmarks(art, c, objects, trip, view, t, ids, players = []) {
   if (sees(36, 4, 48, 10)) snowmen(art, c, objects, north, t, players)
   if (sees(24, 2, 50, 22)) {
     hauler(art, c, objects, north, t, ids, calls)
-    if (north.step === 'walk') crossing(art, c, objects, clock('walk', north.walk, t), t, ids)
+    if (north.step === 'walk') crossing(art, c, objects, clock('walk', north.walk, t), t, ids, north.rest)
     if (north.step === 'soup') supper(art, c, objects, t, ids, calls)
     objects.push([DECK_BOTTOM + 3, () => posts(art, DECK_BOTTOM + 3)])
     if (north.rope) objects.push([DECK_BOTTOM + 30, () => rope(art, north, t)])

@@ -19,6 +19,9 @@ HEAD = center(32, 16)  # in front of the bridge
 MIDDLE = center(32, 11)  # the middle of the bridge
 POST = center(29, 8)  # the old post with the lighthouse
 HOLD = 60  # seconds a scene waits for somebody beside it who still has a page open
+# Where Machamp stands once the pass is clear, the best first: beside the pass, out of the way of the house.
+RESTS = (30, 7), (34, 7), (28, 7), (35, 6)
+CLEARED = 22.4  # seconds into the walk: the pass is open and Machamp looks for its place
 LENGTH = dict(look=LOOK_TIME, nest=NEST_TIME)
 
 
@@ -27,6 +30,7 @@ class NorthStage:
 
     def init_north_stage(self):
         self.n_show = None  # (kind, since when): what is to be seen now
+        self.n_rest = None  # the cell Machamp chose at the end of the walk
         self.n_looked = False  # Machamp has been seen trying
         self.n_step_at = self.now-99  # when this step of the story began
         self.n_cries = []  # what Tang still has to call over, once somebody is at the bridge to hear it
@@ -60,6 +64,14 @@ class NorthStage:
 
     def north_playing(self):
         return (WIND,) if self.north_scene() and self.north_crew(MIDDLE, NEARBY) else ()
+
+    def north_rest(self):
+        """After clearing the pass Machamp goes where nobody stands, and stays there while they roll the snowman."""
+        if self.n_walk < CLEARED:
+            self.n_rest = None
+        elif not self.n_rest:
+            free = [min((dist(p['pos'], center(*q)) for p in self.players if p['region'] == WIND), default=99) for q in RESTS]
+            self.n_rest = next((q for q, d in zip(RESTS, free) if d >= 2*TILE), RESTS[free.index(max(free))])
 
     def north_hush(self, i):
         scene = self.north_scene()
@@ -130,15 +142,18 @@ class NorthStage:
         crew = self.north_crew(MIDDLE, NEARBY)
         if not crew:
             self.n_walk = 0
+            self.n_rest = None
             return
         if self.n_walk == 0 and self.north_hold():
             return
         self.n_walk += dt
+        self.north_rest()
         for i in crew:
             self.grace[i] = max(self.grace[i], self.now+3)
         if self.n_walk < WALK_TIME:
             return
         self.n_walk = 0
+        self.n_rest = None
         self.flags[MACHAMP] = '山脊石桥搭好了，北山垭口也通了。'
         self.north_folk_arrive()
         self.north_go('soup')

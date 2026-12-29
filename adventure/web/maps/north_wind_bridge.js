@@ -224,9 +224,12 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   if (!k) return [cx, cy]
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
   let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
-  // While the rope flies and while Mubo crosses, the two may stand close to the edges, so that one picture has room for both.
-  const [foot, head] = north?.shared || north?.step === 'walk' ? [8, 46] : [40, 50]
+  // While the rope flies, while the bird gets its nest and while Mubo crosses, the two may stand close to the edges, so that one picture has room for both.
+  const [foot, head] = north?.shared || north?.show || north?.step === 'walk' ? [8, 46] : [40, 50]
   for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + foot, py + h / 2 - head) }
+  // Nine rows apart is a little more than fits: both cameras then take the middle, and each side gives a few pixels.
+  const rows = pts.map(p => p[1]), low = Math.max(...rows) - h / 2 + foot, high = Math.min(...rows) + h / 2 - head
+  if (foot < 40 && low > high && low - high < 24) v = lerp(v, (low + high) / 2, e)
   const r = over * over * (3 - 2 * over) * e
   return [lerp(u, 830, r), lerp(v, 150, r), e > .5]
 }
