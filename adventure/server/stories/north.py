@@ -287,6 +287,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return at == 'bird'
         if k == NEST:
             return 'north_nest' in self.flags and self.north_past('beam') and at != 'walk'
+        if k == CARVE:
+            return at not in ('nail', 'walk')  # the key of the last blow opened it over the way Mubo walks
         if k == SOUP:
             return at == 'soup'
         if k == STUMP:
@@ -400,7 +402,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             elif verb == '放下铁锅':
                 self.n_pot = list(self.players[i]['pos'])
                 self.north_pop('clank', self.n_pot)
-                self.notice(i, '铁锅放好了。退远一点，等它自己过来。')
+                self.notice(i, '铁锅放好了。大家都退开十步左右，它就会自己过来。')
             elif verb == '拿起铁锅':
                 self.n_pot = None
             elif verb:
