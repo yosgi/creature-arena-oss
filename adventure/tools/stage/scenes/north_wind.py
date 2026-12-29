@@ -34,7 +34,7 @@ def rope(mode, age, good=True, apart=(32, 8), at=(32, 14)):
         f = ready(s, *at, step='rope', apart=apart)
         f.players[0]['face'], f.players[1]['face'] = 4, 0
         f.n_rope.update(mode=mode, good=good)
-        f.tick_north_build = lambda dt: f.n_rope.update(t=f.now-age)
+        f.tick_north_build = lambda dt: f.n_rope.update(t=f.now-age, thrown=f.now-age)
     return play
 
 
@@ -103,6 +103,8 @@ SCENES = {
         'tie1': ('tie', .3), 'tie2': ('tie', .9), 'tie3': ('tie', 1.5), 'short': ('fly', .8, False), 'back': ('back', .4, False)}.items()},
     # Both a few steps back, so that the picture is split and the rope crosses the seam
     **{'nw-rope-split-'+m: rope(m, age, apart=(35, 7), at=(29, 17)) for m, age in (('fly', .6), ('catch', .3), ('tie', .9))},
+    **{'nw-rope-near-'+m: rope(m, age, apart=(34, 8), at=(30, 15)) for m, age in (('fly', .6), ('tie', .9))},
+    'nw-rope-live': step('rope', 32, 14, apart=(32, 8), then=lambda s, f: f.n_rope.update(miss=2)), 'nw-rope-live-apart': step('rope', 31, 15, apart=(34, 7), then=lambda s, f: f.n_rope.update(miss=2)),
     'nw-start': lambda s: ready(s, 32, 23),
     'nw-start-night': lambda s: ready(s, 32, 22, hour=23),
     'nw-start-snow': lambda s: ready(s, 32, 22, sky='阵雨'),

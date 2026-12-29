@@ -385,7 +385,14 @@ class NorthGames:
         _, dx, _, force, _ = self.north_wind()
         # The third one always comes down at their feet.
         aside = 0 if self.n_rope['miss'] >= 2 else round(max(-1, min(1, dx*2))*force*ASIDE)
-        self.n_rope.update(good=good, mode='fly', t=self.now, aside=aside)
+        self.n_rope.update(good=good, mode='fly', t=self.now, aside=aside, thrown=self.now)
+
+    def north_rope_shared(self):
+        """From the throw to the knot both look at the bridge in one picture; never for longer than one throw
+        takes, and not when a friend has left or put the controller down."""
+        r = self.n_rope
+        return (self.north_step() == 'rope' and r['mode'] in ('fly', 'catch', 'tie') and len(self.north_crew()) == 2
+                and self.now-r.get('thrown', -99) < FLIGHT+LIES+TIED+.5)
 
     def north_landing(self):
         return [NORTH[0]+self.n_rope['aside'], NORTH[1]]

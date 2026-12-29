@@ -212,14 +212,18 @@ const focus = new Map()
 // so sort by seat before clamping.
 export function camera(trip, me, pts, cx, cy, w, h, t) {
   const north = trip?.north, far = pts.map(([x, y]) => Math.hypot(x - DECK, y - 330)), least = Math.min(...far)
-  const reach = !north ? 0 : north.step === 'walk' || north.show ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
+  // The rope is one line from bank to bank: from the throw to the knot both cameras go to the same point. The
+  // server says when, and ends it when a friend leaves (north_rope_shared).
+  const reach = !north ? 0 : north.step === 'walk' || north.show || north.shared ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
   const on = reach && least < reach && far[0] < reach + 250
   const old = focus.get(me) || [0, t], k = clamp(old[0] + (on ? 1 : -1) * clamp(t - old[1], 0, .1) / .9, 0, 1)
   focus.set(me, [k, t])
   if (!k) return [cx, cy]
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
   let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
-  for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + 40, py + h / 2 - 50) }
+  // While the rope flies the two may stand close to the edges, so that one picture has room for both.
+  const [above, below] = north?.shared ? [6, 32] : [40, 50]
+  for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + above, py + h / 2 - below) }
   return [u, v, e > .5]
 }
 

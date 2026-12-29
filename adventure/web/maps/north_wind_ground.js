@@ -11,7 +11,7 @@ const at = (map, x, y) => map[clamp(y, 0, H - 1)]?.[clamp(x, 0, W - 1)] ?? 'M'
 const step = (R, v) => R[clamp(Math.round(v), 0, 5)]
 const cool = { dark: .07, light: .035 }
 // Snow in sun and in shade, with a little blue; stone in cold and warm layers.
-const SNOW = K('#dde9f1', cool), SHADE = K('#b4c8da', cool), PATH = K('#c6c4c6', { dark: .055, light: .04 }), GRIT = K('#8f8784'), ICE = K('#9fc9dc', { dark: .08, light: .06 })
+const SNOW = K('#dde9f1', cool), SHADE = K('#b4c8da', cool), PACK = K('#c3cddb', { dark: .06, light: .035 }), FLAG = K('#b3b3b9', { dark: .05, light: .04 }), ICE = K('#9fc9dc', { dark: .08, light: .06 })
 const STONE = ['#8d98a6', '#7f8a9b', '#98969c', '#75849a', '#8a8f9b', '#6d7b90'].map(h => K(h)), DEEP = K('#33506b'), FROST = ['#4a7391', '#6b97b1', '#8cb6cb', '#abd0df', '#cbe6ee', '#eef9fc'].map(rgb)
 const LOG = K('#96694a'), STRAW = K('#d3bb7e'), PLANK = ['#a9805a', '#9b7350', '#b58b61'].map(h => K(h))
 
@@ -126,19 +126,81 @@ function snow(X, Y, R) {
 }
 
 // ---- Roads ----
+// Ways that carts and boots have taken again and again, in cells; each is bent into a soft curve.
+const WAYS = [
+  [[32, 39], [30.6, 33], [30.5, 29], [33.5, 25], [32.5, 20.5], [32.2, 14.4]], [[3, 24], [10, 24], [19, 24.4], [26, 23.6], [30, 21], [32, 18]],
+  [[33.5, 21], [38, 20], [46, 20.6], [50, 21.2], [54, 23.4], [61, 24.4]], [[45, 20.8], [50, 18.4], [54, 17.6]], [[29.8, 28], [27, 32.8], [23.6, 33]],
+  [[32, 8.4], [31.8, 5], [32, 2]], [[32, 7.2], [36, 6.6], [41, 6.6]], [[31, 7], [24, 6], [12, 6.1], [4.2, 6.4], [4, 12], [4, 19], [5, 23]],
+].map(row => {
+  const out = []
+  for (let i = 0; i < row.length - 1; i++) {
+    const [p, a, b, q] = [row[i - 1] || row[i], row[i], row[i + 1], row[i + 2] || row[i + 1]], bend = (n, f) => .5 * (2 * a[n] + (b[n] - p[n]) * f + (2 * p[n] - 5 * a[n] + 4 * b[n] - q[n]) * f * f + (3 * a[n] - p[n] - 3 * b[n] + q[n]) * f ** 3)
+    for (let k = 0; k < 6; k++) out.push([bend(0, k / 6) * T, bend(1, k / 6) * T])
+  }
+  out.push(row.at(-1).map(v => v * T))
+  let s = 0
+  return out.slice(1).map((b, i) => { const a = out[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), piece = [a[0], a[1], (b[0] - a[0]) / long, (b[1] - a[1]) / long, long, s]; s += long; return piece })
+})
+// The pieces near each square of 48 pixels, so that a pixel asks only a few.
+const near = new Map()
+WAYS.forEach((way, n) => way.forEach(p => {
+  const [x, y, dx, dy, long] = p, u = x + dx * long, v = y + dy * long
+  for (let j = Math.floor((Math.min(y, v) - 24) / 48); j <= Math.floor((Math.max(y, v) + 24) / 48); j++) for (let i = Math.floor((Math.min(x, u) - 24) / 48); i <= Math.floor((Math.max(x, u) + 24) / 48); i++) {
+    const key = j * 64 + i
+    near.set(key, [...near.get(key) || [], [n, ...p]])
+  }
+}))
+// The nearest way within reach: how far along it a pixel lies and how far to its side.
+function along(X, Y) {
+  let best = 24, hit = null
+  for (const [n, x, y, dx, dy, long, s] of near.get(Math.floor(Y / 48) * 64 + Math.floor(X / 48)) || []) {
+    const u = X - x, v = Y - y, q = clamp(u * dx + v * dy, 0, long), d = Math.hypot(u - q * dx, v - q * dy)
+    if (d < best) { best = d; hit = [n, s + q, u * -dy + v * dx] }
+  }
+  return hit
+}
+// Old flagstones at both ends of the bridge: no two alike, their corners round, snow in the joints. Most of them
+// lie under the snow; boots have swept them free in patches.
+function flags(X, Y, k) {
+  const far = Math.min(Math.hypot((X - 32.5 * T) * .95, Y - 15.4 * T), Math.hypot((X - 32.4 * T) * 1.2, (Y - 7.2 * T) * 1.2) + 30) / T
+  if (far > 4.8 || k < .8) return null
+  const bx = X + noise(52, X / 19, Y / 19) * 7, by = Y + noise(54, X / 19, Y / 19) * 6, gx = Math.floor(bx / 25), gy = Math.floor(by / 16)
+  let d1 = 1e9, d2 = 1e9, a = 0, b = 0, up = 0
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const p = gx + i, q = gy + j, u = bx - (p + .22 + hash3(p, q, 48) * .56) * 25, v = (by - (q + .22 + hash3(p, q, 49) * .56) * 16) * 1.5, d = Math.hypot(u, v)
+    if (d < d1) { d2 = d1; d1 = d; a = p; b = q; up = v } else if (d < d2) d2 = d
+  }
+  // A whole stone is free or covered, never cut in two.
+  if (hash3(a, b, 51) * .5 + noise(47, a / 2.3, b / 2.3) + far / 9 > 1.13) return null
+  const gap = d2 - d1
+  if (gap < 2.2) return SNOW[2]
+  if (gap < 4) return up > 0 ? FLAG[0] : FLAG[4]
+  return FLAG[1 + Math.floor(hash3(a, b, 50) * 2.6)]
+}
 function road(X, Y, k, map) {
   // k: how far inside, from .5 at the edge to 1. A rim of pushed snow, shade below it at the upper side.
   if (k < .56) return Y & 1 ? SNOW[5] : SNOW[4]
-  const above = part(map, X, Y - 4, 'dcbB', .3) <= .5
-  if (above) return SHADE[1]
-  const n = noise(41, X / 23, Y / 13) * .62 + noise(42, X / 6, Y / 4) * .38 + (bayer(X & 1023, Y & 1023) - .5) * .08
-  const h = hash3(X >> 1, Y >> 1, 43)
-  if (h < .02 && k > .7) return GRIT[hash3(X >> 1, Y >> 1, 44) < .5 ? 3 : 2]
-  // Trodden in the middle, softer at the sides; here and there somebody's boot has gone through the crust.
-  const p = hash3(X >> 3, Y / 5 | 0, 45), u = (X & 7) - 3.5, v = Y % 5 - 2
-  if (p < .05 && u * u / 7 + v * v / 2.4 < 1) return PATH[v < 0 ? 1 : 2]
-  if (n > .7) return SNOW[2]
-  return PATH[clamp((n > .57 ? 4 : n > .33 ? 3 : 2) + (k < .72 ? 1 : 0), 1, 5)]
+  if (part(map, X, Y - 4, 'dcbB', .3) <= .5) return SHADE[1]
+  const stone = flags(X, Y, k), hit = along(X, Y)
+  if (hit) {
+    const [n, s, d] = hit, side = Math.abs(d), worn = noise(43, s / 34, n * 7 + 1)
+    // Two ruts of a cart with a raised edge of snow; they get lost now and then.
+    if (n !== 7 && !stone && worn > .3) {
+      const q = side - 9
+      if (q > -1.4 && q < 1.4) return PACK[q > .4 ? 2 : 1]
+      if (q >= 1.4 && q < 2.6) return SNOW[5]
+    }
+    // Boots, left and right in turn: heel and sole, a light edge below.
+    const pace = 15, step = Math.floor(s / pace), f = s - step * pace - 7, e = d - (step & 1 ? 3.4 : -3.4) - (hash3(step, n, 44) - .5) * 2
+    if (hash3(step, n, 45) < .82) {
+      const sole = f * f / 12 + e * e / 3.4, heel = (f + 5) ** 2 / 3 + e * e / 2.4
+      if (sole < 1 || heel < 1) return stone ? SNOW[3] : PACK[1]
+    }
+  }
+  if (stone) return stone
+  // Trodden snow: broad quiet patches, lighter towards the sides.
+  const n = noise(41, X / 30, Y / 15)
+  return PACK[k < .74 || n > .62 ? 4 : n > .34 ? 3 : 2]
 }
 // The boards in front of the southern way out, half buried.
 function boards(X, Y, k) {

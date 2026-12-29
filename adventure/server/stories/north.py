@@ -23,7 +23,7 @@ from random import Random
 from field.awake import dozes
 from i18n import say
 from stories.episode import Episode, Once
-from stories.north_data import (ACT, ARON, BIRD, CARDS, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
+from stories.north_data import (ACT, ARON, BIRD, CARDS, CATCH, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
                                 ENDING, FIELD_MID, FLOOR, FOUND, GATE, GO, HOME, LEVEL,
                                 LOGS, MACHAMP, MACHAMP_LEVEL, MATERIALS, MEET, MUBO, NEED, NEST,
                                 MISSED, MOM, NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID,
@@ -262,12 +262,15 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
 
     def north_acts(self, i, z):
         """Action points for this trainer right now; they lie at their feet, so the button works
-        anywhere.
+        anywhere; only the rope is offered a step towards where it comes down.
         """
         verb = self.north_verb(i) if z == WIND else ''
         if not verb:
             return []
         x, y = self.players[i]['pos']
+        if verb == '接住' and dist((x, y), self.north_landing()) > CATCH:
+            (u, v), far = self.north_landing(), dist((x, y), self.north_landing())
+            x, y = x+(u-x)*32/far, y+(v-y)*32/far
         return [dict(SPOTS[ACT], x=(x-12)/24, y=(y-12)/24, name=verb, label=verb, north=True,
                      hidden=True)]
 
@@ -514,6 +517,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             r = self.n_rope
             out['rope'] = [r['mode'], round(self.now-r['t'], 2), round(self.north_mark(), 2),
                            int(r['good']), r['aside']]
+            if self.north_rope_shared():
+                out['shared'] = 1
         elif at == 'beam':
             out['beam'] = [round(self.n_beam['tilt'], 2), round(min(1, self.n_beam['grow']), 2)]
         elif at == 'nail':
