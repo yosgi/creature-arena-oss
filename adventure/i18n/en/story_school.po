@@ -80,6 +80,10 @@ msgid "会不会就是电龙的主人？"
 msgstr "Could it be the trainer of the Ampharos?"
 
 #: server/stories/school.py
+msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
+msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
+
+#: server/stories/school.py
 msgid "这个人也往北走……会不会就是电龙的主人？"
 msgstr "This one is going north, too... Could it be the trainer of the Ampharos?"
 
@@ -310,10 +314,6 @@ msgstr "take Shade along after school"
 #: server/stories/school.py
 msgid "让阿影留下来看门"
 msgstr "let Shade stay and look after the school"
-
-#: server/stories/school.py
-msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
-msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
 
 #: server/stories/school.py
 msgid "阿影在你们两个的影子里钻来钻去，一起放学了。"

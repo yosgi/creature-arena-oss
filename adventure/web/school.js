@@ -283,6 +283,7 @@ function longShadow(A,c,x,y,t,ears) {
   }
   c.restore()
 }
+let sat=null
 function inside(A,c,objects,S,view,pos,t,ids) {
   const scene=S.scene, s=scene?sceneAge(scene,t):0, kind=scene?.kind
   const wild=S.desk
@@ -326,7 +327,11 @@ function inside(A,c,objects,S,view,pos,t,ids) {
       A.rect(x-4,y+7,3,4,'#d2342f');A.rect(x+1,y+7,3,4,'#d2342f');A.rect(x-1,y+8,2,2,'#ffd36b')
     }
   }])
-  objects.push([8*T-3,()=>chalk(A,c,S,t,kind==='leave'?s:null,kind==='leave'?(s-2.7)/2.2:kind==='sit'?(s-.8)/2.6:null)])
+  // Left to guard the door it sits on, while the traveller is drawn behind it, and slips away when nobody reads any more.
+  if(kind==='sit') sat={from:t+3.2-s,to:0}
+  else if(S.sits) sat=sat&&!sat.to?sat:{from:t,to:0}
+  else if(sat&&!sat.to) sat.to=t
+  objects.push([8*T-3,()=>chalk(A,c,S,t,kind==='leave'?s:null,kind==='leave'?(s-2.7)/2.2:kind==='sit'?0:S.sits?(t-sat.from-1)/2.6:null)])
   // Sliding door of the last classroom.
   if(!S.open) objects.push([8*T,()=>{
     const x=37*T
@@ -335,15 +340,17 @@ function inside(A,c,objects,S,view,pos,t,ids) {
   }])
   // The small chair and the shadow sitting on it.
   const [u,v]=CHAIR
-  const away=kind==='hug'&&s>3.3||kind==='leave'||kind!=='sit'&&(S.stage==='together'||S.stage==='stay')
+  const slips=sat?.to?between(t,sat.to,sat.to+.6):1, stays=kind==='sit'||S.stage==='stay'&&(S.sits||slips<1)
+  const away=kind==='hug'&&s>3.3||kind==='leave'||!stays&&(S.stage==='together'||S.stage==='stay')
   objects.push([v,()=>{
     A.rect(u-8,v-19,16,3,INK);A.rect(u-7,v-18,14,1,'#e0b57c');for(const x of [-7,5]) A.rect(u+x,v-17,2,18,'#7a5a42');A.rect(u-9,v-8,18,5,INK);A.rect(u-8,v-7,16,3,'#c79a63')
     if(!S.open||away) return
     if(kind==='hug') return ghost(A,c,ids,u,v-6,s<1.2?'curl':'shock',t,{book:true,lift:s>1.3&&s<2.1?Math.abs(Math.sin((s-1.3)*7.8))*15:0,sy:s>1.3&&s<1.6?1.2:1})
-    if(kind==='sit') { // it watches, laughs, and slips off into its own shadow
-      const k=between(s,4.3,4.8)
+    if(stays) { // twice it thumps its chest and grows a little: leave that to me
+      const beat=kind==='sit'?Math.max(...[.6,1.3].map(at=>s>at?Math.exp(-(s-at)*5):0)):0, k=kind==='sit'||S.sits?0:slips
       if(k>0) blob(A,c,u,v-2,t,(1-k)*1.1)
-      return k<1&&ghost(A,c,ids,u,v-6,s<3.4?'grin':'laugh',t,{lift:s>3.4&&!k?Math.abs(Math.sin(s*7))*4:0,face:s<3.4?4:0,sy:1-k*.9,sx:1+k*.4})
+      if(beat>.1) rings(c,u,v-22,(1-beat)*.6,'#ffe08a')
+      return ghost(A,c,ids,u,v-6,kind==='sit'&&s>2?'laugh':'grin',t,{sy:(1+beat*.16)*(1-k*.9),sx:(1-beat*.06)*(1+k*.4)})
     }
     if(S.stage==='last') ghost(A,c,ids,u,v-6,t%7<5?'grin':'tongue',t,{book:true})
     else if(S.stage==='play') ghost(A,c,ids,u,v-6,t%7<2.4?(S.won?'laugh':'tongue'):'curl',t,{book:true})
@@ -404,13 +411,13 @@ function scenes(A,c,objects,S,pos,t,ids) {
   if(q.kind==='hug') {
     // "Ten!", and the bell rings by itself. It jumps, freezes, then throws itself into your arms,
     // trembling.
-    const [u,v]=CHAIR, tx=p[0]+(p[0]<u+8?13:-13)
+    const [u,v]=CHAIR, tx=p[0]+(p[0]<u+8?25:-25)
     if(s>1) objects.push([-1,()=>A.glow(p[0],p[1]-4,80*ease((s-1)/3),'#ffdf9a88')])
     if(s>3.3) {
       const k=ease(between(s,3.3,3.9)), x=mix(u,tx,k)+(s>3.9&&s<7.4?Math.sin(t*38)*.7:0), y=mix(v,p[1]+2,k)
       objects.push([y+1,()=>{ ghost(A,c,ids,x,y,s<3.9?'walk':s<7.5?'curl':'laugh',t,{face:tx<p[0]?2:6,scale:1.12,lift:s<3.9?Math.sin(k*Math.PI)*16:0,sx:tx>p[0]&&s>=3.9&&s<7.5?-1:1})
         if(s>3.9&&s<6) for(let n=0;n<2;n++) A.oval(x-4+n*9,y-15+((t*18+n*7)%13),1.3,2,'#bfe8ff');if(s>4.3) hearts(c,mix(x,p[0],.5),y-34,s,t) }])
-      if(s>3.6) objects.push([v+2,()=>notebook(A,u,v-10)])
+      if(s>3.6) objects.push([v+2,()=>notebook(A,u,v+13)])
     }
   }
   if(q.kind==='leave') {
@@ -449,12 +456,13 @@ export function draw(A,c,objects,s,me,view,pos,t,ids,indoors,shared) {
 // After lighting: gloom and lamps, dust in the light, the counting voice.
 const glooms=new Map()
 // The drawing of the three of them, held up in the air.
-let drawn=null
-function sheet(c,view,x,y,k,tilt) {
-  if(!drawn) { drawn=document.createElement('canvas');drawn.width=440;drawn.height=240;crayon(drawn,g=>{ g.scale(2,2);figures(g,false) }) }
+const drawn=[]
+let fourth=null
+function sheet(c,view,x,y,k,tilt,four=0) {
+  if(!drawn[four]) { const cv=drawn[four]=document.createElement('canvas');cv.width=440;cv.height=240;crayon(cv,g=>{ g.scale(2,2);figures(g,!!four) }) }
   const w=220*k,h=120*k
   c.save();c.translate(clamp(x,view.x+w/2+6,view.x+view.w-w/2-6),clamp(y,view.y+h/2+6,view.y+view.h-h/2-6));c.rotate(tilt);c.imageSmoothingEnabled=true
-  c.fillStyle='#2b203355';c.fillRect(-w/2+3,-h/2+4,w,h);c.fillStyle='#fffaf0';c.fillRect(-w/2-3,-h/2-3,w+6,h+6);c.drawImage(drawn,-w/2,-h/2,w,h);c.restore()
+  c.fillStyle='#2b203355';c.fillRect(-w/2+3,-h/2+4,w,h);c.fillStyle='#fffaf0';c.fillRect(-w/2-3,-h/2-3,w+6,h+6);c.drawImage(drawn[four],-w/2,-h/2,w,h);c.restore()
 }
 function gloom(A,lamps) {
   if(glooms.has(lamps)) return glooms.get(lamps)
@@ -490,6 +498,19 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
     // Dust drifting through the light.
     for(let k=0;k<30;k++) { const w=WINDOWS[k%6]*T, a=(t*.05+k*.137)%1;A.rect(w-20+(k*13)%44-a*18+Math.sin(t+k)*3,62+a*76,1.2,1.2,'#fff7d0a0') }
   }
+  // Two dark ghosts on a dark evening: a pale light goes with each of them. When the fourth figure is added, the page
+  // is held up between them.
+  const meet=s.scene.trip.eggs?.scene
+  if(!indoors&&meet?.id==='fourth_figure') {
+    const pair=['shade','partner'].map(k=>meet.cast[k]).filter(a=>a&&!a.out)
+    c.save();c.globalCompositeOperation='lighter'
+    for(const a of pair) A.glow(a.at[0],a.at[1]-12,38,'#b9a5ff70')
+    c.restore()
+    if(!fourth) fourth={had:!!S.four,at:0}
+    if(S.four&&!fourth.had&&!fourth.at) fourth.at=t
+    const a=fourth.at?t-fourth.at:9
+    if(a<5&&pair.length) sheet(c,view,pair.reduce((n,q)=>n+q.at[0],0)/pair.length,pair[0].at[1]-98,.62*ease(a/.5)*ease((5-a)/.4),Math.sin(a*1.3)*.025,1)
+  } else fourth=null
   const mark=S.marks?.bark
   if(mark&&markAge(S.marks,'bark',t)<4) {
     const p=mate(mark[1])
@@ -503,7 +524,7 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
     if(a>1.2&&a<3.4) { rings(c,u,v-40,a-1.2,'#ffe08a');label(c,tr('当……'),u+34,v-58,13,'#ffe9b8',(3.4-a)) }
     if(a>1.3&&a<2.6) label(c,'！',u,v-46,17,'#ffda4a',2.6-a)
     // The page it has drawn rises out of the journal, large enough to look at.
-    if(a>7) { const k=ease((a-7)/.7);sheet(c,view,mix(u,u-52,k),mix(v-14,v-62,k),mix(.08,.74,k),Math.sin(a*1.3)*.025) }
+    if(a>7) { const k=ease((a-7)/.7);sheet(c,view,mix(u,u-52,k),mix(v+10,v-62,k),mix(.08,.74,k),Math.sin(a*1.3)*.025) }
     return
   }
   // It has counted to the end: while everybody thinks about the way home it holds its drawing up instead.
@@ -533,7 +554,7 @@ const SOUNDS={
   theft:[['rustle',0],['wobble',1.7],['itemGet',2.1],['jump',2.6],['jump',3.2],['door',5.4]], again:[['rustle',0],['wobble',.7]],
   pop:[['jump',0],['wobble',.8],['wobble',1.3],['rustle',2.6]], fall:[['bump',.45],['wobble',.9],['wobble',1.5]],
   peel:[['rustle',.1],['jump',.9],['wobble',1.5]], hug:[['ui',0],['ui',.35],['questComplete',.7],['shopBell',1.3],['shopBell',2],['heal',4],['pageTurn',7]],
-  leave:[['pageTurn',.5],['pageTurn',1.4],['pageTurn',2.8],['heal',6.1]], sit:[['pageTurn',.8],['pageTurn',2],['jump',3.5]], pat:[['heal',0]], ring:[['jump',1.4],['shopBell',1.8],['shopBell',2.4]],
+  leave:[['pageTurn',.5],['pageTurn',1.4],['pageTurn',2.8],['heal',6.1]], sit:[['bump',.6],['bump',1.3],['jump',2.1]], pat:[['heal',0]], ring:[['jump',1.4],['shopBell',1.8],['shopBell',2.4]],
 }
 let heard=null
 export function sfx(S,beep) {

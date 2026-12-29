@@ -420,6 +420,34 @@ class Traveller(Helpers):
                 self.tick(.5)
                 self.assertEqual([NORTH_TALK]*len(self.seats()), [self.panel(i) for i in self.seats()], (end, solo))
                 self.assertIn('电龙的主人', self.f.actions(0)['text'])
+                for i in self.seats():
+                    self.assertEqual(end == STAY, school.STAYS in str(self.f.actions(i)), i)
+                    self.assertEqual(end == STAY, bool(self.view(i).get('sits')), i)
+                self.shut()
+                self.tick(.3)
+                self.assertNotIn('sits', self.view())  # read to the end: now it slips away
+
+    def test_a_friend_outside_hears_that_it_stays_and_those_inside_read_it(self):
+        self.finds()
+        self.duel()
+        self.count()
+        self.pick(1, STAY)
+        self.shut()
+        self.put(1, (30, 24), ELSEWHERE)
+        self.f.school_choose(0, STAY)
+        self.tick(4)
+        self.assertEqual(NORTH_TALK, self.panel(0))
+        self.assertIn(school.STAYS, str(self.f.actions(0)))
+        self.assertNotIn(school.STAYS, str(self.f.notices[0]))
+
+    def test_the_voice_is_silent_once_ten_was_counted(self):
+        self.finds()
+        self.duel()
+        self.assertEqual(9, self.view()['count'])
+        self.count()
+        self.assertEqual('choice', self.f.school_stage())
+        self.assertEqual(0, self.view()['count'])
+        self.assertTrue(self.f.bond_hush())
 
     def test_the_card_comes_first_and_nothing_is_lost(self):
         self.finds()
