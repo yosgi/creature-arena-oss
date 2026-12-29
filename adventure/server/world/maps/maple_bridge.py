@@ -5,15 +5,20 @@ Biotech and the small things to do along the streets.
 SIZE = dict(town_station=3)
 SOLID = {
     'mb_bell': [(0, 0)], 'mb_dock': [(0, 0)], 'mb_arch': [(0, 0), (3, 0)],
-    'mb_wagon': [(0, 0), (0, -1)], 'mb_stop': [(-1, 0), (0, 0), (1, 0)], 'mb_engine': [(-1, 0), (0, 0), (1, 0)],
+    'mb_wagon': [(-1, 0), (0, 0), (1, 0)], 'mb_tunnel': [(0, 0), (0, -1)],
+    'mb_cabin': [(-1, 0), (0, 0), (1, 0)], 'mb_ties': [(-1, 0), (0, 0)], 'mb_trolley': [(0, 0), (1, 0)], 'mb_signal': [(0, 0)], 'mb_stop': [(-1, 0), (0, 0), (1, 0)], 'mb_engine': [(-1, 0), (0, 0), (1, 0)],
     'mb_books': [(-1, 0), (0, 0), (1, 0)], 'mb_beans': [(0, 0), (1, 0)],
 }
 PROPS = [
     # The timetable stands against the wall of the station, whose cells are blocked already.
     ('mb_flap', 30, 13), ('mb_bell', 7, 22), ('mb_crumbs', 30, 19), ('mb_arch', 4, 39), ('mb_dock', 58, 28),
     ('mb_engine', 57, 43), ('mb_books', 36, 44), ('mb_beans', 2, 40),
-    # The freight wagon under its grey cover, and the end of the line at the cut in the wood.
-    ('mb_wagon', 54, 12), ('mb_stop', 58, 6),
+    # The freight wagon under its grey cover on the siding, and the end of the line at the cut in the wood.
+    ('mb_wagon', 54, 7), ('mb_stop', 58, 5),
+    # Along the main line: the tunnel it comes from, signals, the signal cabin, and what the track workers left.
+    ('mb_tunnel', 2, 8), ('mb_signal', 6, 7), ('mb_signal', 60, 9), ('mb_cabin', 41, 6), ('mb_ties', 25, 6),
+    ('mb_trolley', 51, 4), *(('mb_cosmos', x, 6, n) for n, x in enumerate((20, 30, 33, 36))),
+    ('mb_cosmos', 48, 4, 1), ('mb_cosmos', 47, 5, 2), ('mb_cosmos', 11, 6, 3),
 ]
 PLAY = [
     dict(id='maple_flap', at=(30, 14), do='try', verb='拨一下', name='翻牌时刻板',
@@ -51,7 +56,7 @@ PLAY = [
     dict(id='maple_beans', at=(4, 40), aim=(-1, 0), do='build', verb='浇水', name='公共菜地', top=3, face=2,
          steps=('土咕嘟咕嘟喝了下去。豆苗抖了抖叶子。', '再一瓢。最边上那棵直起了腰。', '浇透了。木牌上写着「谁路过谁浇」。'),
          full='今天喝饱了，明天再来看它们长高了多少。', full_rain='今天有雨，天替你浇了。'),
-    dict(id='maple_cut', at=(58, 7), do='look', verb='看看', name='铁轨的缺口',
+    dict(id='maple_cut', at=(58, 6), do='look', verb='看看', name='铁轨的缺口',
          lines=dict(day='停车牌后面，铁轨钻进树林，一直往北。枕木缝里长着草，中间两道却磨得发亮。',
                     night='停车牌上的红灯亮着。树林那头黑黑的，风是凉的，从北边来。',
                     rain='雨水顺着铁轨往下淌，亮晶晶的两条线，拐过树林就看不见了。')),

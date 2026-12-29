@@ -31,14 +31,62 @@ const props = {
     p.fill(-14, -4, 28, 5, IRON, 3); p.fill(-14, -4, 28, 1, IRON, 5); p.post(9, -36, 7, 33, '#7fb8b0', .1); p.fill(8, -38, 9, 3, '#7fb8b0', 5); p.fill(11, -31, 3, 6, '#dffff0', 5)
     p.edge().shadow(0, 0, 18, 4)
   }],
-  mb_wagon: [52, 92, 26, 84, p => {
-    for (const y of [-50, -7]) for (const x of [-16, 11]) { p.fill(x, y, 6, 9, INK, 2); p.fill(x + 1, y + 1, 2, 7, IRON, 4) }
-    p.fill(-18, -62, 36, 60, DARK, 2); p.fill(-18, -14, 36, 12, '#6b4a3a', 3); for (let k = 0; k < 6; k++) p.fill(-17 + k * 6, -13, 5, 10, '#7c5744', k % 2 ? 3 : 4)
-    // The grey cover, tied down with cords; one corner has come loose and shows a crate.
-    for (let y = -76; y < -14; y++) { const w = 18 + (y > -20 ? 1 : 0) - (y < -72 ? (-72 - y) * 1.5 : 0); for (let x = -w; x <= w; x++) { const fold = Math.sin(x * .42 + y * .05) + Math.sin(y * .23) * .4; p.set(x, y, K(COVER)[y < -70 ? 5 : fold > .9 ? 4 : fold < -.9 ? 2 : 3]) } }
-    for (const y of [-64, -46, -28]) p.line(-18, y, 18, y + 3, '#d8c39a', 3); for (const x of [-9, 8]) p.line(x, -72, x, -15, '#d8c39a', 3)
-    p.fill(6, -24, 12, 10, WOOD, 3); p.fill(6, -24, 12, 1, WOOD, 5); p.poly([[9, -16], [15, -16], [12, -21]], '#f08a24', 4)
-    p.edge().shadow(0, 0, 22, 4)
+  // A goods wagon seen from the side: wheels on the rail, wooden sides, the grey cover tied down over the load. One corner
+  // has come loose and shows a crate with a leaf.
+  mb_wagon: [122, 66, 60, 56, p => {
+    for (const x of [-38, -24, 22, 36]) { p.ball(x, 1, 6, 6, INK); p.ball(x, 1, 4, 4, IRON); p.ball(x, 1, 1.5, 1.5, CREAM) }
+    p.fill(-52, -8, 104, 5, INK, 3); p.fill(-52, -8, 104, 1, IRON, 4); for (const x of [-57, 52]) { p.fill(x, -9, 5, 4, IRON, 3); p.fill(x < 0 ? x - 1 : x + 4, -11, 2, 8, IRON, 4) }
+    for (let y = 0; y < 3; y++) p.plank(-50, -26 + y * 6, 100, 6, '#9a5a3c', 3 - (y > 1)); for (const x of [-50, -26, -1, 24, 47]) p.fill(x, -27, 3, 19, '#6b4a3a', 2)
+    for (let x = -47; x < 48; x++) {
+      const top = -46 + Math.round(Math.abs(Math.sin((x + 47) / 95 * Math.PI * 3)) * -4 + (Math.abs(x) > 42 ? (Math.abs(x) - 42) * 1.4 : 0)), low = x > 26 ? -36 + (x - 26) * .1 : -23 + Math.round(Math.sin(x * .3))
+      for (let y = top; y < low; y++) { const fold = Math.sin(x * .36 + y * .12) + Math.sin(x * .11) * .5; p.set(x, y, K(COVER)[y < top + 3 ? 5 : fold > .9 ? 4 : fold < -.9 ? 2 : 3]) }
+    }
+    p.fill(28, -36, 17, 11, WOOD, 3); p.fill(28, -36, 17, 1, WOOD, 5); p.fill(28, -31, 17, 1, WOOD, 1); p.ball(34, -31, 3, 2, '#57b79c'); p.ball(39, -32, 3, 2, '#7fd0a8')
+    for (const x of [-34, -10, 14]) { p.line(x, -48, x - 2, -20, '#d8c39a', 4); p.fill(x - 4, -21, 4, 2, '#d8c39a', 3) }
+    // A board with an arrow: it goes to the north, up the line.
+    p.fill(-46, -20, 15, 11, CREAM, 4); for (const [x, y] of [[-39, -18], [-40, -17], [-39, -17], [-38, -17], [-41, -16], [-39, -16], [-37, -16], [-39, -15], [-39, -14], [-39, -13], [-39, -12]]) p.set(x, y, K(RED)[2])
+    p.edge().shadow(0, 5, 56, 4)
+  }],
+  // A wooded hill with the stone mouth of a tunnel in its side.
+  mb_tunnel: [92, 92, 58, 72, p => {
+    for (let x = -56; x < 20; x++) { const h = 58 * Math.sqrt(Math.max(0, 1 - ((x + 22) / 42) ** 2)); for (let y = 12; y > 12 - h; y--) p.set(x, y, K('#8f9a5a')[y < 14 - h + 3 ? 5 : (x * 7 + y * 13) % 11 < 2 ? 2 : x > 6 ? 2 : 3]) }
+    p.leaves([[-40, -44, 15], [-20, -50, 17], [0, -38, 13], [-48, -26, 12]], '#c8642f', 5); p.leaves([[-30, -30, 11], [6, -28, 9]], '#7f9a45', 8)
+    for (let y = -30; y < 15; y++) { const w = y < -14 ? 15 * Math.sqrt(1 - ((y + 14) / 17) ** 2) : 15; for (let x = Math.round(12 - w); x <= 12 + w; x++) p.set(x, y, K('#a8a098')[(Math.floor(y / 5) * 3 + Math.floor((x + (Math.floor(y / 5) % 2) * 4) / 8)) % 3 + 2]) }
+    for (let y = -24; y < 13; y++) { const w = y < -12 ? 10 * Math.sqrt(1 - ((y + 12) / 13) ** 2) : 10; for (let x = Math.round(14 - w); x <= 14 + w; x++) p.set(x, y, K('#241c2c')[x < 10 ? 1 : 2]) }
+    p.fill(9, -34, 6, 7, '#c8c0b4', 4); p.edge()
+  }],
+  mb_signal: [24, 66, 10, 60, p => {
+    p.post(-1, -46, 4, 47, IRON, .1); p.fill(-4, -2, 10, 3, IRON, 2); p.fill(-6, -58, 13, 24, INK, 2); p.fill(-6, -58, 13, 1, IRON, 4)
+    p.ball(0, -52, 4, 4, '#7a2f2a'); p.ball(0, -41, 4, 4, '#2f6a4a'); for (const y of [-26, -18, -10]) p.fill(-4, y, 10, 1, IRON, 4); p.edge().shadow(0, 0, 9, 3)
+  }],
+  // The signal cabin: a brick foot with levers' rods, a room of glass above, a stove pipe and a flower box.
+  mb_cabin: [92, 96, 46, 88, p => {
+    for (let y = -34; y < 1; y++) for (let x = -30; x < 31; x++) p.set(x, y, K('#a8553f')[y % 5 === 0 || (x + (Math.floor(y / 5) & 1) * 5) % 10 === 0 ? 1 : (x * 3 + y * 7) % 9 < 2 ? 4 : 3])
+    p.fill(-30, -2, 61, 3, '#a8a098', 3); p.fill(-22, -22, 14, 13, INK, 2); p.fill(-21, -21, 12, 11, '#f6cf7a', 3); p.fill(-15, -21, 1, 11, INK, 2); p.fill(-21, -16, 12, 1, INK, 2)
+    p.fill(4, -26, 15, 26, '#33495e', 2); p.fill(5, -25, 13, 25, '#3f6a80', 3); p.fill(8, -21, 7, 7, '#f6cf7a', 4); p.fill(15, -12, 2, 2, GOLD, 4)
+    p.fill(-36, -60, 73, 27, CREAM, 3); p.fill(-36, -37, 73, 4, WOOD, 2); for (let k = 0; k < 6; k++) { const x = -33 + k * 11.4; p.fill(x, -57, 10, 18, INK, 2); p.fill(x + 1, -56, 8, 16, k % 5 ? '#f6cf7a' : '#a8d0d8', 3); p.line(x + 2, -46, x + 7, -54, '#ffffff', 4) }
+    // The man on duty and his levers.
+    p.ball(-4, -48, 4, 4, '#4a3432'); p.fill(-8, -45, 9, 5, '#33495e', 1); for (const x of [10, 14, 18, 24]) { p.line(x, -40, x + 1, -49, x === 14 ? RED : IRON, 3); p.set(x + 1, -50, K(CREAM)[5]) }
+    p.poly([[-44, -60], [-32, -80], [32, -80], [44, -60]], '#4f6a86', (x, y) => y % 5 === 0 ? 1 : (x + (Math.floor(y / 5) & 1) * 4) % 8 === 0 ? 2 : y < -74 ? 4 : 3); p.fill(-44, -60, 89, 3, '#33495e', 2); p.fill(-32, -81, 65, 2, '#7f9ab4', 4)
+    p.fill(20, -87, 6, 12, IRON, 2); p.fill(18, -88, 10, 2, IRON, 4); for (let k = 0; k < 7; k++) { p.ball(-31 + k * 4, -33, 2.4, 2, LEAF); p.set(-31 + k * 4, -35, K(k % 2 ? RED : '#f0c84a')[4]) }
+    p.edge().shadow(0, 0, 38, 5)
+  }],
+  mb_ties: [62, 34, 38, 28, p => {
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 6 - row; k++) { const x = -35 + row * 5 + k * 9, y = -6 - row * 6; p.fill(x, y, 8, 6, '#84583c', 3 - row % 2); p.fill(x, y, 8, 1, '#84583c', 5); p.fill(x + 3, y + 2, 2, 2, '#84583c', 1) }
+    p.edge().shadow(-6, 0, 32, 4)
+  }],
+  // A hand trolley beside the track, with a lunch on its deck.
+  mb_trolley: [68, 44, 22, 36, p => {
+    for (const x of [-6, 30]) { p.ball(x, -5, 6, 6, INK); p.ball(x, -5, 3.6, 3.6, IRON); p.set(x, -5, K(CREAM)[4]) }
+    p.plank(-16, -14, 57, 5, '#c89a55'); p.post(10, -29, 4, 16, IRON, .1); p.line(-6, -31, 29, -25, RED, 3, 2); p.fill(-9, -33, 5, 3, WOOD, 4); p.fill(27, -26, 5, 3, WOOD, 4)
+    p.fill(31, -20, 8, 6, '#6fa8c8', 3); p.fill(31, -20, 8, 1, '#6fa8c8', 5); p.edge().shadow(12, 0, 30, 4)
+  }],
+  // Cosmos beside the railway, low enough to walk through.
+  mb_cosmos: [76, 34, 38, 26, (p, n) => {
+    for (let k = 0; k < 30; k++) {
+      const x = -34 + (k * 37 + n * 11) % 69, y = 5 - (k * 13 + n * 5) % 15, h = 7 + (k * 7 + n) % 6, c = ['#f2a8c4', '#fff4f0', '#e0709a', '#f0c84a'][(k + n) % 4]
+      p.line(x, y, x + (k % 3 - 1), y - h, LEAF, k % 2 + 2); p.set(x + 1, y - 3, K(LEAF)[4]); p.set(x - 1, y - 5, K(LEAF)[3]); p.ball(x + (k % 3 - 1), y - h, 2.4, 2, c); p.set(x + (k % 3 - 1), y - h, K(GOLD)[4])
+    }
   }],
   mb_stop: [84, 54, 42, 48, p => {
     for (const x of [-31, 28]) p.post(x, -26, 4, 27, IRON, .1); for (let x = -36; x < 37; x++) for (let y = 0; y < 7; y++) p.set(x, -24 + y, K((x + y + 90) % 14 < 7 ? CREAM : RED)[y ? 4 : 5])
@@ -110,6 +158,11 @@ const live = {
     if (wipe) E.art.rect(x - 8 + a * 26, v - 21, 5, 7, '#e58fa8')
     E.art.line(x + 9, v - 12, u + 12, v - 16, INK, 1.4)
   },
+  mb_signal(E, u, v) { const red = u < 400; E.art.oval(u, v - (red ? 52 : 41), 3, 3, red ? '#ff6a5a' : '#8ff0a8'); if (E.dark > .1) E.art.glow(u, v - (red ? 52 : 41), 13, red ? '#ff6a5a88' : '#8ff0a888') },
+  mb_cabin(E, u, v) {
+    for (let k = 0; k < 3; k++) { const q = (E.t * .22 + k / 3) % 1; E.art.oval(u + 23 + q * 9, v - 90 - q * 16, 2 + q * 3, 1.6 + q * 2.4, `rgba(240,240,240,${.5 * (1 - q)})`) }
+    if (E.dark > .1) { E.art.glow(u, v - 48, 44, '#ffd98a77'); E.art.glow(u - 15, v - 15, 18, '#ffd98a66') }
+  },
   mb_stop(E, u, v) { if (E.dark > .1) E.art.glow(u, v - 41, 17, '#ff6a5a99') },
   mb_engine(E, u, v) { const a = E.rest.some(r => r && Math.abs(r[0] - u) < 60 && Math.abs(r[1] - v) < 70); if (a) for (let k = 0; k < 3; k++) { const q = (E.t * .35 + k / 3) % 1; E.art.rect(Math.round(u + 34 + Math.sin(q * 6 + k) * 5), Math.round(v - 70 - q * 22), 2, 2, ['#f0c84a', '#e58fa8', '#fff2cf'][k]) } },
   mb_beans(E, u, v) {
@@ -119,14 +172,13 @@ const live = {
   },
 }
 
-// The freight line, set into the paving: north from the loading bay, a bend onto the main line, a bend off it, and out
-// through the cut in the wood. Rails like those of town.js, a little rustier.
-const X = 54 * 24 + 12, Y = 8 * 24 + 12, CUT = 58 * 24 + 12, BEND = 34
+// The freight line: off the main line by a set of points, past the siding, a bend, and out through the cut in the wood.
+// Rails like those of town.js, a little rustier.
+const MAIN = 8 * 24 + 12, Y = 7 * 24 + 9, FROM = 45 * 24, OFF = 49 * 24, CUT = 58 * 24 + 12, BEND = 40
 const LINE = (() => {
   const out = []
-  for (let y = 19 * 24; y > Y + BEND; y -= 4) out.push([X, y, -Math.PI / 2])
-  for (let a = 0; a <= 90; a += 6) { const q = a * Math.PI / 180; out.push([X + BEND - Math.cos(q) * BEND, Y + BEND - Math.sin(q) * BEND, q - Math.PI / 2]) }
-  for (let x = X + BEND; x < CUT - BEND; x += 4) out.push([x, Y, 0])
+  for (let x = FROM; x < OFF; x += 4) { const q = (x - FROM) / (OFF - FROM), s = q * q * (3 - 2 * q); out.push([x, MAIN + (Y - MAIN) * s, Math.atan2((Y - MAIN) * 6 * q * (1 - q), OFF - FROM)]) }
+  for (let x = OFF; x < CUT - BEND; x += 4) out.push([x, Y, 0])
   for (let a = 0; a <= 90; a += 6) { const q = a * Math.PI / 180; out.push([CUT - BEND + Math.sin(q) * BEND, Y - BEND + Math.cos(q) * BEND, -q]) }
   for (let y = Y - BEND; y > -8; y -= 4) out.push([CUT, y, -Math.PI / 2])
   return out
@@ -137,8 +189,7 @@ export function freight(art, c, seen) {
     const [i, j] = LINE[n - 1] || [x, y + 9]; far += Math.hypot(x - i, y - j)
     if (far < 8) return
     far = 0; if (!seen(x, y, 20)) return
-    const u = Math.cos(a), v = Math.sin(a), street = y > 14 * 24
-    if (street) return
+    const u = Math.cos(a), v = Math.sin(a)
     art.line(x - v * 11, y + u * 11 + 1, x + v * 11, y - u * 11 + 1, '#3d2b2a', 4.5); art.line(x - v * 11, y + u * 11, x + v * 11, y - u * 11, '#84583c', 3)
   })
   for (const side of [-7, 7]) for (const [w, color, dy] of [[4, '#3b3440', 1], [2.4, '#9c8a80', 0], [1, '#e8ddd0', -.6]]) {
@@ -165,6 +216,6 @@ export function scene(E) {
 function leaf(art, x, y, color) { art.oval(x, y, 5, 2.6, INK); art.oval(x, y - .4, 4.2, 2, color); art.rect(x - 3, y - 1, 6, 1, '#ffe0a855') }
 
 export { props, live }
-export const lamps = { mb_arch: [[8, -37, 46, '#ffbe6a'], [64, -37, 46, '#ffbe6a']], mb_stop: [0, -41, 30, '#ff7a6a'] }
+export const lamps = { mb_arch: [[8, -37, 46, '#ffbe6a'], [64, -37, 46, '#ffbe6a']], mb_stop: [0, -41, 30, '#ff7a6a'], mb_cabin: [0, -46, 56, '#ffd98a'] }
 export const front = { mb_engine: ['mb_engine_side', 12] }
 export const free = { mb_flap: [-11, -66, 29, 0], mb_dock: [-20, -38, 20, 0], mb_bell: [-6, -52, 18, 0] }

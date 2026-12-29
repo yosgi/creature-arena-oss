@@ -376,7 +376,7 @@ function groundTile(art,R,gx,gy) {
     }
     const race=T.race, inRace=(x,y)=>{ const e=k=>((x-race.x)/(race.rx+k))**2+((y-race.y)/(race.ry+k))**2; return e(1.1)<=1 && e(-1.1)>=1 }
     each((x,y,k)=>{
-      if(k==='=' && !inRace(x,y) && y>5 || k==='#' && y>5) paveCell(art,x,y,rows)
+      if(k==='=' && !inRace(x,y) && y>5 || k==='#' && y>9) paveCell(art,x,y,rows)
       else if((k==='.'||k===',') && noise(x*3,y*5)>.62) {
         // Fallen red leaves and small flowers on the grass.
         for(let n=0;n<3;n++) { const u=x*TILE+noise(x,n)*20, v=y*TILE+noise(n,y+x)*20; oval(u,v,2.4,1.5,['#d9532f','#e88a35','#c23a34'][n]) }
@@ -407,15 +407,18 @@ function groundTile(art,R,gx,gy) {
     for(let n=0;n<bw/5;n++) rect(bx+n*5,23*TILE,4,3*TILE,['#c2553c','#cf6446','#b64a36'][n%3])
     rect(bx,24*TILE+8,bw,8,'#e9b36a40')
     // The loop. Tiles on bridges get a deck of sleepers first.
-    for(const y of [16,32]) { rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
+    for(const y of [8,16,32]) {
+      // Stone piers in the water under it, with a little foam.
+      for(const x of [14*TILE+1,15.5*TILE-6,17*TILE-13]) { rect(x-1,y*TILE+22,14,17,'#4a4650'); rect(x,y*TILE+24,12,13,'#8f8a90'); rect(x,y*TILE+24,4,13,'#b4aeb0'); rect(x,y*TILE+30,12,1,'#6a6670'); rect(x-3,y*TILE+37,18,2,'#d8f4f8aa') }
+      rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
     g.strokeStyle='#a58f74'; g.lineWidth=28; g.beginPath()
     for(let d=0;d<=T.train.length;d+=8) { const [x,y]=lapAt(d); g.lineTo(x,y) } g.closePath()
     g.globalAlpha=.55; g.stroke(); g.globalAlpha=1
     rails(art,g,{length:T.train.length,at:lapAt},seen)
     // The long-distance railway and its two platforms.
     const ly=8*TILE+12
-    g.globalAlpha=.55; rect(3*TILE,ly-14,58*TILE,28,'#a58f74'); g.globalAlpha=1
-    rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]},seen)
+    g.globalAlpha=.55; rect(2*TILE+6,ly-14,62*TILE,28,'#a58f74'); g.globalAlpha=1
+    rails(art,g,{length:62*TILE,at:d=>[2*TILE+d,ly,0]},seen)
     freight(art,g,seen)
     for(const [x0,x1] of [[27,38],[48,54]]) { rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-2,'#8f7a6a'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-6,'#dccbb0'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,3,'#ffd36b') }
     // Platforms of the loop: yellow line and paw prints.

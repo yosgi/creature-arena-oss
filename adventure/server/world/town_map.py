@@ -43,9 +43,9 @@ BRIDGE = range(23, 26)  # the old red-leaf bridge
 BOARDWALK = range(34, 36)
 RIVER = range(14, 17)
 LAGOON = (15, 40, 5.6, 4.6)
-# The freight line: out of the loading bay behind Sprout Biotech, north across the loop and the main
-# line, then through a cut in the wood. Only a signal at its end stands in the way (maps/maple_bridge.py).
-FREIGHT, CUT = 54, 58
+# The freight line leaves the main line, passes the siding where the wagon waits, and turns north through
+# a cut in the wood. Only a signal at its end stands in the way (maps/maple_bridge.py).
+CUT = 58
 # The railway that crosses the maple wood.
 WOOD_RAIL = 30
 
@@ -138,6 +138,10 @@ def layout(rows):
     fill(3, 60, 7, 9, '.')
     fill(CUT-1, CUT+1, 1, 6, '.')
     fill(50, 50, 7, 9, '=')
+    # The canal runs on under the main line, which crosses it on a trestle that nobody can walk on. In the west the
+    # line comes out of a tunnel, in the east it leaves the picture through a gap in the trees.
+    fill(RIVER[0], RIVER[-1], 7, 9, '~')
+    fill(62, 63, 7, 9, 'R')
     fill(36, 37, 10, 15, '=')
     fill(27, 27, 10, 15, '=')
     fill(27, 37, 10, 10, '=')
