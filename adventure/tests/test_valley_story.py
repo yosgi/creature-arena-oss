@@ -18,6 +18,8 @@ from rooms.session import Adventure
 from stories import valley, valley_words
 from stories import valley_folk as VF
 from test_story_order import hear
+from field.beside import covers
+from world.boxes import person
 from world.places import SPOTS, STEPS, TRACKS
 from world.regions import GATES, MAPS, SITES, Z, cell, center, clear, neighbours, sign_landing
 
@@ -691,6 +693,60 @@ class NobodyIsWalkedThrough(Village):
         self.put(1, *V.FOX_MOUTH)
         self.run_for(40, .075)
         self.assertTrue(f.valley_visible(V.FOX))
+
+
+class NobodyHidesThem(Village):
+    """At the key moments the trainers stand beside Granny Fei and Ninetales, not before them (field/beside.py)."""
+    def clear(self, *more):
+        f = self.f
+        for p in f.players:
+            for box in (*V.boxes(f, 'granny', 'fox'), *more):
+                self.assertFalse(covers(p['pos'], box), cell(p['pos']))
+            self.assertFalse(f.valley_behind_roof(p['pos']), cell(p['pos']))
+
+    def at_the_mouth(self, **flags):
+        f = self.f
+        f.flags.update({**PagesStayReadable.STAGES['choice'], **flags})
+        for i in (0, 1):
+            f.seen[i].update({V.ENTER: 1, V.LOOK: 1})
+        f.valley_granny, f.valley_fox = V.Walker(V.MOUTH), V.Walker(V.FOX_MOUTH)
+        self.put(0, 30, 35)
+        self.put(1, 29, 35)
+
+    def test_at_the_choice(self):
+        self.at_the_mouth()
+        for i in (0, 1):
+            self.f.seen[i][V.MEMORY] = 1
+        self.f.act(0, 'site', V.FOX)
+        self.run_for(5)
+        self.assertEqual(V.FOX, self.f.panel[0][0])
+        self.clear()
+
+    def test_at_the_farewell(self):
+        self.at_the_mouth(**{V.FOX: V.STOP, V.FADE: 'wait'})
+        self.run_for(5)
+        self.assertEqual(V.FAREWELL, self.f.panel[0][0])
+        self.clear()
+        self.close()
+        self.run_for(20)
+        self.assertEqual('fading', self.f.valley_phase())
+        self.clear()
+
+    def test_at_the_grave(self):
+        f = self.f
+        f.flags.update(PagesStayReadable.STAGES['well'])
+        for i in (0, 1):
+            f.seen[i].update({V.ENTER: 1, V.LOOK: 1})
+        f.valley_granny, f.valley_fox, f.valley_stop = V.Walker(V.GRAVE_STAND), V.Walker(V.FOX_GRAVE), 1
+        self.put(0, 15, 26)
+        self.put(1, 18, 26)
+        self.run_for(5)
+        self.assertEqual(V.GRAVE_TALK, f.panel[0][0])
+        self.clear(person(*V.VILLAGE['grave']))
+
+
+class NobodyHidesThemAlone(NobodyHidesThem):
+    solo = True
 
 
 class PagesStayReadable(Village):

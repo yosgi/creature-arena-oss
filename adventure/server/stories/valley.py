@@ -36,7 +36,7 @@ from stories.valley_words import (
     PET_JOINED, PET_REST, PLAYING, POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT,
     SHADOWS, SPOT_KEYS, STANDING, STAY, STAY_LINES, STILL, STOP, STORY, TABLE, TALKS, TINDER, TRACK,
     TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES, WHOSE_GRAVE)
-from world.boxes import creature, person
+from world.boxes import Aside, creature, person, union
 from world.places import SPOTS, TRACKS
 from world.regions import TILE, VILLAGE, cell, center, clear
 
@@ -116,6 +116,26 @@ def boxes(f, *who):
         walker = f.valley_granny if name == 'granny' else f.valley_fox
         out.append(at[name](*cell(walker.pos)) if isinstance(name, str) else person(*name))
     return out
+
+
+def roofs(f):
+    """What hides whoever stands behind it, as boxes for `clear` of Aside."""
+    out = []
+    for n, (at, (half, high)) in enumerate(zip(VILLAGE['houses'], ROOFS)):
+        if f.valley_house_up(n):
+            x, y = center(*at)
+            out.append((x-half, y-high, x+half, y-26))
+    return out
+
+
+# The way of Ninetales with the last flower, as in web/valley.js.
+LAST_WAY = [center(*FOX_MOUTH), (27*TILE, 33*TILE), (18*TILE, 33*TILE)]
+
+
+def beside(f, *who, clear=(), ways=()):
+    """Trainers stand to the left and right of these, and hide none of them, nor those in `clear`."""
+    found = boxes(f, *who)
+    return Aside(beside=union(found), clear=(*found, *boxes(f, *clear), *roofs(f)), ways=ways)
 
 
 class ValleyStory(ValleyWalk, ValleyFolk):
@@ -910,6 +930,11 @@ def repeat(field, i):
     field.valley_again[i] = field.panel[i][1]
 
 
+def beside_the_fox(f, i):
+    """At the choice, in the ruins and in its sleep: whoever asks Ninetales does not stand before it."""
+    return beside(f, *(('granny', 'fox') if f.valley_phase() == 'choice' else ('fox',))) if f.valley_fox.there() else None
+
+
 EPISODE = Episode(
     'valley', ValleyStory,
     register=register,
@@ -925,17 +950,20 @@ EPISODE = Episode(
         LOOK: Once(still=lambda f, i: f.valley_phase() == 'odd', near=lambda f, i: near(f, i, LOOKING[0]),
                    cast=lambda f, i: [person(*at) for at in PLAYING]),
         GRAVE_TALK: Once(still=lambda f, i: f.valley_phase() in ('odd', 'choice'), near=lambda f, i: near(f, i, GRAVE_STAND),
-                         cast=lambda f, i: [person(*VILLAGE['grave']), *(boxes(f, 'granny', 'fox') if at_grave(f) else ())]),
+                         cast=lambda f, i: [person(*VILLAGE['grave']), *(boxes(f, 'granny', 'fox') if at_grave(f) else ())],
+                         aside=lambda f, i: beside(f, 'granny', VILLAGE['grave'], clear=('fox',)) if at_grave(f) else None),
         MEMORY: Once(still=lambda f, i: f.valley_phase() == 'choice', near=lambda f, i: near(f, i, FOX_MOUTH),
-                     cast=lambda f, i: boxes(f, 'granny', 'fox')),
+                     cast=lambda f, i: boxes(f, 'granny', 'fox'), aside=lambda f, i: beside(f, 'granny', 'fox')),
         # Told once more after it has happened, but never over the houses that go out.
         FAREWELL: Once(still=lambda f, i: f.valley_phase() in ('farewell', 'fading', 'ruin'), near=lambda f, i: not (f.valley_fading or f.valley_sleeps(i)),
-                       cast=lambda f, i: boxes(f, 'granny', 'fox') if f.valley_phase() == 'farewell' else None),
+                       cast=lambda f, i: boxes(f, 'granny', 'fox') if f.valley_phase() == 'farewell' else None,
+                       aside=lambda f, i: beside(f, 'granny', 'fox', ways=(LAST_WAY,)) if f.valley_phase() == 'farewell' else None),
         DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
                    still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX), near=lambda f, i: LATE not in f.seen[i]),
-        STAY: Once(still=lambda f, i: f.valley_phase() == 'kept', near=lambda f, i: near(f, i, FOX_MOUTH)),
+        STAY: Once(still=lambda f, i: f.valley_phase() == 'kept', near=lambda f, i: near(f, i, FOX_MOUTH),
+                   aside=lambda f, i: beside(f, 'granny', 'fox') if f.valley_granny.there() else None),
         SEND: Once(still=lambda f, i: f.valley_phase() == 'kept'),
-        FOX: Once(first=lambda f, i, ticket: VISITED in f.tells_long(ticket), still=lambda f, i: f.valley_phase() == 'rest'),
+        FOX: Once(first=lambda f, i, ticket: VISITED in f.tells_long(ticket), still=lambda f, i: f.valley_phase() == 'rest', aside=beside_the_fox),
     },
     told={VISITED: lambda f, i: VISITED in f.flags, WHOSE_GRAVE: lambda f, i: SEEN_GRAVE in f.flags, SHADOWS: lambda f, i: ODD in f.flags},
     visible=lambda f, key: f.valley_visible(key),
