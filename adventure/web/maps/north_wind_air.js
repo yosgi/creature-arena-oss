@@ -102,7 +102,7 @@ export function overlay(art, c, trip, view, t, ids) {
       c.beginPath(); c.moveTo(a + 60, y); c.lineTo(a + 110, y); c.lineTo(a + 20, y + h); c.lineTo(a - 70, y + h); c.closePath(); c.fillStyle = '#fff0b8'; c.fill()
     }
     c.restore()
-    for (const [who, from, to, text] of [['mubo', 2.6, 5.2, tr('我自己走。')], ['tang', 12.1, 14.9, tr('爷爷！你看，十个了！')], ['mubo', 15, 17.9, tr('走，爷爷陪你堆第十一个。')]]) { const [u, v] = track(WALK[who], k); const over = v - (who === 'tang' ? 46 : 40), high = over - 18 > y; says(high ? u : u + 66, high ? over : v - 12, text, k, from, to) }
+    for (const [who, from, to, text] of [['mubo', 2.6, 5.2, tr('我自己走。')], ['tang', 12.1, 14.9, tr('爷爷！你看，十个了！')], ['mubo', 15, 17.9, tr('走，爷爷陪你堆第十一个。')]]) { const [u, v] = track(WALK[who], k); const over = v - (who === 'tang' ? 46 : 40), high = over - 18 > y && from !== 15; says(high ? u : u + 66, high ? over : v - 12, text, k, from, to) }
     if (k > 12 && k < 15.5) for (let n = 0; n < 4; n++) heart(art, 780 + (n % 2 ? 1 : -1) * (25 + n * 3 + Math.sin(t * 3 + n) * 2), 236 - ((k - 12) * 9 + n * 7) % 28, .9)
   } else if (north.show?.[0] === 'nest') {
     const k = clock('nest', north.show[1], t), p = of('north_tang')

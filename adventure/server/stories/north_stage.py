@@ -12,7 +12,7 @@ from field.awake import waits_for
 from stories.north_data import (LOGS, LOOK_TIME, MACHAMP, MEET, MISSED, NEARBY, NEST_TIME, SOUTH, TANG, TOLD, WALK_TIME, WIND)
 from stories.scenes import watches
 from world import north_map as nm
-from world.boxes import creature, person
+from world.boxes import Aside, creature, person
 from world.regions import TILE, cell, center
 
 HEAD = center(32, 16)  # in front of the bridge
@@ -20,6 +20,13 @@ MIDDLE = center(32, 11)  # the middle of the bridge
 POST = center(29, 8)  # the old post with the lighthouse
 HOLD = 60  # seconds a scene waits for somebody beside it who still has a page open
 # Where Machamp stands once the pass is clear, the best first: beside the pass, out of the way of the house.
+# Where the three walk over the bridge, in pixels as in WALK (web/maps/north_wind_story.js): all of it, and what is left once
+# they are on the bridge. Machamp is broad, so it has a line on each side.
+AHEAD = ([(852, 204), (784, 204), (780, 222)], [(780, 250), (786, 204), (806, 160), (948, 156)],
+         *([(780+d, 290), (780+d, 150)] for d in (-13, 13)))
+CROSSING = ([(876, 420), (786, 372), (780, 340), (780, 250)], *([(732, 372+d), (776, 372+d)] for d in (-13, 13)),
+            *([(780+d, 372), (780+d, 290)] for d in (-13, 13)), *AHEAD)
+ON_BRIDGE = 12.5  # seconds of the walk: nobody is left in the south
 RESTS = (30, 7), (34, 7), (28, 7), (35, 6)
 CLEARED = 22.4  # seconds into the walk: the pass is open and Machamp looks for its place
 LENGTH = dict(look=LOOK_TIME, nest=NEST_TIME)
@@ -79,7 +86,9 @@ class NorthStage:
         if self.n_walk < CLEARED:
             self.n_rest = None
         elif not self.n_rest:
-            free = [min((dist(p['pos'], center(*q)) for p in self.players if p['region'] == WIND), default=99) for q in RESTS]
+            stand = [self.sides[i][1] if i in self.sides and self.turn[i] else p['pos']  # or are just going to
+                     for i, p in enumerate(self.players) if p['region'] == WIND]
+            free = [min((dist(at, center(*q)) for at in stand), default=99) for q in RESTS]
             self.n_rest = next((q for q, d in zip(RESTS, free) if d >= 2*TILE), RESTS[free.index(max(free))])
 
     def north_hush(self, i):
@@ -154,6 +163,10 @@ class NorthStage:
             self.n_rest = None
             return
         if self.n_walk == 0 and self.north_hold():
+            return
+        # Nobody stands where they walk; whoever stops there later goes aside as well, and nothing waits for them.
+        free = self.make_way('north_walk', WIND, Aside(ways=CROSSING if self.n_walk < ON_BRIDGE else AHEAD))
+        if self.n_walk == 0 and not free:
             return
         self.n_walk += dt
         self.north_rest()

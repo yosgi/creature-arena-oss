@@ -128,13 +128,35 @@ class Map(unittest.TestCase):
             put(f, 0, *at)
             put(f, 1, *friend)
             f.n_walk = 22.3
-            run(f, .5)
+            run(f, 2)  # time for whoever still goes out of the way
             rest = f.north_machamp()
             for p in f.players:
                 self.assertGreaterEqual(dist(p['pos'], center(*rest)), 48, (at, friend, rest))
             self.assertEqual(rest, tuple(f.trip_view(0)['north']['rest']))
             self.assertIn(rest, f.walls(0, WIND))
             self.assertTrue(route(center(32, 8), center(32, 6), WIND, True, f.walls(0, WIND)))
+
+    def test_nobody_stands_where_the_three_walk(self):
+        """Every place at the two bridge heads, alone and for two: before they start the way is free (field/beside.py)."""
+        from field.beside import off_line
+        from stories.north_stage import CROSSING
+        for solo in (True, False):
+            for at, friend in (((32, 14), (33, 14)), ((32, 14), (32, 8)), ((32, 15), (32, 14)), ((30, 15), (35, 17)), ((36, 17), (33, 7)), ((33, 8), (35, 6)), ((29, 16), (30, 15))):
+                f = make(solo)
+                f.flags.update({STEP: 'walk', 'north_nest': 1})
+                put(f, 0, *at)
+                put(f, 1, *friend)
+                begun = 0
+                while not f.n_walk:
+                    f.tick(DT)
+                    begun += DT
+                    self.assertLess(begun, 4.5, (at, friend))
+                self.assertIn(f.north_step(), 'walk')
+                run(f, 2)
+                for p in f.players[:1 if solo else 2]:
+                    for line in CROSSING:
+                        for a, b in zip(line, line[1:]):
+                            self.assertGreaterEqual(off_line(p['pos'], a, b), 22, (solo, at, friend, p['pos']))
 
     def test_the_eleventh_snowman_stays_once_it_is_rolled(self):
         f = make()
