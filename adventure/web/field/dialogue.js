@@ -56,11 +56,9 @@ const FIRST_HOLD=450, SHOWN_HOLD=120, SHARED_HOLD=700, LAST_PHRASE=450
 const PAUSE=350, CALM=1500
 let resultAt=-Infinity
 export const resultClosed=()=>{ resultAt=performance.now() }
-let lineUntil=0, readAt=0, firstUntil=0, lineBox=null, early=false
+let lineUntil=0, firstUntil=0, lineBox=null, early=false
 let restUntil=0, choiceFrom=0, kept=null
 export const lineHeld=()=>performance.now()<lineUntil
-// Holding A reads on by itself, a moment after there was time to read the line.
-export const readsOn=()=>performance.now()>readAt+600
 function showLine() {
   if(!lineHeld()||early)return
   const now=performance.now()
@@ -98,7 +96,7 @@ export function talkComing(ms) {
   dim(lineBox,ms)
 }
 function lineTimes(now,hold) {
-  lineUntil=readAt=now+hold
+  lineUntil=now+hold
   restUntil=(hold?lineUntil-LAST_PHRASE:now)+SHARED_HOLD
   choiceFrom=lineUntil+CHOICE_HOLD
 }
@@ -335,6 +333,8 @@ export function gymGreeting(greeting) {
     endLabel:tr('开始对战'),
   })
 }
+// Which page is open, for a key that is held from before it.
+export const storyTicket=()=>storyPoint?.ticket
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
 }
@@ -539,6 +539,8 @@ function paintStory(quiet=false) {
     if(point.joint)talkDone(point.id,'dismiss')
   }})
   if(last&&picks?.box===box)picks.ticket=point.ticket
+  // More answers than keys: the cursor is there from the start, so nobody has to guess which one is meant.
+  if(box.classList.contains('many')&&!pad.fingers())pad.mark(choices.querySelector('button'))
   const at=held&&held.ticket===point.ticket&&picks?.box===box?picks.buttons.findIndex(b=>b.dataset.resolve===held.cmd):-1
   if(at>=0&&!shared(at)&&!picks.rows[at][2]){
     showLine() // read already: the line does not come once more before the answer counts
@@ -577,6 +579,7 @@ export function updateStory(point) {
   $('ui').classList.add('story-talking')
   paintStory(!!resumed)
 }
+const ARROW={ w:'up', a:'left', s:'down', d:'right', arrowup:'up', arrowleft:'left', arrowdown:'down', arrowright:'right' }
 export function storyKey(key) {
   if(!storyActive())return false
   const box=$('storyDialogue'), buttons=[...box.querySelectorAll('button')]
@@ -588,10 +591,11 @@ export function storyKey(key) {
     else if(current?.tagName==='BUTTON')current.click()
     else if(buttons.length===2)buttons[0].click()
     else buttons[0]?.focus()
-  }else if(['arrowleft','arrowright','arrowup','arrowdown'].includes(key)){
-    const current=buttons.indexOf(document.activeElement)
-    const offset=key==='arrowleft'||key==='arrowup'?-1:1
-    buttons[(current<0?0:(current+offset+buttons.length)%buttons.length)]?.focus()
+  }else if(ARROW[key]){
+    // As in the menus: to the answer that lies in this direction, and at once, also when no cursor was there.
+    const list=pad.candidates(box), at=pad.marked(), from=box.contains(at)?at:box.contains(document.activeElement)?document.activeElement:pad.preferred(list)
+    const next=from&&pad.step(list,from,ARROW[key])
+    if(next||from)pad.mark(next||from)
   }
   return true
 }

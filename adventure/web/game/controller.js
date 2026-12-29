@@ -283,7 +283,7 @@ function padMenu(root, p) {
     el.style.position = 'relative'
   }
   padHint(list.length && !couchSeat && !talk && !dlg ? back ? tr('✛ 选择 · A 确认 · B 返回') : tr('✛ 选择 · A 确认') : '')
-  if (e.a && cur) ((talk && field.talkNext()) || cur).click()
+  if (e.a && cur && !field.shopRests()) ((talk && field.talkNext()) || cur).click()
   if (e.b) {
     if (back) back.click()
     // A gym trainee's challenge starts the battle when closed and has no way back, so B does
@@ -292,7 +292,18 @@ function padMenu(root, p) {
   }
 
 }
+// A direction that is still held when a page opens belongs to the walk, or to the page before: it moves no cursor
+// until it was let go.
+let pageWas = null, navShut = false
+function freshNav(p) {
+  const dialog = [...ui.querySelectorAll('dialog[open]')].pop(), page = dialog || field.storyActive() && field.storyTicket() || null
+  const pushed = Math.max(Math.abs(p.x || 0), Math.abs(p.y || 0)) > 0.3
+  if (page !== pageWas) { pageWas = page; navShut = !!page && pushed }
+  if (!pushed) navShut = false
+  return navShut && page ? { ...p, nav: '' } : p
+}
 export function padInput(p) {
+  p = freshNav(p)
   walkHint()
   if (p.nav || [p.press, p.held].some(keys => Object.values(keys || {}).some(Boolean)) || Math.hypot(p.x || 0, p.y || 0) > .5) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
@@ -370,7 +381,7 @@ export function padInput(p) {
     if(padWalking){padWalking=false;setStick(null)}
     // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
-    if((p.press.a || p.held?.a && field.readsOn()) && next){ next.click();pad.clear();return }
+    if(p.press.a && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
   }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()

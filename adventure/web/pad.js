@@ -147,9 +147,9 @@ export function preferred(list) {
   // The wardrobe starts on what is worn.
   const worn = list.find(el => el.matches('[data-outfit][aria-pressed=true]'))
   if (worn) return worn
-  // A shop starts on the first thing one can buy; presses left over from the talk buy nothing (buyRests).
-  const ware = list.find(el => el.matches('[data-buy], #purchase') && !minor(el))
-  if (ware) return ware
+  // A shop starts on "back": whoever goes on pressing A after the talk must not buy anything (shopRests).
+  const out = list.find(el => el.id === 'closeSheet')
+  if (out && list.some(el => el.matches('[data-buy], #purchase') && !minor(el))) return out
   const first = list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
   // Only "back" is left (journal): focus the current tab, or the first A would close the page at
   // once.

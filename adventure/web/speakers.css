@@ -35,10 +35,14 @@
 :is(#storyDialogue,.storyDialogue,#sharedTalk).many .storyChoices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
 .many .storyChoices button { width:100%; min-height:50px; font-size:18px; font-weight:700 }
 .many .storyChoices .storyBack { grid-column:3; justify-self:end; width:auto; min-height:38px; font-size:15px }
+/* Only the answer under the cursor is filled: gold for the first player, blue for the second, both halves for both. */
+:is(#storyDialogue,.storyDialogue).many .storyChoices button:not(.pad-focus,:hover) { background:linear-gradient(#2f5559,#1c3b42) !important; border-color:#628889; color:#fff6dc; box-shadow:inset 0 2px #b4f5eb22,0 3px #0c1f24 }
+:is(#storyDialogue,.storyDialogue).many .storyChoices button.pad-focus { background:linear-gradient(#ffe79b,#edba57) !important; border-color:#ffe5a1; color:#3a2410 }
+html[data-couch="2"] :is(#storyDialogue,.storyDialogue).many .storyChoices button.pad-focus { background:linear-gradient(#c3efff,#79c9e8) !important; border-color:#8fe0ff; color:#0d2c3a }
 #sharedTalk .grid { margin-bottom:12px }
-#sharedTalk.many .at1 { border-color:#ffe08c; box-shadow:0 0 0 3px #ffe08c }
-#sharedTalk.many .at2 { border-color:#8fe0ff; box-shadow:0 0 0 3px #8fe0ff }
-#sharedTalk.many .at1.at2 { box-shadow:0 0 0 3px #ffe08c,0 0 0 6px #8fe0ff }
+#sharedTalk.many .at1 { background:linear-gradient(#ffe79b,#edba57) !important; border-color:#ffe08c; color:#3a2410; box-shadow:0 0 0 3px #ffe08c }
+#sharedTalk.many .at2 { background:linear-gradient(#c3efff,#79c9e8) !important; border-color:#8fe0ff; color:#0d2c3a; box-shadow:0 0 0 3px #8fe0ff }
+#sharedTalk.many .at1.at2 { background:linear-gradient(90deg,#f5cd72 50%,#93d8f2 50%) !important; box-shadow:0 0 0 3px #ffe08c,0 0 0 6px #8fe0ff }
 
 @media (max-width:560px) {
   :is(#storyDialogue,.storyDialogue,#sharedTalk).many .storyChoices { grid-template-columns:repeat(2,minmax(0,1fr)) }
