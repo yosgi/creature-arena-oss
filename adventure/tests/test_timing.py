@@ -239,6 +239,8 @@ class Page(unittest.TestCase):
         (action, value, at), = said("if (t>.85) read({side:'a',state:{elapsed:5.8},events:[]})")
         self.assertEqual(['pass', dict(fight='f', prompt=1)], [action, value])
         self.assertTrue(.99 <= at <= 1.03, at)
+        # Once, however many states still come before the referee closes the prompt.
+        self.assertEqual(1, len(said("if (t<1.3) read({side:'a',state:{elapsed:5+t},events:[]})")))
         # Pressed, taken back, or a battle that is over: no word.
         self.assertEqual([], said("if (Math.abs(t-.9)<.001) press()"))
         self.assertEqual([], said("if (Math.abs(t-.5)<.001) read({side:'a',state:{elapsed:5.5},events:[%s]})" % json.dumps(self.event('closed'))))
