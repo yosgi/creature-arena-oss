@@ -45,6 +45,7 @@ import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
+import { pawOf, roomAbove } from './rooms/sprout.js'
 import * as rooms from './rooms/rooms.js'
 import {
   drawsBoulder, hash3, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES, FOAM_COLUMNS
@@ -393,7 +394,7 @@ export function frame(t,list) {
     const [a,b]=placed[i]
     // While riding, the follower is put away and escorts wait on the shore.
     if(mounts.leftBehind(i,p,companions)) return
-    const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
+    const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i) || pawOf(scene,i,p.lead), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
     // The one that played left on an errand: the next in line comes out at its trainer, not over there.
     if(!led && egg.replaced(companions.get('f'+i),p.lead)) companions.delete('f'+i)
     const own=companions.get('f'+i), wild=art.imgs[ids[p.lead]+'Idle']?.bounds
@@ -557,9 +558,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.fixed||[])]
-  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there,
+  // A gym has a high wall above its plan (rooms/shell.js: head), the roof of the tower the sky; the camera may look up there,
   // and does so the nearer somebody is to the stage below it.
-  const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)
+  const head=!indoor ? 0 : R.room ? rooms.headOf(R.room) : roomAbove(index.regionIds?.[region]), raise=v=>v-head*.95*clamp((250-v)/170,0,1)
   const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(raise(v)-h/2,-head,Math.max(-head,height-h))]
   // The upper left corner of a camera kept on the map; low: how far it may go beyond the lower edge.
   const corner=(u,v,low=0)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
@@ -577,7 +578,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   draws(split?'split':indoor?'room'+me:String(me),region,t)
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
-    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P
+    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall||R.gym?gather(P,w,h):P
     const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h))
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
     const usual=halves(points,w,h,inside)

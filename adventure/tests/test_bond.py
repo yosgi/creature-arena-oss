@@ -9,7 +9,7 @@ from math import dist
 from types import SimpleNamespace
 from unittest import mock
 
-from activities import bond, elbow_room
+from activities import bond, elbow_room, map_play
 from activities.bond_lines import EXCHANGES
 from activities.life import HOUR, ITEMS
 from field.wild import Field
@@ -200,6 +200,34 @@ class Banter(unittest.TestCase):
                 if any(f.speech):
                     break
             self.assertTrue(any(f.speech), 'they chat again afterwards')
+
+    def test_nobody_chats_over_the_doves_or_the_old_driver(self):
+        for started in ('doves', 'train'):
+            with self.subTest(started):
+                f = field()
+                while not any(f.speech):
+                    f.tick(.1)
+                f.banter = []  # the last line of a chat is still in the air
+                seat = next(i for i in (0, 1) if f.speech[i])
+                f.speak_up(1-seat, '车上的话。')
+                if started == 'train':
+                    for p in f.players:
+                        p.update(region=Z('maple_bridge'), pos=center(27, 18))
+                    f.town_ride[0] = dict(car=2, since=f.now)
+                else:
+                    f.play_at[next(k for k, s in map_play.SPOTS.items() if s['z'] == f.players[0]['region'])] = f.now
+                f.banter_from = f.now
+                for _ in range(48):
+                    f.tick(.1)
+                    self.assertFalse(f.banter or any(q and q[0] != '车上的话。' for q in f.speech), f.speech)
+                f.town_ride[0] = None
+                side_by_side(f)
+                f.banter_from = f.now
+                for _ in range(200):
+                    f.tick(.1)
+                    if any(f.speech):
+                        break
+                self.assertTrue(any(f.speech), 'they chat again afterwards')
 
     def test_it_ends_when_one_of_them_falls_asleep_over_it(self):
         for seat in (0, 1):

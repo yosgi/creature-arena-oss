@@ -186,12 +186,12 @@ msgid "到栏杆边，看看往北的铁轨。"
 msgstr "Go to the railing and look at the tracks north."
 
 #: server/stories/maple_story.py
-msgid "一楼的门"
-msgstr "The door on the ground floor"
-
-#: server/stories/maple_story.py
 msgid "从一楼大厅出去，回镇上等车。"
 msgstr "Leave through the lobby and wait for the train in town."
+
+#: server/stories/maple_story.py
+msgid "从一楼大厅出去，回到镇上。"
+msgstr "Leave through the lobby, back into town."
 
 #: server/stories/maple_story.py
 msgid "等往北的货车。站前的时刻板上，会写着它几点开。"

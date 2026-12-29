@@ -139,8 +139,8 @@ const live = {
   mb_crumbs(E, u, v) {
     const a = ago(E, 'maple_doves'), night = E.dark > .6
     if (night) return
-    if (a < 12) for (let k = 0; k < 12; k++) { const q = Math.min(1, a * 1.8 + k % 3 * .1), left = 12 - a; if (k < left * 1.3) E.art.rect(Math.round(u + ((k * 29) % 58 - 29) * q), Math.round(v + 2 + (k * 7) % 11 - Math.sin(q * Math.PI) * 14), 2, 1, '#f6e2b4') }
-    ;[['pidgey', -22, 3, 1], ['pidgey', 3, -5, 0], ['pidgey', 24, 5, 7]].forEach(([form, x, y, face], n) => {
+    if (a < 12) for (let k = 0; k < 12; k++) { const q = Math.min(1, a * 1.8 + k % 3 * .1), left = 12 - a; if (k < left * 1.3) E.art.rect(Math.round(u + ((k * 29) % 58 - 29) * q), Math.round(v - 8 + (k * 7) % 11 - Math.sin(q * Math.PI) * 14), 2, 1, '#f6e2b4') }
+    ;[['pidgey', -28, -12, 1], ['pidgey', -9, -4, 0], ['pidgey', 11, -13, 7]].forEach(([form, x, y, face], n) => {
       const pecks = a < 9 && a > .5 ? Math.max(0, Math.sin(a * 9 + n * 2)) * 3 : 0, hop = a < .6 ? Math.sin(a / .6 * Math.PI) * 9 : 0
       dove(E, form, u + x, v + y - hop + pecks, face, 'Idle')
     })

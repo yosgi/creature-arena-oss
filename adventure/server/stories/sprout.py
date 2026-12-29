@@ -7,7 +7,8 @@
   one trainer reads and the other turns the dial.
 
 A solo player's companion walks over and takes the other part by herself. For a trainer whose friend is asleep,
-offline or on another map, their own partner does it: it steps on the footprint, or puts a paw on the page. The people and the smaller
+offline or on another map, their own partner does it: it walks to the other footprint, or to the desk to put a paw on
+the page, and stays there meanwhile. The people and the smaller
 things of the tower are rows in homes_data.py; lift, check-up and wristband are in maple_town.py.
 What people say here may sound odd, but nothing explains it: no journal line, card or goal.
 """
@@ -56,6 +57,8 @@ class Sprout:
         self.sprout_code = []
         self.sprout_dial = []  # signs that already match
         self.sprout_errand = None  # where the solo companion helps: dict(z, x, y, path)
+        # By trainer, where their partner takes the other part: dict(key, z, pos, face, path).
+        self.sprout_paw = [None, None]
         self.sprout_page = 0
 
     # ---- The companion of a solo player ----
@@ -98,6 +101,48 @@ class Sprout:
             dx, dy = (u-x)*step/gap, (v-y)*step/gap
             mate.update(pos=[x+dx, y+dy], face=direction(dx, dy), moving=True)
 
+    # ---- The partner of a trainer without a friend ----
+    def sprout_fetch(self, i, key):
+        """Send the leading partner of trainer i to this place."""
+        paw, p = self.sprout_paw[i], self.players[i]
+        if not paw or paw['key'] != key:
+            z, x, y, *_ = ROWS[key]
+            start = paw['pos'] if paw else list(p['pos'])
+            self.sprout_paw[i] = dict(key=key, z=z, pos=start, face=p['face'],
+                                      path=route(start, center(x, y), z, travel=True))
+
+    def sprout_there(self, i, key):
+        paw = self.sprout_paw[i]
+        return bool(paw and paw['key'] == key and not paw['path'])
+
+    def tick_paws(self, dt):
+        """Partners walk to their part and stay as long as it is needed; True while one walks."""
+        walks = False
+        for i, paw in enumerate(self.sprout_paw):
+            if not paw:
+                continue
+            on = [n for n, pad in enumerate(PADS) if self.sprout_on(i, pad)]
+            wanted = (on and paw['key'] == PADS[1-on[0]] if paw['key'] in PADS
+                      else BOX not in self.flags and self.sprout_at_box(i))
+            if not wanted or self.players[i]['region'] != paw['z'] or self.fights[i] or not self.sprout_alone(i):
+                self.sprout_paw[i] = None
+                continue
+            left = walk_speed(False)*1.3*dt
+            while paw['path'] and left > 0:
+                walks = True
+                (x, y), (u, v) = paw['pos'], paw['path'][-1]
+                gap = math.hypot(u-x, v-y)
+                if gap > left:
+                    paw.update(pos=[x+(u-x)*left/gap, y+(v-y)*left/gap], face=direction(u-x, v-y))
+                else:
+                    paw['pos'] = list(paw['path'].pop())
+                left -= gap
+            if not paw['path']:
+                paw['face'] = 4
+                if paw['key'] == LEDGER and not self.sprout_reader:
+                    self.sprout_open(i, '你的伙伴跑过去，把爪子按在那一页上，图案就在这儿。')
+        return walks
+
     # ---- The mirror ----
     def sprout_on(self, seat, pad):
         z, x, y, *_ = ROWS[pad]
@@ -111,8 +156,9 @@ class Sprout:
     def sprout_pads(self):
         """Who stands on each footprint: a seat, or -1. The same seat twice: a trainer and their partner."""
         pads = [next((s for s in (0, 1) if self.sprout_on(s, pad)), -1) for pad in PADS]
-        if -1 in pads and max(pads) >= 0 and self.sprout_alone(max(pads)):
-            return [max(pads)]*2
+        i = max(pads)
+        if -1 in pads and i >= 0 and self.sprout_alone(i) and self.sprout_there(i, PADS[pads.index(-1)]):
+            return [i]*2
         return pads
 
     def sprout_leads(self, pads):
@@ -126,6 +172,10 @@ class Sprout:
         pads = self.sprout_pads()
         if self.solo and 0 in pads:
             self.sprout_help(PADS[1-pads.index(0)])
+        for i in (0, 1):
+            on = [n for n, pad in enumerate(PADS) if self.sprout_on(i, pad)]
+            if on and self.sprout_alone(i):
+                self.sprout_fetch(i, PADS[1-on[0]])
         still = -1 not in pads and not any(self.players[s]['moving'] for s in pads)
         self.sprout_wake = min(WAKE, self.sprout_wake+dt) if still else 0.0
         if self.sprout_show and self.now-self.sprout_show[0] > SHOW:
@@ -189,7 +239,7 @@ class Sprout:
                 return self.sprout_panel_open(i, LETTER)
             self.sprout_help(LEDGER)
             if self.sprout_alone(i) and not self.sprout_reader:
-                self.sprout_open(i, '你的伙伴跑过去，把爪子按在那一页上，图案就在这儿。')
+                self.sprout_fetch(i, LEDGER)
             self.sprout_panel_open(i, BOX)
 
     def sprout_panel(self, i, key, ticket):
@@ -243,20 +293,27 @@ class Sprout:
                                item=self.stow(seat, 'tonic', 1)))
 
     def tick_sprout(self, dt):
+        walks = self.tick_paws(dt)
         if any(p['region'] == SHOWROOM for p in self.players):
             self.tick_mirror(dt)
         else:
             self.sprout_wake, self.sprout_show = 0.0, None
         self.tick_book()
         self.sprout_walk(dt)
+        return walks
+
+    def sprout_paws(self, z):
+        """[seat, x, y, face, walks] of each partner who takes a part."""
+        return [[i, *(round(v, 1) for v in paw['pos']), paw['face'], int(bool(paw['path']))]
+                for i, paw in enumerate(self.sprout_paw) if paw and paw['z'] == z]
 
     def sprout_view(self, z):
         if z == SHOWROOM:
             return dict(pads=self.sprout_pads(), wake=round(self.sprout_wake/WAKE, 2),
-                        show=self.sprout_show)
+                        show=self.sprout_show, paws=self.sprout_paws(z))
         if z == ARCHIVE:
             return dict(code=self.sprout_code, dial=len(self.sprout_dial),
-                        open=int(BOX in self.flags))
+                        open=int(BOX in self.flags), paws=self.sprout_paws(z))
         return None
 
 

@@ -72,6 +72,10 @@ msgid "有没有让它等等我的那一种？」"
 msgstr "Do you have one that makes it wait for me?”"
 
 #: server/stories/sprout.py
+msgid "你的伙伴跑过去，把爪子按在那一页上，图案就在这儿。"
+msgstr "Your partner runs over and holds the page down with its paw. The signs are right here."
+
+#: server/stories/sprout.py
 msgid "一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？"
 msgstr "All grown up overnight, no waiting! ...Oh? Why are they looking at you and not at the mirror?"
 
@@ -86,10 +90,6 @@ msgstr "The footprints light up. Your partner looks at you and steps onto the pa
 #: server/stories/sprout.py
 msgid "脚印亮了。旁边还有一对，等着另一个人。"
 msgstr "The footprints light up. There's another pair, waiting for someone else."
-
-#: server/stories/sprout.py
-msgid "你的伙伴跑过去，把爪子按在那一页上，图案就在这儿。"
-msgstr "Your partner runs over and holds the page down with its paw. The signs are right here."
 
 #: server/stories/sprout.py
 msgid "收好的信"

@@ -46,11 +46,11 @@ msgstr "Won"
 msgid "铃野"
 msgstr "Bellamy"
 
-#: server/activities/gyms.py server/stories/home_gyms.py server/stories/maple_eggs.py server/stories/maple_story.py
+#: server/activities/gyms.py server/stories/home_gyms.py server/stories/maple_story.py
 msgid "阿穗"
 msgstr "Maisie"
 
-#: server/activities/gyms.py server/stories/home_gyms.py server/stories/maple_eggs.py server/stories/maple_story.py
+#: server/activities/gyms.py server/stories/home_gyms.py server/stories/maple_story.py
 msgid "阿麦"
 msgstr "Rye"
 

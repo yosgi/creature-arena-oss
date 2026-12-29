@@ -626,8 +626,8 @@ class Dialogue:
         self.notice(j, say('{name}先选好了，你选的「{choice}」这次没算上。', name=self.partner_name(j), choice=held[3]))
 
     def reaches(self, i, key):
-        """Whether this trainer can still answer the talk `key`: beside its place, if it has one."""
-        return not SPOTS.get(key) or bool(self.beside(i, key))
+        """Whether this trainer can still answer the talk `key`: beside its place, if it has one, or where it sent them."""
+        return not SPOTS.get(key) or bool(self.beside(i, key)) or self.led_by(i, key)
 
     def answer_kept(self, i, value):
         """The answer on a page kept from the friend's talk counts where the friend began it, as it would have a

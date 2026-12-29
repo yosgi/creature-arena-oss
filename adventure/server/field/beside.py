@@ -65,6 +65,7 @@ class Beside:
     def init_beside(self):
         self.asides = {}  # name of a talk or a scene -> [region, Aside, since when, when it was last asked for]
         self.sides = {}  # seat -> [name, the place they were sent to, when]
+        self.led = [None, None]  # by seat, the same without the time, and for as long as they stand there
 
     def make_way(self, name, region, aside):
         """Whether the scene can go on: nobody who could step aside is still in the way."""
@@ -100,7 +101,7 @@ class Beside:
             spot, steps = found
             if self.players[i].get('ride'):
                 self.get_off(i)
-            self.sides[i][1] = spot
+            self.sides[i][1], self.led[i] = spot, (name, spot)
             box = aside.beside or (aside.boxes or [None])[0]
             self.turn_aside(i, steps, [(box[0]+box[2])/2, box[3]-8] if box else None)
 
@@ -155,6 +156,11 @@ class Beside:
             if found:
                 return center(*q), found
         return None
+
+    def led_by(self, i, name):
+        """Whether this trainer still stands where this talk sent them, though that is further from its place."""
+        led = self.led[i]
+        return bool(led and led[0] == name and dist(self.players[i]['pos'], led[1]) < TILE)
 
     def stays_beside(self, i):
         """Whether a companion or an absent friend stays where they were sent, until the other one walks away."""

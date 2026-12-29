@@ -102,15 +102,9 @@ msgid "混进来一片落叶。它嚼了嚼，吐了出来。"
 msgstr "A fallen leaf comes along too. It chews, and spits it out."
 
 #: server/stories/maple_eggs.py
-msgid "阿麦在上面喊"
-msgstr "Rye calls down"
-
-#. said by 阿麦在上面喊
-#: server/stories/maple_eggs.py
 msgid "它比我会挑！"
 msgstr "It picks better than I do!"
 
-#. said by 阿穗
 #: server/stories/maple_eggs.py
 msgid "装盒！你们倒是装盒啊！"
 msgstr "Pack! You are supposed to pack!"
@@ -123,7 +117,6 @@ msgstr "Now there is a note on its belly: “Food taster. Nine tomorrow.”"
 msgid "九点。它准时站在传送带的尽头。"
 msgstr "Nine o'clock. It stands at the end of the conveyor, right on time."
 
-#. said by 阿麦
 #: server/stories/maple_eggs.py
 msgid "今天也合格！"
 msgstr "Passed again today!"

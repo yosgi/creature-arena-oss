@@ -290,7 +290,7 @@ CARDS = {
         ('seen:wind_rematch', '胜利', '风铃又挂高了一格。她说是给你下次留的。')]),
     'asui': dict(name='阿穗', look=17, zone=Z('maple_bridge'), line='「今天的菜单，听好啦！」', moments=[
         (OPEN+'maple', '吃过你们装的便当，说「明天可以来上班」。'),
-        ('seen:maple', '胜利', '和弟弟一人一边，把枫叶徽章放进你们手心。')]),
+        ('seen:maple', '胜利', '和妹妹一人一边，把枫叶徽章放进你们手心。')]),
     'amai': dict(name='阿麦', look=11, zone=Z('maple_bridge'), line='「最好吃的那口，给姐姐。」', moments=[
         (OPEN+'maple', '偷偷往你的那盒里多放了一片胡萝卜。'),
         ('seen:maple', '胜利', '输了也要先问一句：「饭凉了没有？」')]),

@@ -722,9 +722,9 @@ class Maple(Room):
     def state(self, i):
         now = self.f.now
         if self.open:
-            return dict(menu=[], box=[], belt=[], cuts=[], mate='', last=self.last)
+            return dict(menu=[], box=[], belt=[], cuts=[], mate='', last=self.last, tasting=self.tasting())
         return dict(menu=self.menu, box=self.box, round=self.round, mate=self.helper(),
-                    last=self.last,
+                    last=self.last, tasting=self.tasting(),
                     belt=[[m['id'], m['kind'], round(self.x(m), 2)] for m in self.belt],
                     cuts=[[who, self.FOODS.index(kind)] for who, (kind, _) in self.cuts.items()])
 

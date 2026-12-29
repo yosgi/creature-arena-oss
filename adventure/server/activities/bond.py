@@ -12,7 +12,7 @@ import time
 from math import ceil, dist
 from random import Random, SystemRandom
 
-from activities import shop
+from activities import map_play, shop
 from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, GIVES, GREW, POKED,
                                    POKED_OUT, RACE_DRAW, RACE_EARLY, RACE_LOST, RACE_TIE, RACE_WON, THANKS)
 from creatures.field_data import FORMS
@@ -29,6 +29,7 @@ from world.sky import RAIN
 HEAR = 130  # pixels between two trainers who chat
 CALM = 4  # seconds without anything else before somebody starts
 AFTER = 2.5  # seconds after a scene of a story in which the key is not for the friend yet
+WATCH = 5  # seconds in which nobody chats after something of the map was started
 SETTLE = 12  # and after coming to another map
 GAP = (75, 150)  # seconds between two exchanges
 AGAIN = 90*60  # before the same exchange may come back
@@ -216,6 +217,13 @@ class Bond:
             self.scene_until = self.now+AFTER
         return self.now < self.scene_until
 
+    def bond_watching(self):
+        """Whether they are on a train, in a game of the town, or have just started something of the map: what
+        happens there, and what is said about it, comes first."""
+        z = self.players[0]['region']
+        return (any(self.town_busy(i) for i in (0, 1))
+                or any(self.now-at < WATCH and map_play.SPOTS[key]['z'] == z for key, at in self.play_at.items()))
+
     def together(self, i):
         return self.bond_idle() and self.at_ease(i) and self.at_ease(1-i)
 
@@ -340,15 +348,15 @@ class Bond:
             return
         ease = (self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
                 and not dozes(self, 0) and not dozes(self, 1))
-        gap = self.bond_gap()
-        if not ease or gap is None or gap > HEAR*1.6 or self.bond_scene():
+        gap, scene = self.bond_gap(), self.bond_scene() or self.bond_watching()
+        if not ease or gap is None or gap > HEAR*1.6 or scene:
             self.calm = self.now
             self.telling = None  # she tells it again
-            if self.banter or self.chatted and self.bond_scene():
+            if self.banter or self.chatted and scene:
                 self.banter = []
                 # In a scene the last line of a chat goes as well, but never what the story lets them say.
                 self.speech = [None if row and row[1] in self.chatted else row for row in self.speech] \
-                    if self.bond_scene() else [None, None]
+                    if scene else [None, None]
                 self.chatted.clear()
             return
         if self.banter:

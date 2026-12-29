@@ -9,6 +9,7 @@ import { hall } from './maps/maple_state.js'
 import { houses } from './maps/maple_bridge_life.js'
 import { freight } from './maps/maple_bridge_things.js'
 import { person, umbrella } from './maps/maple_bridge_people.js'
+import { deskLady } from './town_rooms.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
 import { onTop, SAYS } from './world/on_top.js'
@@ -500,30 +501,62 @@ function walkerAt(p,now) {
 const REMARKS=()=>[[tr('今天的糖饼又多放了糖。'),tr('车来了！……不是这班。'),tr('你们也是来坐小火车的？'),tr('买完糖饼，再去看一眼喷泉。'),tr('哎，你的伙伴真精神。'),tr('借过借过，面包要凉了。')],
   [tr('灯一亮，就不想回家了。'),tr('再走一圈就回去。……再一圈。'),tr('晚上的风里有糖味。')],[tr('雨声真好听。'),tr('伞下面还有地方！')]]
 const BROLLIES=['#c9553f','#3f7f8f','#e0a83c','#7a5aa0','#6a9a58','#e58fa8']
-function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet) {
+// People of the street who are near come to the stage of the contest, stand before it and then go on with their
+// way. PLACES: pixels from the middle of the stage; rows: the map, for they only set out where the way is free.
+const PLACES=[[-46,734],[46,734],[-72,728],[72,728],[-17,754],[17,754],[-60,756],[60,756]], COME=100, FROM=420
+const crowdAt=new Map() // number in the crowd -> {place, x, y, dx, dy, moving, off}
+let crowdSeen=0
+function audience(on,now,share,rows) {
+  const dt=clamp(now-crowdSeen,0,.1), u=37*TILE+12, free=(x,y)=>'.=+,'.includes(rows[Math.floor(y/TILE)]?.[Math.floor(x/TILE)]||'#')
+  const clearWay=(a,b,c,d)=>{ const n=Math.ceil(Math.hypot(c-a,d-b)/8)||1; for(let k=0;k<=n;k++) if(!free(a+(c-a)*k/n,b+(d-b)*k/n)) return false; return true }
+  if(Math.abs(now-crowdSeen)>5) crowdAt.clear()
+  if(!dt && crowdAt.size) return
+  crowdSeen=now
+  if(on) PLACES.forEach(([a,b],place)=>{
+    if([...crowdAt.values()].some(q=>q.place===place)) return
+    const near=people().map((p,n)=>({n,w:walkerAt(p,now)})).filter(q=>q.n%10/10<share && !crowdAt.has(q.n) && Math.hypot(q.w.x-u-a,q.w.y-b)<FROM)
+      .sort((p,q)=>Math.hypot(p.w.x-u-a,p.w.y-b)-Math.hypot(q.w.x-u-a,q.w.y-b)).find(q=>clearWay(q.w.x,q.w.y,u+a,b))
+    if(near) crowdAt.set(near.n,{place,x:near.w.x,y:near.w.y,dx:0,dy:-1,moving:true,off:false})
+  })
+  for(const [n,q] of crowdAt) {
+    const w=walkerAt(people()[n],now), [a,b]=PLACES[q.place]
+    if(!on && !q.off && clearWay(q.x,q.y,w.x,w.y)) q.off=true
+    if(on) q.off=false
+    const [x,y]=q.off?[w.x,w.y]:[u+a,b], d=Math.hypot(x-q.x,y-q.y), step=COME*dt
+    q.moving=d>step
+    if(q.moving) Object.assign(q,{x:q.x+(x-q.x)*step/d,y:q.y+(y-q.y)*step/d,dx:x-q.x,dy:y-q.y})
+    else if(q.off) crowdAt.delete(n)
+    else Object.assign(q,{x,y,dx:0,dy:-1})
+  }
+}
+function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet,stage,rows) {
   // quiet: somebody else speaks already.
   const [ex,ey]=carAt(now,0)
   // Fewer people late at night, most in the evening.
   const share=hour>=22||hour<6 ? .3 : wet ? .5 : hour>=17 ? 1 : .8
+  const show=stage && Object.values(stage.acts||{}).some(a=>a.step==='show' && a.votes<12)
+  audience(!!stage,now,share,rows)
   people().forEach((p,n)=>{
-    if(n%10/10>=share) return
-    const w=walkerAt(p,now)
+    const guest=crowdAt.get(n)
+    if(n%10/10>=share && !guest) return
+    const w=guest?{...guest}:walkerAt(p,now)
     if(w.x<view.x-30||w.x>view.x+view.w+30||w.y<view.y-6||w.y>view.y+view.h+44) return
     // Step aside for a player who comes close, and walk behind those who can be spoken to.
     for(const [a,b] of pos) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<17) { w.x+=(d>1?dx/d:1)*(17-d); w.y+=(d>1?dy/d:0)*(17-d)*.6 } }
-    for(const [a,b] of posts) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<26) { w.x+=(d>1?dx/d:1)*(26-d)*.5; w.y-=(26-d)*.9 } }
-    const face=w.moving?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
+    if(!guest) for(const [a,b] of posts) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<26) { w.x+=(d>1?dx/d:1)*(26-d)*.5; w.y-=(26-d)*.9 } }
+    const cheer=guest && show && !w.moving ? Math.abs(Math.sin(now*7+n))*4 : 0
+    const face=w.moving||guest?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
     objects.push([w.y,()=>{
-      art.hero(art.dressed(p.look,p.outfit),w.x,w.y,face,w.moving?now*p.pace/4.4:null,.95)
+      art.hero(art.dressed(p.look,p.outfit),w.x,w.y-cheer,face,w.moving?now*p.pace/4.4:null,.95)
       if(wet) umbrella(art,w.x,w.y,BROLLIES[n%BROLLIES.length])
       if(p.bag) { art.rect(w.x+6,w.y-11,7,8,DARK); art.rect(w.x+7,w.y-10,5,6,n%2?'#e9b34f':'#7fb7a4') }
     }])
-    if(!w.moving && !quiet && pos.some(([a,b])=>Math.hypot(w.x-a,w.y-b)<44)) {
+    if(!w.moving && !guest && !quiet && pos.some(([a,b])=>Math.hypot(w.x-a,w.y-b)<44)) {
       const list=REMARKS()[wet?2:hour>=17||hour<6?1:0], text=list[(n+Math.floor((now+p.rest)/9))%list.length]
       quiet=true; bubble(g,wrap(text),w.x,w.y-38,undefined,undefined,'crowd'+n)
     }
     if(p.pet && ids[p.pet]) {
-      const q=walkerAt(p,now-.7), x=q.x-(w.moving?0:12), y=q.y+3
+      const q=guest||walkerAt(p,now-.7), side=guest?(guest.place%2?14:-14):w.moving?0:-12, x=q.x+side, y=q.y+3
       // When the whistle blows, creatures nearby call too.
       const cry=now-toot<1.8 && Math.hypot(x-ex,y-ey)<230, hop=cry?Math.abs(Math.sin(now*9+n))*7:0
       if(cry) objects.push([y+30,()=>{ g.fillStyle='#fff6dc'; g.strokeStyle='#5a2c26'; g.lineWidth=2.5; g.font='bold 11px system-ui'; g.textAlign='center'; g.strokeText('♪',x+8,y-20-hop); g.fillText('♪',x+8,y-20-hop) }])
@@ -586,9 +619,10 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
     if(front) for(const k of [-60,0,60]) { oval(u+k,v-22-(k?0:5),5,6,'#5a2222'); oval(u+k,v-22-(k?0:5),4,5,night?'#ffd46a':'#f5a13c') }
   },120)
   // Signs of the loop stops.
-  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[38.9,33.1],[6.5,25.4]][n],(u,v)=>{
-    rect(u-1.5,v-34,3,35,DARK); rect(u-24,v-47,48,16,DARK); rect(u-23,v-46,46,14,'#b8322f'); rect(u-23,v-46,46,2,GOLD)
-    g.fillStyle='#fff6dc'; g.font='bold 8px system-ui'; g.textAlign='center'; g.fillText(s.name,u,v-36)
+  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[39.7,33.1],[6.5,25.4]][n],(u,v)=>{
+    g.font='bold 8px system-ui'; const half=Math.max(24,Math.ceil(g.measureText(s.name).width/2)+5)
+    rect(u-1.5,v-34,3,35,DARK); rect(u-half,v-47,half*2,16,DARK); rect(u-half+1,v-46,half*2-2,14,'#b8322f'); rect(u-half+1,v-46,half*2-2,2,GOLD)
+    g.fillStyle='#fff6dc'; g.textAlign='center'; g.fillText(s.name,u,v-36)
     const w=town.wait
     if(w && w[0]===n) bubble(g,tr('还有 {n} 秒', { n: Math.max(1,Math.ceil(w[1])) }),u,v-52,'#b8322f',8)
   }))
@@ -771,11 +805,11 @@ function raceScene(art,g,objects,play,s,now,t,ids) {
 }
 const smoothRace=new Map()
 function stageScene(art,g,objects,play,s,now,t,ids) {
-  const u=37*TILE+12, v=27*TILE+4
+  const u=37*TILE+12, v=28*TILE+11 // on the boards (stage in town_art.js)
   Object.entries(play.acts||{}).forEach(([seat,a],n,all)=>{
     if(a.step!=='show') return
     const x=u+(all.length>1?(n?26:-26):0), p=s.players[+seat], id=ids[a.form]
-    objects.push([v+60,()=>{ poser(art,g,a,p,id,x,v,t); for(let k=0;k<a.votes;k++) { const q=mod(t*.6+k*.37,1); g.globalAlpha=1-q; heart(g,x-22+k*4,v-34-q*22,2.6,'#ff7f94') } g.globalAlpha=1 }])
+    objects.push([v+12,()=>{ poser(art,g,a,p,id,x,v,t); for(let k=0;k<a.votes;k++) { const q=mod(t*.6+k*.37,1); g.globalAlpha=1-q; heart(g,x-22+k*4,v-34-q*22,2.6,'#ff7f94') } g.globalAlpha=1 }])
   })
 }
 // The creature is on the platform, track, stage or drum stage, so none follows its player.
@@ -827,7 +861,7 @@ export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
   const play=town.play, other=town.other, race=[play,other].find(q=>q?.kind==='race'), stage=[play,other].find(q=>q?.kind==='contest'), drum=[play,other].find(q=>q?.kind==='drums')
   drawSitters(art,c,objects,view,now,ids,!!race)
   const posts=(trip.spots||[]).filter(q=>q.trainer!=null).map(q=>[q.px??q.x*TILE+12,q.py??q.y*TILE+12])
-  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot,trip.sky?.includes('雨'),!!town.says?.length)
+  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot,trip.sky?.includes('雨'),!!town.says?.length,[play,other].find(q=>q?.kind==='contest'),R.map.rows)
   drawTrain(art,c,objects,s,trip,view,now,t,ids,night)
   if(race) raceScene(art,c,objects,race,s,now,t,ids)
   if(stage) stageScene(art,c,objects,stage,s,now,t,ids)
@@ -881,9 +915,10 @@ export function above(art,g,R,s,trip,view,pos,t) {
     if(town.event==='lantern') for(let n=0;n<14;n++) { const y=mod(now*7+n*88,48*TILE), x=15.5*TILE+Math.sin(now*.4+n*2)*22; if(near(view,x,y)&&!(y>22*TILE&&y<26.4*TILE)&&!(y>33.6*TILE&&y<36.4*TILE)) lantern(art,g,x,y,.7,n,now) }
   }
   if(rail[1]!=null && lampOn(trip)) starsOut(art,g,...carAt(now,0),now)
-  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
+  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] },
+    sprout_desk:()=>{ const lady=trip.spots.some(p=>p.id==='sprout_desk') && deskLady(town.offer,now); return lady && [lady.x,lady.y-35] }}
   for(const [k,text] of town.says||[]) {
-    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.px??q.x*TILE+12,(q.py??q.y*TILE+12)-(k==='sprout_desk'?84:38)])
+    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.px??q.x*TILE+12,(q.py??q.y*TILE+12)-38])
     if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60 && mine('town'+k,at[0],at[1]+34)) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
   }
 }

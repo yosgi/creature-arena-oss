@@ -47,6 +47,8 @@ function tasting({ art, t }, x, y, state) {
 }
 // The badge of the taster, pinned to the end of the counter until the next morning.
 function badge({ art }, x, y) { art.rect(x - 8, y - 17, 17, 13, '#5a4a48'); art.rect(x - 7, y - 16, 15, 11, '#fffaf0'); art.rect(x - 1, y - 18, 3, 3, '#e2563f'); art.rect(x - 5, y - 13, 10, 1, '#7a6a68'); art.rect(x - 5, y - 10, 7, 1, '#7a6a68'); art.oval(x + 5, y - 9, 1.6, 1.6, '#4f8f92') }
+// The same paper on the round belly of the taster itself, who faces the picture.
+function pinned({ art }, x, y) { const v = y - 40; art.rect(x - 6, v, 12, 9, '#5a4a48'); art.rect(x - 5, v + 1, 10, 7, '#fffaf0'); art.rect(x - 1, v - 1, 2, 2, '#e2563f'); art.rect(x - 3, v + 3, 6, 1, '#7a6a68'); art.rect(x - 3, v + 5, 4, 1, '#7a6a68') }
 // A small print of a nose on the glass of the photo.
 function nose({ art, t }, x, y) { const k = .5 + .2 * Math.sin(t * 1.4); art.oval(x + 3, y - 44, 2.6, 2, `rgba(255,255,255,${k})`); art.oval(x + 3, y - 47.5, 1.2, 1, `rgba(255,255,255,${k * .8})`) }
-export default { 'maple_rogues.money': money, 'maple_dark_train.lamp': () => {}, 'maple_taster.food': tasting, 'maple_taster.note': badge, 'sprout_nose.mark': nose }
+export default { 'maple_rogues.money': money, 'maple_dark_train.lamp': () => {}, 'maple_taster.food': tasting, 'maple_taster.note': badge, 'maple_taster.belly': pinned, 'sprout_nose.mark': nose }

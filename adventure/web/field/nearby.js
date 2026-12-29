@@ -177,7 +177,7 @@ export function between([a,b], x, y, u, v) {
   return along>4 && along<n && Math.abs((a-x)*(v-y)-(b-y)*(u-x))/n<12
 }
 // The wild one that battle and throw are meant for, or null. hush: a scene is going on for this
-// trainer (server/stories/scenes.py), so nothing wild is aimed at and there are no buttons for it.
+// trainer (server/stories/scenes.py), or they sit and the key is for getting up, so nothing wild is aimed at and there are no buttons for it.
 export const aimWild=(hush, preferred, locked, prev, dist)=>hush ? null : preferred.includes(locked) ? locked : pickWild(preferred,prev,dist)
 // The wild creature the keys are for, from where the trainer stands now.
 export function aimNear(x,y) {
@@ -187,7 +187,7 @@ export function aimNear(x,y) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(aimWild(a.trip?.hush?.[seat] || onCourse(state.players[seat]),preferred,locked,target?.[0],dist))
+  aim(aimWild(a.trip?.hush?.[seat] || a.rest?.[seat] || onCourse(state.players[seat]),preferred,locked,target?.[0],dist))
 }
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in

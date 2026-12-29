@@ -16,7 +16,7 @@ const MINE=new Set(['room.homing_tent','room.maple_bakery',...FLOOR])
 
 // The lady of the front desk: at her place, or round the desk to the door with the two wristbands (stories/maple_story.py).
 const TO_DOOR=[[10*T+12,6*T-13],[7*T+12,5*T],[7*T+12,8*T],[6*T+18,10*T+14]], DESK_SPEED=150
-function deskLady(offer,now) {
+export function deskLady(offer,now) {
   const [x0,y0]=TO_DOOR[0], still={x:x0,y:y0,face:0,home:true,walks:false}
   if(!offer) return still
   const lengths=TO_DOOR.slice(1).map(([x,y],n)=>Math.hypot(x-TO_DOOR[n][0],y-TO_DOOR[n][1])), all=lengths.reduce((a,b)=>a+b)
@@ -28,6 +28,30 @@ function deskLady(offer,now) {
   while(leg<lengths.length-1&&d>lengths[leg]) d-=lengths[leg++]
   const [ax,ay]=TO_DOOR[leg], [bx,by]=TO_DOOR[leg+1], k=d/lengths[leg]
   return {x:ax+(bx-ax)*k,y:ay+(by-ay)*k,home:false,walks,face:walks?face8((bx-ax)*(back?-1:1),(by-ay)*(back?-1:1)):6}
+}
+
+// The wristband on its cushion, for the page on which it is offered (field/dialogue.js).
+export function bandPicture(canvas) {
+  const W=canvas.width=88, H=canvas.height=60, g=canvas.getContext('2d')
+  const dot=(x,y,c)=>{ g.fillStyle=c; g.fillRect(x,y,1,1) }, box=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x,y,w,h) }
+  box(0,0,W,H,'#d9ece7'); box(0,40,W,20,'#c3ddd6')
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const soft=Math.hypot((x-43.5)/36,(y-46)/10), edge=Math.hypot((x-43.5)/37.5,(y-46)/11.4)
+    if(edge<=1) dot(x,y,soft>1?DARK:y<43?'#f6d9cf':y<50?'#eebfb2':'#d99c90')
+  }
+  // The strap: an upright ring seen a little from above, dark inside, with the clasp behind.
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const a=Math.hypot((x-43.5)/24.5,(y-29)/19.5), b=Math.hypot((x-43.5)/17.5,(y-25)/12)
+    if(a>1) continue
+    const rim=Math.hypot((x-43.5)/23,(y-29)/18)>1 || b<1&&Math.hypot((x-43.5)/16,(y-25)/10.6)>1
+    if(b<1&&!rim) { dot(x,y,y<22?'#256a5a':'#2f7f6c'); continue }
+    dot(x,y,rim?DARK:x+y<56?'#8fdcc4':x+y>92?'#3a8f7a':TEAL)
+  }
+  // The face with a heartbeat.
+  box(29,31,30,18,DARK); box(28,33,32,14,DARK); box(30,32,28,16,'#f7fbff'); box(32,34,24,12,'#24485a')
+  const beat=[0,0,0,0,0,-1,-4,3,1,0,0,0,0,0]
+  beat.forEach((d,n)=>box(41+n,40+d,1,n===5||n===7?3:2,'#8ff0d2'))
+  for(const [x,y,w] of [[34,37,2],[37,37,2],[34,38,5],[35,39,3],[36,40,1]]) box(x,y,w,1,'#ff8f9a')
 }
 
 // ---- Walls and floors ----
@@ -185,10 +209,10 @@ export function drawTownRoom(art,g,objects,id,s,pos,t,ids) {
     objects.push([lady.home?6*T-15:lady.y,()=>{ const y=lady.y-(talk&&!lady.walks?Math.abs(Math.sin(t*8))*2:0)
       if(!lady.home) oval(lady.x,lady.y+1,8,2.6,'#14263433')
       art.hero(art.dressed(4,'blue_dress'),lady.x,y,lady.face,lady.walks?now*7:null,.95)
-      if(!lady.home && lady.face!==4) { rect(lady.x-9,y-15,18,3,DARK); rect(lady.x-8,y-14.5,16,1.6,'#dfe9ee'); for(const [n,d] of [[0,-4],[1,4]]) { oval(lady.x+d,y-16.5,3,2.2,'#2f6f86'); oval(lady.x+d,y-16.5,1.8,1.2,'#f7fbff'); if(mod(now+n*.7,1.6)<.8) { rect(lady.x+d-.6,y-17.6,1.2,1.2,'#5fd0ff'); glow(lady.x+d,y-17,7,'#5fd0ff66') } } }
+      if(!lady.home && lady.face!==4) { const v=y-6; rect(lady.x-10,v,20,3.6,DARK); rect(lady.x-9,v+.8,18,1.8,'#f4e6df'); for(const [n,d] of [[0,-4.6],[1,4.6]]) { oval(lady.x+d,v-1,4,3,DARK); oval(lady.x+d,v-1,3.2,2.3,TEAL); oval(lady.x+d,v-1.2,1.6,1,'#24485a'); if(mod(now+n*.7,1.6)<.8) glow(lady.x+d,v-1,7,'#8ff0d266') } }
     }])
     const r=shuttle(now,2.4*T,13*T,24,0), ry=8.7*T; objects.push([ry,()=>{ const hop=Math.sin(now*5)*1.4; oval(r.x,ry+1,9,3,'#14263444'); oval(r.x,ry-11+hop,12,11,LINE); oval(r.x,ry-11.5+hop,11,10,'#fff'); rect(r.x-8,ry-15+hop,16,7,'#24485a'); const e=r.moving?(r.face===6?2:-2):0; for(const d of [-3.5,3.5]) rect(r.x+d-1+e,ry-13+hop,2,mod(now,3.4)<.14?1:3,'#8ff0d2'); oval(r.x,ry-23+hop,3,2,TEAL); line(r.x,ry-21+hop,r.x,ry-23+hop,LINE,1) }])
-    ;[[3,13.4,19.4,7.7,31,0],[6,19.2,13.4,10.9,27,9],[1,8.6,14,9.9,29,4],[7,13.6,8.4,11.6,25,13]].forEach(([look,a,b,y,v,shift],n)=>{ const w=shuttle(now,a*T,b*T,v,shift); worker(art,objects,look,w.x,y*T,w.moving?w.face:0,w.moving?now*7:null,n%2?'labcoat':'suit',(x,y)=>{ if(n%2) { rect(x+5,y-13,7,9,'#38565e'); rect(x+6,y-12,5,7,'#dff4f0') } }) })
+    ;[[3,13.4,19.4,7.7,31,0],[6,19.2,13.4,10.9,27,9],[1,10.6,14.6,9.9,29,4],[7,14.4,10.4,11.6,25,13]].forEach(([look,a,b,y,v,shift],n)=>{ const w=shuttle(now,a*T,b*T,v,shift); worker(art,objects,look,w.x,y*T,w.moving?w.face:0,w.moving?now*7:null,n%2?'labcoat':'suit',(x,y)=>{ if(n%2) { rect(x+5,y-13,7,9,'#38565e'); rect(x+6,y-12,5,7,'#dff4f0') } }) })
     // The researcher reading at the lift: sees Lapras, freezes, turns and enters the lift.
     const from=[6.6*T,5*T], to=[84,78], age=town.shy!=null?now-town.shy:null
     if(age==null || age<4.2) { let [x,y]=from, face=1, walk=null; if(age!=null) { const q=clamp((age-1.3)/1.7,0,1); x+=(to[0]-x)*q; y+=(to[1]-y)*q; face=age<1.3?face8(5*T-x,11*T-y):q<1?2:4; walk=age>1.3&&q<1?now*9:null; if(age>2.4) open=clamp(age>3.7?(4.2-age)*2:(age-2.4)*2.4,0,1) }
