@@ -10,6 +10,7 @@ extends RefCounted
 # is only believed within the time a message may honestly take (LATENCY), so a forged one gains nothing worth having.
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const UltimateForecast := preload("res://scripts/battle/ultimate_forecast.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const GOOD := 0.17             # seconds around the moment
 const PERFECT := 0.07
@@ -187,6 +188,9 @@ static func _travel(sim, from, to, move: Dictionary) -> float:
 	var profile: Dictionary = sim.config.attack_pattern(from.form_id, from.current_move_id)
 	var gap: float = maxf(0.0, from.position.distance_to(to.position) - from.radius - to.radius)
 	var time := float(profile.get("delay", 0.0))
+	# A breath, a sweeping tail or a body that drops begins with the end of the windup and hurts one beat later.
+	if String(profile.get("kind", "")) in UltimatePatterns.REGULAR_EFFECTS and profile["kind"] != "copy_echo":
+		return time + float(profile["interval"])
 	match String(move.get("kind", "melee")):
 		"dash":
 			time += gap / maxf(1.0, float(move.get("dash_speed", 400.0)))
@@ -235,6 +239,9 @@ func _still_coming(sim, prompt: Dictionary) -> bool:
 			return true
 	for tele in sim.telegraphs:
 		if String(tele["unit_id"]) == from.id and String(tele["move_id"]) == String(prompt["move"]):
+			return true
+	for effect in sim.ultimate_effects:
+		if String(effect.get("owner_id", "")) == from.id and String(effect.get("move_id", "")) == String(prompt["move"]):
 			return true
 	return false
 

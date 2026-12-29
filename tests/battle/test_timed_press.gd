@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_who_is_asked()
 	_test_two_seats()
 	_test_the_card_must_be_there()
+	_test_slow_blows()
 	_test_ultimates()
 	_test_dodge()
 	_test_whole_battles()
@@ -471,6 +472,50 @@ func _test_the_card_must_be_there() -> void:
 
 
 # An ultimate lights the card in time for its first real hit, wherever that comes from, and does not wait for the gap.
+# Attacks that hurt a beat after their windup: the card lights at once, stays lit until the blow, and the moment is right.
+func _test_slow_blows() -> void:
+	for row in [["squirtle", 3, "canon_aqua_tail@blastoise"], ["squirtle", 1, "adventure_shell_sweep"], ["charmander", 3, "ember@charizard"],
+			["snorlax", 1, "canon_body_slam@snorlax"], ["sentret", 2, "johto_furret_u_turn"], ["geodude", 3, "canon_heavy_slam@golem"]]:
+		var sim = _sim(["player"], "on", true, 41, ["bulbasaur", "squirtle"], [row[0], "bulbasaur"])
+		for side in sim.sides:
+			sim.set_tactics(side, false)
+		var foe = sim.units["opponent_0"]
+		var mine = sim.units["player_0"]
+		sim._apply_seat_bonus(foe, sim.config.creature(foe.creature_id), {"start_stage": row[1], "stat_mult": {"hp": 50.0, "attack": 3.0, "defense": 1.0}})
+		while sim.elapsed < TimedPress.OPENING + 0.2:
+			sim.step()
+		sim.timed._open.clear()
+		sim.timed._last.clear()
+		for list in [sim.telegraphs, sim.projectiles, sim.ultimate_effects, sim.field_zones]:
+			list.clear()
+		sim.rules.sides["player"]["pokeballs"] = 3
+		var spot := Vector2(240, 400)
+		sim.drain_events()
+		foe.position = spot - Vector2(0, mine.radius + foe.radius + 12.0)
+		foe.facing = Vector2.DOWN
+		foe.state = "attacking"
+		foe.target_id = mine.id
+		foe.current_move_id = row[2]
+		foe.action_time_left = 0.5
+		var due := -INF
+		var hit := INF
+		var closed := false
+		var end: float = sim.elapsed + 1.6
+		while sim.elapsed < end and hit == INF:
+			mine.position = spot
+			mine.state = "idle"
+			mine.hp = mine.max_hp
+			sim.step()
+			for ev in sim.drain_events():
+				if ev.type == "timing_open" and due == -INF:
+					due = float(ev.time) + float(ev.left)
+				elif ev.type == "timing_closed" and hit == INF:
+					closed = true
+				elif ev.type == "damage" and ev.target_id == mine.id and ev.move_id == row[2]:
+					hit = float(ev.time)
+		_check(absf(hit - due) <= TimedPress.PERFECT and not closed, "%s lights until it hits: due %s, hit %s, closed %s" % [row[2], due, hit, closed])
+
+
 func _test_ultimates() -> void:
 	var asked := 0
 	var ids: Array = config.data.moves.keys().filter(func(move): return String(config.move(move).get("ultimate_pattern", "")) != "" and float(config.move(move).get("power", 0.0)) > 0.0)
