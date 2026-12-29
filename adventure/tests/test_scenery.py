@@ -110,6 +110,24 @@ class Scenery(unittest.TestCase):
             self.assertEqual({'grass'}, set(drawn))
             self.assertEqual([], sum(news, []))
 
+    def test_what_a_gym_begins_with_lies_on_its_own_floor(self):
+        """The floor stays; what counts for the first seconds is told beside it, and to nobody else."""
+        for region, first in (('room.wind_gym', 'electric'), ('room.maple_gym', 'grass')):
+            z = Z(region)
+            staff = dict(kind='gym', terrain=first)
+            look = scenery.of(z, staff)
+            self.assertEqual(('wood', True), (look['ground'], look['lays']))
+            frames = [dict(packet(t), side='a1', events=[]) for t in (first, first, 'neutral')]
+            for frame in frames:
+                scenery.paint(frame, look)
+            self.assertEqual([first, first, None], [f['state'].get('laid') for f in frames])
+            self.assertEqual({'wood'}, {f['state']['terrain'] for f in frames})
+            made = dict(packet(first), side='a1', events=self.made(first, 'a10'))
+            scenery.paint(made, look)
+            self.assertEqual((first, None), (made['state']['terrain'], made['state'].get('laid')), 'a move paints the floor itself')
+        self.assertFalse(scenery.of(Z('windmill_meadow'), dict(kind='boss', terrain='grass'))['lays'])
+        self.assertFalse(scenery.of(Z('room.tide_gym'), dict(kind='gym', terrain='water'))['lays'], 'that floor is water itself')
+
     def test_a_move_makes_a_ground_and_it_goes_back(self):
         rows = [('water', self.made('water'), False), ('ice', self.made('ice', 'a10'), False), ('ice', [], False),
                 ('neutral', self.OVER, False), ('neutral', [], False)]
@@ -122,6 +140,20 @@ class Scenery(unittest.TestCase):
         rows = [('neutral', [], False)]*3+[('water', self.made('water'), True)]+[('water', [], True)]*40+[('neutral', self.OVER, True)]*3
         self.assertEqual({'water'}, set(self.grounds(rows, 'water')[0]))
         self.assertEqual(['grass']*3+['water']*41+['grass']*3, self.grounds(rows, 'grass')[0])
+
+    def test_the_second_stage_in_a_room_leaves_its_floor(self):
+        """Frost lies on the boards of the classroom; they do not turn into a frozen lake."""
+        look = scenery.of(Z('room.old_school'), SPOTS['school'])
+        self.assertEqual(('wood', True, False), (look['ground'], look['room'], look['lays']))
+        rows = [('ice', self.made('ice'), False), ('neutral', self.OVER, False), ('ice', self.made('ice'), True), *[('ice', [], True)]*9,
+                ('neutral', self.OVER, True), ('water', self.made('water', 'a10'), True)]
+        seen = []
+        for terrain, events, phase in rows:
+            scenery.step(look, phase)
+            frame = dict(packet(terrain), side='a1', events=copy.deepcopy(events))
+            scenery.paint(frame, look)
+            seen.append((frame['state']['terrain'], frame['state'].get('laid'), len(frame['events'])))
+        self.assertEqual([('wood', None, 0)]*2+[('wood', 'ice', 0)]*10+[('wood', None, 0), ('water', None, 1)], seen)
 
     def test_every_place_has_a_ground_that_can_be_drawn(self):
         """A new map or room without one fails here: say in scenery.py what lies there."""

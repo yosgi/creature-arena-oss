@@ -7,6 +7,7 @@ const ATLAS_PATH := "res://assets/terrain/kenney_roguelike_16px.png"
 const SRC_TILE := 16
 const SRC_PITCH := 17   # 16 px tiles with 1 px spacing
 const TRANSITION_TIME := 0.55
+const LAID_FADE := 0.4   # seconds in which what is laid on the floor comes and goes
 
 const T_WATER_ROCKS: Array[Vector2i] = [Vector2i(54, 23), Vector2i(55, 23)]
 const SURFACE_PALETTES := {
@@ -44,6 +45,7 @@ const TERRAIN_TINT := {
 }
 
 var use_atlas := true   # tests turn this off to force plain colours
+var laid := ""          # a terrain that only counts for the first seconds, shown on top of the floor of the place
 var ambient := true     # moving details; arena_view turns them off in low-effect mode
 var arena_size := Vector2(480, 576)
 var tile_size := 32.0
@@ -59,6 +61,8 @@ var _wanted_atlas := true
 var _current := "neutral"
 var _previous := ""
 var _blend := 1.0
+var _laid_shown := ""   # still fades out after `laid` is empty again
+var _laid_alpha := 0.0
 var _origin := Vector2(240, 288)
 var _max_dist := 400.0
 var _time := 0.0
@@ -133,6 +137,13 @@ func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / TRANSITION_TIME)
 		dirty = true
+	if laid != "" and laid != _laid_shown and _laid_alpha <= 0.0:
+		_laid_shown = laid
+	if _laid_shown != "":
+		_laid_alpha = move_toward(_laid_alpha, 1.0 if laid == _laid_shown else 0.0, delta / LAID_FADE)
+		if _laid_alpha <= 0.0:
+			_laid_shown = ""
+		dirty = true
 	# Redraw every frame only while something moving is visible (water glints, sparks, embers).
 	if ambient and (_current == "water" or (_previous == "water" and _blend < 1.0)):
 		dirty = true
@@ -160,6 +171,8 @@ func _draw() -> void:
 		_draw_water_shimmer(a)
 	if ambient and _current in AMBIENT_TERRAINS:
 		_draw_ambient(_current, _blend)
+	if _laid_shown != "":
+		_draw_laid(_laid_shown, _laid_alpha)
 	if _blend < 1.0 and _previous != "":
 		_draw_front()
 	_draw_court()
@@ -259,6 +272,57 @@ func _draw_front() -> void:
 				var pt := _origin + Vector2.from_angle(TAU * float(k) / 48.0) * radius
 				_front_points[k] = pt.clamp(inner.position, inner.end)
 			draw_polyline(_front_points, Color(col, a * 0.32), 2.8, true)
+
+
+# What a gym begins with, and what the second stage of a boss brings into a room, lies on the floor of the place: a glow
+# in the colour of the terrain, strongest along the edges, and grass that grows out of the boards, frost that creeps in
+# from the walls, or current that runs along them. The middle stays clear for the battle.
+func _draw_laid(terrain: String, alpha: float) -> void:
+	var tint: Color = TERRAIN_TINT.get(terrain, Color.WHITE)
+	draw_rect(Rect2(Vector2.ZERO, arena_size), Color(tint, 0.10 * alpha))
+	for i in 4:
+		var inset := 10.0 + i * 9.0
+		draw_rect(Rect2(Vector2.ONE * inset, arena_size - Vector2.ONE * inset * 2.0), Color(tint, (0.34 - i * 0.08) * alpha), false, 9.0)
+	if terrain == "grass":
+		for i in 46:
+			var spot := Vector2(float(_hash(i, 3, 61) % 1000), float(_hash(i, 7, 67) % 1000)) / 1000.0
+			if i % 2 == 0:   # half of them along the two sides
+				spot.x = spot.x * 0.16 if i % 4 == 0 else 1.0 - spot.x * 0.16
+			var p := Vector2(16, 24) + spot * (arena_size - Vector2(32, 40))
+			var sway := sin(_time * 1.7 + float(i)) * 1.6 if ambient else 0.0
+			var size := (7.0 + float(i % 4) * 2.5) * alpha
+			for blade in [-1, 0, 1]:
+				draw_line(p, p + Vector2(blade * 4.5 + sway, -size), Color("4f7a3c", 0.95 * alpha), 3.4)
+				draw_line(p, p + Vector2(blade * 4.5 + sway, -size), Color("a9d977", 0.95 * alpha), 1.5)
+	elif terrain == "ice":
+		# Frost creeps in from the four walls: a rim of uneven crystals, two layers deep.
+		for side in 4:
+			var length := arena_size.x if side < 2 else arena_size.y
+			for k in int(length / 13.0):
+				var along := 7.0 + k * 13.0
+				var lean := float(_hash(k + side * 60, 5, 71) % 11) - 5.0
+				for layer in 2:
+					var wide := 11.0 - layer * 5.0
+					var deep := (12.0 + float(_hash(k + side * 60, 7 + layer, 73) % 24)) * (1.0 - layer * 0.45) * alpha
+					var points := PackedVector2Array()
+					for q: Vector2 in [Vector2(along - wide, 4.0), Vector2(along + wide, 4.0), Vector2(along + lean, 4.0 + deep)]:
+						points.append([q, Vector2(q.x, arena_size.y - q.y), Vector2(q.y, q.x), Vector2(arena_size.x - q.y, q.x)][side])
+					draw_colored_polygon(points, Color("dff6fc" if layer == 0 else "ffffff", (0.42 + layer * 0.2) * alpha))
+	elif terrain == "electric":
+		# Current runs along the four walls: a jagged line that jumps to a new shape a few times a second.
+		var jump := int(_time * 7.0) if ambient else 0
+		for side in 4:
+			var length := arena_size.x if side < 2 else arena_size.y
+			var points := PackedVector2Array()
+			for k in 25:
+				var along := lerpf(14.0, length - 14.0, k / 24.0)
+				var off := 15.0 + float(_hash(k + side * 40, jump + side, 79) % 15)
+				points.append([Vector2(along, off), Vector2(along, arena_size.y - off), Vector2(off, along), Vector2(arena_size.x - off, along)][side])
+			draw_polyline(points, Color("ffb81f", 0.55 * alpha), 6.0)
+			draw_polyline(points, Color("ffe14d", 0.95 * alpha), 3.0)
+			draw_polyline(points, Color("fffbe0", alpha), 1.2)
+	if ambient and terrain != "grass":
+		_draw_ambient(terrain, alpha)
 
 
 # A fixed number of details, placed by hashing their index and looping over time. alpha follows the transition.

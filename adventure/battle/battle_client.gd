@@ -180,6 +180,7 @@ func _process(_delta):
 			return screen != null and screen.arena_view._timing.tapped(point - screen.arena_view.global_position)
 		screen.hud.ring_tap = func(): browser.arenaTap()
 		browser.arenaMounted(match_id)
+	screen.arena_view.get_terrain_renderer().laid = str(packet.state.get("laid", ""))
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))
 	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))

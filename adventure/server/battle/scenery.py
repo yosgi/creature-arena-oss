@@ -6,7 +6,9 @@ Both are only pictures. The engine never hears of them, they are written into th
 One ground lies there from the first frame to the last. Only what everybody sees happen changes it for a while: a
 move, a partner who lends a hand, or the second stage of a boss. What a battle merely begins with (rain, a
 creature in the water, the ground of a place) is a rule of its first seconds; drawn, the floor would change once
-more for no reason when it runs out.
+more for no reason when it runs out. In a room with a floor of its own that floor stays: what a gym begins with, because
+its partners are built around it, and what comes with the second stage of a boss lie on top of it, as long as they count
+(`laid`). So a classroom gets frost on its boards and does not turn into a frozen lake.
 """
 from creatures.field_data import ROOT
 from world.regions import MAPS, OUTDOORS, REGION_IDS, TILE
@@ -69,7 +71,8 @@ def of(z, site=None, water=False, pos=None, smoke=False):
     """For Match.look. smoke: houses burn around it."""
     site = site or {}
     large = site.get('form') if site.get('kind') in ('boss', 'legend', 'elite') else None
-    return dict(ground=ground(z, site, water, pos), smoke=smoke, boss=ROOT.get(large), size=SIZE.get(large, 1))
+    room = z >= OUTDOORS and bool(ROOMS[MAPS[z]['style']])
+    return dict(ground=ground(z, site, water, pos), room=room, lays=room and site.get('kind') == 'gym', smoke=smoke, boss=ROOT.get(large), size=SIZE.get(large, 1))
 
 
 
@@ -94,8 +97,8 @@ def step(look, phase):
 
 
 def makes(look, event):
-    """Whether everybody sees this ground being made."""
-    return bool(event.get('by_unit')) or 0 <= look.get('since', -1) < STAGE
+    """Whether everybody sees this ground being made, in place of the one that lies there."""
+    return bool(event.get('by_unit')) or not look.get('room') and 0 <= look.get('since', -1) < STAGE
 
 
 def paint(frame, look):
@@ -115,6 +118,8 @@ def paint(frame, look):
         kept.append(event)
     if 'events' in frame:
         frame['events'] = kept
+    if (look.get('lays') or look.get('room') and look.get('since', -1) >= 0) and not made.get(side) and state.get('terrain') not in (None, 'neutral', look['ground']):
+        state['laid'] = state['terrain']
     if state.get('terrain') == 'neutral' or not made.get(side):
         state['terrain'] = look['ground']
     if look['size'] != 1:
