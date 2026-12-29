@@ -105,6 +105,10 @@ export const talkShown=showLine
 // Choosing (choices.js): the rows on screen, what this trainer holds, and for a decision of both
 // the state of the two trainers from the server.
 let picks=null, holding=null, pointed=false, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
+// A press that began before the answers could be chosen never becomes an answer, however long it lasts: it may
+// have been meant for the page before. Once that would matter the small print says to let go first.
+let stuck=false, soon=false // by a key; by a finger or the mouse
+export const pressStuck=()=>!!picks&&(stuck||soon)&&performance.now()>=choiceFrom
 const later=/^(later|dismiss|awake|leave)$/
 let movedRow=null // {from, at}: a held key whose answer has another place since the page was drawn anew
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
@@ -120,7 +124,7 @@ export const choosing=()=>{
 // out of sight. inSheet: in the card instead of the story box.
 function offerChoices(box,buttons,{joint=null,own=null,leave,inSheet=false}) {
   picks=holding=movedRow=null
-  armed=false
+  armed=stuck=false
   // More answers than keys (the floors of a lift): a grid with a cursor, here and in talk.js.
   box.classList.toggle('many',buttons.length>SLOTS.length)
   if(buttons.length<2||buttons.length>SLOTS.length)return
@@ -163,6 +167,8 @@ function holdRow(n) {
 const shared=n=>n!=null&&!!picks?.joint&&n<picks.joint.cmds.length
 // A finger or mouse on row n, or null once it is gone. The keys, read in every frame, do not end it.
 export function holdChoice(n) {
+  soon=n!=null&&(soon||!!choosing()&&pressedEarly())
+  if(soon)return
   pointed=n!=null
   holdRow(n)
 }
@@ -172,9 +178,11 @@ export function choiceKeys({fresh,leave,start,...held}) {
   const now=choosing()
   if(!now)return false
   const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
-  if(fresh||!SLOTS.some(slot=>held[slot]))armed=true
+  const any=SLOTS.some(slot=>held[slot])
+  if(fresh||!any)armed=true
+  stuck=any&&!armed
   if(leave||(now.out==='start'?start:fresh&&held.x)){leaveChoices(now);return true}
-  if(fresh&&down.length&&pressedEarly())return true // the key may stay down: its row fills afterwards
+  if(fresh&&down.length&&pressedEarly()){ armed=false; stuck=true; holdRow(null); return true }
   if(down.length)pointed=false
   // The rows moved up under a key that is held (paintStory): it goes on filling the answer it began with.
   if(movedRow&&(fresh||!held[SLOTS[movedRow.from]]))movedRow=null
@@ -189,7 +197,7 @@ export function holdView() {
   if(joint)(pledges||[]).forEach((p,seat)=>p&&rows.push({seat,at:joint.cmds.indexOf(p[0]),full:Math.min(1,(p[1]+(now-pledgesAt)/1000)/BOTH)}))
   return rows
 }
-export const holdHint=(holds,both='')=>picks?.own?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
+export const holdHint=(holds,both='')=>pressStuck()?state?.solo?tr('先松开，再按住来选'):tr('{name}先松开，再按住来选',{name:trainers()[mySeat]}):picks?.own?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
   :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
 // Whether this trainer answers for both, because the friend is not there.
 export const holdsAlone=()=>!!picks?.own

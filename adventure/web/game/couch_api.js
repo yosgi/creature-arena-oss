@@ -83,7 +83,7 @@ window.couchApi = {
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
-  holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames(), own: field.holdsAlone() }),
+  holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames(), own: field.holdsAlone(), stuck: field.pressStuck() }),
   holdChoice: cmd => field.holdChoice(cmd),
   leaveTalk: () => field.leaveChoices(),
   // The current Maple Bridge minigame; if both play the same round, the host shows one panel

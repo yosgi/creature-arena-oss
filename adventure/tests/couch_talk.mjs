@@ -129,7 +129,7 @@ for (const n of [0, 1]) {
   // The names used by web/game/couch_api.js
   const t = page.talk
   page.api = { talk: t.talkInfo, cardWaits: () => false, talkWaits: t.talkWaits, talkTogether: t.talkTogether, talkGo: t.talkGo, talkShown: t.talkShown, talkComing: t.talkComing,
-    talkPartner: t.talkPartner, talkPress: t.talkPress, holdChoice: t.holdChoice, holds: () => ({ view: t.holdView(), names: t.holdNames(), hint: both => t.holdHint(t.holdView(), both), own: t.holdsAlone() }), leaveTalk: () => t.leaveChoices(),
+    talkPartner: t.talkPartner, talkPress: t.talkPress, holdChoice: t.holdChoice, holds: () => ({ view: t.holdView(), names: t.holdNames(), hint: both => t.holdHint(t.holdView(), both), own: t.holdsAlone(), stuck: t.pressStuck() }), leaveTalk: () => t.leaveChoices(),
     talkNow: t.talkNow, choosing: t.choosing }
   seats.push(page)
 }
@@ -159,6 +159,7 @@ for await (const line of lines) {
     page.frame()
   })
   if (s.click != null && clicked == null) host.world.document.body.querySelectorAll('.pick')[s.click].hears.pointerdown({ preventDefault() {} })
+  if (s.click == null && clicked != null) host.world.document.body.querySelectorAll('.pick')[clicked]?.hears.pointerleave()
   clicked = s.click
   host.frame()
   const box = host.world.document.body.querySelector('section')
