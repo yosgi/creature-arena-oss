@@ -24,6 +24,10 @@ msgid "方向移动，A 下网。纸网沾水太多次会破。X 换成木勺，
 msgstr "Move with the stick, scoop with A. A paper net tears if it gets too wet. X switches to a wooden spoon: splash the water to drive the fish along."
 
 #: server/activities/town_games.py
+msgid "捞起一条，看够了又放回水里。"
+msgstr "You scooped one, admired it, and let it go again."
+
+#: server/activities/town_games.py
 msgid "一共捞起 {n} 条，看够了又一条条放回水里。"
 msgstr "You scooped up {n} Magikarp, had a good look at {n|it|them}, and put {n|it|every one} back in the water."
 

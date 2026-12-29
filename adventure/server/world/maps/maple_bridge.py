@@ -11,7 +11,7 @@ SOLID = {
 }
 PROPS = [
     # The timetable stands against the wall of the station, whose cells are blocked already.
-    ('mb_flap', 30, 13), ('mb_bell', 7, 22), ('mb_crumbs', 30, 19), ('mb_arch', 4, 39), ('mb_dock', 58, 28),
+    ('mb_flap', 30, 13), ('mb_bell', 7, 22), ('mb_crumbs', 28, 19), ('mb_arch', 4, 39), ('mb_dock', 58, 28),
     ('mb_engine', 57, 43), ('mb_books', 36, 44), ('mb_beans', 2, 40),
     # The freight wagon under its grey cover on the siding, and the end of the line at the cut in the wood.
     ('mb_wagon', 54, 7), ('mb_stop', 58, 5),
@@ -28,7 +28,7 @@ PLAY = [
     dict(id='maple_bell', at=(6, 22), aim=(1, 0), do='try', verb='拉一下', name='道口的铜铃',
          turns=('当。铃声顺着铁轨跑出去好远。', '当，当。栏杆跟着点了点头。', '当——有只伙伴在哪家窗口里应了一声。'),
          pair='当，当，当！两个人一起拉。小火车在远处鸣了一声笛，算是答应。'),
-    dict(id='maple_doves', at=(30, 20), do='try', verb='撒一把', name='广场上的波波',
+    dict(id='maple_doves', at=(28, 18), aim=(0, 1), face=0, do='try', verb='撒一把', name='广场上的波波',
          turns=('面包屑撒出去，三只波波一起低下了头。', '最胖的那只站着没动，等你扔到它嘴边。', '吃完了。它们歪着头看你，好像你还藏着一把。'),
          turns_rain=('雨把面包屑打湿了。波波不挑，照吃。',),
          pair='两边一起撒，波波不知道该先去哪边，在中间转了一圈。'),

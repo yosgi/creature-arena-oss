@@ -460,7 +460,7 @@ function group(g,snap,wall) {
 function photo(g,t,wall) {
   const snap=play.snap
   if(play.phase==='end'&&snap) { back(g,scenes.parlour('art','#e6cf9f')); g.save(); g.translate(W/2,H/2); g.rotate(-.035); g.scale(.84,.84); g.fillStyle='#00000055'; g.fillRect(-W/2-5,-H/2-3,W+20,H+20); g.fillStyle='#fffaf0'; g.fillRect(-W/2-8,-H/2-8,W+16,H+16); g.translate(-W/2,-H/2); g.beginPath(); g.rect(0,0,W,H); g.clip(); bridge(g,snap.night); group(g,snap,0); g.restore(); return }
-  bridge(g,isNight()); const who=state.solo?[0,1]:play.seats; group(g,{seats:who.map(i=>{ const p=state.players[i]; return {look:p.look,outfit:p.outfit,accessories:p.accessories,form:p.lead,shiny:p.shiny,pose:(play.pose?.[i]||['peace'])[0]} })},wall)
+  bridge(g,isNight()); const who=play.shown||play.seats; group(g,{seats:who.map(i=>{ const p=state.players[i]; return {look:p.look,outfit:p.outfit,accessories:p.accessories,form:p.lead,shiny:p.shiny,pose:(play.pose?.[i]||['peace'])[0]} })},wall)
   g.strokeStyle='#ffffffcc'; g.lineWidth=2; for(const [x,y,a,b] of [[14,12,1,1],[W-14,12,-1,1],[14,H-12,1,-1],[W-14,H-12,-1,-1]]) { g.beginPath(); g.moveTo(x+a*18,y); g.lineTo(x,y); g.lineTo(x,y+b*14); g.stroke() }
   if(!snap) for(const i of both?play.seats:[seat]) if(play.pose?.[i]) text(g,(play.ready?.includes(i)?'✓ ':'◀ ')+play.pose[i][1]+(play.ready?.includes(i)?'':' ▶'),W/2+(both?(i?64:-64):0),24,13,SEAT[i],'center',DARK)
   if(play.count!=null) { const c=since(play.count); if(c<3) text(g,String(3-Math.floor(c)),W/2,60,40,CREAM,'center',DARK); else { g.globalAlpha=clamp(1-(c-3)/.5,0,1); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.globalAlpha=1 } }

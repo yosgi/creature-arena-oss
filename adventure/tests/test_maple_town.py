@@ -349,6 +349,26 @@ class Games(Town):
         for i in (0, 1):
             self.assertEqual(2, len(f.keepsake(i, 'maple_photo')['snap']['seats']))
 
+    def test_a_friend_who_stands_beside_is_in_the_picture_too(self):
+        f = self.f
+        for far, seats in ((30, 2), (400, 1)):
+            self.go(0, 'game_photo')
+            f.players[1].update(region=mt.TOWN, pos=[f.players[0]['pos'][0]+far, f.players[0]['pos'][1]])
+            self.until(lambda: f.town_play[0].phase == 'play')
+            self.assertEqual(seats, len(self.town(0)['play']['shown']))
+            self.tap(0, 'a')
+            self.until(lambda: f.town_play[0].phase == 'end', 20)
+            self.assertEqual(seats, len(f.town_play[0].snap['seats']))
+            self.tap(0, 'b')
+
+    def test_one_fish_is_spoken_of_as_one(self):
+        self.go(0, 'game_koi')
+        play = self.f.town_play[0]
+        play.fish[0]['by'] = 0
+        self.assertIn('捞起一条', str(play.summary(0)))
+        play.fish[1]['by'] = 0
+        self.assertIn('2 条', str(play.summary(0)))
+
     def test_the_picture_does_not_wait_forever_for_the_friend(self):
         self.go(0, 'game_photo')
         self.go(1, 'game_photo')
