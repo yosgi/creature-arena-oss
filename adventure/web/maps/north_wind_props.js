@@ -142,7 +142,7 @@ export const PROPS = {
       return
     }
     for (const s of [-1, 1]) {
-      p.ball(s * 10, -7, 9, 9, SLATE, { flat: .3 }); p.ball(s * 9, -8, 6.4, 6.6, '#2f5f8c', { flat: .8 })
+      p.ball(s * 11, -7, 10, 10, SLATE, { flat: .3 }); p.ball(s * 13, -13, 6, 4, '#a7b2be', { flat: .5 }); p.ball(s * 9, -7, 5.6, 6.6, '#2f5f8c', { flat: .8 })
       for (const [x, y, h] of [[-4, -4, 6], [-1, -3, 9], [3, -4, 7]]) { p.line(s * 9 + x, y, s * 9 + x, y - h, '#5fb4dc', 4); p.set(s * 9 + x, y - h, K('#d8f6ff')[5]); p.line(s * 9 + x + 1, y, s * 9 + x + 1, y - h + 2, '#3a86b8', 3) }
     }
   }, { shade: [1, 1, 18, 5], deep: 2, low: -14 }),

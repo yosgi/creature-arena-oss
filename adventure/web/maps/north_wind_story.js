@@ -240,6 +240,8 @@ export function lights(trip) {
   const out = [{ x: DECK - 31, y: DECK_BOTTOM - 22, r: 48, color: '#ffc98a' }, { x: DECK + 31, y: DECK_TOP - 16, r: 40, color: '#ffc98a' }]
   if (!['walk', 'soup', 'done'].includes(north.step)) for (const [key, x, y] of north.folk) if (key !== 'timber') out.push({ x: x + 10, y: y - 8, r: 44, color: '#ffd58a' })
   if (north.step === 'soup') for (const n of [0, 1]) out.push({ x: (45.3 + n * 2.3) * TILE, y: 5 * TILE + 2, r: 46, color: '#ffc98a' })
+  if (north.lit?.includes('north_lamp')) out.push({ x: 8 * TILE + 12, y: 33 * TILE + 8, r: 78, color: '#ffcf7a' })
+  if (north.lit?.includes('north_geode')) out.push({ x: 54 * TILE + 12, y: 28 * TILE + 10, r: 44, color: '#8fdcff' })
   if (north.shines) out.push({ x: place(2)[0], y: ROW - 12, r: 34, color: '#a9e6ff' })
   return out
 }

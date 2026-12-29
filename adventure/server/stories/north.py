@@ -502,6 +502,9 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
                        if self.now-t < 3])
         if self.play_built('north_man'):
             out['man'] = self.play_built('north_man')
+        lit = [k for k, top in (('north_lamp', 5), ('north_geode', 3)) if self.play_built(k) >= top]
+        if lit:
+            out['lit'] = lit  # what shines at night because somebody has finished it today
         out.update(self.north_egg_view())
         near = lambda at, reach: dist(self.players[i]['pos'], at) < reach
         if QIU not in self.flags and near(FIELD_MID, 620):

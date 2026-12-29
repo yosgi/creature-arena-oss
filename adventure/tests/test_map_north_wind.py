@@ -206,5 +206,16 @@ class ComingOver(unittest.TestCase):
         self.assertLess(dist(before, f.players[1]['pos']), 24*6)
 
 
+class Lit(unittest.TestCase):
+    def test_the_snow_lamp_shines_until_the_next_day(self):
+        f = make()
+        f.flags['north_lamp'] = f'{f.life.day(f.now)}:4'
+        self.assertNotIn('lit', f.trip_view(0)['north'])
+        f.flags['north_lamp'] = f'{f.life.day(f.now)}:5'
+        self.assertEqual(['north_lamp'], f.trip_view(0)['north']['lit'])
+        f.life.offset += 24*HOUR
+        self.assertNotIn('lit', f.trip_view(0)['north'])
+
+
 if __name__ == '__main__':
     unittest.main()
