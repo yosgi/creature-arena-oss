@@ -32,6 +32,7 @@ LEVEL, POWER = 11, 2.4
 # fading
 NEAR = 330
 MOUTH, FOX_MOUTH = (29, 34), (30, 34)
+FOX_WAITS = (28, 34)  # behind her, seen from the road: on the other side it would hide whoever takes a flower
 FIELD, GRAVE_STAND, FOX_GRAVE = (28, 32), (18, 25), (15, 25)
 TRACK_STAND, FOX_TRACK = (7, 33), (8, 33)
 # Along the houses on the far side: the roofs on the near side would hide her and Ninetales.

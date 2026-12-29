@@ -562,7 +562,7 @@ class Guest(Village):
         f.players[0].update(slot=len(f.books[0])-1, lead='gastly')
         f.gains = [None, None]
         self.put(0, 19, 33)
-        self.run_for(.5)
+        self.run_for(6)  # until the name of the map has gone
         f.act(0, 'site', 'egg.red_table')
         self.run_for(1)
         self.assertIsNotNone(f.egg_scene)

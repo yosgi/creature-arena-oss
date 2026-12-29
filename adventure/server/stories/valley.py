@@ -30,7 +30,7 @@ from stories.valley_walk import Walker, ValleyWalk
 from stories.valley_words import (
     AGAIN_LINES, ALONE_LINES, ALU, AUNTIE, BOWL, CARDS, CHOICE, DAWN, DAWN_HOUR, DAWN_LINES, DAY, DOORS,
     DOOR_LINES, DOOR_NAMES, ENTER, ENTER_LINES, FADE, FADE_END, FAREWELL, FAREWELL_LINES, FAREWELL_TOLD, FLOWER,
-    FOX, FOX_GRAVE, FOX_MOUTH, GIVE_LINES, GRANNY, GRAVE, GRAVE_BY_ONESELF, GRAVE_LINES, GRAVE_STAND,
+    FOX, FOX_GRAVE, FOX_MOUTH, FOX_WAITS, GIVE_LINES, GRANNY, GRAVE, GRAVE_BY_ONESELF, GRAVE_LINES, GRAVE_STAND,
     GRAVE_TALK, GU, GUEST, GUEST_LINE, GUEST_TALK, HOUSE_GAP, HOUSE_TIME, KIDS, LAID, LEAVE, LEVEL, LOGS, MEAL,
     MEAL_LINES, MEMORY, MEMORY_LINES, MET, MORE_ODD, MORE_TRUTH, MOUTH, NEAR, NOTE, ODD, PET_JOINED, PET_REST,
     POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT, SPOT_KEYS, STANDING, STAY,
@@ -116,7 +116,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
     def init_valley(self):
         self.init_valley_folk()
         # Runtime only.
-        self.valley_granny, self.valley_fox = Walker(MOUTH), Walker(FOX_MOUTH)
+        self.valley_granny, self.valley_fox = Walker(MOUTH), Walker(FOX_MOUTH if MET in self.flags else FOX_WAITS)
         # until when the old woman stands, and which stop she is at
         self.valley_wait, self.valley_stop = 0, 0
         self.valley_fox_wait = 0
