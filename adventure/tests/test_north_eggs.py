@@ -3,7 +3,7 @@ import unittest
 
 from activities.life import HOUR
 from stories import eggs
-from stories.north_data import CHOICE, SNOW, STUMP, TOLD
+from stories.north_data import CHOICE, MATERIALS, SNOW, STUMP, TOLD
 from stories.north_eggs import ARMS, EGGS, SHINES, SHORT, SNOWMEN, STOOL
 from test_eggs import EggCase
 from world.places import SPOTS
@@ -84,6 +84,36 @@ class NorthEggs(EggCase):
         self.f.sky = '阵雨'
         self.f.n_folk.clear()
         self.assertFalse(self.f.egg_open(egg))
+
+
+class OneRope(EggCase):
+    """From the throw to the knot both see the bridge in one picture (north_rope_shared)."""
+    def setUp(self):
+        super().setUp()
+        f = self.f
+        f.flags.update(north_met=1, north_step='rope', **{key: '1' for key in MATERIALS})
+        for i, at in enumerate(((32, 14), (34, 7))):
+            f.players[i].update(region=WIND, pos=center(*at))
+        self.calm(f, .1)
+        self.assertEqual('rope', f.north_step())
+        self.clear(f)
+        f.north_throw(True)
+
+    def shared(self):
+        return self.f.view(0)['trip']['north'].get('shared')
+
+    def test_it_ends_by_itself_and_moves_nobody(self):
+        before, seconds = [list(p['pos']) for p in self.f.players], 0
+        self.assertTrue(self.shared())
+        while self.shared():
+            self.calm(self.f, .05)
+            seconds += .05
+            self.assertLess(seconds, 5.2)
+        self.assertEqual(before, [list(p['pos']) for p in self.f.players])
+
+    def test_it_ends_at_once_when_a_friend_leaves(self):
+        self.f.offline[1] = True
+        self.assertFalse(self.shared())
 
 
 if __name__ == '__main__':

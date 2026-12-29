@@ -113,7 +113,7 @@ PROPS = [
     # The boulder field and the pond.
     ('nw_rock', 58, 26, 1), ('nw_rock', 46, 32), ('nw_rock', 43, 38, 1), ('nw_rock', 57, 42),
     # Lamps where the roads bend.
-    ('nw_lamp', 14, 22), ('nw_lamp', 26, 25), ('nw_lamp', 36, 23), ('nw_lamp', 33, 30), ('nw_lamp', 29, 36), ('nw_lamp', 41, 21), ('nw_lamp', 53, 25),
+    ('nw_lamp', 13, 22), ('nw_lamp', 26, 25), ('nw_lamp', 36, 23), ('nw_lamp', 33, 30), ('nw_lamp', 29, 36), ('nw_lamp', 41, 21), ('nw_lamp', 53, 25),
 ]
 DECALS = [('north_ground', 0, 0, 63, 47, GROUND_PLAN)]
 PLAY = [

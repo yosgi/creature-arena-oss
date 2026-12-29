@@ -36,7 +36,7 @@ from stories.north_stage import NorthStage
 from stories.north_talks import NorthTalks
 from world import north_map as nm
 from world.places import SPOTS
-from world.regions import Z, cell, center
+from world.regions import Z, cell, center, clear
 
 
 def register(places):
@@ -271,8 +271,12 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return []
         x, y = self.players[i]['pos']
         if verb == '接住' and dist((x, y), self.north_landing()) > CATCH:
+            # A step away from their feet, so that the words do not lie over whoever stands beside them; not
+            # through the post of the bridge.
             (u, v), far = self.north_landing(), dist((x, y), self.north_landing())
-            x, y = x+(u-x)*32/far, y+(v-y)*32/far
+            way = [(x+(u-x)*n/far, y+(v-y)*n/far) for n in (8, 16, 24)]
+            if all(clear(q, WIND, self.walls(i, WIND)) for q in way):
+                x, y = way[-1]
         return [dict(SPOTS[ACT], x=(x-12)/24, y=(y-12)/24, name=verb, label=verb, north=True,
                      hidden=True)]
 
