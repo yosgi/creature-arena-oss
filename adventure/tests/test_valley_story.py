@@ -5,6 +5,7 @@ from collections import deque
 from math import dist
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from activities.life import HOUR
 from battle.encounter import member
@@ -400,6 +401,7 @@ class Together(Village):
         self.run_for(V.FADE_END+1)
         self.assertEqual('ruin', f.valley_phase())
         self.assertEqual(V.DAWN, f.panel[0][0])
+        self.assertFalse(f.panel[1] and f.panel[1][0] == V.DAWN)  # first the evening, then the question
         f.act(1, 'move', center(31, 36))
         for _ in range(100):
             for i in (0, 1):
@@ -411,9 +413,13 @@ class Together(Village):
         self.assertEqual(V.FAREWELL, f.panel[1][0])
         self.assertIn('错过了那个傍晚', self.text(1))
         self.assertIn(f.players[0]['name'], self.text(1))
+        self.finish(1)
+        self.run_for(1)
+        self.assertEqual(V.DAWN, f.panel[1][0])
+        self.assertIn('join', dict(f.actions(1)['buttons']))
         f.act(1, 'dismiss', None)
         self.run_for(20)
-        self.assertFalse(f.panel[1] and f.panel[1][0] == V.FAREWELL)
+        self.assertFalse(f.panel[1] and f.panel[1][0] in (V.FAREWELL, V.DAWN))
         self.assertTrue(f.valley_visible(V.FOX))
 
     def test_whoever_was_on_another_map_is_told_as_well(self):
@@ -432,6 +438,62 @@ class Together(Village):
         f.act(0, 'dismiss', None)
         self.run_for(20)
         self.assertEqual(V.FAREWELL, f.panel[1][0])
+
+    def finish(self, i):
+        """Read this talk to its last line and close it."""
+        rows = self.f.actions(i)['dialogue']
+        self.f.heard_out(i, self.f.panel[i][1])
+        self.f.act(i, 'dismiss', [self.f.panel[i][1], len(rows)-1])
+
+    def away(self, i):
+        self.f.players[i].update(region=Z('tide_town'), pos=center(30, 25))
+
+    def test_each_is_told_in_full_what_only_the_friend_has_heard(self):
+        f = self.f
+        self.enter()
+        self.open(0, V.GRANNY)
+        self.close()
+        self.away(1)
+        for _ in range(2):
+            self.open(0, V.DOORS[1])
+            text = self.text(0)
+            self.finish(0)
+        self.assertIn('说过一遍', text)
+        self.assertEqual('odd', f.valley_phase())
+        self.open(0, V.DOORS[1])
+        self.assertNotIn('说过一遍', self.text(0))
+        self.finish(0)
+        self.away(0)
+        for part in (False, True):
+            self.open(1, V.DOORS[1])
+            self.assertEqual(part, '说过一遍' in self.text(1))
+            self.finish(1)
+        for i, part in ((0, '灯塔'), (0, '有人劝'), (1, '灯塔'), (1, '有人劝')):
+            self.away(1-i)
+            self.open(i, V.GUEST)
+            self.assertIn(part, self.text(i))
+            self.finish(i)
+
+    def test_each_sees_the_fox_asleep_by_the_grave_for_the_first_time(self):
+        f = self.f
+        f.flags.update({V.MET: '1', 'village': V.LEAVE, V.REST: '1'})
+        for i in (0, 1):
+            self.away(1-i)
+            for part in (True, False):
+                self.open(i, V.FOX)
+                self.assertEqual(part, '干了的花' in self.text(i))
+                self.finish(i)
+
+    def test_after_a_defeat_the_words_agree_with_the_journal(self):
+        f = self.f
+        for level, part in ((5, '东边的草地'), (11, '歇一口气')):
+            with self.subTest(level=level):
+                for i in (0, 1):
+                    f.books[i][:] = [member(k, level, 'tide_town') for k in ('charmander', 'sentret', 'hoppip')]
+                    f.party[i], f.players[i]['slot'] = [0, 1, 2], 0
+                with mock.patch.object(f, 'notice') as notice, mock.patch.object(f, 'valley_phase', return_value='choice'):
+                    f.valley_after_trial(SimpleNamespace(site=dict(id=V.FOX), seats=(0, 1)), 'B')
+                self.assertEqual([part in str(c.args[1]) for c in notice.call_args_list], [True, True])
 
     def test_the_friend_beside_one_has_heard_it_too(self):
         f = self.f

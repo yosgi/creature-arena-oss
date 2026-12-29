@@ -22,19 +22,20 @@ from math import dist
 from field.awake import awake, has_a_say, waits_for
 from field.dialogue import ALONE, JOINT, VOTES
 from i18n import say
-from stories import eggs
+from stories import eggs, gym_practice
 from stories.episode import Episode, Once
 from stories.valley_folk import HOME, PONY, ValleyFolk
 from stories.valley_guest import EGGS, RED_TABLE, called
 from stories.valley_walk import Walker, ValleyWalk
 from stories.valley_words import (
     AGAIN_LINES, ALONE_LINES, ALU, AUNTIE, BOWL, CARDS, CHOICE, DAWN, DAWN_HOUR, DAWN_LINES, DAY, DOORS,
-    DOOR_LINES, DOOR_NAMES, ENTER, ENTER_LINES, FADE, FADE_END, FAREWELL, FAREWELL_LINES, FAREWELL_TOLD, FLOWER,
-    FOX, FOX_GRAVE, FOX_MOUTH, FOX_WAITS, GIVE_LINES, GRANNY, GRAVE, GRAVE_BY_ONESELF, GRAVE_LINES, GRAVE_STAND,
-    GRAVE_TALK, GU, GUEST, GUEST_LINE, GUEST_TALK, HOUSE_GAP, HOUSE_TIME, KIDS, LAID, LEAVE, LEVEL, LOGS, MEAL,
-    MEAL_LINES, MEMORY, MEMORY_LINES, MET, MORE_ODD, MORE_TRUTH, MOUTH, NEAR, NOTE, ODD, PET_JOINED, PET_REST,
-    POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT, SPOT_KEYS, STANDING, STAY,
-    STAY_LINES, STILL, STOP, STORY, TABLE, TALKS, TINDER, TRACK, TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES)
+    DOOR_LINES, DOOR_NAMES, ENTER, ENTER_LINES, FADE, FADE_END, FAREWELL, FAREWELL_LINES, FAREWELL_TOLD,
+    FLOWER, FOX, FOX_GRAVE, FOX_MOUTH, FOX_WAITS, GIVE_LINES, GRANNY, GRAVE, GRAVE_BY_ONESELF, GRAVE_LINES,
+    GRAVE_STAND, GRAVE_TALK, GU, GUEST, GUEST_LINE, GUEST_TALK, HOUSE_GAP, HOUSE_TIME, KIDS, LAID, LATE, LEAVE,
+    LEVEL, LOGS, MEAL, MEAL_LINES, MEMORY, MEMORY_LINES, MET, MORE_ODD, MORE_TRUTH, MOUTH, NEAR, NOTE, ODD,
+    PET_JOINED, PET_REST, POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT,
+    SHADOWS, SPOT_KEYS, STANDING, STAY, STAY_LINES, STILL, STOP, STORY, TABLE, TALKS, TINDER, TRACK,
+    TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES, WHOSE_GRAVE)
 from world.boxes import creature, person
 from world.places import SPOTS, TRACKS
 from world.regions import TILE, VILLAGE, cell, center
@@ -352,8 +353,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         return bool(story['met'] or story['heard']
                     or any('lamplight' in self.seen[i] for i in self.valley_seats()))
 
-    def valley_guest_rows(self):
-        n = int(self.flags.get(GUEST_TALK, '1'))
+    def valley_guest_rows(self, i):
+        n = int(self.seen[i].get(GUEST_TALK) or 1)
         first = ('旅人', GUEST_LINE)
         if n == 2:
             return (('旅人', '等我办完事就回去。它不爱吃饭，得有人劝。'),
@@ -386,7 +387,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 rows = (('旁白', STILL.get(key, '门里没有人应声。窗上的人影停在那里，一动不动。')),)
             else:
                 rows = SAME[key] if n is None else (('屋里的人', DOOR_LINES[n]),)
-                if again:
+                if again and self.told_long(i, SHADOWS, ticket):
                     rows, alone = rows+AGAIN_LINES, rows+ALONE_LINES[AGAIN_LINES]
                     buttons = [['more', '再聊聊']]
         elif key == WELL:
@@ -398,17 +399,19 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             else:
                 rows = WELL_LINES
         elif key == GRAVE:
-            title, rows, buttons = self.valley_grave_panel(i, phase, claimed)
+            title, rows, buttons = self.valley_grave_panel(i, phase, claimed, ticket)
         elif key == MEAL:
             title, rows, buttons = '长桌', MEAL_LINES, [['more', '再聊聊']]
+            self.told_long(i, SHADOWS, ticket)  # one hears the same here
         elif key in (AUNTIE, TINDER):
             title, rows = SPOTS[key]['name'], self.valley_local_words(i, key)
         elif key == GRAVE_TALK:
             title, rows = '绯婆婆', GRAVE_LINES
+            self.told_long(i, WHOSE_GRAVE, ticket)
         elif key == MEMORY:
             title, rows, buttons = '九尾', MEMORY_LINES, [['truth', '继续']]
         elif key == FOX:
-            title, rows, buttons = self.valley_fox_panel(i, phase)
+            title, rows, buttons = self.valley_fox_panel(i, phase, ticket)
         elif key == FAREWELL:
             title, rows = '绯婆婆', FAREWELL_LINES
             if phase != 'farewell':
@@ -421,7 +424,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         elif key == SEND:
             title, rows = '绯婆婆', SEND_LINES
         elif key == GUEST:
-            title, rows = '旅人', self.valley_guest_rows()
+            title, rows = '旅人', self.valley_guest_rows(i)
             if rows[-1][0] == 'B':
                 alone = (rows[0], ('*', rows[-1][1]))
         elif key == NOTE:
@@ -439,7 +442,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(self.cast_lines(i, rows, alone or ALONE_LINES.get(rows), ticket=ticket)),
                                      buttons=buttons, form='', level=0))
 
-    def valley_grave_panel(self, i, phase, claimed):
+    def valley_grave_panel(self, i, phase, claimed, ticket):
         title = '小石碑'
         if phase in ('live', 'kept'):
             return title, (('旁白', '屋后立着一块小石碑，字被青苔盖住了。'),), []
@@ -454,14 +457,13 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 rows.append(('旁白', '九尾在墓前坐了一会儿，用鼻尖碰了碰石碑，又走回你身边。'))
             lay = phase == 'rest' and LAID not in self.seen[i]
             return title, tuple(rows), [['lay', '放一枝花']] if lay else []
-        if SEEN_GRAVE in self.flags:
+        if not self.told_long(i, WHOSE_GRAVE, ticket):
             return title, (('旁白', '石碑上刻着一个「绯」字，旁边的土被趴出了一个浅窝。'),), []
         return title, GRAVE_BY_ONESELF, []
 
-    def valley_fox_panel(self, i, phase):
+    def valley_fox_panel(self, i, phase, ticket):
         if phase == 'rest':
-            rows = ((('旁白', '风把一片花瓣吹到它鼻尖上。它还是睡得很沉。'),) if VISITED in self.flags
-                    and self.valley_again[i] != self.panel[i][1] else REST_LINES)
+            rows = REST_LINES if self.told_long(i, VISITED, ticket) else (('旁白', '风把一片花瓣吹到它鼻尖上。它还是睡得很沉。'),)
             return '九尾', rows, [['pet', '替它拂掉灰'],
                                 *([] if LAID in self.seen[i] else [['lay', '放一枝花']])]
         if phase == 'ruin':
@@ -503,14 +505,17 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         elif (key in SAME or key in DOORS) and phase in ('live', 'odd'):
             for j in self.witnesses(i):  # the friend beside them has heard it as well
                 self.valley_heard[j][key] = self.valley_heard[j].get(key, int(key == ALU and ENTER in self.seen[j]))+1
-            if phase == 'live' and self.valley_heard[i][key] > 1 and MET in self.flags:
+            if self.valley_heard[i][key] > 1 and MET in self.flags:
                 self.valley_again[i] = self.panel[i][1]
-                self.valley_notice_odd()
+                if phase == 'live':
+                    self.valley_notice_odd()
         elif key in (AUNTIE, TINDER):
             self.valley_locals[key].turn[i] += 1
         elif key == GUEST and phase in ('live', 'odd', 'kept', 'choice'):
-            n = int(self.flags.get(GUEST_TALK, '0'))+1
-            self.flags[GUEST_TALK] = str(min(n, 4))
+            n = int(self.seen[i].get(GUEST_TALK) or 0)+1  # each trainer hears him from the beginning
+            for j in self.witnesses(i):
+                self.seen[j][GUEST_TALK] = max(int(self.seen[j].get(GUEST_TALK) or 0), min(n, 4))
+            self.flags[GUEST_TALK] = str(max(int(self.flags.get(GUEST_TALK, '0')), min(n, 4)))
             self.want_save = True
             if n == 3 and phase == 'live':
                 self.valley_notice_odd()
@@ -524,10 +529,6 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.valley_come = self.valley_come or self.now
         elif key == FOX and phase == 'choice' and MEMORY not in self.seen[i]:
             self.tell_team(i, MEMORY, self.valley_free, self.tide_open)
-        elif key == FOX and phase == 'rest' and VISITED not in self.flags:
-            self.flags[VISITED] = '1'
-            self.valley_again[i] = self.panel[i][1]
-            self.want_save = True
 
     def valley_notice_odd(self):
         self.flags[ODD] = '1'
@@ -637,7 +638,9 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if outcome != 'A':
             if self.valley_phase() == 'choice':
                 for i in trial.seats:
-                    self.notice(i, '九尾也累了，趴在绯婆婆脚边喘气。先去把伙伴练强一点，再来。')
+                    # The journal says the same, with the level (gym_practice.py).
+                    self.notice(i, '九尾也累了，趴在绯婆婆脚边喘气。村子东边的草地上正好练，练好了再来。'
+                                if gym_practice.missing(self, i, FOX) else '九尾也累了，趴在绯婆婆脚边喘气。歇一口气，再来。')
             return
         if FOX not in self.flags:
             # Write the ending the moment the battle is won; when the farewell or the fading was
@@ -678,6 +681,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             self.valley_morning(here)
         for i in here:
             self.valley_supper(i, phase)
+            if self.valley_phase() == 'ruin':
+                self.valley_after_telling(i)
         waited = self.now-self.valley_pet[1] if self.valley_ask is not None else 0
         if waited >= 3.5 and (self.valley_free(self.valley_ask) or waited > ASKS or self.valley_ask not in here):
             i, self.valley_ask = self.valley_ask, None
@@ -687,6 +692,17 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.valley_extra[i] = (self.panel[i][1], (('旁白', '它抬起头，看着你们，没有走开。'),))
         self.valley_move(self.valley_phase(), dt)
         self.tick_valley_folk(dt)
+
+    def valley_after_telling(self, i):
+        """Whoever was told about the farewell afterwards still has a say about Ninetales."""
+        if LATE not in self.seen[i] or not self.has_read(i, FAREWELL) or self.panel[i]:
+            return
+        del self.seen[i][LATE]
+        self.want_save = True
+        if not (self.shared_story_claimed(FOX) or self.owes(i, DAWN)):  # one that is owed opens now by itself
+            self.valley_tell(i, DAWN)
+            if self.panel[i]:
+                self.valley_extra[i] = (self.panel[i][1], DAWN_LINES[1:])
 
     def valley_supper(self, i, phase):
         """Whoever sits at the long table bites into a flatbread, and the dish is full again."""
@@ -736,6 +752,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                 self.seen[i].pop('once:'+FAREWELL, None)
             if slept or page or i not in self.valley_told and not self.has_read(i, FAREWELL):
                 self.owe_talk(i, FAREWELL)  # they are told later, wherever they are now
+                self.seen[i][LATE] = 1
                 for row in self.unread[i]:
                     if row[0] == FAREWELL:
                         row[1] = VALLEY
@@ -767,6 +784,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_fox = Walker(FOX_MOUTH)
         self.want_save = True
         for i in self.valley_seats():
+            if LATE in self.seen[i] and i in here:
+                continue  # first the evening they missed, then the question (valley_after_telling)
             if i in here and i in self.valley_told and self.valley_free(i):
                 self.valley_tell(i, DAWN)
             else:
@@ -829,11 +848,12 @@ EPISODE = Episode(
         FAREWELL: Once(still=lambda f, i: f.valley_phase() in ('farewell', 'fading', 'ruin'), near=lambda f, i: not (f.valley_fading or f.valley_sleeps(i)),
                        cast=lambda f, i: boxes(f, 'granny', 'fox') if f.valley_phase() == 'farewell' else None),
         DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
-                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX)),
+                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX), near=lambda f, i: LATE not in f.seen[i]),
         STAY: Once(still=lambda f, i: f.valley_phase() == 'kept', near=lambda f, i: near(f, i, FOX_MOUTH)),
         SEND: Once(still=lambda f, i: f.valley_phase() == 'kept'),
-        FOX: Once(first=repeats, still=lambda f, i: f.valley_phase() == 'rest', ready=repeat),
+        FOX: Once(first=lambda f, i, ticket: VISITED in f.tells_long(ticket), still=lambda f, i: f.valley_phase() == 'rest'),
     },
+    told={VISITED: lambda f, i: VISITED in f.flags, WHOSE_GRAVE: lambda f, i: SEEN_GRAVE in f.flags, SHADOWS: lambda f, i: ODD in f.flags},
     visible=lambda f, key: f.valley_visible(key),
     point=lambda f, point: f.valley_spot(point),
     opened=lambda f, i, key: f.valley_inspected(i, key),
@@ -858,7 +878,7 @@ EPISODE = Episode(
     # Winning is not the end: the farewell still has to be seen, and the road waits for it too.
     goals_over={FOX: lambda f, i: f.valley_phase() in ('ruin', 'rest', 'kept')},
     goal=lambda f, i, home: f.valley_goal(home),
-    goal_location=lambda f, i, key: f.valley_goal_location(key),
+    goal_location=lambda f, i, key: gym_practice.before_the_fox(f, i, key) or f.valley_goal_location(key),
     # Turn the two old choices, or a Ninetales already caught, into the matching stage.
     settle=lambda f, save: f.load_valley(),
     cards=CARDS)

@@ -24,6 +24,9 @@ GUEST_TALK, SENT, VISITED = 'valley_guest_talk', 'valley_sent', 'valley_visited'
 BOWL = 'valley_bowl'  # a small bowl is left where the long table stood (valley_guest.py)
 TABLE = 'valley_table'  # the thing one sits down at, in world/maps/red_rock_valley.py
 FLOWER = 'valley_flower'  # key in seen[i]: this trainer received the flower
+LATE = 'valley_late'  # key in seen[i]: missed the farewell, and is asked about Ninetales after hearing of it
+# Names of what each trainer is told in full until they have heard it (f.told_long), besides VISITED.
+SHADOWS, WHOSE_GRAVE = 'valley_shadows', 'valley_whose_grave'
 STOP, LEAVE = '散去幻境', '保留幻境'  # the two values of flags['village'], unchanged since old saves
 STANDING = ('live', 'odd', 'choice', 'farewell', 'fading', 'kept')
 
