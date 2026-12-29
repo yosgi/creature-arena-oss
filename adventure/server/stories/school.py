@@ -22,7 +22,7 @@ from field.awake import ask_once_more, dozes, has_a_say, once_more, overruled, t
 from field.dialogue import JOINT, UNKNOWN, VOTES as ASKED
 from i18n import say
 from stories.episode import Episode, Once
-from world.boxes import creature
+from world.boxes import Aside, creature, person
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, Z, cell, center
 
@@ -88,6 +88,8 @@ SCENES = {'theft': 6.2, 'again': 1.8, 'pop': 3.6, 'fall': 3.8, 'peel': 3.8, 'hug
 # before it, and the last classroom from its blackboard to the little chair.
 AT_DOOR = (creature(32, 18, 90, 50),)
 IN_CLASS = (creature(40, 11, 120, 96),)
+# It sits on the little chair, one cell above the place where one talks to it: everybody stands on its two sides.
+SHADE = Aside(beside=person(40, 10))
 CASTS = {'theft': AT_DOOR, 'hug': IN_CLASS, 'leave': IN_CLASS, 'sit': IN_CLASS}
 
 NOTE = '数到了十。阿影被找到了，放学小路也通了。'
@@ -618,7 +620,7 @@ class SchoolStory:
     def school_result_closed(self, i):
         """After closing the result, continue the talk when still standing before it."""
         p, s = self.players[i], self.school_place(GHOST)
-        if (p['region'] == SCHOOL and dist(p['pos'], center(s['x'], s['y'])) <= 46
+        if (p['region'] == SCHOOL and dist(p['pos'], center(s['x'], s['y'])) <= 240
             and COUNTED not in self.flags):
             self.tide_open(i, GHOST)
 
@@ -916,8 +918,8 @@ class SchoolStory:
         if key not in SPOT_KEYS or not self.school_visible(key):
             return
         s = self.school_place(key)
-        # "Count to ten" works anywhere in this classroom.
-        reach = 240 if cmd in ('count', 'alone') else 46
+        # Whoever talks with it in the last classroom has walked to its side; counting works anywhere in there.
+        reach = 240 if key == GHOST else 46
         if p['region'] != s['z'] or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
         if cmd in ('fight', 'coop'):
@@ -941,6 +943,8 @@ class SchoolStory:
 
     def tick_school(self):
         self.school_scene_tick()
+        if any(panel and panel[0] == GHOST for panel in self.panel):
+            self.make_way(GHOST, SCHOOL, SHADE)
         for i in self.school_seats():
             inside = self.players[i]['region'] in AREA
             before, self.school_inside[i] = self.school_inside[i], inside
@@ -1020,7 +1024,7 @@ EPISODE = Episode(
     once={
         STOLEN_TALK: Once(still=lambda f, i: f.school_stage() == 'hide0', cast=lambda f, i: AT_DOOR),
         EARS_TALK: Once(both=False, still=lambda f, i: f.school_hide() == 2),
-        HOME_TALK: Once(still=lambda f, i: f.school_stage() == 'choice', cast=lambda f, i: IN_CLASS),
+        HOME_TALK: Once(still=lambda f, i: f.school_stage() == 'choice', cast=lambda f, i: IN_CLASS, aside=lambda f, i: SHADE),
         NORTH_TALK: Once(cast=lambda f, i: IN_CLASS),
     },
     again={

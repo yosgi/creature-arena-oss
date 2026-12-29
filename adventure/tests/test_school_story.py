@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from activities.life import HOUR
+from field.beside import covers
 from rooms.room import Room
 from rooms.sending import Sending
 from rooms.session import Adventure
@@ -808,6 +809,25 @@ class Pages(Helpers):
                         self.assertFalse(any(line in str(self.touch(1, then)) for line in lines))
                     else:
                         self.assertIn(lines[0], str(self.touch(0, first)))
+
+    def test_nobody_hides_the_shadow_while_it_is_spoken_with(self):
+        for step, key in (('last', GHOST), ('play', GHOST), ('choice', GHOST), ('choice', HOME_TALK)):
+            for solo in (True, False):
+                for places in (((40, 11), (40, 12)), ((40, 12), (40, 11)), ((41, 11), (40, 11))):
+                    with self.subTest(step=step, key=key, solo=solo, places=places):
+                        self.g = self.game(solo)
+                        self.f = f = self.g.field
+                        self.step(step)
+                        for i, xy in enumerate(places):
+                            self.put(i, xy)
+                        f.act(0, 'site', GHOST) if key == GHOST else f.tide_open(0, key)
+                        self.tick(4)
+                        for p in f.players:
+                            self.assertFalse(covers(p['pos'], school.SHADE.beside), p['pos'])
+                        self.assertEqual(key, self.panel(0))
+                        if step == 'last':  # and the buttons still work from there
+                            self.pick(0, 'fight')
+                            self.assertTrue(f.fights[0])
 
     def test_the_furniture_stands_out_of_every_way(self):
         """Every site and every place of a scene can still be walked to, and nobody is shut in."""
