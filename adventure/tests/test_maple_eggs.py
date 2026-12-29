@@ -110,7 +110,16 @@ class Eggs(Town):
         self.assertIsNotNone(f.egg_scene)
         room = f.gym_rooms[mt.GYM]
         self.assertFalse(room.tasted())
+        self.assertEqual([], room.mates())  # it cannot pack at the table and taste at the end
+        room.put('rice', room.END)
+        room.menu, room.missed = ['rice'], 1
+        room.update()
+        self.assertEqual(1, room.missed)
         self.play()
+        for p in f.players:
+            p['pos'] = center(12, 16)
+        room.missed = 2
+        self.assertEqual(1, len(room.mates()))
         self.assertTrue(f.egg_seen(me.TASTER))
         self.assertEqual(4, len(room.rounds))
         room.taste()

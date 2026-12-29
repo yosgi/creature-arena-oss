@@ -594,13 +594,18 @@ class Maple(Room):
         self.serial += 1
         self.belt.append(dict(id=self.serial, kind=kind, x=x, at=self.f.now))
 
+    def tasting(self):
+        scene = self.f.egg_scene
+        return bool(scene and scene['egg'].z == self.z)
+
     def helper(self):
         """Which half the partner does now: 'pack', 'cut' or '' when no help is needed.
         For one trainer the partner cuts while they stand at the packing table and packs
-        otherwise. For two it steps in after two misses.
+        otherwise. For two it steps in after two misses. Nobody helps while the partner tastes at the
+        end of the belt in an easter egg.
         """
         seats = self.seats()
-        if not seats:
+        if not seats or self.tasting():
             return ''
         at_box = any(self.near(i, self.PACK, 40) for i in seats)
         if self.alone(seats[0]):
@@ -684,6 +689,8 @@ class Maple(Room):
             elif x >= self.END:
                 self.belt.remove(item)
                 self.mark('eat', item['kind'])
+                if self.tasting():
+                    continue
                 if item['kind'] in self.wanted():
                     self.missed += 1
                     if self.missed == 2:

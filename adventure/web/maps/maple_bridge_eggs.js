@@ -34,13 +34,13 @@ export function starsOut(art, c, x, y, now) {
   }
   c.globalAlpha = 1
 }
-// What comes to the end of the conveyor. Each new thing slides in from the left, and is gone at the mouth.
+// What comes to the end of the conveyor. Each new thing rides in on the belt and drops into the mouth.
 let food = '', came = 0
 function tasting({ art, t }, x, y, state) {
   if (state !== food || t < came) { food = state; came = t }
   const q = (t - came) / 1.4
   if (!state || q > 1) return
-  const u = Math.round(x - 44 + q * 74), v = y - 15 - (q > .8 ? Math.sin((q - .8) / .2 * Math.PI) * 9 : 0)
+  const u = Math.round(x - 44 + q * 74), v = y - 36 + (q > .8 ? (q - .8) * 60 : 0)
   if (state === 'carrot') { art.oval(u, v, 6, 3.6, '#7a3f1c'); art.oval(u, v, 5, 2.7, '#f08a3c'); art.rect(u - 8, v - 2, 4, 3, '#5f9a4a') }
   if (state === 'rice') { art.oval(u, v - 1, 6, 5, '#5a4a48'); art.oval(u, v - 1, 5, 4, '#fffaf0'); art.rect(u - 3, v, 6, 4, '#33495e') }
   if (state === 'leaf') { art.oval(u, v, 6, 3, '#6a2a1c'); art.oval(u, v, 5, 2.2, '#d9532f'); art.line(u + 4, v, u + 8, v - 2, '#6a2a1c', 1) }

@@ -68,7 +68,7 @@ DARK_STEPS = (
 
 # Snorlax at the end of the conveyor. What comes along is drawn as the props `carrot`, `rice` and `leaf`.
 TASTER_STEPS = (
-    eggs.go('partner', 22, 14), eggs.face('partner', 'west'), eggs.pose('partner', 'gaze', .8),
+    eggs.go('partner', 22, 13), eggs.face('partner', 'west'), eggs.pose('partner', 'gaze', .8),
     eggs.line('', '它在传送带的尽头站好，张开了嘴。'),
     eggs.prop('food', 'carrot'), eggs.wait(1.5), eggs.pose('partner', 'nod', .6), eggs.line('', '胡萝卜，进去了。'),
     eggs.prop('food', 'rice'), eggs.wait(1.5), eggs.pose('partner', 'nod', .6), eggs.line('', '饭团，进去了。'),
@@ -78,7 +78,7 @@ TASTER_STEPS = (
     eggs.run(lambda f, scene: f.maple_taste()), eggs.prop('note', 'on'), eggs.sound('confirm'),
     eggs.pose('partner', 'hop', .8), eggs.line('', '它肚子上多了一张纸：「试菜员，明天九点」。'), eggs.emote('partner', 'heart'))
 TASTER_AGAIN = (
-    eggs.go('partner', 22, 14), eggs.face('partner', 'west'), eggs.line('', '九点。它准时站在传送带的尽头。'),
+    eggs.go('partner', 22, 13), eggs.face('partner', 'west'), eggs.line('', '九点。它准时站在传送带的尽头。'),
     eggs.prop('food', 'carrot'), eggs.wait(1.5), eggs.pose('partner', 'nod', .6), eggs.prop('food', ''), eggs.mark(),
     eggs.run(lambda f, scene: f.maple_taste()), eggs.line('', '阿麦：「今天也合格！」'), eggs.emote('partner', 'heart'))
 
@@ -124,7 +124,7 @@ EGGS = (
         takes={'any': Take(steps=DARK_STEPS, note='灯灭了，它只点亮了最小的那一盏。',
                            picture=Picture(ground='stone', sky='night', partner=(80, 74, 'south')))}),
     Egg(TASTER, '试菜员', 'room.maple_gym', at=(21, 14), who=eggs.forms('snorlax'), label='传送带的尽头', verb='让它试试菜',
-        again='day', grows=False, props={'food': (20, 13, 'flat'), 'note': (22, 12, 'flat')},
+        again='day', grows=False, props={'food': (20, 13, 'flat'), 'note': (21, 13, 'flat')},
         takes={'any': Take(steps=TASTER_STEPS, short=TASTER_AGAIN, note='落叶它自己吐出来了。', stays={'note': 'on'}, until='day',
                            gift=(('lunch', 1),), picture=Picture(ground='wood', partner=(80, 78, 'west')))}),
     Egg(NOSE, '照片里的那一只', 'room.sprout_lobby', at=(10, 3), who=eggs.family('chikorita', 'small', 'small', 'big'),
