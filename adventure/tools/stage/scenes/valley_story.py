@@ -71,13 +71,6 @@ def farewell(s):
     f.valley_granny, f.valley_fox = V.Walker(V.MOUTH), V.Walker(V.FOX_MOUTH)
 
 
-def asleep(s):
-    """She begins to say goodbye while the second controller has lain down for a long time."""
-    farewell(s)
-    s.f.panel = [None, None]
-    s.f.pressed_at[1] = -1000
-
-
 def memory(s):
     choice(s)
     for i in (0, 1):
@@ -115,7 +108,7 @@ SCENES = {
     'valley-street-night': at(26, 33, 22, done=LIVE), 'valley-street-west': at(13, 32, 18, done=LIVE),
     'valley-enter': enter, 'valley-supper': supper,
     'valley-guest-small': guest('gastly'), 'valley-guest-hands': guest('haunter'), 'valley-guest-big': guest('gengar'),
-    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-memory': memory, 'valley-choice': choice, 'valley-kept': kept, 'valley-farewell': farewell, 'valley-asleep': asleep,
+    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-memory': memory, 'valley-choice': choice, 'valley-kept': kept, 'valley-farewell': farewell,
     'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(18, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
     'valley-ruin-grave': at(18, 27, 8, done=AFTER, days=3),
     'valley-rest': at(18, 27, 10, done={**TRUTH, V.FOX: LEAVE, REST: '1'}, days=2),
