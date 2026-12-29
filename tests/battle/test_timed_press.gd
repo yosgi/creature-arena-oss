@@ -17,6 +17,7 @@ const StoryStand := preload("res://scripts/battle/story_stand.gd")
 
 var failures: Array[String] = []
 var checks := 0
+var _lights := {"dodge": [], "guard": []}   # ultimates by what they light
 var config
 
 
@@ -38,6 +39,7 @@ func _run() -> void:
 	_test_two_seats()
 	_test_the_card_must_be_there()
 	_test_ultimates()
+	_test_dodge()
 	_test_whole_battles()
 	root.size = Vector2i(1400, 1100)   # headless starts with a tiny window, where all text would be far too large
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
@@ -495,6 +497,7 @@ func _test_ultimates() -> void:
 				if ev.type == "timing_open" and moment < 0.0:
 					moment = float(ev.time) + float(ev.left)
 					ultimate = ev.ultimate
+					_lights[ev.kind].append(id)
 				elif ev.type == "timing_moved":
 					moment = float(ev.time) + float(ev.left)
 				elif ev.type == "damage" and ev.target_id == mine.id and ev.move_id == id and hit < 0.0 and moment >= 0.0:   # a weak first blow may land before a harder one lights the card
@@ -504,7 +507,74 @@ func _test_ultimates() -> void:
 		_check(hit < 0.0 or moment < 0.0 or ultimate and absf(hit - moment) < TimedPress.PERFECT, "%s: lit for %s s, hit at %s s" % [id, moment, hit])
 		asked += int(moment >= 0.0)
 	_check(asked > ids.size() / 2, "most of them light the shield: %d of %d" % [asked, ids.size()])
-	print("ultimates that light the shield: %d of %d" % [asked, ids.size()])
+	_check(_lights["dodge"].size() > 20 and _lights["guard"].size() > 20, "some light the switch, others the shield: %d and %d" % [_lights["dodge"].size(), _lights["guard"].size()])
+	print("of %d ultimates %d light the switch and %d the shield" % [ids.size(), _lights["dodge"].size(), _lights["guard"].size()])
+
+
+# A switch at the moment an ultimate lands: whoever leaves is not hit, and the newcomer is spared from the rest of it.
+func _test_dodge() -> void:
+	var asked := func(setup: Callable, wide := true) -> String:
+		var sim = _guard()
+		sim.timed._open.clear()
+		sim.timed._looked.clear()
+		sim.rules.sides["player"]["pokeballs"] = 3
+		var mine = sim.units["player_0"]
+		var foe = sim.units["opponent_0"]
+		foe.state = "idle"
+		setup.call(sim, mine)
+		sim.start_signature(foe, _ultimate(wide), mine.position)
+		for n in 40:
+			mine.state = "recovering"
+			mine.action_time_left = 9.0
+			sim.step()
+			if sim.timed._open.has("player"):
+				return sim.timed._open["player"]["kind"]
+		return ""
+	_check(asked.call(func(_sim, _mine): pass) == "dodge", "an ultimate nobody walks out of lights the switch")
+	_check(asked.call(func(_sim, _mine): pass, false) == "guard", "a narrow one lights the shield")
+	_check(asked.call(func(sim, _mine): sim.rules.sides["player"]["swap_cd_left"] = 9.0) == "guard", "so does a wide one while the switch is resting")
+	_check(asked.call(func(sim, _mine): sim.units["player_1"].hp = 0) == "guard", "and one without a reserve")
+	for when in ["before", "after"]:
+		var sim = _dodge()
+		var foe = sim.units["opponent_0"]
+		var out = sim.units["player_0"]
+		var hp: int = out.hp
+		var move: String = sim.timed._open["player"]["move"]
+		sim.elapsed += 0.6
+		if when == "after":
+			DamageRules.apply_hit(sim, foe, out, move)
+			_check(out.hp < hp, "the blow lands")
+		var energy: float = sim.rules.sides["player"]["pokeballs"] + sim.rules.sides["player"]["pokeball_progress"]
+		_check(_swap(sim, 0.0) == "perfect", "the switch %s the blow counts" % when)
+		_check(out.hp == hp, "whoever left keeps their HP, %s the blow: %d of %d" % [when, out.hp, hp])
+		_check(is_equal_approx(sim.rules.sides["player"]["pokeballs"] + sim.rules.sides["player"]["pokeball_progress"], energy - 1.0 + TimedPress.BACK["perfect"]), "a part of the price comes back")
+		_check(sim.timed.soften(sim, foe, sim.units["player_1"], move, 40) == 20, "the newcomer is spared from the rest")
+		_check(sim.timed.soften(sim, foe, sim.units["player_1"], "other", 40) == 40, "but from nothing else")
+		sim.elapsed += TimedPress.COVER + 0.1
+		sim.timed.tick(sim)
+		_check(sim.timed.soften(sim, foe, sim.units["player_1"], move, 40) == 40, "and not for long")
+	var early = _dodge()
+	_check(_swap(early, -0.6) == "early" and early.active["player"] == "player_1", "too early it is an ordinary switch")
+	_check(early.timed.soften(early, early.units["opponent_0"], early.units["player_1"], early.timed._open["player"]["move"], 40) == 40, "which adds nothing")
+	var still = _dodge()
+	_check(not still.timed.answers("player", "swap") and not still.timed.answers("player", "shield"), "nobody is switched while a partner evolves")
+
+
+func _ultimate(wide: bool) -> String:
+	return _lights["dodge" if wide else "guard"][0]
+
+
+func _dodge():
+	var sim = _guard()
+	sim.rules.sides["player"]["pokeballs"] = 3
+	sim.timed._open["player"]["kind"] = "dodge"
+	return sim
+
+
+func _swap(sim, off: float) -> String:
+	var claim := {"prompt": sim.timed._open["player"]["id"], "off": off}
+	_check(sim.play_card("player", "player_swap", {"unit_id": "player_1"}), "the switch can be played")
+	return sim.timed.played(sim, "player", "swap", "player_0", claim)
 
 
 func _test_whole_battles() -> void:

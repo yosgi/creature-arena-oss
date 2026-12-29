@@ -20,7 +20,9 @@ const MIN_LEAD := 0.6          # attacks that leave less time light nothing
 const GAP := 5.0               # seconds between two prompts of one trainer; an ultimate does not wait for it
 const OPENING := 3.0           # none before the battle has begun properly
 const GUARD_SHARE := 0.08      # smaller hits (share of max HP) are not worth a card
-const CARDS := {"guard": "shield"}                 # kind of prompt -> kind of card that answers it
+const CARDS := {"guard": "shield", "dodge": "swap"} # kind of prompt -> kind of card that answers it
+const ASIDE := 70.0            # an ultimate that still hits this far to both sides is one to get away from
+const COVER := 1.5             # after a switch in time the newcomer is spared this long from what is left of that ultimate
 const CUT := {"good": 0.25, "perfect": 0.50}       # of the damage a shield lets through
 const BACK := {"good": 0.20, "perfect": 0.40}      # of an energy ball, returned
 const LOOK_AGAIN := 0.15       # seconds between two forecasts of an ultimate that a card is waiting for
@@ -55,7 +57,7 @@ func tick(sim) -> void:
 	for side in _open.keys():
 		var prompt: Dictionary = _open[side]
 		# The hit a press answers may be the one that makes a partner evolve: the press is on its way (see wait).
-		if evolving and not sim.is_over and prompt["grade"] == "" and trainers.has(side) and String(sim.active.get(side, "")) == String(prompt["unit_id"]) \
+		if evolving and not sim.is_over and prompt["kind"] == "guard" and prompt["grade"] == "" and trainers.has(side) and String(sim.active.get(side, "")) == String(prompt["unit_id"]) \
 				and sim.elapsed - float(prompt["moment"]) >= -float(prompt["good"]):
 			continue
 		_follow_up(sim, side, prompt, still)
@@ -81,7 +83,8 @@ static func can_answer(sim, side: String, kind: String, left := 0.0) -> bool:
 		return false
 	for card in sim.rules.get_hand(side):
 		if String(card["kind"]) == CARDS[kind]:
-			return bool(sim.can_play_card(side, String(card["card_id"]), {"unit_id": mine.id}).get("ok", false))
+			var whom: String = sim.pick_swap_target(side, "") if kind == "dodge" else mine.id
+			return whom != "" and bool(sim.can_play_card(side, String(card["card_id"]), {"unit_id": whom}).get("ok", false))
 	return false
 
 
@@ -143,7 +146,7 @@ func _incoming(sim, mine) -> Dictionary:
 		var harm: float = sim.estimate_damage(foe, mine, String(cast["move_id"]), false) * float(found["scale"])
 		if harm > most:
 			most = harm
-			best = {"kind": "guard", "foe": foe.id, "move": String(cast["move_id"]), "left": float(found["left"]), "tele": id, "cast": true}
+			best = {"kind": "dodge" if _wide(sim, cast, mine) and can_answer(sim, mine.side, "dodge") else "guard", "foe": foe.id, "move": String(cast["move_id"]), "left": float(found["left"]), "tele": id, "cast": true}
 	for foe in sim.enemy_on_field_units(mine.side):
 		var found := _attack(sim, foe, mine)
 		if found.is_empty():
@@ -153,6 +156,19 @@ func _incoming(sim, mine) -> Dictionary:
 			most = harm
 			best = {"kind": "guard", "foe": foe.id, "move": foe.current_move_id, "left": found["left"], "tele": "", "cast": false}
 	return best
+
+
+# Nobody walks out of this one in time.
+static func _wide(sim, cast: Dictionary, mine) -> bool:
+	var foe = sim.units[String(cast.get("unit_id", cast.get("owner_id", "")))]
+	var side: Vector2 = foe.position.direction_to(mine.position).orthogonal() * ASIDE
+	var spot: Vector2 = mine.position
+	var out := true
+	for step in [side, -side]:
+		mine.position = spot + step
+		out = out and not UltimateForecast.first_hit(sim, cast, mine).is_empty()
+	mine.position = spot
+	return out
 
 
 # {left}: seconds until the attack that `from` is winding up reaches `to`; {} when there is none or the time does not fit.
@@ -188,7 +204,7 @@ static func _travel(sim, from, to, move: Dictionary) -> float:
 func _follow_up(sim, side: String, prompt: Dictionary, still: bool) -> void:
 	var over: float = sim.elapsed - float(prompt["moment"])
 	if String(prompt["grade"]) != "":
-		if over > GUARD_TIME or sim.is_over:
+		if over > (COVER if prompt["kind"] == "dodge" else GUARD_TIME) or sim.is_over:
 			_open.erase(side)
 		return
 	var gone: bool = still or not trainers.has(side) or String(sim.active.get(side, "")) != String(prompt["unit_id"]) \
@@ -270,6 +286,7 @@ static func side_of(sim, prompt: Dictionary) -> String:
 
 # A card this trainer has just played, after the simulation took it. claim: {prompt, off} from the page, off in seconds
 # from the moment as the trainer saw it, negative before it; without one the arrival counts.
+# unit_id: the creature it was played for; with a switch the one that left.
 # Returns the grade ("perfect", "good", "early", "late"), or "" when the card answered nothing.
 func played(sim, side: String, card_kind: String, unit_id: String, claim: Variant = null) -> String:
 	var prompt: Dictionary = _open.get(side, {})
@@ -282,7 +299,7 @@ func played(sim, side: String, card_kind: String, unit_id: String, claim: Varian
 # While a partner evolves cards wait, but not the one that answers the hit which brought the evolution on.
 func answers(side: String, card_kind: String) -> bool:
 	var prompt: Dictionary = _open.get(side, {})
-	return not prompt.is_empty() and prompt["grade"] == "" and CARDS[prompt["kind"]] == card_kind
+	return card_kind == "shield" and not prompt.is_empty() and prompt["grade"] == "" and CARDS[prompt["kind"]] == card_kind
 
 
 # "" when the card names another prompt.
@@ -311,10 +328,13 @@ func _answer(sim, side: String, prompt: Dictionary, grade: String) -> String:
 		known[side] = true
 		_reward(sim, side, grade, event)
 	sim.emit_event("timing_result", event)
+	if prompt["kind"] == "dodge" and CUT.has(grade):
+		prompt["went"] = prompt["unit_id"]
+		prompt["unit_id"] = String(sim.active.get(side, ""))
 	if CUT.has(grade):
 		if int(prompt["taken"]) > 0:
 			# The hit was a moment before the press: give back what this shield would have kept.
-			var mine = sim.units[String(prompt["unit_id"])]
+			var mine = sim.units[String(prompt["went"] if prompt["kind"] == "dodge" else prompt["unit_id"])]
 			if mine.is_alive():
 				var before: int = mine.hp
 				# A creature that has just evolved keeps its share of HP, and the hit was measured before.
@@ -364,6 +384,10 @@ func soften(sim, attacker, target, move_id: String, amount: int) -> int:
 		return left
 	if prompt["grade"] == "":
 		prompt["taken"] = int(prompt["taken"]) + mini(amount, target.hp)
+		if prompt["kind"] == "dodge":   # whoever has left is not hit at all
+			for grade in CUT:
+				prompt["spare"][grade] = int(prompt["spare"].get(grade, 0)) + sim.hp_loss(target, amount)
+			return amount
 		for grade in CUT:
 			prompt["spare"][grade] = int(prompt["spare"].get(grade, 0)) + _spared(sim, target, amount, grade, not target.has_shield())
 	return amount

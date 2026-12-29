@@ -197,14 +197,14 @@ func _finish(p: Prompt, ev: Dictionary) -> void:
 			_say(p.word, "missed", 30.0)
 		return
 	p.kept_at = -1.0
-	_say(p.word, p.grade, 40.0 if p.grade == "perfect" else 32.0)
+	_say(p.word, p.grade + ("_dodge" if p.kind == "dodge" and _won(p) else ""), 40.0 if p.grade == "perfect" else 32.0)
 	if _won(p) and str(ev.get("reward", "")) != "":
 		_say(p.more, "energy", 19.0)
 
 
 # The shield really kept something off. An attack that missed gets no such word.
 func _guarded(p: Prompt, amount: int) -> void:
-	if amount <= 0 or p.done_at < 0.0:
+	if amount <= 0 or p.done_at < 0.0 or p.kind == "dodge":
 		return
 	p.kept += amount
 	p.kept_at = _now()
@@ -329,7 +329,10 @@ func _draw_result(p: Prompt, side: String, k: float, now: float) -> void:
 				var v := clampf(since / FLY - i * 0.04, 0.0, 1.0)
 				var at := hand.lerp(p.at, v) - Vector2(0.0, sin(v * PI) * 60.0 * k)
 				_square(_stage._overlay, at, (15.0 - i) * k, Color(color if i % 2 else Color.WHITE, 1.0 - i / 10.0))
-		_draw_shield(p, side, k, color, 1.0 if calm else clampf((since - 0.05) / 0.2, 0.0, 1.0), 1.0 - clampf((t - 0.85) / 0.3, 0.0, 1.0))
+		if p.kind == "dodge":
+			_draw_dodge(p, k, color, since, 1.0 - clampf((t - 0.5) / 0.3, 0.0, 1.0))
+		else:
+			_draw_shield(p, side, k, color, 1.0 if calm else clampf((since - 0.05) / 0.2, 0.0, 1.0), 1.0 - clampf((t - 0.85) / 0.3, 0.0, 1.0))
 	var a := 1.0 - smoothstep(RESULT_LIFE - 0.35, RESULT_LIFE, t)
 	if a <= 0.0 or p.word.get_size().x <= 0.0:
 		return
@@ -361,6 +364,20 @@ func _words(p: Prompt, top: Vector2) -> Rect2:
 
 func _in_field(line: TextLine, y: float, middle: float) -> Vector2:
 	return Vector2(clampf(middle - line.get_size().x * 0.5, _stage.field_rect.position.x + 4.0, maxf(_stage.field_rect.position.x + 4.0, _stage.field_rect.end.x - line.get_size().x - 4.0)), y)
+
+
+# The place the creature has just left: a ring that opens and streaks that run after it, away from the foe.
+func _draw_dodge(p: Prompt, k: float, color: Color, since: float, a: float) -> void:
+	if a <= 0.0:
+		return
+	var ci := _stage._overlay
+	var u := 1.0 if calm else clampf(since / 0.3, 0.0, 1.0)
+	ci.draw_arc(p.at, p.r * (0.7 + 0.6 * u), 0.0, TAU, 40, Color(color, a), 5.0 * k, true)
+	var way := p.from.direction_to(p.at)
+	for i in 5:
+		var side := way.orthogonal() * (i - 2) * p.r * 0.38
+		var from := p.at + side + way * p.r * (0.5 + 0.9 * u)
+		ci.draw_line(from, from + way * p.r * (0.9 - 0.22 * absf(i - 2)) * u, Color(LIGHT if i % 2 else color, a), 6.0 * k, true)
 
 
 # Six plates close around the creature. The second player's stand on their points and have a double rim, so colour is not

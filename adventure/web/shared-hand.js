@@ -61,7 +61,7 @@ export class NextUp {
   }
 }
 // What the foe of a lit card is about to do (game/timing.js).
-export const threat = ({ foe, ultimate }) => ultimate ? tr('{foe}要放绝招了', { foe }) : tr('{foe}的强力攻击要来了', { foe })
+export const threat = ({ foe, ultimate, card }) => card === 'swap' ? tr('{foe}的大范围绝招，快换人', { foe }) : ultimate ? tr('{foe}要放绝招了', { foe }) : tr('{foe}的强力攻击要来了', { foe })
 const reasonText = {
   insufficient_pokeballs: tr('能量不足'), swap_cooldown: tr('换人冷却'),
   partner_cooldown: tr('伙伴冷却'), signature_cooldown: tr('绝招蓄力中'),

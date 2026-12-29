@@ -222,9 +222,10 @@ func _initialize():
 					var aim: Dictionary = runner.sim.best_signature_aim(caster, str(held.move_id))
 					card.target = {"point":aim.get("point", card.target.get("point", caster.position))}
 			var kind := str(runner.sim.rules.find_card(sides[idx], card.card_id).get("kind", ""))
+			var own := str(runner.sim.active.get(sides[idx], ""))
 			var result = runner.try_play(sides[idx],card.card_id,card.target)
 			if result.ok:
-				timed.played(runner.sim, sides[idx], kind, str(card.target.get("unit_id", runner.sim.active.get(sides[idx], ""))), card.get("timed"))
+				timed.played(runner.sim, sides[idx], kind, own if kind == "swap" else str(card.target.get("unit_id", own)), card.get("timed"))
 			else:
 				rejections[idx].append({"type":"card_rejected","card_id":card.card_id,"side":sides[idx],"reason":result.reason})
 		runner.advance(float(cmd.delta))

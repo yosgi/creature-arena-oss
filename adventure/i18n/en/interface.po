@@ -2292,6 +2292,10 @@ msgid "员工专用"
 msgstr "Staff only"
 
 #: web/shared-hand.js
+msgid "{foe}的大范围绝招，快换人"
+msgstr "{foe}'s huge ultimate. Switch!"
+
+#: web/shared-hand.js
 msgid "{foe}要放绝招了"
 msgstr "{foe} is about to use its ultimate"
 
