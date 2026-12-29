@@ -130,6 +130,7 @@ SCENES = {
     'nw-aron-eat': lambda s: aron_eats(ready(s, 47, 28, apart=(51, 27), flags={'north_met': 1, 'north_trail': 5})),
     'nw-aron-follow': lambda s: ready(s, 50, 26, apart=(52, 25), flags={'north_met': 1, 'north_trail': 6}),
     'nw-aron-pass': lambda s: ready(s, 4, 8, apart=(4, 6), flags={'north_met': 1, 'north_trail': 6}),
+    'nw-aron-door': lambda s: ready(s, 39, 22, apart=(41, 22), flags={'north_met': 1, 'north_trail': 6}),
     'nw-aron-home': lambda s: ready(s, 54, 20, apart=(55, 21), flags={'north_met': 1, 'stone': '1', 'north_trail': 6}),
     'nw-bird': step('bird', 30, 17, apart=(34, 17)),
     **{f'nw-nest{n}': nest(n) for n in (1, 3, 5, 7, 8)},
