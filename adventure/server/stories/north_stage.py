@@ -139,7 +139,7 @@ class NorthStage:
         if self.n_walk < WALK_TIME:
             return
         self.n_walk = 0
-        self.flags[MACHAMP] = '山脊石桥搭好了，往赤岩谷的路也通了。'
+        self.flags[MACHAMP] = '山脊石桥搭好了，北山垭口也通了。'
         self.north_folk_arrive()
         self.north_go('soup')
         for i, p in enumerate(self.players):

@@ -121,8 +121,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         return max(0, self.life.day(self.now)-since) if type(since) is int else 0
 
     def north_snowmen(self):
-        return (9 if not self.north_past('walk') else 10 if self.north_step() != 'done'
-                else 11+self.north_days())
+        """Tang finishes the tenth while the others work on the bridge; the eleventh is the one with Mubo."""
+        return (9 if not self.north_past('beam') else 10 if not self.north_past('soup') else 11+self.north_days())
 
     def north_trail(self):
         """0 not started, 1-4 clues found, 5 at the rocks, 6 all nails, it follows, 7 lives at the

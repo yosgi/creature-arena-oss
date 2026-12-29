@@ -105,6 +105,14 @@ class Map(unittest.TestCase):
         self.assertIn(tuple(cell(f.players[0]['pos'])), {(29, 16), (31, 16)})
         self.assertEqual(MACHAMP, f.panel[0][0])
 
+    def test_the_eleventh_snowman_stays_once_it_is_rolled(self):
+        f = make()
+        seen = []
+        for step in ('gather', 'rope', 'bird', 'beam', 'nail', 'walk', 'soup', 'done'):
+            f.flags[STEP] = step
+            seen.append(f.north_snowmen())
+        self.assertEqual([9, 9, 9, 10, 10, 10, 11, 11], seen)
+
     def test_the_gorge_cannot_be_entered_and_the_bridge_opens(self):
         f = make()
         rows = MAPS[WIND]['rows']

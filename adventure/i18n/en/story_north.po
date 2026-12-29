@@ -841,8 +841,8 @@ msgid "横梁架稳了！最后一步：你一锤，我一锤，轮着敲。"
 msgstr "The beam is in place! Last step: take turns with the hammer, one hit each."
 
 #: server/stories/north_stage.py
-msgid "山脊石桥搭好了，往赤岩谷的路也通了。"
-msgstr "The Ridge Stone Bridge is finished, and the way to Red Rock Valley is open."
+msgid "山脊石桥搭好了，北山垭口也通了。"
+msgstr "The Ridge Stone Bridge is finished, and North Mountain Pass is open."
 
 #: server/stories/north_stage.py
 msgid "木伯自己走过来了。小棠家门口煮好了热汤，过桥去坐坐吧。"
