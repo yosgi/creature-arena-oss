@@ -194,6 +194,7 @@ class Hush(Case):
                         self.refused(0, egg.hush or scenes.HUSH)
                     else:  # nothing wild in a house
                         self.assertEqual(egg.hush or scenes.HUSH, str(f.hushed(0)))
+                        self.assertTrue(f.trip_view(0)['hush'][0])
                     if egg.z < OUTDOORS:
                         self.free(1)
                     self.assertTrue(f.egg_scene)  # it went on through all of this
