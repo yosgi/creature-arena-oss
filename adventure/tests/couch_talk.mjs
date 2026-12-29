@@ -1,6 +1,6 @@
 // Two pages and the host of couch play without a browser, for talks: the real web/field/dialogue.js twice, each
 // in a world of its own, and the real shareTalk of web/couch.js between them. Started by test_couch_talk.py with the
-// folder of the pages and --experimental-vm-modules. One line in per tick: {now, trips, players, keys}; one line
+// folder of the pages and --experimental-vm-modules. One line in per tick: {now, trips, players, keys, click}; one line
 // out: what the pages sent, the rows on screen and the small print.
 import vm from 'node:vm'
 import { readFileSync } from 'node:fs'
@@ -67,7 +67,7 @@ class Node {
   querySelector(q) { return this.querySelectorAll(q)[0] ?? null }
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } }
   getContext() { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => ({ width: 9, addColorStop() {} }), set: (o, k, v) => (o[k] = v, true) }) }
-  addEventListener() {} removeEventListener() {} focus() {} blur() {} animate() {}
+  addEventListener(kind, fn) { (this.hears ??= {})[kind] = fn } removeEventListener() {} focus() {} blur() {} animate() {}
   click() { this.onclick?.({}) }
 }
 function fits(el, q) {
@@ -129,7 +129,7 @@ for (const n of [0, 1]) {
   // The names used by web/game/couch_api.js
   const t = page.talk
   page.api = { talk: t.talkInfo, cardWaits: () => false, talkWaits: t.talkWaits, talkTogether: t.talkTogether, talkGo: t.talkGo, talkShown: t.talkShown, talkComing: t.talkComing,
-    talkPartner: t.talkPartner, talkPress: t.talkPress, holdChoice: t.holdChoice, holds: () => ({ view: t.holdView(), names: t.holdNames(), hint: both => t.holdHint(t.holdView(), both) }), leaveTalk: () => t.leaveChoices(),
+    talkPartner: t.talkPartner, talkPress: t.talkPress, holdChoice: t.holdChoice, holds: () => ({ view: t.holdView(), names: t.holdNames(), hint: both => t.holdHint(t.holdView(), both), own: t.holdsAlone() }), leaveTalk: () => t.leaveChoices(),
     talkNow: t.talkNow, choosing: t.choosing }
   seats.push(page)
 }
@@ -142,7 +142,7 @@ const real = talks.createTalk(i => seats[0].api.talkPress(i), () => seats.map(s 
 const shareTalk = new Function('talkBox', 'guard', ...['sharedStage', 'waitsForCard', 'goOnFrom', 'friendMove'], source.slice(from, end + 3) + '\nreturn shareTalk')(
   talkBox, f => f(), talks.sharedStage, talks.waitsForCard, talks.goOnFrom, talks.friendMove)
 
-let down = [{}, {}]
+let down = [{}, {}], clicked = null
 for await (const line of lines) {
   const s = JSON.parse(line)
   clock = s.now * 1000
@@ -158,6 +158,8 @@ for await (const line of lines) {
     else if (fresh && keys.a) page.talk.talkNext()?.click()
     page.frame()
   })
+  if (s.click != null && clicked == null) host.world.document.body.querySelectorAll('.pick')[s.click].hears.pointerdown({ preventDefault() {} })
+  clicked = s.click
   host.frame()
   const box = host.world.document.body.querySelector('section')
   shown.say = box.hidden ? '' : box.querySelector('.pickFoot small')?.textContent || ''

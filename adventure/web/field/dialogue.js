@@ -190,8 +190,10 @@ export function holdView() {
   if(joint)(pledges||[]).forEach((p,seat)=>p&&rows.push({seat,at:joint.cmds.indexOf(p[0]),full:Math.min(1,(p[1]+(now-pledgesAt)/1000)/BOTH)}))
   return rows
 }
-export const holdHint=(holds,both='')=>picks?.own&&!both?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
+export const holdHint=(holds,both='')=>picks?.own?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
   :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
+// Whether this trainer answers for both, because the friend is not there.
+export const holdsAlone=()=>!!picks?.own
 export const holdNames=()=>state?.solo?null:trainers()
 const trainers=()=>[0,1].map(n=>state.players?.[n]?.name||(n+1)+'P')
 export function updatePledges(next) {

@@ -24,7 +24,7 @@ class Pages:
     """The two pages (couch_talk.mjs) beside a field."""
 
     def __init__(self, field):
-        self.f, self.keys = field, [{}, {}]
+        self.f, self.keys, self.click = field, [{}, {}], None
         here = Path(__file__).resolve().parent
         self.node = subprocess.Popen(['node', '--no-warnings', '--experimental-vm-modules', str(here/'couch_talk.mjs'),
                                       str(here.parent/'web')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -38,7 +38,7 @@ class Pages:
     def tick(self):
         f = self.f
         f.tick(TICK)
-        line = dict(now=f.now, trips=[f.trip_view(i) for i in (0, 1)], keys=self.keys,
+        line = dict(now=f.now, trips=[f.trip_view(i) for i in (0, 1)], keys=self.keys, click=self.click,
                     players=[dict(name=p.get('name')) for p in f.players])
         self.node.stdin.write(json.dumps(line, ensure_ascii=False, default=str)+'\n')
         self.node.stdin.flush()
@@ -189,6 +189,61 @@ class Fox(Village):
         self.assertFalse(f.shared_story_claimed(V.FOX))
 
 
+class Asleep(Village):
+    """One question for both in the box they share, and one of them has put the controller down beside the other."""
+
+    def pages(self, sleeper):
+        self.setUp()
+        self.to_choice()
+        f = self.f
+        for i in (0, 1):
+            self.look(i)
+        self.close()
+        awake = 0 if sleeper is None else 1-sleeper
+        f.offline[:], f.pressed_at[:] = [False, False], [f.now, f.now]
+        self.open(awake, V.FOX)
+        f.players[1-awake].update(region=V.VALLEY, pos=f.players[awake]['pos'][:])
+        pages = Pages(f)
+        self.addCleanup(pages.close)
+        pages.run(3)
+        if sleeper is not None:
+            f.pressed_at[sleeper] = f.now-61
+        for _ in range(12):
+            pages.run(1.5)
+            if pages.now['rows']:
+                break
+            pages.hold(awake, A)
+            pages.tick()
+            pages.hold(awake, None)
+        pages.run(.3)
+        self.assertEqual([V.FOX, V.FOX], [p and p[0] for p in f.panel])
+        self.assertEqual('stop', f.actions(awake)['buttons'][0][0])
+        return f, pages
+
+    def test_the_box_says_who_decides_and_their_key_or_click_does(self):
+        for sleeper in (0, 1):
+            for way in ('key', 'click'):
+                with self.subTest(sleeper=sleeper, way=way):
+                    f, pages = self.pages(sleeper)
+                    self.assertIn(f"{f.players[sleeper]['name']}这会儿不在，这次你来定", pages.now['say'])
+                    if way == 'key':
+                        pages.hold(1-sleeper, A)
+                    else:
+                        pages.click = 0  # the finger or the mouse on the first row of the box
+                    pages.run(HOLD+.6)
+                    self.assertTrue(f.valley_can_fight())
+
+    def test_it_says_together_while_both_play(self):
+        f, pages = self.pages(None)
+        self.assertNotIn('你来定', pages.now['say'])
+        pages.hold(1, A)
+        pages.run(HOLD+.6)
+        self.assertFalse(f.valley_can_fight())
+        pages.hold(0, A)
+        pages.run(HOLD+1)
+        self.assertTrue(f.valley_can_fight())
+
+
 class Weezing(FogStory):
     """Going into a battle together is asked of the friend, unless they hold down the same answer."""
 
@@ -282,7 +337,7 @@ class Ampharos(TideLettersTest):
 
 
 # Only the pages are looked at here; the stories have their own tests.
-for one, base in ((Weezing, FogStory), (Ampharos, TideLettersTest)):
+for one, base in ((Asleep, Village), (Weezing, FogStory), (Ampharos, TideLettersTest)):
     for name in dir(base):
         if name.startswith('test_'):
             setattr(one, name, None)

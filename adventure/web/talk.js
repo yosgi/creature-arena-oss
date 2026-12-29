@@ -101,13 +101,15 @@ export function createTalk(press, seats = () => []) {
     foot.append(b)
   }
   let picking = null, litAt = 0
+  // The page that speaks for the box: of whoever decides alone while the friend is not there, else the first.
+  const speaker = () => seats().find(seat => seat?.holds?.().own) || seats()[0]
   requestAnimationFrame(function draw() {
     if (picking && !box.hidden) {
       const [one, two] = seats().map(seat => seat?.holds?.())
       // A decision of both comes from the server and is the same on both pages.
       const rows = [...(one?.view || []), ...(two?.view || [])]
       const holds = rows.filter((row, n) => rows.findIndex(other => other.seat === row.seat) === n)
-      if (one) paintChoices(box, holds, one.names, one.hint(picking.say))
+      if (one) paintChoices(box, holds, one.names, (two?.own ? two : one).hint(picking.say))
     }
     requestAnimationFrame(draw)
   })
@@ -159,8 +161,8 @@ export function createTalk(press, seats = () => []) {
       box.classList.toggle('picking', !!picking)
       if (picking) {
         const keys = slot => [...new Set([a, b].map(one => one.picks.keys[slot === a.picks.out ? 'leave' : slot]))]
-        const both = act => { for (const seat of a.picks.joint ? seats().slice(0, 1) : seats()) act(seat) }
-        drawChoices(box, a.picks.rows, keys, n => seats()[0]?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
+        const both = act => { for (const seat of a.picks.joint ? [speaker()] : seats()) act(seat) }
+        drawChoices(box, a.picks.rows, keys, n => speaker()?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
         box.hidden = false
         return
       }
