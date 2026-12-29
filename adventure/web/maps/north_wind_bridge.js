@@ -216,15 +216,19 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   // server says when, and ends it when a friend leaves (north_rope_shared).
   const reach = !north ? 0 : north.step === 'walk' || north.show || north.shared ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
   const on = reach && least < reach && far[0] < reach + 250
-  const old = focus.get(me) || [0, t], k = clamp(old[0] + (on ? 1 : -1) * clamp(t - old[1], 0, .1) / .9, 0, 1)
-  focus.set(me, [k, t])
+  const old = focus.get(me) || [0, t, 0], k = clamp(old[0] + (on ? 1 : -1) * clamp(t - old[1], 0, .1) / .9, 0, 1)
+  // The end of the walk happens on the northern side: Machamp clears the pass, and the eleventh snowman. The picture
+  // goes there with them, also from whoever has stayed in the south, and comes back when it is over.
+  const over = north?.step === 'walk' && on ? clamp((clock('walk', north.walk, t) - 17.6) / 1.8, 0, 1) : k ? old[2] : 0
+  focus.set(me, [k, t, over])
   if (!k) return [cx, cy]
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
   let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
   // While the rope flies the two may stand close to the edges, so that one picture has room for both.
   const [foot, head] = north?.shared ? [8, 46] : [40, 50]
   for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + foot, py + h / 2 - head) }
-  return [u, v, e > .5]
+  const r = over * over * (3 - 2 * over) * e
+  return [lerp(u, 830, r), lerp(v, 150, r), e > .5]
 }
 
 // ---- On top: wind, strength gauge, bubbles, small motions ----

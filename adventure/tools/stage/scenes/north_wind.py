@@ -120,6 +120,7 @@ SCENES = {
     'nw-beam': step('beam', 32, 14, apart=(32, 8)),
     'nw-nail': step('nail', 32, 14, apart=(32, 8), then=lambda s, f: f.n_nail.update(done=4)),
     **{f'nw-walk{n}': step('walk', 29, 16, apart=(35, 8), then=lambda s, f, n=n: held(f, n)) for n in (3.5, 8.3, 10, 13, 16, 19.8, 20.6, 24, 25.6)},
+    'nw-walk-live': step('walk', 29, 16, apart=(35, 8), then=lambda s, f: setattr(f, 'n_walk', 15.5)),
     'nw-soup': step('soup', 45, 6, apart=(47, 6), hour=19),
     'nw-soup-day': step('soup', 45, 6, apart=(47, 6)),
     'nw-soup-night': step('soup', 38, 6, apart=(47, 6), hour=22),

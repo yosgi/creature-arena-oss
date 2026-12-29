@@ -218,6 +218,6 @@ export function sky(trip, [x, y]) {
   if (!north || north.step !== 'walk' && north.step !== 'soup') return null
   const far = Math.hypot((x - 960) * .8, y - 210), near = 1 - clamp((far - 330) / 260, 0, 1), walk = north.step === 'walk' ? north.walk || 0 : 26
   const k = near * clamp(walk / 4, 0, 1), dark = clamp((walk - 20) / 6, 0, 1)
-  const much = k * (.5 + dark * .4) // the rose of a full evening would make the snow pink
+  const much = k * (.42 + dark * .4) // the rose of a full evening would make the snow pink
   return { k: much, sky: { k: much, twilight: 1 - dark * .6, night: dark * .62 }, long: 1 + k * (1 - dark) * .8 }
 }
