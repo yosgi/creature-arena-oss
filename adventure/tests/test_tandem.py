@@ -96,5 +96,55 @@ class Engine(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(controls[0]['tandem']['on'])
 
 
+class Referee(unittest.IsolatedAsyncioTestCase):
+    """What the battle engine does with a trainer who switched timed cards off, or who went away."""
+
+    async def battle(self, folder):
+        stage, _ = try_battles.make(folder)['try']
+        f = try_battles.ready(stage, False)
+        for seat, team in enumerate((('blastoise', 'venusaur', 'raichu'), ('charizard', 'raichu'))):
+            for form in reversed(team):
+                stage.lead(form, 24, seat)
+        f.begin_trial(0, 'canyon_gym', True)
+        game = f.fights[0].game
+        for seat in (0, 1):
+            f.act(seat, 'load', None)
+        await started(self, f, 0, game)
+        return game
+
+    async def ask(self, game, times=1):
+        for _ in range(times):
+            packets = await game.ask(.075)
+        return [packet['controls'] for packet in packets['packets']]
+
+    async def test_no_offer_for_somebody_who_switched_timed_cards_off(self):
+        lit = {}
+        for second in ('on', 'off'):
+            with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+                game = await self.battle(folder)
+                game.assist = [False, False]
+                game.timing = [dict(mode='on', known=True), dict(mode=second, known=True)]
+                lit[second] = 0
+                for _ in range(400):
+                    lit[second] += (await self.ask(game))[0]['tandem']['on']
+                game.close()
+        self.assertGreater(lit['on'], 0)
+        self.assertEqual(0, lit['off'])
+
+    async def test_the_choice_of_somebody_who_went_away_steers_nobody(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+            game = await self.battle(folder)
+            game.assist = [False, False]
+            controls = await self.ask(game)
+            last = controls[0]['roster'][-1]['id']
+            game.next_up = {0: dict(seat=0, unit=last, n=1)}
+            self.assertEqual(last, (await self.ask(game))[0]['next']['unit'])
+            game.assist = [True, False]
+            self.assertEqual('', (await self.ask(game))[0]['next']['unit'])
+            game.assist = [False, False]
+            self.assertEqual('', (await self.ask(game))[0]['next']['unit'])
+            game.close()
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -231,6 +231,11 @@ func _test_against_the_clock() -> void:
 		sim.step()
 	_check(not tandem.state(sim, US).on and _went(sim).is_empty(), "just before it goes the offer is dark")
 	_check(tandem.press(sim, US, "a2") and _wait(sim, tandem, US, 0.5).is_empty() and tandem.press(sim, US, "a1") and _went(sim).size() == 2, "and a press on its way still counts")
+	# It should have gone by itself but found nobody to hit: a press is an ordinary one, it does not wait for a friend who sees nothing.
+	sim = _sim(1.0, 0.4)
+	tandem = Tandem.new()
+	sim.units["a1_0"].signature_ready_time = window + 1.0
+	_check(not tandem.state(sim, US).on and not tandem.press(sim, US, "a1") and sim.held_ultimates.is_empty(), "after that time a press is an ordinary one")
 	# Nobody answers: the charged one goes alone, once.
 	for n in [0, 20, 36]:
 		sim = _sim(1.0, 0.4)

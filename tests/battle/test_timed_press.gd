@@ -516,7 +516,7 @@ func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare :
 		each.rules.sides["player"]["pokeball_progress"] = 0.0
 		each.rules.sides["player"]["swap_cd_left"] = 0.0
 	sim.drain_events()
-	var out := {"hit": hit, "full": full, "grade": "", "still": 0, "same": true, "events": [], "played": false, "refused": false, "paid": 0.0}
+	var out := {"hit": hit, "full": full, "grade": "", "still": 0, "same": true, "events": [], "played": false, "refused": false, "paid": 0.0, "heard": true}
 	var clock := 0.0
 	var due: float = prompt["moment"] - sim.elapsed + press + late
 	for n in 90:
@@ -527,6 +527,8 @@ func _last_blow(press: float, late := 0.0, share := 0.9, kind := "guard", bare :
 				out["refused"] = true
 			else:
 				var card := "swap" if kind == "dodge" else "shield"
+				if sim.timed.is_standing():
+					out["heard"] = sim.timed.answers("player", card) and not sim.timed.answers("player", "partner")
 				var energy: float = sim.rules.sides["player"]["pokeballs"] + sim.rules.sides["player"]["pokeball_progress"]
 				if sim.play_card("player", "player_" + card, {"unit_id": "player_1" if kind == "dodge" else sim.active["player"]}):
 					out["grade"] = sim.timed.played(sim, "player", card, "player_0", claim)
@@ -585,6 +587,7 @@ func _test_the_last_blow() -> void:
 	for late in [0.0, 0.2]:
 		var got := _last_blow(0.0, late, 0.9, "dodge")
 		_check(got["grade"] == "perfect" and got["alive"] and got["active"] == "player_1" and _count(got, "unit_fainted") == 0, "the switch gets it out in time, %s s on the way: %s" % [late, got["grade"]])
+		_check(got["heard"] and (late == 0.0 or got["still"] > 0), "the referee plays that card while the field stands still, and no other")
 
 
 # Only the blow that lit the card is the answered one.
