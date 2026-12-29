@@ -61,8 +61,13 @@ export function buttonFace(k, label, couch, onPad) {
   return /^[◀▶]$/.test(label) && /^[◀▶←→]$/.test(key) ? [key, ''] : [key, label]
 }
 // Replace A / B / X / Y in instructions from the server by this device's keys. No lookbehind: older
-// Safari fails to parse it, which breaks the whole client.
-export const sayKeys = (text, name) => text.replace(/(^|[^A-Za-z])([ABXY])(?![A-Za-z])/g, (_, before, k) => before + name(k.toLowerCase()))
+// Safari fails to parse it, which breaks the whole client. "A paper net tears." begins with a word, not with a key:
+// an instruction names its keys inside the sentence ("press A to aim").
+const ARTICLE = /^A [a-z]/
+export const sayKeys = (text, name) => text.replace(/(^|[^A-Za-z])([ABXY])(?![A-Za-z])/g, (all, before, k, at) => {
+  const from = at + before.length
+  return ARTICLE.test(text.slice(from)) && /(^|[.!?…:]["”’)]*\s+)["“‘(]*$/.test(text.slice(0, from)) ? all : before + name(k.toLowerCase())
+})
 // Fixed key labels in the interface: data-keycap holds the controller name and refreshKeycaps
 // rewrites the text when the device changes.
 export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'

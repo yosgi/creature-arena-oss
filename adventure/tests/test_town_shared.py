@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from activities import town_games
+from i18n.catalog import translate
 from transport.resources import FILES
 
 WEB = Path(__file__).parents[1]/'web'
@@ -92,6 +93,18 @@ class SharedPanel(unittest.TestCase):
         for line, out in zip(lines, said):
             self.assertIsNone(re.search(r'(?<![A-Za-z\[])[ABXY](?![A-Za-z\]])', out), out)
             self.assertEqual(out.replace('[a]', 'A').replace('[b]', 'B').replace('[x]', 'X').replace('[y]', 'Y'), line)
+
+    def test_an_english_article_is_no_key(self):
+        said = js("['A paper net tears. X switches.','Scoop with A. A net tears!','Look, press A to call. (A bell rings.)','A','A 下网'].map(s=>sayKeys(s,k=>'['+k+']'))")
+        self.assertEqual(['A paper net tears. [x] switches.', 'Scoop with [a]. A net tears!', 'Look, press [a] to call. (A bell rings.)', '[a]', '[a] 下网'], said)
+
+    def test_english_instructions_name_the_same_keys_as_the_chinese(self):
+        lines = [g.how for g in town_games.GAMES.values() if g.how]
+        there = [translate(line, 'en') for line in lines]
+        self.assertFalse(set(lines) & set(there), 'every one is translated')
+        keys = [[sorted(re.findall(r'\[([abxy])\]', out)) for out in js("%s.map(s=>sayKeys(s,k=>'['+k+']'))" % json.dumps(rows))] for rows in (lines, there)]
+        for line, ours, theirs in zip(there, *keys):
+            self.assertEqual(ours, theirs, line)
 
 
 class Wiring(unittest.TestCase):
