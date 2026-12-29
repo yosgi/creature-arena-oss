@@ -212,6 +212,30 @@ class BothWantTheDuel(unittest.TestCase):
                 self.alone('sleep')
                 self.assertEqual([None, None], f.panel)
 
+    def test_a_duel_that_breaks_off_leaves_no_page_of_who_is_not_there(self):
+        """Their open page kept both from ever sleeping again."""
+        for outcome in ('error', 'retreat'):
+            with self.subTest(outcome=outcome):
+                self.setUp()
+                self.quarrel()
+                f = self.f
+                self.hold(None, None, .2)
+                f.pressed_at[1] = -999
+                self.alone('go')
+                f.finish_trial(f.fights[0], outcome)
+                f.act(0, 'ok', None)
+                for _ in range(10):
+                    f.tick(.1)
+                self.assertEqual(([None, None], None), (f.results, f.settling))
+                before = f.life.offset
+                f.life.rest(f, 0, 20)
+                for _ in range(700):  # the friend counts as gone a minute after the battle
+                    if f.panel[0]:
+                        f.pressed_at[0] = f.now
+                        f.act(0, 'pledge', [f.panel[0][1], 'sleep'])
+                    f.tick(.1)
+                self.assertNotEqual(before, f.life.offset)
+
     def test_a_winner_who_puts_the_controller_down_holds_nobody_up(self):
         self.quarrel()
         f = self.f

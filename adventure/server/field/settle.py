@@ -84,6 +84,8 @@ class Settling:
         self.settling['duel'] = None
         if outcome in ('A', 'B'):
             self.settling['winner'] = trial.host if outcome == 'A' else 1-trial.host
+        elif outcome == 'error' and self.settling.get('idle'):
+            self.settling['winner'] = None  # until the page of who is not there is closed (tick_settle)
         else:
             self.settling, self.split = None, [None, 0]
 
@@ -99,8 +101,11 @@ class Settling:
             for i in range(2):  # nobody reads the result of who is not there
                 if self.results[i] and not self.results[1-i] and (idle and idle[0] == i or dozes(self, i)):
                     self.close_result(i)
-            if not any(self.results) and not any(self.fights) and not any(self.panel):
-                winner = self.settling['winner']
+            winner = self.settling['winner']
+            if winner is None:
+                if not any(self.results):
+                    self.settling, self.split = None, [None, 0]
+            elif not any(self.results) and not any(self.fights) and not any(self.panel):
                 absent = bool(idle and idle[0] == winner)  # they won, and are not there to choose
                 self.choose_alone(1-winner if absent else winner, absent)
         elif not self.settling['duel'] and not all(p and p[0] == SETTLE for p in self.panel):
