@@ -1,7 +1,7 @@
-"""Timed presses in a battle: who may be asked, and their setting.
+"""Cards played at the right moment: who may be asked, their setting, and what a card says about it.
 
-The rules and every decision are in the referee (scripts/battle/timed_press.gd). Here a press is
-only checked for its form, and each trainer's setting and experience are passed on.
+The rules and every decision are in the referee (scripts/battle/timed_press.gd). Here the word that comes
+with a card is only checked for its form, and each trainer's setting and experience are passed on.
 """
 from math import isfinite
 
@@ -10,18 +10,20 @@ from field.awake import dozes
 MODES = ('on', 'wide', 'off')
 
 
-def clean(value):
-    """A press as the page sent it, or None. prompt: number of the prompt; off: how many seconds
-    after the moment it was pressed on that screen, negative before it.
+def clean(card):
+    """The card without a word about its moment that makes no sense. timed: {prompt: number of the
+    prompt it answers, off: how many seconds after the moment it was played on that screen}.
     """
-    if not isinstance(value, dict):
-        return None
-    prompt, off = value.get('prompt'), value.get('off')
+    if 'timed' not in card:
+        return card
+    timed = card['timed'] if isinstance(card['timed'], dict) else {}
+    prompt, off = timed.get('prompt'), timed.get('off')
+    rest = {key: value for key, value in card.items() if key != 'timed'}
     if type(prompt) is not int or not 0 < prompt < 1 << 31:
-        return None
+        return rest
     if type(off) not in (int, float) or not isfinite(off) or abs(off) > 10:
-        return None
-    return dict(prompt=prompt, off=off)
+        return rest
+    return dict(rest, timed=dict(prompt=prompt, off=off))
 
 
 def choose(player, mode):

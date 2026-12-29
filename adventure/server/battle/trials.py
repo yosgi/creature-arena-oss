@@ -317,7 +317,7 @@ class Trial:
         if action == 'retreat' and self.may_leave():
             self.retreated = i
             self.game.abandon()
-        elif action in ('card', 'timing', 'load', 'mount'):
+        elif action in ('card', 'load', 'mount'):
             self.game.action(self.seats.index(i), action, value)
 
     async def tick(self, rng):

@@ -17,6 +17,7 @@ import { onReveal, intro, introDone, slowText } from './battle_start.js'
 
 // The state to draw. While a trainer reads the result of a battle, the map they stand on stays behind
 // the card, as it last was; the server sends no field then. Only the trainers go on moving.
+const stillness = matchMedia('(prefers-reduced-motion: reduce)')
 let lastField = null, lastRoom = '', drawn = { from: null, state: null }
 export function pictured() {
   if (!state) return state
@@ -33,14 +34,24 @@ export function pictured() {
 // covering it yet); the host draws only such seats.
 export const fieldWorld = () => !!(state && ws && pictured().scene.kind === 'field' &&
   (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
-export const sharedHand = new SharedHand((action, value) => {
+export const sharedHand = new SharedHand((action, value, kind) => {
   beep('confirm')
-  send(action, value)
+  playCard(value, kind)
 }, couchSeat, {
   load: key => art.loadWild([key]),
   paint: (canvas, key) => field.showPortrait(canvas, key, art.portrait),
   name: key => field.formName(key)
 })
+// Plays a card. If it is the lit one (timing.js), its moment goes along, and the arena lifts the dark at
+// once: while both seats look at one picture that is the friend's arena.
+function playCard(value, kind) {
+  const answer = timing.answer(kind)
+  send('card', answer ? { ...value, timed: answer.claim } : value)
+  if (!answer) return
+  sharedHand.light(null)
+  if (engine.controlOnly) couchHost()?.stopRing?.(answer.ring)
+  else engine.push({ ring: answer.ring })
+}
 // Counts changes of the battle's shape, which invalidate measured positions (arenaSlot).
 export let shapeChanges = 0
 function shapeBattle() {
@@ -298,7 +309,9 @@ export const engine = (window.prologueEngine = {
       frame.evolutionLocked = true
       frame.trainers = trainerMarks(fight.trainers, me, couchSeat)
       frame.timing = timing.keys(fight.trainers)
+      frame.calm = stillness.matches
       timing.read(frame)
+      sharedHand.light(timing.lit())
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       frame.quiet = !!state.quiet
       this.lastFrame = frame
@@ -330,20 +343,9 @@ export const engine = (window.prologueEngine = {
     sharedHand.clear()
     $('game').classList.remove('combat')
   },
+  // A card of the arena's own hand (portrait phones).
   play(value) {
-    send('card', value)
-  },
-  // A tap on the closing ring in the arena (battle.html).
-  tap() {
-    this.answer('touch')
-  },
-  // The button of the timed press. The ring stops at once, in the arena that draws it: while both
-  // seats look at one picture that is the friend's.
-  answer(kind) {
-    const ring = timing.press(kind)
-    if (!ring) return
-    if (this.controlOnly) couchHost()?.stopRing?.(ring)
-    else this.push({ ring })
+    playCard(value, this.lastFrame?.controls?.cards.find(card => card.id === value?.card_id)?.kind)
   },
   next() {
     toast(tr('结算中…'))
@@ -461,10 +463,6 @@ export function battleKeyDown(e, k) {
   if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
   e.preventDefault()
   if (e.repeat) return true
-  if (key === 'rb') {
-    engine.answer()
-    return true
-  }
   if (document.body.dataset.battle) {
     sharedHand.input(key ? { [key]: true } : {}, nav)
     return true

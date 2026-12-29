@@ -31,7 +31,7 @@ const RecoveryFx := preload("res://scripts/view/recovery_fx.gd")
 const ArenaBarrels := preload("res://scripts/view/arena_barrels.gd")
 const ArenaPartnerFx := preload("res://scripts/view/arena_partner_fx.gd")
 const ComebackFx := preload("res://scripts/view/comeback_fx.gd")
-const TimingRings := preload("res://scripts/view/timing_rings.gd")
+const TimedCards := preload("res://scripts/view/timed_cards.gd")
 const ArenaEnding := preload("res://scripts/view/arena_ending.gd")
 const UltimateFx := preload("res://scripts/view/ultimate_fx.gd")
 const UltimateEvents := preload("res://scripts/view/ultimate_events.gd")
@@ -130,7 +130,7 @@ func _ensure_nodes() -> void:
 		_partner_fx = ArenaPartnerFx.new(self)
 		_ending = ArenaEnding.new(self)
 		_comeback = ComebackFx.new(self)
-		_timing = TimingRings.new(self)
+		_timing = TimedCards.new(self)
 		_labels_view = ArenaOverlay.new(self, _ending)
 		_recovery = RecoveryFx.new(self)
 		_transitions = UnitTransitions.new(self, _recovery)
@@ -169,6 +169,7 @@ func _ensure_nodes() -> void:
 	_overlay = Node2D.new()
 	_overlay.name = "Overlay"
 	_overlay.draw.connect(_labels_view.draw_overlay)
+	add_child(_timing.make_dim())
 	add_child(_overlay)
 	_flash_node = Node2D.new()
 	_flash_node.name = "Flash"
@@ -755,6 +756,7 @@ func handle_event(ev: Dictionary) -> void:
 			_tele.erase(str(ev.get("id", "")))
 		"damage":
 			_impacts.on_damage(ev)
+			_timing.handle(ev)
 		"heal":
 			_recovery.on_heal(ev)
 		"unit_fainted":
@@ -987,6 +989,7 @@ func _process(delta: float) -> void:
 		if float(_speed_trails[i]["t"]) >= SPEED_TRAIL_LIFE:
 			_speed_trails.remove_at(i)
 	_sync_units(delta)
+	_timing.update(real)
 	_ending.sync_story()
 	_comeback.process(delta)
 	_gym.sync(delta)

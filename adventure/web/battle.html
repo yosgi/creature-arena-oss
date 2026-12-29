@@ -192,7 +192,6 @@ async function rehearse(packets){
 // The seat page keeps ticking while its preloaded arena is outside the visible area.
 window.arenaMounted=id=>parent.requestAnimationFrame(()=>parent.requestAnimationFrame(()=>owner.mount(id,window)))
 window.arenaCard=command=>owner.play(JSON.parse(command))
-window.arenaTap=()=>owner.tap?.()
 window.arenaContinue=()=>owner.next()
 window.arenaOptions=()=>owner.options()
 window.arenaPush=data=>{

@@ -13,6 +13,12 @@ const STEP := 0.075
 const LIMIT := 480.0
 
 
+# Plays everything but the shield, which the simulated person plays when it is lit.
+class OthersShield extends "res://scripts/battle/tactics_ai.gd":
+	func _try_kind(sim, hand: Array, kind: String, target: Dictionary, reserve: int = 0) -> bool:
+		return false if kind == "shield" else super(sim, hand, kind, target, reserve)
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var cases = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
@@ -98,7 +104,8 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		if side == enemy and bool(c.get("wild", false)):
 			continue
 		runner.enable_tactics(side, "default")
-	# Timed presses by a simulated player who answers this share of the prompts in time, half of those perfectly.
+	# Simulated people who play their shield whenever it is lit (scripts/battle/timed_press.gd): this share of them in time, half
+	# of those perfectly, and the others too early, which is the shield as it always was. So they differ in the timing alone.
 	var skill := float(c.get("press", -1.0))
 	var hand := RandomNumberGenerator.new()
 	hand.seed = seed
@@ -109,6 +116,7 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		runner.sim.timed = TimedPress.new()
 		for k in int(c.get("people", 1)):
 			runner.sim.timed.seat(sides[order.find(k)], "on", true)
+			runner.sim._tactics[sides[order.find(k)]] = OthersShield.new(sides[order.find(k)])
 	var phased := false
 	var t := 0.0
 	while not runner.is_over() and t < LIMIT:
@@ -121,7 +129,8 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 				boss.signature_charge = 1.0
 		for side in presses.keys():
 			if runner.sim.elapsed >= float(presses[side].at):
-				runner.sim.timed.press(runner.sim, side, presses[side].prompt, presses[side].off)
+				if runner.try_play(side, side + "_shield", {"unit_id": presses[side].unit}).ok:
+					runner.sim.timed.played(runner.sim, side, "shield", presses[side].unit, {"prompt": presses[side].prompt, "off": presses[side].off})
 				presses.erase(side)
 		runner.advance(STEP)
 		for ev in runner.drain():
@@ -129,11 +138,12 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 				"timing_open":
 					asked += 1
 					var sharp := hand.randf()
-					if sharp < skill:
-						var off := hand.randf_range(-0.06, 0.06) if sharp < skill * 0.5 else hand.randf_range(0.08, 0.15) * (1 if hand.randf() < 0.5 else -1)
-						presses[ev.side] = {"prompt": ev.prompt, "off": off, "at": float(ev.time) + float(ev.left) + off}
+					var off := hand.randf_range(-0.06, 0.06) if sharp < skill * 0.5 else hand.randf_range(0.08, 0.15) * (1 if hand.randf() < 0.5 else -1)
+					if sharp >= skill:
+						off = 0.25 - float(ev.left)
+					presses[ev.side] = {"prompt": ev.prompt, "unit": ev.unit_id, "off": off, "early": sharp >= skill, "at": float(ev.time) + float(ev.left) + off}
 				"timing_moved":
-					if presses.has(ev.side):
+					if presses.has(ev.side) and not presses[ev.side].early:
 						presses[ev.side].at = float(ev.time) + float(ev.left) + float(presses[ev.side].off)
 				"timing_closed":
 					presses.erase(ev.side)

@@ -173,7 +173,7 @@ class Encounter:
         if name == 'retreat':
             self.retreating = True
             self.game.abandon()
-        elif name in ('load', 'mount', 'card', 'timing'):
+        elif name in ('load', 'mount', 'card'):
             self.game.action(seat, name, value)
 
     async def tick(self, rng):

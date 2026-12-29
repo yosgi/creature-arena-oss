@@ -94,11 +94,10 @@ export function createRecipes({ tone, hiss }) {
       arp(G, [67, 63, 60, 55], 0.32, { type: 'triangle', dur: 0.6, vol: 0.09, a: 0.02 })
       arp(G, [48, 51, 55], 0, { type: 'sine', dur: 1.8, vol: 0.05, t: 0.9, a: 0.2 })
     },
-    // Timed press (game/timing.js): two faint ticks lead to the moment, and a plain tap answers the
-    // press at once. The referee's answer follows: a clear note, a fifth and a sparkle when it was
-    // perfect, and nothing when it was off. Two partners in time together: a small chord.
-    timingLead: G => tone(G, { type: 'sine', f: 620, dur: 0.05, vol: 0.035 }),
-    timingPress: G => hiss(G, { type: 'bandpass', f: 1500, dur: 0.035, vol: 0.11, q: 1.6 }),
+    // A lit card (game/timing.js): three rising notes lead to the moment. The referee's answer follows: a
+    // clear note, a fifth and a sparkle when it was perfect, and nothing when it was off. Two partners
+    // in time together: a small chord.
+    timingLead: G => tone(G, { type: 'triangle', f: 330, dur: 0.07, vol: 0.07 }),
     timingBoth: G => arp(G, [72, 79, 84], 0.05, { type: 'sine', dur: 0.4, vol: 0.06 }),
     timingGood: G => {
       hiss(G, { type: 'bandpass', f: 2400, dur: 0.04, vol: 0.14, q: 1.4 })

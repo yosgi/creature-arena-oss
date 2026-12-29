@@ -1,4 +1,4 @@
-"""Timed presses: what the server accepts from a page, and what it remembers of a trainer.
+"""Cards played at the right moment: what the server accepts from a page, and what it remembers of a trainer.
 The rules themselves are tested in tests/battle/test_timed_press.gd.
 """
 import json
@@ -23,40 +23,24 @@ def fight(solo=False):
     return field, field.fights[0]
 
 
-class Press(unittest.TestCase):
-    def test_only_a_well_formed_press_is_passed_on(self):
-        self.assertEqual(dict(prompt=3, off=-.05), timing.clean(dict(prompt=3, off=-.05, more=1)))
+class Card(unittest.TestCase):
+    def test_only_a_well_formed_word_about_the_moment_goes_along(self):
+        card = dict(card_id='a1_shield', target={})
+        self.assertIs(card, timing.clean(card))
+        self.assertEqual(dict(card, timed=dict(prompt=3, off=-.05)), timing.clean(dict(card, timed=dict(prompt=3, off=-.05, more=1))))
         for value in (None, 3, 'x', [], {}, dict(prompt=3), dict(off=0), dict(prompt='3', off=0),
                       dict(prompt=True, off=0), dict(prompt=0, off=0), dict(prompt=1 << 40, off=0),
-                      dict(prompt=3, off='0'), dict(prompt=3, off=float('nan')),
-                      dict(prompt=3, off=float('inf')), dict(prompt=3, off=11),
-                      dict(prompt=3, off=False)):
-            self.assertIsNone(timing.clean(value), value)
+                      dict(prompt=3, off='0'), dict(prompt=3, off=11), dict(prompt=3, off=False)):
+            self.assertEqual(card, timing.clean(dict(card, timed=value)), value)
 
-    def test_one_press_per_seat_and_step_and_none_before_or_after_the_battle(self):
+    def test_the_card_is_played_whatever_it_says(self):
         match = Match([['charmander'], ['squirtle']], False, opponents=[], gates=[[], []])
-        press = dict(prompt=1, off=0)
-        match.action(0, 'timing', press)
-        self.assertEqual([], match.presses)
         match.meta['count'] = 0
-        for _ in range(3):
-            match.action(0, 'timing', press)
-        match.action(1, 'timing', press)
-        self.assertEqual([dict(seat=0, prompt=1, off=0), dict(seat=1, prompt=1, off=0)],
-                         match.presses)
-        self.assertEqual([], match.inbox)
-        match.presses = []
-        match.winner = 'A'
-        match.action(0, 'timing', press)
-        self.assertEqual([], match.presses)
-
-    def test_a_battle_passes_presses_to_its_own_seat(self):
-        field, battle = fight()
-        battle.game.meta['count'] = 0
-        field.act(0, 'timing', dict(prompt=1, off=.01))
-        self.assertEqual([dict(seat=0, prompt=1, off=.01)], battle.game.presses)
-        field.act(1, 'timing', dict(prompt=1, off=.01))
-        self.assertEqual(1, len(battle.game.presses))
+        match.action(0, 'card', dict(card_id='s', target={}, timed=dict(prompt=1, off=0)))
+        match.action(1, 'card', dict(card_id='s', target={}, timed='now'))
+        match.action(1, 'timing', dict(prompt=1, off=0))
+        self.assertEqual([dict(seat=0, card=dict(card_id='s', target={}, timed=dict(prompt=1, off=0))),
+                          dict(seat=1, card=dict(card_id='s', target={}))], match.inbox)
 
 
 class Trainer(unittest.TestCase):
@@ -86,7 +70,7 @@ class Trainer(unittest.TestCase):
 
 
 class Words(unittest.TestCase):
-    """A press charges and softens a hit; it never makes a move stronger (timed_press.gd)."""
+    """A card in time blocks more and gives energy back; it never makes a move stronger (timed_press.gd)."""
 
     def test_the_setting_promises_only_what_a_press_gives(self):
         root = Path(__file__).resolve().parents[1]
@@ -94,9 +78,9 @@ class Words(unittest.TestCase):
         chinese = re.findall(r"tr\('([^']+)'\)", row)[0]
         entry = 'msgid "%s"\nmsgstr "' % chinese
         english = (root/'i18n/en/interface.po').read_text().split(entry)[1].split('"')[0]
-        for word in ('绝招', '能量', '轻'):
+        for word in ('挡得更多', '能量'):
             self.assertIn(word, chinese)
-        for word in ('ultimate', 'energy', 'hurts less'):
+        for word in ('blocks more', 'energy'):
             self.assertIn(word, english)
         self.assertNotIn('更强', chinese)
         self.assertNotIn('stronger', english)
@@ -107,14 +91,14 @@ class Page(unittest.TestCase):
 
     def page(self, script, seat=1, device='keys', stored=None):
         """Runs game/timing.js with the clock, the storage and the timers of this test. The script sets now,
-        calls the module and reads sent, played and store; what it returns comes back.
+        calls the module and reads played and store; what it returns comes back.
         """
         source = (Path(__file__).resolve().parents[1]/'web/game/timing.js').read_text()
         head = """let now=0; const performance={now:()=>now*1000}, sent=[], played=[], store=%s, timers=[]
           const tr=x=>x, pad={fingers:()=>%s}, couchSeat=%d, couchHost=()=>null, state=null, me=0
-          const document={documentElement:{hasAttribute:()=>%s},querySelectorAll:()=>[]}
+          const field={formName:x=>x}, document={documentElement:{hasAttribute:()=>%s},querySelectorAll:()=>[]}
           const setTimeout=(fn,ms)=>timers.push({fn,at:now+ms/1000}), clearTimeout=n=>{timers[n-1]=null}
-          const beep=n=>played.push(n), send=(n,v)=>sent.push(v), safeGet=k=>store[k]??null, remember=(k,v)=>{store[k]=v}
+          const beep=n=>played.push(n), send=()=>{}, press=()=>{const a=answer('shield'); if(a) sent.push(a.claim); return a}, safeGet=k=>store[k]??null, remember=(k,v)=>{store[k]=v}
           const run=to=>{ timers.filter(t=>t&&t.at<=to&&!t.done).forEach(t=>{t.done=true;t.fn()}); now=to }
           """ % (json.dumps(stored or {}), json.dumps(device == 'touch'), seat, json.dumps(device == 'pad'))
         body = re.sub(r'^(import .*|export )', '', source, flags=re.M)
@@ -131,18 +115,18 @@ class Page(unittest.TestCase):
     def habit(self, offs, **how):
         """Presses these many seconds after the moment, one prompt after another: what was told each time."""
         return self.page("""for (const [n,off] of %s.entries()) { now=n*10
-            read({side:'a',state:{elapsed:n*10},events:[{type:'timing_open',side:'a',prompt:n+1,time:n*10,left:.8}]})
+            read({side:'a',state:{elapsed:n*10},events:[{type:'timing_open',card:'shield',side:'a',prompt:n+1,time:n*10,left:.8}]})
             now=n*10+.8+off; press() }
           return {told:sent.map(p=>p.off), store}""" % json.dumps(offs), **how)
 
     def test_a_new_battle_knows_nothing_of_the_last_ring(self):
         """The state without a battle may be lost on a slow line, and prompts are numbered anew in every battle."""
-        self.assertEqual([[], ['timingLead']], self.page("""battle('one'); now=0
-          read({side:'a',state:{elapsed:5},events:[{type:'timing_open',side:'a',prompt:1,time:5,left:.8}]})
-          battle('one'); run(.45); const first=[...played]; battle('two'); run(.9); const ring=press(); return [sent.concat(ring||[]),played]"""))
+        self.assertEqual([[], ['timingLead', 'timingLead']], self.page("""battle('one'); now=0
+          read({side:'a',state:{elapsed:5},events:[{type:'timing_open',card:'shield',side:'a',prompt:1,time:5,left:.8}]})
+          battle('one'); run(.45); const first=[...played]; battle('two'); run(.9); const ring=press(); return [sent.concat(ring||[]),played.slice(0,2)]"""))
 
     def event(self, kind='open', **more):
-        return dict(dict(type='timing_'+kind, side='a', prompt=1, time=5, left=.8), **more)
+        return dict(dict(type='timing_'+kind, card='shield', side='a', prompt=1, time=5, left=.8), **more)
 
     def test_a_press_at_the_hit_is_in_time_however_late_the_event_came(self):
         for late in (0, .1, .2, .5, 1):
@@ -172,29 +156,43 @@ class Page(unittest.TestCase):
         self.assertEqual([], self.presses(*states, at=1.4))
         self.assertEqual([], self.presses(*states, at=4))
 
-    def test_a_press_is_answered_at_once_and_judged_later(self):
-        opened = json.dumps(self.event())
-        played, ring = self.page("""read({side:'a',state:{elapsed:5},events:[%s]}); now=.75; const ring=press()
-          const at=[...played]; read({side:'a',state:{elapsed:5.8},events:[{type:'timing_result',side:'a',prompt:1,grade:'perfect'}]})
-          return [[at,played],ring]""" % opened)
-        self.assertEqual([['timingPress'], ['timingPress', 'timingPerfect']], played)
-        self.assertEqual(dict(side='a', prompt=1, off=-.05), ring)
+    def test_the_card_takes_its_moment_along_once(self):
+        opened = json.dumps(self.event(foe='x'))
+        self.assertEqual([None, dict(claim=dict(prompt=1, off=-.05), ring=dict(side='a', prompt=1)), None, None], self.page("""
+          read({side:'a',state:{elapsed:5,units:{x:{form:'geodude'}}},events:[%s]}); now=.75
+          return [answer('swap'), answer('shield'), answer('shield'), lit()]""" % opened))
 
-    def test_a_miss_makes_no_sound_of_its_own(self):
-        self.assertEqual(['timingPress'], self.page("""read({side:'a',state:{elapsed:5},events:[%s]}); now=.3; press()
-          read({side:'a',state:{elapsed:5.4},events:[{type:'timing_result',side:'a',prompt:1,grade:'early'}]})
-          return played""" % json.dumps(self.event())))
+    def test_the_hand_hears_what_is_lit_until_its_time_is_over(self):
+        self.assertEqual([['shield', 'geodude', .8], True, True, False], self.page("""
+          read({side:'a',state:{elapsed:5,units:{x:{form:'geodude'}}},events:[%s]}); const l=lit(), out=[[l.card,l.foe,Math.round(l.moment*1e6)/1e6]]
+          for (const t of [.5,.95,1]) { now=t; out.push(!!lit()) } return out""" % json.dumps(self.event(foe='x'))))
 
-    def test_two_ticks_lead_to_the_moment_and_follow_it(self):
+    def test_only_a_good_moment_makes_a_sound_of_its_own(self):
+        for grade, sounds in (('perfect', ['timingPerfect']), ('good', ['timingGood']), ('early', []), ('late', [])):
+            self.assertEqual(sounds, self.page("""read({side:'a',state:{elapsed:5},events:[%s]}); now=.1; press()
+              read({side:'a',state:{elapsed:5.4},events:[{type:'timing_result',side:'a',prompt:1,grade:'%s'}]})
+              return played""" % (json.dumps(self.event()), grade)))
+
+    def test_a_field_that_stands_still_says_nothing_new(self):
+        """The clock stops while a partner evolves (N11): the same state again must not move the moment."""
+        still = [[.8+n/10, 5.8, []] for n in range(8)]
+        self.assertEqual([.1], self.presses([0, 5, [self.event()]], [.8, 5.8, []], *still[:1], at=.9))
+        self.assertEqual([], self.presses([0, 5, [self.event()]], *still, at=1.5))
+
+    def test_three_notes_lead_to_the_moment_and_follow_it(self):
         script = """const heard=[]; const step=to=>{ const n=played.length; run(to); if (played.length>n) heard.push(Math.round(to*100)/100) }
           read({side:'a',state:{elapsed:5},events:[%s]}); for (let t=.01;t<1.2;t+=.01) { if (Math.abs(t-.3)<.001 && %s) read({side:'a',state:{elapsed:5.3},events:[%s]}); step(t) }
           return heard"""
+        def near(want, got):
+            self.assertEqual(len(want), len(got), got)
+            for a, b in zip(want, got):
+                self.assertAlmostEqual(a, b, delta=.021)
         opened = json.dumps(self.event())
-        self.assertEqual([.4, .6], [round(t, 1) for t in self.page(script % (opened, 'false', '0'))])
+        near([.05, .4, .64], self.page(script % (opened, 'false', '0')))
         moved = json.dumps(self.event('moved', time=5.3, left=.7))
-        self.assertEqual([.6, .8], [round(t, 1) for t in self.page(script % (opened, 'true', moved))])
+        near([.05, .6, .84], self.page(script % (opened, 'true', moved)))
         closed = json.dumps(self.event('closed'))
-        self.assertEqual([], self.page(script % (opened, 'true', closed)))
+        near([.05], self.page(script % (opened, 'true', closed)))
 
     def test_a_constant_delay_is_learned_slowly_and_within_bounds(self):
         told = self.habit([.1]*20)['told']
@@ -288,7 +286,7 @@ class Watching(unittest.TestCase):
 
 class OneFrameToTheArena(unittest.TestCase):
     """What engine.sync does with a frame, run from the lines of game/arena.js: a quiet ending mutes the music before
-    the arena hears of the ending, and in couch play the arena's page lets the friend's press stop its ring."""
+    the arena hears of the ending, and in couch play the arena's page lets the friend's card lift its dark."""
 
     def test_quiet_first_then_the_frame_and_the_ring_of_a_friend(self):
         source = (Path(__file__).resolve().parents[1] / 'web/game/arena.js').read_text('utf-8')

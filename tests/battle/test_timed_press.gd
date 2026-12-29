@@ -1,7 +1,7 @@
 extends SceneTree
 
-# The timed press (scripts/battle/timed_press.gd): prompts only at real attacks and only for people, the windows, what a
-# press gives, everything that must give nothing, and the ring on the field.
+# Cards played at the right moment (scripts/battle/timed_press.gd): prompts only at real attacks, only for people and only
+# when the card can be played, the windows, what the moment adds to a shield, everything that must give nothing, and the light on the field.
 
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
@@ -36,13 +36,15 @@ func _run() -> void:
 	_test_evolution_answers()
 	_test_who_is_asked()
 	_test_two_seats()
-	_test_first_prompts()
+	_test_the_card_must_be_there()
+	_test_ultimates()
 	_test_whole_battles()
+	root.size = Vector2i(1400, 1100)   # headless starts with a tiny window, where all text would be far too large
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	await _test_view()
-	await _test_missed_ring_is_gone()
+	await _test_missed()
 	await _test_two_on_one_spot()
-	await _test_touch()
-	await _test_card_first()
+	await _test_card_on_a_phone()
 	for f in failures:
 		printerr("FAIL ", f)
 	if failures.is_empty():
@@ -56,9 +58,9 @@ func _check(ok: bool, what: String) -> void:
 		failures.append(what)
 
 
-func _sim(sides := ["player"], mode := "on", known := true, seed := 41):
+func _sim(sides := ["player"], mode := "on", known := true, seed := 41, own := ["charmander", "squirtle"], foes := ["squirtle", "bulbasaur"]):
 	var sim = BS.new(config, seed, {}, {"mode": "1v1", "seats": [
-		{"side": "player", "roster": ["charmander", "squirtle"]}, {"side": "opponent", "roster": ["squirtle", "bulbasaur"]}]})
+		{"side": "player", "roster": own}, {"side": "opponent", "roster": foes}]})
 	sim.timed = TimedPress.new()
 	for side in sides:
 		sim.timed.seat(side, mode, known)
@@ -82,15 +84,29 @@ func _guard(left := 0.6, mode := "on", known := true):
 	foe.target_id = mine.id
 	foe.current_move_id = foe.move_ids[0]
 	foe.action_time_left = left
-	sim.timed._start(sim, "player", mine, {"kind": "guard", "foe": foe.id, "move": foe.current_move_id, "left": left, "tele": ""})
+	sim.timed._start(sim, "player", mine, {"kind": "guard", "foe": foe.id, "move": foe.current_move_id, "left": left, "tele": "", "cast": false})
 	sim.drain_events()
 	return sim
+
+
+# The trainer plays the shield: the card first, as the referee does it, then its moment. The energy is always there, and
+# what the card costs is not counted, so that only the reward shows.
+func _play(sim, side: String, off: Variant, id: Variant = "open") -> String:
+	var claim := {"prompt": sim.timed._open.get(side, {}).get("id", 0) if id is String and id == "open" else id, "off": off}
+	var st: Dictionary = sim.rules.sides[side]
+	st["pokeballs"] = int(st["pokeballs"]) + 1
+	var unit: String = sim.active[side]
+	if sim.units[unit].is_alive():
+		_check(sim.play_card(side, side + "_shield", {"unit_id": unit}), "the shield can be played")
+	else:
+		st["pokeballs"] = int(st["pokeballs"]) - 1
+	return sim.timed.played(sim, side, "shield", unit, claim)
 
 
 func _grade_at(off: float, mode := "on", known := true) -> String:
 	var sim = _guard(0.6, mode, known)
 	sim.elapsed += 0.6 + off
-	return sim.timed.press(sim, "player", sim.timed._open["player"]["id"], off)
+	return _play(sim, "player", off)
 
 
 func _test_windows() -> void:
@@ -105,52 +121,48 @@ func _test_windows() -> void:
 func _test_claims() -> void:
 	var sim = _guard()
 	var id: int = sim.timed._open["player"]["id"]
-	_check(sim.timed.press(sim, "player", id + 1, 0.0) == "", "another number is ignored")
-	_check(sim.timed.press(sim, "opponent", id, 0.0) == "", "another seat cannot answer")
-	_check(sim.timed.press(sim, "player", "x", 0.0) == "" and sim.timed.press(sim, "player", null, null) == "", "nonsense is ignored")
+	_check(_play(sim, "player", 0.0, id + 1) == "", "another number is ignored")
+	_check(_play(sim, "opponent", 0.0, id) == "", "another seat cannot answer")
+	_check(_play(sim, "player", 0.0, "x") == "" and _play(sim, "player", 0.0, null) == "", "nonsense is ignored")
 	_check(sim.timed._open["player"]["grade"] == "", "none of that uses the prompt up")
 	# 0.6 s before the moment nobody can claim to have hit it.
 	var charge: float = sim.rules.sides["player"]["pokeball_progress"]
-	_check(sim.timed.press(sim, "player", id, 0.0) == "early", "a claim far from its arrival is not believed")
-	_check(sim.timed.press(sim, "player", id, 0.0) == "", "an early press uses the prompt up")
+	_check(_play(sim, "player", 0.0, id) == "early", "a claim far from its arrival is not believed")
+	_check(_play(sim, "player", 0.0, id) == "", "an early press uses the prompt up")
 	_check(is_equal_approx(sim.rules.sides["player"]["pokeball_progress"], charge), "an early press gives nothing and costs nothing")
 	sim = _guard()
 	id = sim.timed._open["player"]["id"]
 	sim.elapsed += 0.6 + 0.1
-	_check(sim.timed.press(sim, "player", id, 0.0) == "perfect", "an honest press may arrive a little late")
+	_check(_play(sim, "player", 0.0, id) == "perfect", "an honest press may arrive a little late")
 	charge = sim.rules.sides["player"]["pokeball_progress"]
-	_check(sim.timed.press(sim, "player", id, 0.0) == "" and sim.rules.sides["player"]["pokeball_progress"] == charge, "a repeated press gives nothing")
+	_check(_play(sim, "player", 0.0, id) == "" and sim.rules.sides["player"]["pokeball_progress"] == charge, "a repeated press gives nothing")
 	sim = _guard()
 	sim.elapsed += 0.6 + TimedPress.GOOD * TimedPress.WIDE + TimedPress.LATENCY + 0.1
-	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0) == "late", "a held-back press is late whatever it claims")
+	_check(_play(sim, "player", 0.0) == "late", "a held-back press is late whatever it claims")
 	sim = _guard()
 	sim.elapsed += 0.6
-	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], NAN) == "perfect", "without a usable claim the arrival counts")
+	_check(_play(sim, "player", NAN) == "perfect", "without a usable claim the arrival counts")
 
 
 func _test_rewards() -> void:
 	var sim = _guard()
 	var u = sim.units["player_0"]
-	_check(not u.is_final_stage(), "the starter has no ultimate yet")
 	sim.rules.sides["player"]["pokeballs"] = 2
 	sim.rules.sides["player"]["pokeball_progress"] = 0.95
 	var before: float = u.signature_charge
 	sim.elapsed += 0.6
-	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
-	_check(sim.rules.sides["player"]["pokeballs"] == 3 and u.signature_charge == before, "without an ultimate the energy ball fills")
+	_play(sim, "player", 0.0)
+	_check(sim.rules.sides["player"]["pokeballs"] == 3 and u.signature_charge == before, "a part of the energy comes back")
 	sim = _guard()
 	u = sim.units["player_0"]
-	u.evolution_stage = u.max_evolution_stage
-	u.signature_charge = 0.5
 	var progress: float = sim.rules.sides["player"]["pokeball_progress"]
 	sim.elapsed += 0.6
-	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.1)
-	_check(is_equal_approx(u.signature_charge, 0.5 + TimedPress.CHARGE["good"]), "with an ultimate its charge grows")
-	_check(is_equal_approx(sim.rules.sides["player"]["pokeball_progress"], progress), "and the ball does not")
+	_play(sim, "player", 0.1)
+	_check(is_equal_approx(sim.rules.sides["player"]["pokeball_progress"], progress + TimedPress.BACK["good"]), "less for a good moment than for a perfect one")
 	sim = _guard()
 	sim.rules.sides["player"]["pokeballs"] = 5
 	sim.elapsed += 0.6
-	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	_play(sim, "player", 0.0)
 	var result: Dictionary = sim.drain_events().filter(func(ev): return ev.type == "timing_result")[0]
 	_check(result["reward"] == "" and result["grade"] == "perfect", "full energy promises nothing")
 
@@ -163,11 +175,11 @@ func _test_guard() -> void:
 	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 40, "an unanswered attack hits as usual")
 	sim.elapsed += 0.6
 	mine.hp = 50
-	sim.timed.press(sim, "player", prompt["id"], 0.0)
+	_play(sim, "player", 0.0, prompt["id"])
 	var told: Array = sim.drain_events().filter(func(ev): return ev.type == "timing_guarded")
-	_check(told.size() == 1 and told[0]["amount"] == 12, "the picture hears what the guard kept off")
-	_check(mine.hp == 62, "a press just after the hit gives back what the guard keeps, got %d" % mine.hp)
-	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 28, "later hits of that attack are softer")
+	_check(told.size() == 1 and told[0]["amount"] == 28, "the picture hears what the shield kept off: %s" % [told])
+	_check(mine.hp == 78, "a shield just after the hit gives back what it would have kept, got %d" % mine.hp)
+	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 20, "later hits of that attack are softer")
 	_check(sim.timed.soften(sim, foe, mine, "other", 40) == 40 and sim.timed.soften(sim, null, mine, prompt["move"], 40) == 40, "nothing else is")
 	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 1) == 1, "a hit never becomes nothing")
 	for n in 25:
@@ -179,7 +191,7 @@ func _test_guard() -> void:
 	sim.timed.soften(sim, sim.units["opponent_0"], mine, sim.timed._open["player"]["move"], 40)
 	mine.hp = 0
 	sim.elapsed += 0.6
-	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	_play(sim, "player", 0.0)
 	_check(mine.hp == 0, "a fainted creature stays down")
 
 
@@ -194,10 +206,10 @@ func _one_hit(when: String, setup: Callable) -> Dictionary:
 	sim.elapsed += 0.6
 	sim.rng.seed = 5
 	if when == "before":
-		sim.timed.press(sim, "player", prompt["id"], 0.0)
+		_play(sim, "player", 0.0, prompt["id"])
 	DamageRules.apply_hit(sim, foe, mine, prompt["move"])
 	if when == "after":
-		sim.timed.press(sim, "player", prompt["id"], 0.0)
+		_play(sim, "player", 0.0, prompt["id"])
 	var told: Array = sim.drain_events().filter(func(ev): return ev.type == "timing_guarded")
 	return {"lost": before - mine.hp, "told": told.reduce(func(sum, ev): return sum + int(ev["amount"]), 0), "events": told.size(), "hp": mine.hp}
 
@@ -213,15 +225,15 @@ func _test_told_is_true() -> void:
 			mine.hp = maxi(1, roundi(mine.max_hp * hp))
 	var cases := {"plain": func(_sim, _mine): pass, "story hold": story.call("hold", 12.0), "story call": story.call("call", 30.0),
 		"story helper": story.call("helper", 40.0), "story helper at its floor": story.call("helper", 40.0, 0.11), "story leave": story.call("leave", 50.0),
-		"shield": func(sim, mine): sim.apply_shield(mine, 3.0, 0.4), "one HP": func(_sim, mine): mine.hp = 1, "few HP": func(_sim, mine): mine.hp = 12}
+		"one HP": func(_sim, mine): mine.hp = 1, "few HP": func(_sim, mine): mine.hp = 12}
 	for name in cases:
 		var bare := _one_hit("", cases[name])
 		_check(bare["events"] == 0, "%s: nobody pressed, nothing is said" % name)
 		for when in ["before", "after"]:
 			var got := _one_hit(when, cases[name])
-			_check(got["told"] == bare["lost"] - got["lost"] and (got["events"] > 0) == (got["told"] > 0),
+			_check(absi(got["told"] - (bare["lost"] - got["lost"])) <= 1 and (got["events"] > 0) == (got["told"] > 0),
 				"%s, pressed %s the hit: told %d, really saved %d" % [name, when, got["told"], bare["lost"] - got["lost"]])
-		_check(_one_hit("before", cases[name])["hp"] == _one_hit("after", cases[name])["hp"] or bare["hp"] == 0, "%s: just before or just after the hit is worth the same" % name)
+		_check(absi(_one_hit("before", cases[name])["hp"] - _one_hit("after", cases[name])["hp"]) <= 1 or bare["hp"] == 0, "%s: just before or just after the hit is worth the same" % name)
 	_check(_one_hit("before", cases["plain"])["told"] > 0, "an ordinary guard keeps something off")
 
 
@@ -241,7 +253,7 @@ func _test_quiet_ends() -> void:
 	sim.units["opponent_0"].state = "idle"
 	_check(not _closed(sim), "the prompt stays in the last moment")
 	sim.elapsed += TimedPress.GOOD - 0.01
-	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0) == "perfect", "and a press then counts")
+	_check(_play(sim, "player", 0.0) == "perfect", "and a press then counts")
 	var said: Array = sim.drain_events().map(func(ev): return ev.type)
 	_check(said.has("timing_result") and not said.has("timing_guarded"), "but nothing claims that a missed attack was blocked")
 	sim = _guard()
@@ -278,7 +290,7 @@ func _test_evolution_answers() -> void:
 				_check(got["grade"] == quality, "%s: answered with %s" % [name, got["grade"]])
 				_check(got["order"] == ["comeback_started", "timing_result", "timing_guarded", "evolved"], "%s: first the answer, then the evolution: %s" % [name, got["order"]])
 				_check(got["energy"] > 0.0, "%s: it gives its energy" % name)
-				var spared: int = got["hit"] - TimedPress._softer(got["hit"], quality)
+				var spared: int = got["hit"] - _shielded(got["hit"], quality)
 				_check(got["told"] == spared and spared > 0, "%s: told %d, the guard is worth %d" % [name, got["told"], spared])
 				_check(got["hp"] == got["expected"], "%s: %d HP after it evolved, by the rule %d" % [name, got["hp"], got["expected"]])
 	var none := _evolution(INF, 0.0, false)
@@ -288,12 +300,12 @@ func _test_evolution_answers() -> void:
 	# The friend's prompt is answered as well, and the press that comes twice counts once.
 	var sim = _guard()
 	sim.timed.seat("opponent", "on", true)
-	sim.timed._start(sim, "opponent", sim.units["opponent_0"], {"kind": "follow", "foe": "player_0", "move": sim.units["opponent_0"].current_move_id, "left": 0.6, "tele": ""})
+	sim.timed._start(sim, "opponent", sim.units["opponent_0"], {"kind": "guard", "foe": "player_0", "move": sim.units["opponent_0"].current_move_id, "left": 0.6, "tele": "", "cast": false})
 	var two: int = sim.timed._open["opponent"]["id"]
 	sim.elapsed += 0.6
 	_stand_still(sim)
 	sim.step()
-	_check(sim.timed.press(sim, "opponent", two, 0.0) == "perfect" and sim.timed.press(sim, "opponent", two, 0.0) == "", "the other trainer is answered too, once")
+	_check(_play(sim, "opponent", 0.0, two) == "perfect" and _play(sim, "opponent", 0.0, two) == "", "the other trainer is answered too, once")
 	# A ring that was still far from its moment is taken back at once, as before.
 	sim = _guard()
 	_stand_still(sim)
@@ -309,8 +321,13 @@ func _test_evolution_answers() -> void:
 	_stand_still(sim)
 	sim.comeback._evolve(sim, mine)
 	var before: int = mine.hp
-	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	_play(sim, "player", 0.0)
 	_check(mine.hp - before == roundi(12.0 * mine.max_hp / small), "given back in the measure of the new form: %d" % (mine.hp - before))
+
+
+# What a hit leaves when the shield of the cards (40 %) and its moment meet it.
+func _shielded(hit: int, grade: String) -> int:
+	return TimedPress._softer(maxi(1, roundi(hit * 0.6)), grade)
 
 
 func _stand_still(sim) -> void:
@@ -347,13 +364,13 @@ func _evolution(off: float, late: float, wide: bool) -> Dictionary:
 	while sim.comeback.frozen():
 		if not pressed and waited >= off + late - 0.0001:
 			pressed = true
-			grade = sim.timed.press(sim, "player", prompt["id"], off)
+			grade = _play(sim, "player", off, prompt["id"])
 		sim.step()
 		waited += sim.tick_delta
 	var events: Array = sim.drain_events()
 	var told: int = events.filter(func(ev): return ev.type == "timing_guarded").reduce(func(sum, ev): return sum + int(ev["amount"]), 0)
 	var order: Array = events.map(func(ev): return ev.type).filter(func(type): return type in ["comeback_started", "timing_result", "timing_guarded", "timing_closed", "evolved"])
-	var share := minf(1.0, float(hurt + (0 if grade not in ["good", "perfect"] else hit - TimedPress._softer(hit, grade))) / old_max + Comeback.HEAL)
+	var share := minf(1.0, float(hurt + (0 if grade not in ["good", "perfect"] else hit - _shielded(hit, grade))) / old_max + Comeback.HEAL)
 	return {"grade": grade, "order": order, "told": told, "hit": hit, "hp": mine.hp, "expected": clampi(roundi(mine.max_hp * share), 1, mine.max_hp),
 		"energy": sim.rules.sides["player"]["pokeball_progress"] + sim.rules.sides["player"]["pokeballs"] - energy}
 
@@ -369,25 +386,30 @@ func _prompts(sim, seconds := 60.0) -> Array:
 func _test_who_is_asked() -> void:
 	_check(_prompts(_sim([])).is_empty(), "no prompts for the AI")
 	_check(_prompts(_sim(["player"], "off")).is_empty(), "none with the setting off")
-	var asked := _prompts(_sim())
-	_check(asked.size() >= 2, "a person is asked during a battle: %d" % asked.size())
+	var asked := _prompts(_hard())
+	_check(asked.size() >= 1, "a person is asked during a battle: %d" % asked.size())
 	var last := -INF
 	for ev in asked:
-		_check(ev["side"] == "player" and ev["left"] >= TimedPress.MIN_LEAD - 0.001 and ev["left"] <= TimedPress.LEAD + 0.001, "there is time to react")
-		_check(ev["time"] - last >= TimedPress.GAP - 0.04, "prompts keep their distance")
+		_check(ev["side"] == "player" and ev["left"] >= TimedPress.MIN_LEAD - 0.001 and ev["left"] <= (TimedPress.LEAD_ULTIMATE if ev["ultimate"] else TimedPress.LEAD) + 0.001, "there is time to react")
+		_check(ev["ultimate"] or ev["time"] - last >= TimedPress.GAP - 0.04, "prompts keep their distance")
 		last = ev["time"]
-	_check(_prompts(_sim(["player", "opponent"])).any(func(ev): return ev["side"] == "opponent"), "in a duel both are asked")
+	var rivals = _sim(["player", "opponent"], "on", true, 41, ["bulbasaur"], ["bulbasaur"])
+	rivals.set_tactics("opponent", false)
+	for u in rivals.units.values():
+		rivals._apply_seat_bonus(u, config.creature(u.creature_id), {"start_stage": 1, "stat_mult": {"hp": 3.0, "attack": 4.0, "defense": 1.0}})
+	var duel := _prompts(rivals).map(func(ev): return ev["side"])
+	_check(duel.has("player") and duel.has("opponent"), "in a duel both are asked: %s" % [duel])
 
 
 func _test_two_seats() -> void:
 	var sim = _guard()
 	sim.timed.seat("opponent", "on", true)
-	sim.timed._start(sim, "opponent", sim.units["opponent_0"], {"kind": "follow", "foe": "player_0", "move": sim.units["opponent_0"].current_move_id, "left": 0.6, "tele": ""})
+	sim.timed._start(sim, "opponent", sim.units["opponent_0"], {"kind": "guard", "foe": "player_0", "move": sim.units["opponent_0"].current_move_id, "left": 0.6, "tele": "", "cast": false})
 	sim.elapsed += 0.6
 	var one: int = sim.timed._open["player"]["id"]
 	var two: int = sim.timed._open["opponent"]["id"]
-	_check(one != two and sim.timed.press(sim, "opponent", one, 0.0) == "", "one trainer cannot answer for the other")
-	_check(sim.timed.press(sim, "player", one, 0.0) == "perfect" and sim.timed.press(sim, "opponent", two, 0.1) == "good", "both may press in the same step")
+	_check(one != two and _play(sim, "opponent", 0.0, one) == "", "one trainer cannot answer for the other")
+	_check(_play(sim, "player", 0.0, one) == "perfect" and _play(sim, "opponent", 0.1, two) == "good", "both may press in the same step")
 	_check(not sim.drain_events().any(func(ev): return ev.type == "timing_together"), "rivals share no moment")
 	for row in [[0.0, 1], [TimedPress.TOGETHER - 0.1, 1], [TimedPress.TOGETHER + 0.1, 0]]:
 		sim = _guard()
@@ -401,21 +423,88 @@ func _test_two_seats() -> void:
 		_check(shared.size() == row[1], "two partners in time within a short while: %s s" % row[0])
 
 
-func _test_first_prompts() -> void:
-	for row in [[false, TimedPress.FIRST_LEAD], [true, TimedPress.MIN_LEAD]]:
-		for ev in _prompts(_sim(["player"], "on", row[0])):
-			_check(ev["left"] >= row[1] - 0.001, "a new trainer is asked only when there is time: %s" % ev["left"])
+# A battle whose blows are worth a shield: grass against water.
+func _hard():
+	return _sim(["player"], "on", true, 41, ["squirtle"], ["bulbasaur"])
 
 
 func _hash(attached: bool, presses: bool) -> String:
-	var sim = _sim()
+	var sim = _hard()
 	if not attached:
 		sim.timed = null
 	while sim.elapsed < 50.0 and not sim.is_over:
 		sim.step()
-		if presses and sim.timed._open.has("player") and sim.elapsed >= float(sim.timed._open["player"]["moment"]):
-			sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+		if presses and sim.timed._open.has("player") and sim.timed._open["player"]["grade"] == "" and sim.elapsed >= float(sim.timed._open["player"]["moment"]):
+			_play(sim, "player", 0.0)
 	return str(sim.state_hash())
+
+
+# The light means: this card can be played now and will help.
+func _test_the_card_must_be_there() -> void:
+	var asked := func(setup: Callable) -> bool:
+		var sim = _guard(0.8)
+		sim.timed._open.clear()
+		sim.timed._last.clear()
+		sim.rules.sides["player"]["pokeballs"] = 2
+		setup.call(sim, sim.units["player_0"])
+		sim.timed.tick(sim)
+		return sim.timed._open.has("player")
+	_check(asked.call(func(_sim, _mine): pass), "with energy and a shield in hand the card lights up")
+	_check(not asked.call(func(sim, _mine): sim.rules.sides["player"]["pokeballs"] = 0), "not without energy")
+	_check(not asked.call(func(sim, mine): sim.apply_shield(mine, 2.0, 0.4)), "not under a shield that lasts")
+	_check(asked.call(func(sim, mine): sim.apply_shield(mine, 0.3, 0.4)), "but under one that ends before the hit")
+	_check(not asked.call(func(_sim, mine): mine.max_hp = 100000), "not for a small hit")
+	# The light goes out when the energy goes elsewhere.
+	var sim = _guard(0.8)
+	sim.rules.sides["player"]["pokeballs"] = 0
+	_check(_closed(sim), "and it goes out when the energy is spent")
+	# A shield in the battle's own way, without any prompt, is worth what it always was.
+	sim = _guard()
+	sim.timed._open.clear()
+	_check(_play(sim, "player", 0.0) == "" and is_equal_approx(sim.units["player_0"].shield_reduction, 0.4), "a shield without a light is the usual one")
+	sim = _guard()
+	_check(sim.timed.played(sim, "player", "swap", "player_0", {"prompt": sim.timed._open["player"]["id"], "off": 0.0}) == "", "another card is no answer")
+	_check(sim.timed.played(sim, "player", "shield", "player_1", {"prompt": sim.timed._open["player"]["id"], "off": 0.0}) == "", "nor a shield for somebody else")
+	_check(sim.timed.answers("player", "shield") and not sim.timed.answers("player", "swap") and not sim.timed.answers("opponent", "shield"), "only the answer may be played in a standstill")
+
+
+# An ultimate lights the card in time for its first real hit, wherever that comes from, and does not wait for the gap.
+func _test_ultimates() -> void:
+	var asked := 0
+	var ids: Array = config.data.moves.keys().filter(func(move): return String(config.move(move).get("ultimate_pattern", "")) != "" and float(config.move(move).get("power", 0.0)) > 0.0)
+	_check(ids.size() > 100, "all ultimates are tried: %d" % ids.size())
+	for id in ids:
+		var sim = _guard()
+		sim.timed._open.clear()
+		sim.timed._last["player"] = sim.elapsed
+		var mine = sim.units["player_0"]
+		var foe = sim.units["opponent_0"]
+		foe.state = "idle"
+		sim.start_signature(foe, id, mine.position)
+		var spot: Vector2 = mine.position
+		var moment := -1.0
+		var hit := -1.0
+		var ultimate := false
+		for _n in 90:
+			mine.position = spot
+			mine.state = "recovering"
+			mine.action_time_left = 9.0
+			sim.rules.sides["player"]["pokeballs"] = 2
+			sim.step()
+			for ev in sim.drain_events():
+				if ev.type == "timing_open" and moment < 0.0:
+					moment = float(ev.time) + float(ev.left)
+					ultimate = ev.ultimate
+				elif ev.type == "timing_moved":
+					moment = float(ev.time) + float(ev.left)
+				elif ev.type == "damage" and ev.target_id == mine.id and ev.move_id == id and hit < 0.0 and moment >= 0.0:   # a weak first blow may land before a harder one lights the card
+					hit = ev.time
+			if hit >= 0.0:
+				break
+		_check(hit < 0.0 or moment < 0.0 or ultimate and absf(hit - moment) < TimedPress.PERFECT, "%s: lit for %s s, hit at %s s" % [id, moment, hit])
+		asked += int(moment >= 0.0)
+	_check(asked > ids.size() / 2, "most of them light the shield: %d of %d" % [asked, ids.size()])
+	print("ultimates that light the shield: %d of %d" % [asked, ids.size()])
 
 
 func _test_whole_battles() -> void:
@@ -426,233 +515,165 @@ func _test_whole_battles() -> void:
 	_check(pressed == _hash(true, true), "the same presses give the same battle again")
 
 
-func _test_view() -> void:
+func _event(sim, type: String, more := {}) -> Dictionary:
+	return {"type": type, "side": "player", "unit_id": "player_0", "prompt": 1, "time": sim.elapsed}.merged(more, true)
+
+
+func _opening(sim, more := {}) -> Dictionary:
+	return _event(sim, "timing_open", {"kind": "guard", "card": "shield", "foe": "opponent_0", "left": 0.5, "good": 0.17, "perfect": 0.07, "first": false}).merged(more, true)
+
+
+func _view(sim, field := Rect2(0, 206, 720, 758)):
 	var view := ArenaView.new()
 	root.add_child(view)
-	var sim = _guard(0.5)
-	view.setup(sim, SpriteLibrary.new())
-	view.set_viewer_side("player")
-	view.set_field_rect(Rect2(0, 206, 720, 758))
-	await process_frame
-	var ring = view._timing
-	var open := {"type": "timing_open", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "left": 0.5, "good": 0.17,
-		"perfect": 0.07, "first": true, "time": sim.elapsed}
-	view.handle_event(open)
-	_check(ring._prompts.is_empty(), "rings of other screens are not drawn")
-	ring.set_keys({"player": {"key": "RB", "x": 0.5, "y": 1.0}})
-	view.handle_event(open)
-	view._process(0.016)
-	await process_frame
-	await process_frame
-	var p = ring._prompts["player"]
-	_check(p.at != Vector2.ZERO and ring.tapped(p.at) and not ring.tapped(p.at + Vector2(0, 500)), "the ring is on the creature and can be tapped there")
-	_check(ring._size(p, p.moment) == 1.0 and ring._size(p, p.moment - 0.5) > 1.5, "it closes at the moment")
-	# Snapshots that came late and all at once: the ring closes when the attack hits, whatever the way took.
-	for late in [0.1, 0.4, 1.0]:
-		var began: float = sim.elapsed
-		sim.elapsed += late
-		ring.handle(open.merged({"time": began}, true))
-		_check(absf(p.moment - ring._now() - (0.5 - late)) < 0.01, "an event %s s older than its state closes in time" % late)
-	ring.handle(open.merged({"time": sim.elapsed}, true))
-	sim.elapsed += 0.3
-	ring._settle(p, ring._now())
-	_check(absf(p.moment - ring._now() - 0.2) < 0.01, "a later state that came through faster corrects it")
-	var set_to: float = p.moment
-	sim.elapsed -= 0.2
-	ring._settle(p, ring._now())
-	_check(p.moment == set_to, "a slower one does not")
-	for n in ring.RECENT:
-		sim.elapsed += 0.001
-		ring._settle(p, ring._now())
-	_check(p.moment > set_to + 0.15, "but a referee that stood still moves the moment")
-	ring.handle(open.merged({"time": sim.elapsed}, true))
-	ring.stop({"side": "player", "prompt": 9, "off": 0.0})
-	_check(p.stopped_at < 0.0, "a stop for another prompt is ignored")
-	ring.stop({"side": "player", "prompt": 1, "off": 0.1})
-	var size: float = p.press_r
-	_check(p.stopped_at >= 0.0 and size < 1.0 and p.grade == "" and p.word.get_size().x == 0.0 and not ring.tapped(p.at), "the ring stops at once and says nothing")
-	await process_frame
-	view.handle_event({"type": "timing_result", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "grade": "perfect",
-		"reward": "energy", "amount": 0.2, "time": sim.elapsed})
-	await process_frame
-	_check(p.grade == "perfect" and p.word.get_size().x > 0.0 and p.gain.get_size().x > 0.0 and not ring.tapped(p.at), "the result is written once")
-	_check(p.press_r == size, "the ring stays where it was stopped")
-	view.handle_event({"type": "timing_guarded", "side": "player", "unit_id": "player_0", "prompt": 1, "amount": 7, "time": sim.elapsed})
-	view.handle_event({"type": "timing_together", "sides": ["player", "other"], "time": sim.elapsed})
-	await process_frame
-	_check(p.kept == 7 and p.both_at >= 0.0, "a real block and a shared moment are shown")
-	_check(p.gain.get_size().x > 0.0 and p.guarded.get_size().x > 0.0, "the block does not hide what the press gave")
-	view.queue_free()
-
-
-# The referee takes an unanswered prompt back about 0.4 s after its ring has faded on the screen. That word must not
-# light the ring up again.
-func _test_missed_ring_is_gone() -> void:
-	var view := ArenaView.new()
-	root.add_child(view)
-	var sim = _guard(0.5)
-	view.setup(sim, SpriteLibrary.new())
-	view.set_viewer_side("player")
-	var ring = view._timing
-	ring.set_keys({"player": {"key": "RB", "x": 0.5, "y": 1.0}})
-	ring.handle({"type": "timing_open", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "left": 0.5, "good": 0.17,
-		"perfect": 0.07, "first": false, "time": sim.elapsed})
-	var p = ring._prompts["player"]
-	p.moment = ring._now() - p.good - TimedPress.LATENCY - TimedPress.STEP
-	_check(ring._seen(p, ring._now()) == 0.0, "a missed ring has faded")
-	ring.handle({"type": "timing_closed", "side": "player", "unit_id": "player_0", "prompt": 1, "time": sim.elapsed})
-	_check(ring._seen(p, p.closed_at) == 0.0 and ring._seen(p, p.closed_at + 0.05) == 0.0, "and stays gone when the referee takes it back: %s" % ring._seen(p, p.closed_at))
-	# Taken back while it is fading it goes on from there; taken back early it fades from full.
-	p.moment = p.closed_at - p.good - ring.FADE * 0.5
-	_check(ring._seen(p, p.closed_at) <= 0.51, "it does not get brighter on the way")
-	_check(ring._glow() == 1.0, "a good press shines")
-	ring.quiet = true
-	_check(ring._glow() < 0.5, "and is only a faint light on a sad day")
-	p.moment = p.closed_at + 0.4
-	# The real clock has no round numbers: at the very end 1e-14 may be left, so "gone" is asked a millisecond later.
-	_check(ring._seen(p, p.closed_at) == 1.0 and absf(ring._seen(p, p.closed_at + ring.FADE * 0.5) - 0.5) < 0.001
-		and ring._seen(p, p.closed_at + ring.FADE) < 0.001 and ring._seen(p, p.closed_at + ring.FADE + 0.001) == 0.0, "a prompt taken back early fades")
-	view.queue_free()
-
-
-# Two partners on one spot: both buttons can be read, and the shared word covers no name.
-func _test_two_on_one_spot() -> void:
-	root.size = Vector2i(1400, 1100)   # headless starts with a tiny window, where all text would be far too large
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	for apart in [Vector2.ZERO, Vector2(26, 8), Vector2(-30, -6), Vector2(4, 40)]:
-		for corner in [Vector2(0.5, 0.5), Vector2(0.06, 0.5), Vector2(0.94, 0.5), Vector2(0.5, 0.06), Vector2(0.5, 0.95), Vector2(0.94, 0.95)]:
-			var view := ArenaView.new()
-			root.add_child(view)
-			var sim = _guard(0.5)
-			sim.side_teams["opponent"] = sim.side_teams["player"]
-			TeamView.set_trainers(sim, {"player": {"name": "Ayao", "player": 0, "mark": 1}, "opponent": {"name": "Xiaowei", "player": 1, "mark": 2}})
-			view.setup(sim, SpriteLibrary.new())
-			view.set_viewer_side("player")
-			view.set_field_rect(Rect2(0, 206, 720, 758))
-			var mine = sim.units["player_0"]
-			mine.position = sim.arena.clamp_unit(sim.arena.size * corner, mine.radius)
-			sim.units["opponent_0"].position = sim.arena.clamp_unit(mine.position + apart, mine.radius)
-			for n in 3:
-				view._process(0.016)
-			var ring = view._timing
-			ring.set_keys({"player": {"key": "E", "seat": 1, "x": 0.1, "y": 1.0}, "opponent": {"key": "P", "seat": 2, "x": 0.9, "y": 1.0}})
-			for row in [["player", "player_0", 1], ["opponent", "opponent_0", 2]]:
-				ring.handle({"type": "timing_open", "side": row[0], "unit_id": row[1], "prompt": row[2], "kind": "guard", "left": 0.5, "good": 0.17,
-					"perfect": 0.07, "first": false, "time": sim.elapsed})
-			view._process(0.016)
-			await process_frame
-			await process_frame
-			var one = ring._prompts["player"]
-			var two = ring._prompts["opponent"]
-			var where := "%s apart at %s" % [apart, corner]
-			_check(one.button.has_area() and two.button.has_area() and not one.button.intersects(two.button), "both buttons can be read, %s: %s %s" % [where, one.button, two.button])
-			for p in [one, two]:
-				_check(view.field_rect.grow(1.0).encloses(p.button), "the button stays on the field, %s" % where)
-			for row in [["player", "player_0", 1], ["opponent", "opponent_0", 2]]:
-				ring.handle({"type": "timing_result", "side": row[0], "unit_id": row[1], "prompt": row[2], "kind": "guard", "grade": "good", "reward": "", "amount": 0.0, "time": sim.elapsed})
-			ring.handle({"type": "timing_together", "sides": ["player", "opponent"], "time": sim.elapsed})
-			view._process(0.016)
-			await process_frame
-			await process_frame
-			var words: Array = [one.both_box, two.both_box].filter(func(box): return box.has_area())
-			_check(not words.is_empty(), "the shared word is shown, %s" % where)
-			for box in words:
-				for tag in view._labels_view.name_tags.shown():
-					_check(not box.intersects(tag.rect), "it covers no name, %s: %s %s" % [where, box, tag.rect])
-			_check(words.size() < 2 or not words[0].intersects(words[1]), "it is not written over itself, %s" % where)
-			view.queue_free()
-
-
-# Whatever says "tap here" can be tapped, all of it, wherever the creature stands and however narrow the screen is.
-func _test_touch() -> void:
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED   # one unit is one pixel, as in a page of this size
-	root.size = Vector2i(1400, 1100)
-	for locale in ["zh", "en"]:
-		Loc.set_locale(locale)
-		for field in [Rect2(0, 206, 720, 758), Rect2(0, 100, 360, 420), Rect2(300, 40, 640, 640), Rect2(0, 0, 1280, 900)]:
-			for big in [1.0, 1.6]:
-				await _touch(field, big, "点这里" if locale == "zh" else "Tap here", false)
-		await _touch(Rect2(0, 206, 720, 758), 1.0, "点这里" if locale == "zh" else "Tap here", true)
-	Loc.set_locale("en")
-
-
-func _touch(field: Rect2, big: float, label: String, both: bool) -> void:
-	var view := ArenaView.new()
-	root.add_child(view)
-	var sim = _guard(0.8)
 	view.setup(sim, SpriteLibrary.new())
 	view.set_viewer_side("player")
 	view.set_field_rect(field)
-	var ring = view._timing
-	var keys := {"player": {"key": label, "tap": true, "x": 0.5, "y": 1.0}}
-	if both:   # two seats share the picture: the button leans to its player's side
-		keys = {"player": {"key": label, "tap": true, "x": 0.1, "y": 1.0, "seat": 1}, "opponent": {"key": "P", "x": 0.9, "y": 1.0, "seat": 2}}
-	ring.set_keys(keys)
-	var mine = sim.units["player_0"]
-	mine.radius *= big
-	var where := "%s %s x%.1f%s" % [label, field.size, big, " two seats" if both else ""]
-	for at in [Vector2(0.5, 0.5), Vector2(0.0, 0.5), Vector2(1.0, 0.5), Vector2(0.5, 0.0), Vector2(0.5, 1.0), Vector2(1.0, 1.0), Vector2(0.0, 0.0)]:
-		mine.position = sim.arena.clamp_unit(sim.arena.size * at, mine.radius)
-		view.handle_event({"type": "timing_open", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "left": 0.8, "good": 0.17,
-			"perfect": 0.07, "first": true, "time": sim.elapsed})
-		for n in 3:
-			view._process(0.5)
-			await process_frame
-		var p = ring._prompts["player"]
-		_check(p.button.has_area() and field.grow(1.0).encloses(p.button), "%s at %s: the button is in the field %s %s" % [where, at, p.button, ring._stage.field_rect])
-		_check(_all_tapped(ring, p.button), "%s at %s: the whole button can be tapped" % [where, at])
-		_check(p.lesson.has_area() and _all_tapped(ring, p.lesson), "%s at %s: so can the lesson that says so" % [where, at])
-		_check(ring.tapped(p.at), "%s at %s: and the ring" % [where, at])
-		var seen: Rect2 = p.button
-		var way: Vector2 = Vector2(0.0, 1.0 if at.y < 0.5 else -1.0) * 100.0
-		mine.position = sim.arena.clamp_unit(mine.position + way, mine.radius)
-		view._views["player_0"].snap_to(mine.position)
-		view._process(0.0)
-		await process_frame
-		_check(p.button.position.distance_to(seen.position) > 10.0, "%s at %s: the creature walked on" % [where, at])
-		_check(_all_tapped(ring, seen) and _all_tapped(ring, p.button), "%s at %s: the finger lands where the button just was" % [where, at])
-		var small: Vector2 = p.button.size.max(Vector2.ONE * ring.FINGER / view._phys)
-		_check(ring._reach(p.button).size >= small.min(field.size) - Vector2.ONE, "%s at %s: a finger has room" % [where, at])
-		_check(not ring.tapped(Vector2(field.get_center().x, field.end.y + 30.0)), "%s at %s: the cards below keep their taps" % [where, at])
-		ring.handle({"type": "timing_closed", "side": "player", "unit_id": "player_0", "prompt": 1, "time": sim.elapsed})
-		_check(not ring.tapped(p.button.get_center()) and not ring.tapped(p.lesson.get_center()), "%s at %s: later nothing answers" % [where, at])
+	return view
+
+
+func _test_view() -> void:
+	var sim = _guard(0.5)
+	var view = _view(sim)
+	await process_frame
+	var cards = view._timing
+	view.handle_event(_opening(sim))
+	_check(cards._prompts.is_empty() and cards.lit("player").is_empty(), "cards of other screens are not lit")
+	cards.set_keys({"player": {"x": 0.5, "y": 1.0, "seat": 1}})
+	view.handle_event(_opening(sim))
+	for n in 3:
+		view._process(0.05)
+	await process_frame
+	var p = cards._prompts["player"]
+	var now: Dictionary = cards.lit("player")
+	_check(now.get("card") == "shield" and now.share < 0.6 and not now.hot, "the shield is lit: %s" % [now])
+	_check(cards._dim.visible and cards._dark > 0.0, "the rest of the field goes dark")
+	_check(p.at != Vector2.ZERO and p.from != Vector2.ZERO and p.at != p.from, "both creatures stay bright")
+	# Snapshots that came late and all at once: the moment is when the attack hits, whatever the way took.
+	for late in [0.1, 0.4, 1.0]:
+		var began: float = sim.elapsed
+		sim.elapsed += late
+		cards.handle(_opening(sim, {"time": began}))
+		_check(absf(cards._prompts["player"].moment - cards._now() - (0.5 - late)) < 0.01, "an event %s s older than its state is on time" % late)
+	cards.handle(_opening(sim))
+	p = cards._prompts["player"]
+	sim.elapsed += 0.3
+	cards._settle(p, cards._now())
+	_check(absf(p.moment - cards._now() - 0.2) < 0.01, "a later state that came through faster corrects it")
+	var set_to: float = p.moment
+	sim.elapsed -= 0.2
+	cards._settle(p, cards._now())
+	_check(p.moment == set_to, "a slower one does not")
+	for n in cards.RECENT:
+		sim.elapsed += 0.001
+		cards._settle(p, cards._now())
+	_check(p.moment > set_to + 0.15, "but a referee that stood still moves the moment")
+	cards.handle(_event(sim, "timing_moved", {"left": 1.2}))
+	_check(absf(p.moment - cards._now() - 1.2) < 0.01, "an ultimate that comes later moves it too")
+	cards.handle(_opening(sim))
+	p = cards._prompts["player"]
+	cards.stop({"side": "player", "prompt": 9})
+	_check(p.played_at < 0.0 and not cards.lit("player").is_empty(), "a card for another prompt is ignored")
+	cards.stop({"side": "player", "prompt": 1})
+	_check(p.played_at >= 0.0 and cards.lit("player").is_empty() and p.grade == "" and p.word.get_size().x == 0.0, "the played card is dark at once and nothing is said yet")
+	for n in 12:
+		view._process(0.05)
+	_check(not cards._dim.visible, "and the field is bright again")
+	view.handle_event(_event(sim, "timing_result", {"kind": "guard", "grade": "perfect", "reward": "energy", "amount": 0.4}))
+	_check(p.grade == "perfect" and p.word.get_size().x > 0.0 and p.more.get_size().x > 0.0, "the result is written")
+	view.handle_event(_event(sim, "timing_guarded", {"amount": 7}))
+	view.handle_event(_event(sim, "timing_guarded", {"amount": 5}))
+	view.handle_event({"type": "timing_together", "sides": ["player", "other"], "time": sim.elapsed})
+	view._process(0.016)
+	await process_frame
+	await process_frame
+	_check(p.kept == 12 and p.both_at >= 0.0, "a real block and a shared moment are shown")
+	_check(p.box.has_area() and view.field_rect.grow(1.0).encloses(p.box), "the words stand in the field: %s" % p.box)
 	view.queue_free()
 	await process_frame
 
 
-func _all_tapped(ring, box: Rect2) -> bool:
-	for x in [0.02, 0.5, 0.98]:
-		for y in [0.02, 0.5, 0.98]:
-			if not ring.tapped(box.position + box.size * Vector2(x, y)):
-				return false
-	return true
+# What nobody answered: hit or not hit, never a word about a block; and nothing comes back when the referee ends the prompt.
+func _test_missed() -> void:
+	var sim = _guard(0.5)
+	var view = _view(sim)
+	await process_frame
+	var cards = view._timing
+	cards.set_keys({"player": {"x": 0.5, "y": 1.0, "seat": 1}})
+	var hit := {"type": "damage", "source_id": "opponent_0", "target_id": "player_0", "amount": 9, "time": sim.elapsed}
+	for landed in [true, false]:
+		cards.handle(_opening(sim))
+		var p = cards._prompts["player"]
+		p.opened = cards._now() - 1.0
+		p.moment = cards._now()
+		p.told = sim.elapsed
+		if landed:
+			cards.handle(hit)
+		cards.update(0.016)
+		_check(not p.hurt, "there is still time for the card")
+		p.moment = cards._now() - p.good - 0.01
+		cards.update(0.016)
+		_check(p.hurt == landed and (p.word.get_size().x > 0.0) == landed, "only a real hit is mentioned: %s" % landed)
+		_check(cards.lit("player").is_empty(), "the card is dark")
+		cards.handle(_event(sim, "timing_closed"))
+		_check((p.closed_at >= 0.0) != landed, "the end of the prompt changes nothing on the screen")
+	# Early: one word, no shield around the creature.
+	cards.handle(_opening(sim))
+	cards.handle(_event(sim, "timing_result", {"kind": "guard", "grade": "early", "reward": "", "amount": 0.0}))
+	var q = cards._prompts["player"]
+	_check(not cards._won(q) and q.word.get_size().x > 0.0 and q.more.get_size().x == 0.0, "early is said and nothing else")
+	view.queue_free()
+	await process_frame
 
 
-# With a card in hand that waits for its target, a tap belongs to the card, even on the ring. The prompt just runs on.
-func _test_card_first() -> void:
+# Two partners on one spot: the words of both can be read.
+func _test_two_on_one_spot() -> void:
+	for calm in [false, true]:
+		for apart in [Vector2.ZERO, Vector2(26, 8), Vector2(-30, -6), Vector2(4, 40)]:
+			for corner in [Vector2(0.5, 0.5), Vector2(0.06, 0.5), Vector2(0.94, 0.5), Vector2(0.5, 0.06), Vector2(0.5, 0.95), Vector2(0.94, 0.95)]:
+				var sim = _guard(0.5)
+				sim.side_teams["opponent"] = sim.side_teams["player"]
+				TeamView.set_trainers(sim, {"player": {"name": "Ayao", "player": 0, "mark": 1}, "opponent": {"name": "Xiaowei", "player": 1, "mark": 2}})
+				var view = _view(sim)
+				var mine = sim.units["player_0"]
+				mine.position = sim.arena.clamp_unit(sim.arena.size * corner, mine.radius)
+				sim.units["opponent_0"].position = sim.arena.clamp_unit(mine.position + apart, mine.radius)
+				for n in 3:
+					view._process(0.016)
+				var cards = view._timing
+				cards.calm = calm
+				cards.set_keys({"player": {"seat": 1, "x": 0.1, "y": 1.0}, "opponent": {"seat": 2, "x": 0.9, "y": 1.0}})
+				for row in [["player", "player_0", 1], ["opponent", "opponent_0", 2]]:
+					var who := {"side": row[0], "unit_id": row[1], "prompt": row[2]}
+					cards.handle(_opening(sim, who))
+					cards.handle(_event(sim, "timing_result", {"kind": "guard", "grade": "perfect", "reward": "", "amount": 0.0}).merged(who, true))
+					cards.handle(_event(sim, "timing_guarded", {"amount": 12}).merged(who, true))
+				view._process(0.016)
+				await process_frame
+				await process_frame
+				var one: Rect2 = cards._prompts["player"].box
+				var two: Rect2 = cards._prompts["opponent"].box
+				_check(one.has_area() and two.has_area() and not one.intersects(two), "both can be read, %s apart at %s: %s %s" % [apart, corner, one, two])
+				_check(view.field_rect.grow(1.0).encloses(one) and view.field_rect.grow(1.0).encloses(two), "they stay on the field, %s at %s: %s %s" % [apart, corner, one, two])
+				view.queue_free()
+
+
+# On a phone the hand is drawn below the field: the shield there is lit, and playing it is the same tap as always.
+func _test_card_on_a_phone() -> void:
 	var sim = _guard(0.8)
 	sim.rules.sides["player"]["pokeballs"] = 5
 	var hud := JourneyHud.new()
 	hud.size = Vector2(720, 1280)
 	root.add_child(hud)
 	hud.setup(sim, "player")
+	hud.lit = func(): return {"card": "shield", "share": 0.5, "hot": true}
 	await process_frame
-	var taps := [0]
+	await process_frame
+	var spot := hud.lit_slot("shield")
+	_check(spot.has_area() and hud._was_lit and not hud.lit_slot("nothing").has_area(), "the shield is found in the hand")
 	var played: Array = []
-	hud.ring_at = func(_point): return true   # the prompt is wherever the finger lands
-	hud.ring_tap = func(): taps[0] += 1
-	hud.card_play_requested.connect(func(_id, target): played.append(target))
-	var card: Dictionary = hud._hand().filter(func(c): return c["kind"] == "swap")[0]
-	var spot: Vector2 = (hud._strip_chips(card)[0]["rect"] as Rect2).get_center()
-	hud._armed_card = card
-	_check(hud._has_point(spot), "a card that waits for its target hears the tap")
-	hud._on_pointer_down("touch", 0, spot)
-	_check(taps[0] == 0 and played.size() == 1 and hud._armed_card.is_empty(), "a target on the ring is a target: taps %d, cards %d" % [taps[0], played.size()])
-	_check(String(sim.timed._open["player"]["grade"]) == "", "the prompt runs on and is not answered")
-	hud._armed_card = card
-	hud._on_pointer_down("touch", 0, hud._field_rect.get_center())
-	_check(taps[0] == 0, "nor does a tap beside the targets answer the prompt")
-	hud._armed_card = {}
-	hud._on_pointer_down("touch", 0, hud._field_rect.get_center())
-	_check(taps[0] == 1, "without a card it does, as before")
+	hud.card_play_requested.connect(func(id, target): played.append([id, target]))
+	hud._on_pointer_down("touch", 0, spot.get_center())
+	hud._on_pointer_up("touch", 0, spot.get_center())
+	_check(played.size() == 1 and played[0][0] == "player_shield", "one tap on it plays it: %s" % [played])
 	hud.queue_free()

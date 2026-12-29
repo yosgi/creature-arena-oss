@@ -11,7 +11,7 @@ MODULE = Path(__file__).parents[1]/'web/shared-hand.js'
 SCRIPT = """
 const {SharedHand,faceKeys}=await import(%s)
 const node=()=>({dataset:{},style:{},classList:{add(){}},setAttribute(){},append(){},remove(){},appendChild(){},replaceChildren(){},getContext:()=>({drawImage(){}})})
-globalThis.document={createElement:node}
+globalThis.document={createElement:node,createElementNS:()=>node(),body:{toggleAttribute(){}}}
 const card=(id,kind)=>({id,kind,title:id,cost:1,targets:[{ok:true,target:{unit_id:'u'},name:'u'}]})
 const S=card('shield','shield'),S2=card('shield2','shield'),W=card('swap','swap'),P=card('partner','partner'),Q=card('partner2','partner'),E=card('evolve','evolve'),L=card('sig','signature')
 const names=(cards,page)=>{const r=faceKeys(cards,page);return [Object.fromEntries(Object.entries(r.keys).map(([k,c])=>[k,c.id])),r.pages]}
@@ -66,7 +66,7 @@ class SharedHandKeys(unittest.TestCase):
           const {SharedHand}=await import(%s)
           const node=tag=>({tag,drawn:0,kids:[],dataset:{},style:{},classList:{add(){}},setAttribute(){},append(...a){this.kids.push(...a)},remove(){},appendChild(){},
             replaceChildren(...a){this.kids=a},getContext(){return {drawImage:()=>{this.drawn++}}}})
-          globalThis.document={createElement:node}
+          globalThis.document={createElement:node,createElementNS:()=>node(),body:{toggleAttribute(){}}}
           const here=new Set(), jobs=[]
           const hand=new SharedHand(()=>{},0,{paint:(c,k)=>here.has(k),load:k=>new Promise((ok,no)=>jobs.push([k,ok,no]))})
           const unit=form=>({form,hp:5,max_hp:9})

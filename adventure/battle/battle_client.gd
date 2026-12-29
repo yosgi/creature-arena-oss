@@ -28,28 +28,70 @@ var match_id := ""
 # remaining cards, leaving the signature slot and all hit targets aligned.
 class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var evolution_locked := true
-	var ring_at: Callable    # (point) -> bool: whether a tap there answers this player's timed press
-	var ring_tap: Callable
+	var lit: Callable          # () -> {card, share, hot}: the card that is lit now (timed_cards.gd)
+	var _was_lit := false
 
 	func _init() -> void:
 		super._init()
 		charge_color = Color("3fc4f2")
 		side_cards = false
 
-	# A tap on the closing ring is only that: it never reaches the cards. But a chosen card waits for its target, and then
-	# the tap is the card's.
-	func _for_ring(point: Vector2) -> bool:
-		return _armed_card.is_empty() and ring_at.is_valid() and ring_at.call(point)
-
-	func _has_point(point: Vector2) -> bool:
-		return super._has_point(point) or _for_ring(point)
-
-	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
-		if _press.is_empty() and _accept_press(kind, pos) and _for_ring(pos):
-			ring_tap.call()
-			_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
+	# The lit card on a phone: its rim fills until the moment, brackets close on it, and at the moment it is gold.
+	func _draw() -> void:
+		super._draw()
+		var now: Dictionary = lit.call() if lit.is_valid() else {}
+		if now.is_empty() or _overlay_visible:
 			return
-		super._on_pointer_down(kind, index, pos)
+		var slot := lit_slot(str(now.card))
+		if not slot.has_area():
+			return
+		var hand := get_hand_area()
+		for box in [Rect2(hand.position, Vector2(hand.size.x, slot.position.y - hand.position.y)), Rect2(hand.position.x, slot.position.y, slot.position.x - hand.position.x, slot.size.y),
+				Rect2(slot.end.x, slot.position.y, hand.end.x - slot.end.x, slot.size.y)]:
+			if box.has_area():
+				draw_rect(box, Color(0.024, 0.055, 0.078, 0.5))
+		var color := Color("ffe27a") if now.hot else Color("fff6d2")
+		var rim := slot.grow(5.0 * _scale)
+		draw_rect(rim, Color("10262d"), false, 10.0 * _scale)
+		var corners := [Vector2(rim.get_center().x, rim.position.y), Vector2(rim.end.x, rim.position.y), rim.end, Vector2(rim.position.x, rim.end.y), rim.position, Vector2(rim.get_center().x, rim.position.y)]
+		var left: float = float(now.share) * 2.0 * (rim.size.x + rim.size.y)
+		for i in 5:
+			var side: Vector2 = corners[i + 1] - corners[i]
+			var part := clampf(left / side.length(), 0.0, 1.0)
+			if part > 0.0:
+				draw_line(corners[i], corners[i] + side * part, color, (10.0 if now.hot else 7.0) * _scale)
+			left -= side.length()
+
+	func _process(delta: float) -> void:
+		super._process(delta)
+		var on: bool = lit.is_valid() and not (lit.call() as Dictionary).is_empty()
+		if on or _was_lit:
+			queue_redraw()
+		_was_lit = on
+
+	# The lit shield needs one tap even with a friend on the field, where a tap otherwise asks whom to protect.
+	func _on_pointer_up(kind: String, index: int, pos: Vector2) -> void:
+		var card: Dictionary = _press.get("card", {})
+		var now: Dictionary = lit.call() if lit.is_valid() else {}
+		var mine := {"unit_id": _active_id(viewer_side)}
+		if _press.get("dragging", true) or str(_press.get("kind", "")) != kind or int(_press.get("index", -1)) != index or kind == _ignored_kind \
+				or now.is_empty() or str(card.get("kind", "")) != "shield" or str(now.card) != "shield" or not bool(_can_play(card, mine).get("ok", false)):
+			super._on_pointer_up(kind, index, pos)
+			return
+		_last_release = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
+		_press = {}
+		_request_card(card, mine, pos)
+		queue_redraw()
+
+	func lit_slot(kind: String) -> Rect2:
+		var slot := 0
+		for card in _hand():
+			if card.kind == "signature":
+				continue
+			if card.kind == kind:
+				return get_hand_slot_rect(slot)
+			slot += 1
+		return Rect2()
 
 	# Reserve balls for actual catches. The card row spends renewable energy, drawn as round drops of light.
 	func _draw_ball(c: Vector2, r: float, fill: float, flash: bool) -> void:
@@ -143,7 +185,7 @@ func _process(_delta):
 		events.clear()
 		match_id = ""
 		return
-	if packet.has("ring"):   # the page saw the press: the ring stops at once, the referee's answer follows
+	if packet.has("ring"):   # the page saw the lit card played: the dark lifts at once, the referee's answer follows
 		if screen != null and packet.ring is Dictionary:
 			screen.arena_view._timing.stop(packet.ring)
 		return
@@ -176,11 +218,10 @@ func _process(_delta):
 			else:
 				music.stop())
 		screen.setup(self, SpriteLibrary.new())
-		screen.hud.ring_at = func(point: Vector2) -> bool:
-			return screen != null and screen.arena_view._timing.tapped(point - screen.arena_view.global_position)
-		screen.hud.ring_tap = func(): browser.arenaTap()
+		screen.hud.lit = func() -> Dictionary: return screen.arena_view._timing.lit(viewer_side) if screen != null else {}
 		browser.arenaMounted(match_id)
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))
+	screen.arena_view._timing.calm = bool(packet.get("calm", false))
 	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))
 

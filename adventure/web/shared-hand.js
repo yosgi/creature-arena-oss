@@ -24,6 +24,8 @@ export function faceKeys(cards, page = 0) {
   return {keys, pages, page}
 }
 const swapKeys = ['a', 'x', 'y']
+// What the foe of a lit card is about to do (game/timing.js).
+export const threat = ({ foe, ultimate }) => ultimate ? tr('{foe}要放绝招了', { foe }) : tr('{foe}的强力攻击要来了', { foe })
 const reasonText = {
   insufficient_pokeballs: tr('能量不足'), swap_cooldown: tr('换人冷却'),
   partner_cooldown: tr('伙伴冷却'), signature_cooldown: tr('绝招蓄力中'),
@@ -142,6 +144,14 @@ export class SharedHand {
     this.infoKey = ''
     this.trainer = null
     this.live = []
+    // The rim of the lit card fills until the moment; the words above the hand say what is coming.
+    this.lit = null
+    this.rim = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    this.rim.setAttribute('class', 'timed-rim')
+    this.rim.setAttribute('aria-hidden', 'true')
+    this.rim.innerHTML = '<rect pathLength="1"/><rect class="run" pathLength="1"/>'
+    this.word = make('p', 'timed-word')
+    this.word.setAttribute('role', 'status')
   }
   clear() {
     this.match = ''
@@ -151,6 +161,7 @@ export class SharedHand {
     this.infoKey = ''
     this.held = false
     this.live = []
+    this.light(null)
     this.root.remove()
     this.info.remove()
   }
@@ -290,6 +301,55 @@ export class SharedHand {
       this.build(layout)
     }
     for (const write of this.live) write()
+    this.shine()
+  }
+  // The card to light (timing.lit()), or null. Asked with every state of the battle.
+  light(lit) {
+    if (lit && this.lit && lit.prompt === this.lit.prompt && lit.moment === this.lit.moment) return
+    const fresh = lit && lit.prompt !== this.lit?.prompt
+    this.lit = lit && { ...lit }
+    clearTimeout(this.dark)
+    // No state may come for a while: the light goes out by itself.
+    if (lit) this.dark = setTimeout(() => this.light(null), Math.max(0, lit.moment + lit.good - performance.now() / 1000) * 1000)
+    if (!lit || fresh) this.run = null
+    this.shine()
+    if (fresh) this.say()
+  }
+  shine() {
+    const lit = this.lit, el = lit && this.root.isConnected && !this.root.hidden ? this.root.querySelector('.shared-card[data-kind="' + lit.card + '"]') : null
+    if (el !== this.litCard) {
+      this.litCard?.classList.remove('lit')
+      el?.classList.add('lit')
+      this.litCard = el
+      this.run = null
+      if (el) el.append(this.rim)
+      else this.rim.remove()
+    }
+    document.body.toggleAttribute('data-timed', !!el)
+    if (!el) return this.word.remove()
+    if (this.run === lit.moment) return
+    // The rim runs on the browser's own clock; a moment that moves only changes how much is left.
+    this.run = lit.moment
+    const now = performance.now() / 1000, whole = Math.max(.1, lit.moment - lit.from), done = Math.max(0, now - lit.from) / whole
+    this.anim?.cancel()
+    this.anim = this.rim.lastChild.animate([{ strokeDashoffset: 1 - done }, { strokeDashoffset: 0 }], { duration: Math.max(50, (lit.moment - now) * 1000), fill: 'forwards' })
+    el.classList.remove('hot')
+    clearTimeout(this.heat)
+    this.heat = setTimeout(() => el.classList.add('hot'), Math.max(0, lit.moment - .16 - now) * 1000)
+  }
+  // Above the hand, or beside it where the cards stand in a column.
+  say() {
+    const lit = this.lit, ui = this.root.parentNode
+    if (!lit || !this.litCard || !ui) return
+    this.word.replaceChildren(make('strong', '', threat(lit)))
+    if (lit.first) this.word.append(make('span', '', fingers() ? tr('牌边走满一圈时点这张牌') : tr('牌边走满一圈时按 {key}', { key: keyName(lit.card === 'shield' ? 'B' : 'A') })))
+    const area = ui.getBoundingClientRect(), hand = this.root.getBoundingClientRect(), column = document.body.dataset.battle === 'stack'
+    const cards = this.litCard.parentNode.getBoundingClientRect()
+    this.word.style.right = area.right - (column ? cards.left - 8 : hand.right) + 'px'
+    this.word.style.left = column ? '' : hand.left - area.left + 'px'
+    this.word.style.top = column ? cards.top - area.top + 'px' : Math.max(4, hand.top - area.top - 8) + 'px'
+    this.word.dataset.at = column ? 'beside' : hand.top - area.top > 90 ? 'above' : 'over'
+    ui.append(this.word)
   }
   build(layout) {
     const live = this.live = []
@@ -411,7 +471,7 @@ export class SharedHand {
     const target = index < 0 ? card.targets.find(t => t.ok) : card.targets[index]
     if (!target?.ok) return
     this.selection = null
-    this.send('card', {card_id: id, target: target.target})
+    this.send('card', {card_id: id, target: target.target}, card.kind)
     this.render()
   }
   turn(step) {

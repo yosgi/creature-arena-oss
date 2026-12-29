@@ -23,7 +23,7 @@ sys.path[:0] = [str(HERE.parent/'server'), str(HERE/'stage')]
 PAGE = """<!doctype html><meta charset="utf-8"><title>试一试对战</title>
 <style>body{font:20px system-ui;background:#132b33;color:#fff6d2;display:grid;place-content:center;height:100vh;margin:0;text-align:center;gap:18px}
 button{font:inherit;padding:14px 34px;margin:0 8px;border:0;background:#ffe06a;cursor:pointer}p{margin:0;line-height:1.7}</style>
-<p>先一场野外战，再一场道馆战，来回轮流。<br>圈碰到亮环时按一下。手柄 RB；单人键盘 G；双人键盘左边 E、右边 P。<br>打完点「继续探索」：手柄 A；单人键盘 E；双人键盘左边 F、右边 K。</p>
+<p>先一场野外战，再一场道馆战，来回轮流。<br>对手要出重招时，「护盾」牌会亮起来：等牌边走满一圈再按。手柄 B；单人键盘 Q；双人键盘左边 G、右边 L。<br>打完点「继续探索」：手柄 A；单人键盘 E；双人键盘左边 F、右边 K。</p>
 <div><button onclick="go(1)">一个人</button><button onclick="go(0)">两个人</button></div>
 <script>async function go(solo){
 await fetch('/try/start?solo='+solo,{method:'POST'})
@@ -121,7 +121,7 @@ def make(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--port', type=int, default=8791)
+    parser.add_argument('--port', type=int, default=8792)
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
     from aiohttp import web

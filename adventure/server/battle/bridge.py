@@ -171,9 +171,8 @@ class Match:
         self.locales = ['zh_CN', 'zh_CN']
         self.meta = dict(id=self.id, loaded=[False, solo], mounted=[False, solo], count=3)
         self.inbox = []
-        # Timed presses (battle/timing.py): what the seats pressed, the settings of the seats, and
-        # the seats that have pressed in time once.
-        self.presses = []
+        # Cards played at the right moment (battle/timing.py): the settings of the seats, and the seats
+        # that have managed it once.
         self.timing = [None, None]
         self.resting = {}  # seat -> last press of a trainer who put the controller down before the battle, or None
         self.timed = []
@@ -197,12 +196,7 @@ class Match:
               and isinstance(val, dict)):
             if (len(self.inbox) < 14 and isinstance(val.get('target'), dict)
                 and isinstance(val.get('card_id'), str) and sendable(val)):
-                self.inbox.append(dict(seat=i, card=val))
-        elif name == 'timing' and self.meta['count'] == 0 and not self.winner:
-            press = timing.clean(val)
-            # One press per seat and step is enough: a prompt can only be answered once.
-            if press and all(p['seat'] != i for p in self.presses):
-                self.presses.append(dict(seat=i, **press))
+                self.inbox.append(dict(seat=i, card=timing.clean(val)))
 
     def close(self):
         # A fight can end (retreat, lost connection) while its referee is still starting. advance()
@@ -298,9 +292,8 @@ class Match:
         """Send what the seats did and wait for the answer."""
         proc = self.process
         self.write(dict(cards=self.inbox, assist=self.assist, delta=delta, join=join,
-                        locales=self.locales, presses=self.presses, timing=self.timing))
+                        locales=self.locales, timing=self.timing))
         self.inbox = []
-        self.presses = []
         await proc.stdin.drain()
         while True:
             raw = await proc.stdout.readline()

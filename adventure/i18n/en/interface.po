@@ -1884,12 +1884,12 @@ msgid "界面大小"
 msgstr "Interface size"
 
 #: web/game/settings.js
-msgid "战斗按键时机"
-msgstr "Timed press in battle"
+msgid "看准时机出牌"
+msgstr "Play cards at the right moment"
 
 #: web/game/settings.js
-msgid "光圈合拢时按一下：绝招或能量攒得更快，挡下的那一击也轻一些。"
-msgstr "Press as the ring closes: your ultimate or energy fills faster, and a blocked hit hurts less."
+msgid "牌亮起来时，等牌边走满一圈再按：挡得更多，还退回一些能量。"
+msgstr "When a card lights up, wait until its rim is full: it blocks more and gives some energy back."
 
 #: web/game/settings.js
 msgid "返回标题画面"
@@ -1918,10 +1918,6 @@ msgstr "Music on"
 #: web/game/sound.js web/index.html
 msgid "音乐 关"
 msgstr "Music off"
-
-#: web/game/timing.js
-msgid "点这里"
-msgstr "Tap here"
 
 #: web/game/timing.js
 msgid "更宽松"
@@ -2292,6 +2288,14 @@ msgid "员工专用"
 msgstr "Staff only"
 
 #: web/shared-hand.js
+msgid "{foe}要放绝招了"
+msgstr "{foe} is about to use its ultimate"
+
+#: web/shared-hand.js
+msgid "{foe}的强力攻击要来了"
+msgstr "A strong attack from {foe} is coming"
+
+#: web/shared-hand.js
 msgid "能量不足"
 msgstr "Not enough energy"
 
@@ -2342,6 +2346,14 @@ msgstr "{left} left"
 #: web/shared-hand.js
 msgid "{name} 体力"
 msgstr "{name}'s HP"
+
+#: web/shared-hand.js
+msgid "牌边走满一圈时点这张牌"
+msgstr "Tap this card when its rim is full"
+
+#: web/shared-hand.js
+msgid "牌边走满一圈时按 {key}"
+msgstr "Press {key} when its rim is full"
 
 #: web/shared-hand.js
 msgid "手牌"
