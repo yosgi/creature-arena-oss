@@ -142,6 +142,11 @@ function frame({ rect: r }, rows, door, wall, light) {
   r(0, end, W, 2 * T, wall); r(0, end, W, 4, INK); r(0, end + 4, W, 3, light)
   r(door * T - 4, end, T + 8, 2 * T, INK); r(door * T, end, T, T + 6, '#e8d3a0'); r(door * T, end, T, 3, '#fff3cf')
 }
+// The notice for a taster (maple_eggs.py): pinned to the back of the menu board, it looks over its edge.
+function wanted(r, x, y) {
+  r(x, y, 16, 17, INK); r(x + 1, y + 1, 14, 15, '#fffaf0'); r(x + 1, y + 13, 14, 3, '#e4d8bd'); r(x + 7, y + 12, 3, 3, '#e2563f')
+  r(x + 3, y + 3, 10, 2, '#c9523f'); r(x + 3, y + 7, 8, 1, '#7a6a68'); r(x + 3, y + 9, 10, 1, '#7a6a68')
+}
 function board({ rect: r }, [x, y], paper, ink) {
   const u = x * T, v = y * T
   r(u + 3, v + 4, 3, 18, INK); r(u + 18, v + 4, 3, 18, INK); r(u - 4, v - 12, 32, 22, INK); r(u - 2, v - 10, 28, 18, WOOD); r(u, v - 8, 24, 14, paper)
@@ -187,7 +192,7 @@ const maple = {
       const u = x * T, v = y * T
       if (name === '保温柜') { r(u + 1, v - 14, w * T - 2, h * T + 12, INK); r(u + 3, v - 12, w * T - 6, h * T + 7, '#b4aca6'); r(u + 6, v - 8, w * T - 12, 30, '#ffdf94'); for (let i = 0; i < 2; i++) { r(u + 8 + i * 17, v + 8, 14, 10, '#4a2420'); r(u + 9 + i * 17, v + 9, 6, 7, '#fff'); r(u + 16 + i * 17, v + 9, 5, 3, '#ffd451'); r(u + 16 + i * 17, v + 13, 5, 3, '#d2523f') } }
       else if (name === '长凳') { r(u + 2, v + 6, w * T - 4, 13, INK); r(u + 3, v + 6, w * T - 6, 8, '#c08a55'); r(u + 8, v + 14, 4, 8, INK); r(u + w * T - 12, v + 14, 4, 8, INK); r(u + 18, v + 4, 15, 7, '#d8403a'); r(u + 38, v + 4, 15, 7, '#2f4f7a'); r(u + 35, v + 5, 1, 8, CREAM) }
-      else { r(u + 4, v - 16, w * T - 8, 34, INK); r(u + 6, v - 14, w * T - 12, 28, '#2f4a42'); for (let i = 0; i < 4; i++) r(u + 9, v - 10 + i * 6, 14 + i * 5 % 12, 2, i ? '#fff4cf' : '#ffce7a') }
+      else { r(u + 4, v - 16, w * T - 8, 34, INK); r(u + 6, v - 14, w * T - 12, 28, '#2f4a42'); for (let i = 0; i < 4; i++) r(u + 9, v - 10 + i * 6, 14 + i * 5 % 12, 2, i ? '#fff4cf' : '#ffce7a'); if (name === '菜单牌') wanted(r, u + 30, v - 27) }
     }
     board(art, map.inspect, '#fff4cf', '#c9523f')
   },
