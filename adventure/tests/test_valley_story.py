@@ -830,6 +830,31 @@ class NobodyHidesThemAlone(NobodyHidesThem):
     solo = True
 
 
+class FaceToFace(Village):
+    def test_whoever_comes_from_below_does_not_stand_before_the_face(self):
+        f = self.f
+        f.flags.update({V.MET: '1'})
+        for i in (0, 1):
+            f.seen[i].update({V.ENTER: 1, V.LOOK: 1, V.FLOWER: 1})
+        f.init_valley()
+        self.run_for(1)
+        for key in (V.GRANNY, V.ALU, V.GU, V.AUNTIE, V.TINDER):
+            with self.subTest(key):
+                self.close()
+                who = f.valley_granny if key == V.GRANNY else f.valley_locals.get(key)
+                pos = who.pos if who else center(SPOTS[key]['x'], SPOTS[key]['y'])
+                x, y = cell(pos)
+                near = [(x, y+1), (x, y-1), (x-1, y), (x+1, y)]
+                self.put(0, *next(q for q in near if clear(center(*q), VALLEY, f.walls(0, VALLEY))))
+                self.put(1, x+4, y+3)
+                f.open_talk(0, key)
+                self.assertEqual(key, f.panel[0][0])
+                self.run_for(3)
+                self.assertEqual(key, f.panel[0][0])  # the page stays
+                u, v = who.pos if who else pos
+                self.assertFalse(covers(f.players[0]['pos'], (u-14, v-34, u+14, v+8)), f.players[0]['pos'])
+
+
 class PagesStayReadable(Village):
     """A page stays open while the friend moves the story on: what is really sent never fails."""
     STAGES = {'live': {V.MET: '1'}, 'odd': {V.MET: '1', V.ODD: '1'}}

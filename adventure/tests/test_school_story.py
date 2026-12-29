@@ -247,6 +247,17 @@ class Hides(Helpers):
             f.school_slap(0, 1)
             self.assertEqual(desk, f.school_marks['dust'][1])
 
+    def test_whoever_talks_with_shade_outside_stands_beside_it(self):
+        f, s = self.f, SPOTS[KEEPER]
+        f.school_stage = lambda: STAY
+        self.put(0, (s['x'], s['y']+1), s['z'])
+        self.put(1, (s['x']+4, s['y']+2), s['z'])
+        f.open_talk(0, KEEPER)
+        self.tick(3)
+        self.assertEqual(KEEPER, f.panel[0][0])
+        u, v = center(s['x'], s['y'])
+        self.assertFalse(covers(f.players[0]['pos'], (u-14, v-34, u+14, v+8)), f.players[0]['pos'])
+
     def test_the_window_speaks_of_the_night_by_night(self):
         self.f.school_stage = lambda: TOGETHER
         for hour, word in ((12, '太阳'), (23, '月光')):

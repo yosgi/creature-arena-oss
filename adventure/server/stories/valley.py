@@ -765,8 +765,9 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         for i in here:
             key = self.panel[i] and self.panel[i][0]
             who = self.valley_granny if key == GRANNY else self.valley_locals.get(key)
-            if who and not who.moving:
-                x, y = who.pos  # whoever talks with somebody stands beside them, not before their face
+            if who and not who.waypoints or key in (ALU, GU):
+                # Whoever talks with somebody stands beside them, not before their face.
+                x, y = who.pos if who else center(SPOTS[key]['x'], SPOTS[key]['y'])
                 self.make_way(key, VALLEY, Aside(beside=(x-14, y-34, x+14, y+8)))
         if phase == 'farewell':
             self.valley_say_goodbye(here)
