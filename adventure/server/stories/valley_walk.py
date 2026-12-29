@@ -5,7 +5,7 @@ from field.give_way import STOP, give_way, in_the_way, meets
 from field.movement import direction
 from stories.valley_guest import SEAT, SERVES, called
 from stories.valley_words import (
-    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, GUEST_FOX, MET, MOUTH, PET_JOINED, SEEN_WELL,
+    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, GUEST_FOX, MET, MOUTH, PET_BOTH, PET_JOINED, SEEN_WELL,
     SEND, SENT, STAY, STROLL, TRACK_STAND, VALLEY, WELL)
 from world.regions import VILLAGE, cell, center, clear, route
 
@@ -123,21 +123,24 @@ class ValleyWalk:
 
     def valley_stroke(self, i):
         """In the morning. When the friend strokes it as well it goes to one after the other, or sits beside both."""
+        both = False
         if self.valley_pet and self.now-self.valley_pet[1] < 4:
             j = self.valley_pet[0]
+            both = i != j
             if i != j and not (self.valley_beside(i) and self.valley_beside(j)):
                 self.valley_pet_next = [i]
                 return
         self.valley_pet_now(i)
         self.valley_pet_told = self.valley_beside(i)
         if self.valley_pet_told:  # else when it has come to them
-            self.valley_pet_say(i)
+            self.valley_pet_say(i, both)
 
-    def valley_pet_say(self, i):
-        """The friend reads it too, unless it still comes to them."""
+    def valley_pet_say(self, i, both=False):
+        """The friend reads it too, unless it still comes to them. With both hands on it other words: the same ones again
+        looked as if the second stroke had been lost."""
         for j in self.witnesses(i):
             if j not in self.valley_pet_next:
-                self.notice(j, PET_JOINED)
+                self.notice(j, PET_BOTH if both else PET_JOINED)
 
     def valley_pet_turns(self):
         """Who waits for it is asked nothing yet, nor is the one before them: both questions come together."""

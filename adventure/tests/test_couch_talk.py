@@ -278,6 +278,29 @@ class Dawn(Village):
                             self.assertFalse(any(n and '就一起走' in str(n[1]) for n in f.notices), 'it would stand beside the card')
 
 
+class StrokeTogether(Dawn):
+    test_an_answer_leaves_the_page_of_the_friend_open = None
+
+    def test_both_strokes_count_and_are_told_apart_from_one(self):
+        """Beside each other the second one only said the same words again, and looked lost."""
+        for first in (0, 1):
+            for late in (0, .3):
+                with self.subTest(first=first, late=late):
+                    f, pages = self.pages()
+                    one, two = (p['pos'] for p in f.players)
+                    f.valley_fox.pos = [(one[0]+two[0])/2, (one[1]+two[1])/2+20]
+                    pages.hold(first, A)
+                    pages.run(late)
+                    pages.hold(1-first, A)
+                    pages.run(HOLD+.4)
+                    self.assertFalse(any(p and p[0] == V.DAWN for p in f.panel))
+                    self.assertEqual([V.PET_BOTH]*2, [f.notices[i][1] for i in (0, 1)])
+                    pages.hold(0, None)
+                    pages.hold(1, None)
+                    pages.run(9)
+                    self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])  # both are asked again
+
+
 class TooSoon(Village):
     """A press that comes with the page, before the answers can be read: it answers nothing, and the box says why."""
 

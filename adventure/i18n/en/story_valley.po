@@ -811,6 +811,10 @@ msgid "九尾眯起眼睛，把头往你手心里顶了顶。尾尖的火又亮�
 msgstr "Ninetales half closes its eyes and pushes its head into your hand. The flame at the tip of its tail glows a little brighter."
 
 #: server/stories/valley_words.py
+msgid "两只手一起落在它头上。九尾看看这个，又看看那个，尾尖的火全亮了。"
+msgstr "Two hands come down on its head together. Ninetales looks at one of you, then at the other, and every flame on its tails lights up."
+
+#: server/stories/valley_words.py
 msgid "毛还是软的，上面落了一层细细的灰。你一点一点替它拂干净。"
 msgstr "Its fur is still soft, under a layer of fine ash. Bit by bit, you brush it clean."
 
