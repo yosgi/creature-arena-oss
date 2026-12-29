@@ -29,7 +29,7 @@ from field.staging import walkable
 from stories.registry import hooks
 from world.regions import GATES, TILE, cell, center, clear
 
-HEAD = 36  # pixels from the feet of a trainer to the top of the head
+HEAD = 50  # pixels from the feet of a trainer to the top of the hair or the hat
 SLIM = 11  # half of their width without the arms: two in neighbouring cells do not hide each other
 CHEST = 12  # pixels of a box above its lower edge that may be covered: legs
 ROOM = 22  # pixels from the middle of a way at which somebody walks past

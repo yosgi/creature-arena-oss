@@ -186,6 +186,16 @@ class Faces(unittest.TestCase):
         for at, hides in (((10, 11), True), ((10, 10), True), ((9, 10), False), ((11, 10), False), ((10, 12), False), ((11, 11), False)):
             self.assertEqual(hides, covers(center(*at), him), at)
 
+    def test_a_hat_hides_from_the_lower_edge_of_a_cell_as_well(self):
+        """People do not stop in the middle of cells. One 13 pixels lower still has their hat in the face of the other."""
+        him, (x, y) = person(10, 10), center(10, 10)
+        self.assertEqual([True, True, True, False, False], [covers([x, y+low], him) for low in (11, 24, 37, 46, 48)])
+
+    def test_everybody_still_finds_a_place_in_every_scene(self):
+        """What a head hides grew; the place in the cell two below somebody is as good as before."""
+        for u in range(5, 9):
+            self.assertFalse(covers(center(u, 12), person(u, 10)))
+
 
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class Partners(unittest.TestCase):
