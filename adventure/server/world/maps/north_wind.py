@@ -44,7 +44,7 @@ MMMMT........................ddd......sssMM..........R..RR...MMM
 MMMM...................ddddddddd......sss..M.................MMM
 MMMM.T..#..............ddddddddd......ssss.M...RR.........MMMMMM
 MMMMT........................dddd......sss.MMM............MMMMMM
-MMMMT.........................dddd.....sss.MMMMM...MMMMMM.MMMMMM
+MMMMT.........................dddd.....sss.MMMMM...MMMMMM..MMMMM
 MMMM.T.........................dddd....sss.M..............MMMMMM
 MMMM............................dddd..ssss.....iiiiiiii...MMMMMM
 MMMMT....................T......dddd.ssss....iiiiiiiiiiii.M..MMM
