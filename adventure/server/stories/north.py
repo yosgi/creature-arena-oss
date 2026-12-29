@@ -262,6 +262,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
                     and not self.north_gone() and not self.north_supper())
         if k == TANG and at == 'rope' and self.n_rope['mode'] in ('fly', 'catch'):
             return False  # the button belongs to the rope while it comes; she herself is drawn all the same
+        if k == MUBO and self.n_show and self.n_show[0] == 'look':
+            return False  # Machamp tries once more, and then his words come by themselves (north_first)
         if k in PLACES:
             return self.north_outside(k)
         if k == GATE:

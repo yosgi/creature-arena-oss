@@ -145,6 +145,27 @@ class Map(unittest.TestCase):
                     run(f, 1)
                     self.assertIn('还差', str(f.actions(0)['text']))
 
+    def test_no_button_for_mubo_while_machamp_tries_once_more(self):
+        """It was lit for four seconds, and pressing it did nothing."""
+        for solo in (True, False):
+            f = make(solo, at=(35, 18))
+            f.flags.pop('north_met')
+            for i in (0, 1):
+                f.seen[i].pop(MEET)
+            lit = lambda: any(s['id'] == MUBO for s in f.trip_view(0)['spots'])
+            shown = 0
+            while not f.panel[0]:
+                f.tick(.1)
+                self.assertLess(shown, 80)
+                if f.n_show:
+                    shown += 1
+                    self.assertFalse(lit())
+            self.assertGreater(shown, 30)
+            for i in (0, 1):
+                f.panel[i], f.unread[i] = None, []
+            run(f, .2)
+            self.assertTrue(lit())
+
     def test_the_way_to_machamp_ends_beside_it_and_opens_the_talk(self):
         f = make(at=(32, 20))
         f.trip_action(0, 'site', MACHAMP)
