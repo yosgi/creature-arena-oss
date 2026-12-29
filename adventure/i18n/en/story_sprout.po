@@ -28,6 +28,10 @@ msgid "转转盘"
 msgstr "Turn the dial"
 
 #: server/stories/sprout.py
+msgid "看看信"
+msgstr "Read the letters"
+
+#: server/stories/sprout.py
 msgid "叶子"
 msgstr "Leaf"
 

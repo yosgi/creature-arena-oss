@@ -312,6 +312,11 @@ class Company(unittest.TestCase):
           const box=site=>M.handled({trip:{spots},rest:[]},0,{focus:{pick:{id:{site},at:[5,5]}},at:[132,150],look:{},rows:[]}).map(q=>q.box)
           out([box('kite'),box('sheep')])""")
         self.assertEqual([[[98, 66, 130, 112]], []], got)
+        # So are the signs over the night book, as long as somebody holds it open: they were cut off at the upper edge.
+        got = node(self.MORE+"""
+          const n=code=>M.handled({trip:{sprout:{code}},rest:[]},0,{at:[372,180],look:{},rows:[]}).map(q=>q.box[1]<100&&q.box[3]>130)
+          out([n([]),n([0,1,2,3])])""")
+        self.assertEqual([[], [True]], got)
 
 
 class InTheWorld(unittest.TestCase):

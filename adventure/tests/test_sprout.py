@@ -116,6 +116,7 @@ class Tower(Town):
         for n in list(f.sprout_code):
             f.act(1, 'resolve', [f.actions(1)['ticket'], 'sign%d' % n])
         self.assertIn(sprout.BOX, f.flags)
+        self.assertEqual(['看看信'], [s['verb'] for s in f.trip_view(1)['spots'] if s['id'] == sprout.BOX])
         for i in (0, 1):
             self.assertEqual(sprout.LETTER, f.actions(i)['id'])
             self.assertEqual(bags[i].get('tonic', 0)+1, f.life.bags[i]['tonic'])
