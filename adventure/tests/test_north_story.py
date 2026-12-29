@@ -307,7 +307,7 @@ class Trail(unittest.TestCase):
             f.players[0]['pos'] = nail[:2]
             run(f, .2)
         self.assertEqual(6, f.north_trail())
-        self.assertIn(['aron', 0], f.trip_view(0)['escorts'])
+        self.assertIn(['aron', 0, 1.33], f.trip_view(0)['escorts'])
         put(f, 0, 55, 19)
         tap(f, 0, TIE)
         pick(f, 0, 'back')

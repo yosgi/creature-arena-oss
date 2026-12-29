@@ -192,7 +192,7 @@ function supper(art, c, objects, t, ids, calls) {
   objects.push([y - 6, () => {
     picture(c, 'nw_table', x, y)
     // Aron under the table, gnawing on a spoon.
-    c.save(); c.beginPath(); c.rect(x - 8, y - 9, 62, 14); c.clip(); mon(art, ids, 'aron', x + 28, y + 3, 0, 19, t); c.restore(); art.rect(x + 14, y - 4 + Math.sin(t * 18), 9, 2, '#dfe6ec')
+    c.save(); c.beginPath(); c.rect(x - 8, y - 9, 62, 14); c.clip(); mon(art, ids, 'aron', x + 28, y + 3, 0, 24, t); c.restore(); art.rect(x + 14, y - 4 + Math.sin(t * 18), 9, 2, '#dfe6ec')
     for (const [n, a] of [-9, 2, 24, 41, 52].entries()) for (let k = 0; k < 2; k++) { const p = (t * .5 + n * .3 + k / 2) % 1; art.oval(x + a + Math.sin(p * 6 + n) * 2, y - 20 - (n === 2 ? 8 : 0) - p * 13, 2 + p * 2, 2, p > .6 ? '#ffffff22' : '#ffffff66') }
     for (const a of [-13, 61]) { art.rect(x + a - 2, y - 30, 5, 8, INK); art.rect(x + a - 1, y - 29, 3, 6, '#ffd98a'); art.glow(x + a, y - 26, 26, '#ffb85a3a') }
   }])

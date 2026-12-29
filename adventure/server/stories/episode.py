@@ -145,7 +145,7 @@ class Episode:
     # --- What the browser sees ---
     view: Hook = None  # (field, i, z) -> entries for the trip part of the view
     decorate: Hook = None  # (field, i, spots): labels and marks of the places in sight
-    escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None
+    escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None; a third number is its scale (.62)
 
     eggs: tuple = ()  # optional scenes for certain partners, see stories/eggs.py
 

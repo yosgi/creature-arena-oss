@@ -11,6 +11,7 @@ from stories.north_data import (ASIDE, BLOW, CATCH, DEN_MID, FIELD_MID, FLIGHT, 
                                 SLOPE_MID, SOUTH, STUDS, TEA, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
                                 WIND_WARN)
 from world import north_map as nm
+from world.boxes import Aside
 from world.regions import MAPS, PASSABLE, cell, center, clear
 
 
@@ -215,6 +216,9 @@ class NorthGames:
             return gap <= length+1
 
         mode = a['mode']
+        if self.n_pot and mode in ('sneak', 'eat'):
+            # Neither a trainer nor a partner stands in the pot while it eats.
+            self.make_way('north_pot', WIND, Aside(ways=([list(self.n_pot), [self.n_pot[0]+15, self.n_pot[1]]],)))
         if mode == 'dash':
             if go(center(*NOOKS[a['nook']]), 170):
                 a.update(mode='hide', t=self.now)

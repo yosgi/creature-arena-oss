@@ -971,7 +971,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
         const look=escortLook(escort[0])
         if(look!==null)hero(look,ex,ey-(look===12?talkHop(o=>o.who==='阿牧'):0),companion.face,companion.moving?t*8:null,.95)
-        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
+        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',escort[2]||.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
         c.restore()
       }])
     }

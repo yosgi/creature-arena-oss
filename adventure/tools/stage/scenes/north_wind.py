@@ -76,6 +76,11 @@ def both_choose(s, f, choice):
     f.north_vote(0, choice)
 
 
+def aron_eats(f):
+    f.n_pot = list(center(49, 28))
+    f.n_aron.update(mode='eat', pos=[f.n_pot[0]+15, f.n_pot[1]], face=2, t=f.now+1e6)
+
+
 DONE = {'bridge': '1', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0}
 
 
@@ -122,6 +127,10 @@ SCENES = {
     'nw-tea-back': lambda s: ready(s, 24, 34, flags={'north_met': 1, 'timber': '1', 'north_hop': '012'}),
     'nw-slope': lambda s: ready(s, 14, 33, flags={'north_met': 1}),
     'nw-den': lambda s: ready(s, 49, 31, flags={'north_met': 1, 'north_trail': 5}),
+    'nw-aron-eat': lambda s: aron_eats(ready(s, 47, 28, apart=(51, 27), flags={'north_met': 1, 'north_trail': 5})),
+    'nw-aron-follow': lambda s: ready(s, 50, 26, apart=(52, 25), flags={'north_met': 1, 'north_trail': 6}),
+    'nw-aron-pass': lambda s: ready(s, 4, 8, apart=(4, 6), flags={'north_met': 1, 'north_trail': 6}),
+    'nw-aron-home': lambda s: ready(s, 54, 20, apart=(55, 21), flags={'north_met': 1, 'stone': '1', 'north_trail': 6}),
     'nw-bird': step('bird', 30, 17, apart=(34, 17)),
     **{f'nw-nest{n}': nest(n) for n in (1, 3, 5, 7, 8)},
     'nw-beam': step('beam', 32, 14, apart=(32, 8)),
