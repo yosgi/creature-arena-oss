@@ -49,6 +49,7 @@ LINES = {
 }
 TITLES = {LOST: '站长', ASKED: '阿穗', HINT: '阿麦', RAILS: '屋顶'}
 STAGE = (12, 4)  # where the twins stand in the gym, for the picture of their talk
+HEARS = 130  # pixels from them within which they speak to somebody
 RAILING = (7, 3)  # the north side of the roof, and how near one sees over it, in pixels
 SEES = 66
 
@@ -72,6 +73,7 @@ WIDE = 200  # pixels from the station master within which somebody still walks u
 LAST = 'tower'
 SPEAKS = 5  # seconds before he says the next thing
 
+INSIDE = (4, 10), (5, 10)  # where the two stop in the lobby; the lady comes to their right side
 WAIT = 60  # seconds one waits at the door for the answer of the friend
 STATION_SAID = '「往北的货车，一排上我就去叫你们。」'
 
@@ -100,13 +102,19 @@ class MapleStory:
         if not self.maple_known():
             return None
         z = self.players[i]['region']
-        if z == GYM and self.maple_badge(i):
+        if z == GYM and self.maple_badge(i) and self.maple_sees_twins(i):
             if not self.has_read(i, LOST):
                 return None if self.has_read(i, ASKED) else ASKED
             return None if self.has_read(i, HINT) or self.has_read(i, RAILS) else HINT
         if z == ROOF and self.maple_sees_north(i) and self.has_read(i, LOST) and not self.has_read(i, RAILS):
             return RAILS
         return None
+
+    def maple_sees_twins(self, i):
+        """Whether this trainer stands before the twins, who have come in. They are not in the room from the start."""
+        room, p = self.gym_rooms.get(GYM), self.players[i]
+        return bool(room and room.stage['state'] not in ('away', 'enter') and p['region'] == GYM
+                    and dist(p['pos'], center(*STAGE)) <= HEARS)
 
     def maple_sees_north(self, i):
         p = self.players[i]
@@ -252,6 +260,17 @@ class MapleStory:
         self.town_asked[i], self.town_passed[i] = self.now, True
         if not self.town_offer or self.town_offer[1] is not None:
             self.town_offer = [self.now, None]
+        self.band_step_in(i)
+
+    def band_step_in(self, i):
+        """From the doormat back into the hall, so that nobody hears the lady from outside."""
+        from field.placing import way_to  # which imports the stories
+        seats = [s for s in ((0, 1) if self.solo else (i,)) if self.players[s]['region'] == LOBBY]
+        for seat in seats:
+            p, goal = self.players[seat], center(*INSIDE[seat])
+            way = way_to(p['pos'], goal, LOBBY, self.walls(seat, LOBBY))
+            if way:
+                self.turn_aside(seat, way, center(INSIDE[1][0]+2, INSIDE[1][1]))
 
     def band_reads(self, j):
         """Whether the friend still thinks about it and is waited for: a minute at most, and nobody who sleeps."""
@@ -352,7 +371,7 @@ class MapleStory:
 TALKS = (LOST, ASKED, HINT, RAILS)
 ONCE = {
     LOST: Once(cast=lambda f, i: f.maple_cast(LOST)),
-    ASKED: Once(still=lambda f, i: not f.has_read(i, LOST), cast=lambda f, i: f.maple_cast(ASKED)),
-    HINT: Once(still=lambda f, i: not f.has_read(i, RAILS), cast=lambda f, i: f.maple_cast(HINT)),
+    ASKED: Once(near=lambda f, i: f.maple_sees_twins(i), still=lambda f, i: not f.has_read(i, LOST), cast=lambda f, i: f.maple_cast(ASKED)),
+    HINT: Once(near=lambda f, i: f.maple_sees_twins(i), still=lambda f, i: not f.has_read(i, RAILS), cast=lambda f, i: f.maple_cast(HINT)),
     RAILS: Once(near=lambda f, i: f.maple_sees_north(i), cast=lambda f, i: f.maple_cast(RAILS)),
 }

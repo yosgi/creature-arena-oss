@@ -15,18 +15,19 @@ const FLOOR=TOWER
 const MINE=new Set(['room.homing_tent','room.maple_bakery',...FLOOR])
 
 // The lady of the front desk: at her place, or round the desk to the door with the two wristbands (stories/maple_story.py).
-const TO_DOOR=[[10*T+12,6*T-13],[7*T+12,5*T],[7*T+12,12*T+10]], DESK_SPEED=95
+const TO_DOOR=[[10*T+12,6*T-13],[7*T+12,5*T],[7*T+12,8*T],[6*T+18,10*T+14]], DESK_SPEED=150
 function deskLady(offer,now) {
   const [x0,y0]=TO_DOOR[0], still={x:x0,y:y0,face:0,home:true,walks:false}
   if(!offer) return still
-  const lengths=TO_DOOR.slice(1).map(([x,y],n)=>Math.hypot(x-TO_DOOR[n][0],y-TO_DOOR[n][1])), all=lengths[0]+lengths[1]
+  const lengths=TO_DOOR.slice(1).map(([x,y],n)=>Math.hypot(x-TO_DOOR[n][0],y-TO_DOOR[n][1])), all=lengths.reduce((a,b)=>a+b)
   const out=Math.min(all,((offer[1]??now)-offer[0])*DESK_SPEED), back=offer[1]==null?0:Math.max(0,now-offer[1]-1.5)*DESK_SPEED
   let d=Math.max(0,out-back)
   if(!d) return still
-  const walks=back?true:offer[1]==null&&out<all, leg=d>lengths[0]?1:0
-  if(leg) d-=lengths[0]
+  const walks=back?true:offer[1]==null&&out<all
+  let leg=0
+  while(leg<lengths.length-1&&d>lengths[leg]) d-=lengths[leg++]
   const [ax,ay]=TO_DOOR[leg], [bx,by]=TO_DOOR[leg+1], k=d/lengths[leg]
-  return {x:ax+(bx-ax)*k,y:ay+(by-ay)*k,home:false,walks,face:walks?face8((bx-ax)*(back?-1:1),(by-ay)*(back?-1:1)):0}
+  return {x:ax+(bx-ax)*k,y:ay+(by-ay)*k,home:false,walks,face:walks?face8((bx-ax)*(back?-1:1),(by-ay)*(back?-1:1)):6}
 }
 
 // ---- Walls and floors ----
@@ -175,24 +176,24 @@ export function drawTownRoom(art,g,objects,id,s,pos,t,ids) {
   let open=at.some(([x,y])=>Math.hypot(x-84,y-84)<44)?.9:0
   if(floor===0) {
     // A wall-sized screen: creatures rolling in the grass, over and over.
-    const sx=14*T, sy=14; rect(sx-3,sy-3,5*T+6,64,LINE); rect(sx,sy,5*T,58,'#8fd6ea'); rect(sx,sy+34,5*T,24,'#8fd07a'); rect(sx,sy+34,5*T,2,'#c4f0a0')
-    g.save(); g.beginPath(); g.rect(sx,sy,5*T,58); g.clip(); for(let k=0;k<4;k++) { const x=sx+mod(now*6+k*40,160)-20; oval(x,sy+10+k%2*7,11,4,'#ffffffcc') }
+    const sx=15.4*T, sy=14, sw=3.6*T; rect(sx-3,sy-3,sw+6,64,LINE); rect(sx,sy,sw,58,'#8fd6ea'); rect(sx,sy+34,sw,24,'#8fd07a'); rect(sx,sy+34,sw,2,'#c4f0a0')
+    g.save(); g.beginPath(); g.rect(sx,sy,sw,58); g.clip(); for(let k=0;k<4;k++) { const x=sx+mod(now*6+k*40,160)-20; oval(x,sy+10+k%2*7,11,4,'#ffffffcc') }
     ;['togepi','eevee','chikorita','pichu'].forEach((k,n)=>{ if(!ids[k]) return; const loop=mod(now/6+n*.25,1), x=sx-14+loop*150, y=sy+48+n%2*6; g.save(); g.translate(x,y-8); if(n%2) g.rotate(loop*PI*8); art.sprite(ids[k],0,8,6,n%2?'Idle':'Walk',.62,now+n,false,true); g.restore() }); g.restore()
-    for(let k=1;k<5;k++) rect(sx+k*T-.5,sy,1,58,'#ffffff30'); rect(sx,sy+29,5*T,1,'#ffffff30')
+    for(let k=1;k<4;k++) rect(sx+k*sw/4-.5,sy,1,58,'#ffffff30'); rect(sx,sy+29,sw,1,'#ffffff30')
     // The receptionist, the round guide robot, and staff walking about.
     const talk=town.says?.some(q=>q[0]==='sprout_desk'); const lady=deskLady(town.offer,now)
     objects.push([lady.home?6*T-15:lady.y,()=>{ const y=lady.y-(talk&&!lady.walks?Math.abs(Math.sin(t*8))*2:0)
       if(!lady.home) oval(lady.x,lady.y+1,8,2.6,'#14263433')
       art.hero(art.dressed(4,'blue_dress'),lady.x,y,lady.face,lady.walks?now*7:null,.95)
-      if(!lady.home && (lady.face===0||lady.face===2)) { rect(lady.x-9,y-15,18,3,DARK); rect(lady.x-8,y-14.5,16,1.6,'#dfe9ee'); for(const [n,d] of [[0,-4],[1,4]]) { oval(lady.x+d,y-16.5,3,2.2,'#2f6f86'); oval(lady.x+d,y-16.5,1.8,1.2,'#f7fbff'); if(mod(now+n*.7,1.6)<.8) { rect(lady.x+d-.6,y-17.6,1.2,1.2,'#5fd0ff'); glow(lady.x+d,y-17,7,'#5fd0ff66') } } }
+      if(!lady.home && lady.face!==4) { rect(lady.x-9,y-15,18,3,DARK); rect(lady.x-8,y-14.5,16,1.6,'#dfe9ee'); for(const [n,d] of [[0,-4],[1,4]]) { oval(lady.x+d,y-16.5,3,2.2,'#2f6f86'); oval(lady.x+d,y-16.5,1.8,1.2,'#f7fbff'); if(mod(now+n*.7,1.6)<.8) { rect(lady.x+d-.6,y-17.6,1.2,1.2,'#5fd0ff'); glow(lady.x+d,y-17,7,'#5fd0ff66') } } }
     }])
     const r=shuttle(now,2.4*T,13*T,24,0), ry=8.7*T; objects.push([ry,()=>{ const hop=Math.sin(now*5)*1.4; oval(r.x,ry+1,9,3,'#14263444'); oval(r.x,ry-11+hop,12,11,LINE); oval(r.x,ry-11.5+hop,11,10,'#fff'); rect(r.x-8,ry-15+hop,16,7,'#24485a'); const e=r.moving?(r.face===6?2:-2):0; for(const d of [-3.5,3.5]) rect(r.x+d-1+e,ry-13+hop,2,mod(now,3.4)<.14?1:3,'#8ff0d2'); oval(r.x,ry-23+hop,3,2,TEAL); line(r.x,ry-21+hop,r.x,ry-23+hop,LINE,1) }])
-    ;[[3,13.4,19.4,7.7,31,0],[6,19.2,13.4,10.9,27,9],[1,1.6,7.4,10.6,29,4],[7,13,2,11.4,25,13]].forEach(([look,a,b,y,v,shift],n)=>{ const w=shuttle(now,a*T,b*T,v,shift); worker(art,objects,look,w.x,y*T,w.moving?w.face:0,w.moving?now*7:null,n%2?'labcoat':'suit',(x,y)=>{ if(n%2) { rect(x+5,y-13,7,9,'#38565e'); rect(x+6,y-12,5,7,'#dff4f0') } }) })
+    ;[[3,13.4,19.4,7.7,31,0],[6,19.2,13.4,10.9,27,9],[1,8.6,14,9.9,29,4],[7,13.6,8.4,11.6,25,13]].forEach(([look,a,b,y,v,shift],n)=>{ const w=shuttle(now,a*T,b*T,v,shift); worker(art,objects,look,w.x,y*T,w.moving?w.face:0,w.moving?now*7:null,n%2?'labcoat':'suit',(x,y)=>{ if(n%2) { rect(x+5,y-13,7,9,'#38565e'); rect(x+6,y-12,5,7,'#dff4f0') } }) })
     // The researcher reading at the lift: sees Lapras, freezes, turns and enters the lift.
     const from=[6.6*T,5*T], to=[84,78], age=town.shy!=null?now-town.shy:null
     if(age==null || age<4.2) { let [x,y]=from, face=1, walk=null; if(age!=null) { const q=clamp((age-1.3)/1.7,0,1); x+=(to[0]-x)*q; y+=(to[1]-y)*q; face=age<1.3?face8(5*T-x,11*T-y):q<1?2:4; walk=age>1.3&&q<1?now*9:null; if(age>2.4) open=clamp(age>3.7?(4.2-age)*2:(age-2.4)*2.4,0,1) }
       if(age==null || age<4) worker(art,objects,2,x,y,face,walk,'labcoat',(u,v)=>{ if(age==null||age<1.3) { rect(u-10,v-14,7,9,'#38565e'); rect(u-9,v-13,5,7,'#dff4f0') } }) }
-    plantAt(art,objects,1.6*T,5.6*T); plantAt(art,objects,13.4*T,3.9*T); plantAt(art,objects,19.4*T,12.4*T); plantAt(art,objects,1.6*T,12.4*T)
+    plantAt(art,objects,1.6*T,5.6*T); plantAt(art,objects,19.3*T,4.2*T); plantAt(art,objects,19.4*T,12.4*T); plantAt(art,objects,1.6*T,12.4*T)
     // Automatic doors slide open when someone is near.
     const near=at.some(([x,y])=>Math.hypot(x-5.5*T,y-12.6*T)<46), k=doorSlide(t,near)
     for(const s of [-1,1]) { rect(5.5*T+(s<0?-18-k*13:k*13),13*T-24,18,20,LINE); rect(5.5*T+(s<0?-17-k*13:1+k*13),13*T-23,16,18,'#bfeee6bb') }
