@@ -569,6 +569,14 @@ class Games(Town):
             self.assertIn('delivery', self.town(0)['stamps'])
             self.until(lambda: not f.town_job, 60)
 
+    def test_the_telescopes_start_apart_and_between_two_places(self):
+        self.go(0, 'game_ferris')
+        self.go(1, 'game_ferris')
+        g = self.f.town_play[0]
+        self.assertGreater(g.eye[1]-g.eye[0], .9)
+        for x in g.eye.values():
+            self.assertGreater(min(abs(x-at) for at in g.PLACES.values()), g.REACH)
+
     def test_stamps_give_a_crown_then_a_carriage(self):
         f = self.f
         for n, (k, _) in enumerate(mt.STAMPS, 1):

@@ -17,7 +17,7 @@ WEB = Path(__file__).parents[1]/'web'
 
 def js(body):
     code = ''.join("import {%s} from '%s'\n" % (names, (WEB/f).as_uri()) for names, f in
-                   (('samePlay', 'town_shared.js'), ('actionKey,buttonFace,sayKeys,inputState,sample,readPad', 'pad.js')))
+                   (('samePlay', 'town_shared.js'), ('lifted', 'town_games.js'), ('actionKey,buttonFace,sayKeys,inputState,sample,readPad', 'pad.js')))
     run = subprocess.run(['node', '--input-type=module', '-e', code+'console.log(JSON.stringify('+body+'))'],
                          capture_output=True, text=True, timeout=30)
     if run.returncode:
@@ -75,6 +75,19 @@ class SharedPanel(unittest.TestCase):
           }})))"""
         out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True)
         self.assertEqual([], json.loads(out.stdout))
+
+    def test_words_over_the_view_of_the_wheel_never_meet(self):
+        words = [['Shipwreck Bay', 206, 62, 10, 0, True], ['North Wind Mountain', 269, 58, 10, 1, True],
+                 ['Hm?', 215, 60, 11, 0], ['再高一点……', 60, 60, 11, 1], ['Lighthouse', 2, 90, 10, 0], ['Too far right', 9999, 90, 10, 0]]
+        put = js('lifted(%s,(s,size)=>s.length*size*.55)' % json.dumps(words))
+        self.assertEqual([words[0][:4], words[3][:4]], [put[0][:4], put[3][:4]])  # nothing in the way: it stays
+        self.assertGreater(put[4][1], 25)  # nothing is cut at the sides
+        self.assertLess(put[5][1], 400)
+        boxes = [(x-len(s)*size*.275, x+len(s)*size*.275, y-size, y)
+                 for s, x, y, size, *_ in put]
+        for n, a in enumerate(boxes):
+            for b in boxes[:n]:
+                self.assertTrue(a[1] <= b[0] or b[1] <= a[0] or a[3] <= b[2] or b[3] <= a[2], (a, b))
 
     def test_every_push_counts_once_on_keys_and_stick(self):
         run = "(()=>{const s=inputState();return %s.map((r,n)=>{const p=sample(s,r,n*200);return [p.press.left,p.press.right].map(Number).join('')})})()"

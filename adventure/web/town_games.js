@@ -392,6 +392,19 @@ const float=(g,s,x,y,k=1)=>g.drawImage(s.image,x-s.ox*k,y-s.oy*k,s.image.width*k
 const VIEW=138, HIGH={lighthouse:58,lake:20,mill:50,wreck:46,peak:50}
 const PLACE={lighthouse:tr('潮汐镇'),lake:tr('星落湖'),mill:tr('风车草原'),wreck:tr('沉船湾'),peak:tr('北风山')}
 const TOWN=Array.from({length:34},(_,n)=>[(noise(n,4)-.5)*560,noise(n,5)*56,n])
+// Words over the view, [text, x, y, size, seat, heart]: each one stays between the sides and moves
+// up until it is clear of those before it.
+const SIDE=8, HEART=10 // the frame of the window; half of what a heart before a name takes
+export function lifted(words,wide) {
+  const put=[]
+  return words.map(word=>{
+    const [s,,,size,,heart]=word, half=wide(s,size)/2+(heart?HEART:3), x=clamp(word[1],half+SIDE,W-half-SIDE), tall=size+2
+    let y=word[2]
+    for(let hit; (hit=put.find(p=>Math.abs(p.x-x)<p.half+half && y>p.y-p.tall && y-tall<p.y));) y=hit.y-hit.tall
+    put.push({x,y,half,tall})
+    return [s,x,y,size,word[4],heart]
+  })
+}
 function ferris(g,t) {
   const k=clamp(t/(play.length||34),0,1), up=Math.sin(k*PI), night=isNight(), mins=state.scene.minutes??720, dusk=mins>=990&&mins<1140
   // Each telescope glides to its latest place; the view leans a little towards the middle of both.
@@ -421,14 +434,17 @@ function ferris(g,t) {
   below.sort((a,b)=>a[0]-b[0]).forEach(([y,s,x])=>{ if(x>-24&&x<W+24) float(g,s,x,base+y,z) })
   // The window frame of the car, and everyone leaning at it.
   const sway=Math.sin(now()*.9)*2; back(g,scenes.cabin())
-  for(const [name,x,y,by] of names) { text(g,name,x,y,10,SEAT[by],'center',DARK); love(g,x,y-15,by) }
+  const hints=[]
   if(play.phase==='play') for(const [i,x] of eyes) {
     const age=play.point?.[i]!=null?t-play.point[i]:9, lx=W/2+x*VIEW+px*.4
     stamp(g,props.lens(i,age<.18),lx,h-14)
     // Pointed at nothing in particular, or still too low to see.
-    if(age<.9&&!Object.entries(play.found||{}).some(([k,by])=>Math.abs(play.places[k]-play.eye[i])<.16)) text(g,far<.5?tr('再高一点……'):tr('咦？'),lx,h-46-age*8,11,SEAT[i],'center',DARK)
+    if(age<.9&&!Object.entries(play.found||{}).some(([k,by])=>Math.abs(play.places[k]-play.eye[i])<.16)) hints.push([far<.5?tr('再高一点……'):tr('咦？'),lx,h+24-age*8,11,i]) // below the telescope: above it stand the names
   }
   const who=state.players.map((p,i)=>[p,i]).filter(([,i])=>play.seats.includes(i)||state.solo), gaze=i=>{ const x=eyes.find(q=>q[0]===i)?.[1]||0; return x<-.35?3:x>.35?5:4 }; who.forEach(([p,i],n)=>{ const x=W/2+(who.length>1?(n?66:-66):0); art.hero(art.dressed(p.look,p.outfit,p.accessories),x-16,H-6+sway*.4,gaze(i),null,2); mon(g,p.lead,x+24,H-24+sway*.4-Math.abs(Math.sin(now()*3))*(up>.8?4:0),30,gaze(i),'Idle',p.shiny) })
+  // Written last, and one above the other where two would meet; a heart stands before each name.
+  const wide=(s,size)=>{ g.font='bold '+size+'px system-ui'; return g.measureText(s).width }
+  for(const [s,x,y,size,by,heart] of [...lifted(names.map(([s,x,y,by])=>[s,x,y,10,by,true]),wide),...lifted(hints,wide)]) { text(g,s,heart?x+7:x,y,size,SEAT[by],'center',DARK); if(heart) love(g,x-wide(s,size)/2-1,y-4,by) }
   if(up>.965) text(g,tr('最高处！'),W/2,34,15,CREAM,'center',DARK)
 }
 const isNight=()=>{ const m=state?.scene.minutes??720; return m<330||m>=1140 }

@@ -615,7 +615,7 @@ class Ferris(Play):
             self.joined(i)
 
     def joined(self, i):
-        self.eye[i] = .12 if i else -.12
+        self.eye[i] = .56 if i else -.44  # between two places, and far enough apart for what is written above each
 
     def late(self):
         return self.t < self.limit-8
