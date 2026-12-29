@@ -543,22 +543,22 @@ class Taster(Town):
     def wild(self):
         return [m for m in self.f.local[MEADOW].values() if m['key'] == 'snorlax']
 
-    def test_the_corn_does_not_hide_it(self):
+    def test_nothing_hides_it(self):
         f = self.f
         f.flags[maple_eggs.WANTED] = '1'
         for i in (0, 1):
             f.players[i].update(region=MEADOW, pos=center(20+i, 24))
         self.run_for(.3)
-        for by_itself in [False]*8+[True]*3:
+        for by_itself in [None]*8+[(55, 6), (61, 43)]*2:  # in the corn; behind a sheaf and the trees
             for m in self.wild():
                 f.take(m)
             if by_itself:
-                f.spawn(MEADOW, list(center(55, 6)), 'snorlax')
-                self.assertTrue(f.mead_corn_near(self.wild()[0]['pos']))
+                f.spawn(MEADOW, list(center(*by_itself)), 'snorlax')
+                self.assertTrue(f.mead_covered(self.wild()[0]['pos']))
             f.mead_taster_at = f.now
             self.run_for(.3)
             self.assertEqual(1, len(self.wild()))
-            self.assertFalse(f.mead_corn_near(self.wild()[0]['pos']))
+            self.assertFalse(f.mead_covered(self.wild()[0]['pos']))
             self.assertGreater(min(dist(self.wild()[0]['pos'], p['pos']) for p in f.players), 435)
         for x in range(4, 60, 5):  # wherever they arrive there is a place
             for y in range(4, 44, 5):

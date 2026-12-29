@@ -759,8 +759,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         out_of_sight = lambda q: all(dist(q, p) > OUT_OF_SIGHT for p in people)
         if self.taster_wanted():
             for m in list(self.local[MEADOW].values()):
-                if m['key'] == 'snorlax' and self.mead_corn_near(m['pos']) and out_of_sight(m['pos']):
-                    self.take(m)  # one that came by itself lies hidden in the corn: it goes where they can find it
+                if m['key'] == 'snorlax' and self.mead_covered(m['pos']) and out_of_sight(m['pos']):
+                    self.take(m)  # one that came by itself lies hidden: it goes where they can find it
                     self.mead_taster_at = self.now
         if any(m['key'] == 'snorlax' for m in self.local[MEADOW].values()) or any(m.get('key') == 'snorlax' for m in fought):
             self.mead_taster_at = self.now+TASTER_BACK
@@ -769,15 +769,18 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return
         from field.spacing import open_sites, open_spot  # which imports the stories
         others = [m['home'] for m in self.local[MEADOW].values()]
-        sites = [q for q in open_sites(MEADOW) if out_of_sight(q) and not self.mead_corn_near(q)]
+        sites = [q for q in open_sites(MEADOW) if out_of_sight(q) and not self.mead_covered(q)]
         if not sites:
             return  # a moment later they stand elsewhere
         self.spawn(MEADOW, open_spot(MEADOW, others, self.rng, people, sites=sites), 'snorlax')
         self.mead_wild_day = None  # it does not stand on a closed cell (mead_make_room)
 
-    def mead_corn_near(self, pos):
+    def mead_covered(self, pos):
+        """Whether corn around it, or a tree, a sheaf or a wall in front of it, hides a creature here."""
         x, y = cell(pos)
-        return any(k == ',' for row in MAPS[MEADOW]['rows'][max(0, y-3):y+4] for k in row[max(0, x-3):x+4])
+        rows = MAPS[MEADOW]['rows']
+        return (any(',' in row[max(0, x-2):x+3] for row in rows[max(0, y-1):y+4])
+                or any(k in 'T#R' for row in rows[y:y+4] for k in row[max(0, x-2):x+3]))
 
     def road_playing(self):
         # The lullaby is a scene of its own until its singer has gone back (egg_scene.py).
