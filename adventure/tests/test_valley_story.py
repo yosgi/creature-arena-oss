@@ -1441,6 +1441,17 @@ class Saves(Village):
             self.game, self.f = new.game, new.game.field
             self.f.offline = [False, False]
 
+    def test_only_who_stroked_it_is_asked_again(self):
+        """Loading makes one record of both: the friend was taken for somebody who had stroked it too."""
+        for seat in (0, 1):
+            with self.subTest(seat):
+                self.setUp()
+                f = self.f
+                f.flags.update({V.FOX: V.STOP, V.FADE: 'done', V.DAY: str(f.life.day(f.now))})
+                f.seen[seat][V.STROKED] = 1
+                self.reload()
+                self.assertEqual([seat == 0, seat == 1], [V.STROKED in seen for seen in self.f.seen])
+
     def test_old_choices_load_into_the_matching_stage(self):
         f = self.f
         for flags, bond, phase in (({'village': '散去幻境', 'well': 'x', 'flowers': 'x'}, False,
