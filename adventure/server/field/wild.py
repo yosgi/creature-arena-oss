@@ -146,6 +146,10 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         """
         self.notices[i] = [self.now, text, cue or cue_for(text)]
 
+    def unsay(self, i):
+        """What the last message said is no longer so: the pages take it away, without a sound."""
+        self.notices[i] = [self.now, '', 'unsaid']
+
     def act(self, i, action, value):
         was = self.by_hand, self.hand_page
         self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself

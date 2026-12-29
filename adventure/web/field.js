@@ -349,6 +349,7 @@ function carryNotices() {
 function showNotices(now=performance.now()) {
   while(notices.length && now>=noticeAt) {
     const {message:[,text,cue,told],full}=notices.shift()
+    if(cue==='unsaid') { hideToast(); continue } // it is no longer so (wild.py: unsay)
     if(!told)toast(cue==='invitation'?townUi.keyed(text,state.scene.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
     noticeAt=full ? now+(told?500:NOTICE_MS) : 0

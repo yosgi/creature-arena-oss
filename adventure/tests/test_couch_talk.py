@@ -274,7 +274,7 @@ class Dawn(Village):
                         self.assertEqual('join' in (mine, theirs), f.shared_story_claimed(V.FOX))
                         if 'join' in (mine, theirs):
                             self.assertEqual([1, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
-                            self.assertFalse(any(n and '就一起走' in str(n[1]) for n in f.notices), 'it lies over the card')
+                            self.assertFalse(any(n and '就一起走' in str(n[1]) for n in f.notices), 'it would stand beside the card')
 
 
 class Asleep(Village):

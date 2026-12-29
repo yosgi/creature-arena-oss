@@ -690,7 +690,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         self.valley_ask = [None, None]
         for j, note in enumerate(self.notices):
             if note and note[1] == say(WAITS, name=self.partner_name(j)):
-                self.notices[j] = None  # nobody is waited for any more, and it would lie over the card of the new partner
+                self.unsay(j)  # nobody is waited for any more, and it would stand beside the card of the new partner
         self.join_team(i, FOX, 'befriend')
         for j in self.valley_seats():
             self.record(j, '九尾愿意跟着你们，去看看别的花。')
