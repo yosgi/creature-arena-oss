@@ -80,6 +80,19 @@ class Tower(Town):
             f.players[i]['pos'] = center(6+i, 10)
         self.assertFalse(f.bond_watching())
 
+    def test_whoever_stands_on_a_footprint_is_not_asked_to_step_on_it(self):
+        f, pad = self.f, sprout.PADS[0]
+        f.players[1].update(region=sprout.SHOWROOM, pos=center(6, 10))
+        here = lambda i: {s['id'] for s in f.trip_view(i)['spots']} & {*sprout.PADS}
+        self.stand(0, sprout.PADS[0])
+        self.assertEqual({sprout.PADS[1]}, here(0))
+        self.assertEqual({*sprout.PADS}, here(1))
+        f.notices[0] = None
+        f.act(0, 'site', pad)  # pressed just before the button went
+        self.assertIsNone(f.notices[0])
+        f.players[0]['pos'][1] += sprout.ON_PAD+1
+        self.assertEqual({*sprout.PADS}, here(0))
+
     def test_one_reads_and_the_other_turns_the_dial(self):
         f = self.f
         bags = [dict(b) for b in f.life.bags]

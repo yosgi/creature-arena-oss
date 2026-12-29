@@ -336,6 +336,9 @@ EPISODE = Episode(
         LETTER: 'the letters lie in the cabinet',
     },
     touch=touch,
+    # Whoever stands on a footprint is not asked to step on it; a press that was still on its way does nothing.
+    visible_to=lambda f, i, key: key not in PADS or not f.sprout_on(i, key),
+    visit=lambda f, i, key, s: key in PADS and f.sprout_on(i, key),
     panel=lambda f, i, key, ticket: f.sprout_panel(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.sprout_resolve(i, key, cmd),
     start=lambda f: f.init_sprout(),
