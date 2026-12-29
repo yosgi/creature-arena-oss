@@ -1,6 +1,7 @@
 """What two players met at the end of the second batch: a throw that a talk took away, words that were not true yet,
 an answer that was dropped without a word, and a page of a sleeping friend that counted as read."""
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 import test_north_story as north
@@ -13,7 +14,9 @@ from field.both import THROW_NEAR
 from field.staging import HIGH, OPEN, fits, from_exits, union
 from stories.bay_data import AGAIN_LINES, BAY, DOWN, GYARADOS, READY_LINES
 from stories.fog_data import BRIDGE, STRAIGHT
+from stories.north_data import BIRD
 from world.places import GYM_STAFF, TRACKS, TRACK_ENDS
+from stories.school import GHOST
 from stories import school as S, valley as V
 from world import north_map as nm
 from world.regions import TILE, TOWN, Z, center, clear
@@ -377,6 +380,16 @@ class Shared(unittest.TestCase):
         self.assertTrue(v.f.quiet_day(0))
         v.f.finish_trial(v.f.fights[0], 'A')
         self.assertTrue(v.f.quiet_day(0))  # the page of the victory
+
+    def test_who_was_calmed_or_comforted_was_not_beaten(self):
+        f = self.f
+        for site, quiet in ((BIRD, True), (GHOST, True), ('maple', False), (None, False)):
+            f.results = [dict(kind='wildResult', result='victory', site=site), None]
+            self.assertEqual([quiet, False], [f.quiet_day(0), f.quiet_day(1)], site)
+            # The battle itself as well, or its last tune would ring out before that page.
+            f.results, f.fights[0] = [None, None], SimpleNamespace(site=dict(id=site))
+            self.assertEqual(quiet, f.quiet_day(0), site)
+            f.fights[0] = None
 
 
 if __name__ == '__main__':
