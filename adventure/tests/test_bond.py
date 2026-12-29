@@ -175,6 +175,32 @@ class Banter(unittest.TestCase):
                 break
         self.assertTrue(any(f.speech))
 
+    def test_nobody_chats_into_a_scene(self):
+        """Small talk came up in the middle of a scene that runs by itself, and over what the story said."""
+        on = [False]
+        rows = tuple(replace(e, playing=lambda f: on[0] and (OPEN,), hush=None) if e.name == 'school' else e
+                     for e in registry.EPISODES)
+        with mock.patch.object(registry, 'EPISODES', rows):
+            f = field()
+            while not any(f.speech):
+                f.tick(.1)
+            seat = next(i for i in (0, 1) if f.speech[i])
+            f.speak_up(1-seat, '故事里的话。')
+            on[0] = True
+            f.tick(.05)
+            self.assertEqual([None, '故事里的话。'], [f.speech[i] and f.speech[i][0] for i in (seat, 1-seat)])
+            f.banter_from = f.now
+            for _ in range(200):
+                f.tick(.1)
+                self.assertFalse(f.banter or any(f.speech[i] and f.speech[i][0] != '故事里的话。' for i in (0, 1)))
+            on[0] = False
+            f.banter_from = f.now
+            for _ in range(200):
+                f.tick(.1)
+                if any(f.speech):
+                    break
+            self.assertTrue(any(f.speech), 'they chat again afterwards')
+
     def test_it_ends_when_one_of_them_falls_asleep_over_it(self):
         for seat in (0, 1):
             f = field()
