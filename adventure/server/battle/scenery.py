@@ -11,12 +11,29 @@ more for no reason when it runs out.
 from creatures.field_data import ROOT
 from world.regions import MAPS, OUTDOORS, REGION_IDS, TILE
 
-# Zone -> one of the grounds of scripts/view/terrain_renderer.gd. What is not here, and every room, keeps the bare
-# earth: a gym makes grounds of its own, and they have to be seen coming.
+# Every place -> what lies there, one of the grounds of scripts/view/terrain_renderer.gd. The last four of them are only
+# looks: no rule knows them, a battle on them is one on neutral ground. A place that is missing here fails a test.
 GROUND = {
     **dict.fromkeys(('mist_pines', 'evergreen_wood', 'windmill_meadow', 'ranch', 'starfall_lake', 'tide_town', 'maple_wood',
                      'orchard_slope', 'deepwood', 'elder_heart', 'fog_woods'), 'grass'),
     **dict.fromkeys(('rocky_shore', 'white_sand', 'shipwreck_bay', 'wind_stones', 'sand_halls'), 'sand'),
+    **dict.fromkeys(('red_rock_valley', 'persimmon_lane', 'railside_waste', 'thunder_gorge', 'cliff_wind'), 'neutral'),
+    'north_wind': 'snow', 'moonview_cave': 'cave',
+    **dict.fromkeys(('maple_bridge', 'fog_harbor', 'clock_district', 'lab_yard'), 'stone'),
+}
+# Paved streets with green beside them: off the road it is grass.
+GREEN = {'maple_bridge', 'fog_harbor'}
+# Style of every room (MAPS[z]['style']) -> the same. None: a gym that is a field of its own, where the floor is the one its
+# battle asks for.
+ROOMS = {
+    **dict.fromkeys(('tide_photo', 'tide_tackle', 'tide_boat', 'meadow_mill', 'ranch_herder', 'ranch_wool', 'ranch_dog', 'wreck',
+                     'gym_wind', 'gym_maple', 'school', 'lake_hut', 'fog_cabin', 'bay_hut', 'north_shed', 'north_home', 'signal',
+                     'red', 'blue', 'city_hall', 'town_inn', 'town_tea', 'town_post', 'town_star', 'town_lantern', 'town_clock',
+                     'town_toy'), 'wood'),
+    **dict.fromkeys(('tide_lab', 'tide_bakery', 'tide_light', 'ranch_herbs', 'ranch_cheese', 'station', 'sprout', 'sprout_floor',
+                     'town_station', 'town_bread', 'town_candy', 'town_flower', 'town_flats', 'town_depot', 'town_green'), 'stone'),
+    'cave': 'cave',
+    **dict.fromkeys(('gym_tide', 'gym_sandstone', 'gym_deepwood', 'gym_gorge', 'city_gym')),
 }
 # A place that is fought at in the water.
 AT = {'bay': 'water', 'lake_first': 'water', 'suicune': 'water'}
@@ -39,10 +56,13 @@ def ground(z, site=None, water=False, pos=None):
     if water or site.get('id') in AT:
         return 'water' if water else AT[site['id']]
     if 0 <= z < OUTDOORS:
-        if pos and REGION_IDS[z] in SEASIDE and by_the_sea(z, pos):
+        name = REGION_IDS[z]
+        if pos and name in SEASIDE and by_the_sea(z, pos):
             return 'sand'
-        return GROUND.get(REGION_IDS[z], 'neutral')
-    return site.get('terrain') or 'neutral'  # a gym has a floor of its own
+        if pos and name in GREEN and MAPS[z]['rows'][int(pos[1]//TILE)][int(pos[0]//TILE)] not in '=+':
+            return 'grass'
+        return GROUND[name]
+    return ROOMS[MAPS[z]['style']] or site.get('terrain') or 'neutral'
 
 
 def of(z, site=None, water=False, pos=None, smoke=False):

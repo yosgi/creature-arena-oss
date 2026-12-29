@@ -411,7 +411,7 @@ export function frame(t,list) {
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     const calls=ranchHerder(trip,companions.get('escort'+i),placed[i],dt)
     if(calls) companions.set('escort'+i,calls)
-    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
+    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])
     else companions.delete('escort'+i)
     // No dust while separated: both cameras share the particles, which would give the partner's
     // steps away.

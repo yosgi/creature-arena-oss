@@ -44,13 +44,27 @@ export function castScale(team, foe, unit, w, h) {
 }
 // Region look to scenery set. floor: the ground the battle will stand on (battle/scenery.py): the same one lies here.
 export function sceneryFor(look = {}, indoor = false, beach = false, floor = '') {
-  if (indoor) return 'indoor'
+  if (indoor) return floor === 'cave' ? 'cave' : 'indoor' // a room cut into the rock has no papered wall
   if (floor === 'water') return 'water'
-  if (look.frost || look.detail === 'snow') return 'snow'
-  if (look.music?.family === 'cave' || look.crystal) return 'cave'
+  if (look.frost || look.detail === 'snow' || floor === 'snow') return 'snow'
+  if (look.roof || look.music?.family === 'cave' || floor === 'cave') return 'cave'
+  if (floor === 'stone') return 'paved'
   if (floor === 'sand' || floor === 'grass') return floor
+  if (look.crystal) return 'rock' // crystals under the open sky: a red canyon, no cave
   if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles' || beach) return 'sand'
   return 'grass'
+}
+// What the wall behind a battle in a room is like: { kind, wall, low, trim, beam, floor }. spec: how the room itself
+// is painted (rooms/rooms.js), whose colours it takes; the rest is told here.
+const PAINTED = {
+  'room.old_school': { wall: '#c9bb9d', low: '#6a7f77', trim: '#d9c8a0', beam: '#4a3a4c', floor: '#8f6f55' },
+  'room.maple_gym': { wall: '#f3dfb6', low: '#b8674a', trim: '#b27a52', beam: '#7a4a34', floor: '#c98d58' },
+}
+export function wallOf(id = '', spec = null) {
+  const kind = id.includes('school') ? 'school' : id.endsWith('_gym') ? 'gym' : 'shop', from = PAINTED[id] || {}
+  const wall = from.wall || spec?.wall?.hex || '#ead9b8', low = from.low || spec?.wall?.low?.hex || '#a87448'
+  return { kind, wall, low, trim: from.trim || spec?.wall?.rail || '#f0dcb0', beam: from.beam || spec?.wall?.beam || '#6f4c38',
+    floor: from.floor || spec?.floor?.hex || '#a9774f' }
 }
 // The line shown while waiting, picked by fight id so that both seats show the same one.
 // kind: who is met, see Trial.met on the server; 'wild' for the creatures of the field.
@@ -85,7 +99,6 @@ const SKIES = {
   dusk: ['#6a6fb0', '#a87fae', '#e28d8f', '#f9ae7a', '#ffd596'],
   night: ['#18244a', '#1f3059', '#294069', '#365279', '#4a6787'],
   cave: ['#232035', '#2b2741', '#342f4e', '#3f395b', '#4b4468'],
-  indoor: ['#5b4a5e', '#64526a', '#64526a', '#6d5a72', '#6d5a72'],
 }
 // The hours between which one sky turns into the next, as the light in daylight.js.
 const HOURS = [[0, 'night'], [4.7, 'night'], [5.9, 'dawn'], [7.3, 'day'], [16, 'day'], [17.8, 'dusk'], [18.4, 'dusk'], [20, 'night'], [24, 'night']]
@@ -169,6 +182,42 @@ function clouds(w, h, unit) {
     }
   })
 }
+// The wall of a room, with the hour in its windows: tall ones and a board in a school, pennants between the posts of a
+// gym, shelves with goods in a shop or a home. One strip of 160 pixels, h high.
+function wallStrip(w, h, unit, look, glass) {
+  const wall = ramp(look.wall), low = ramp(look.low), beam = ramp(look.beam), trim = ramp(look.trim), foot = Math.round(h * .26), top = 7
+  return strip(w, h, 160, unit, 'biHills', g => {
+    const box = (x, y, bw, bh, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(bw), Math.round(bh)) }
+    const pane = (x, y, bw, bh) => {
+      box(x - 2, y - 2, bw + 4, bh + 5, beam[2]); box(x, y, bw, bh, glass[1]); box(x, y + bh * .55, bw, bh * .45, glass[3])
+      box(x + bw / 2 - 1, y, 1, bh, beam[3]); box(x, y + bh / 2, bw, 1, beam[3]); box(x - 3, y + bh + 2, bw + 6, 2, trim[3])
+    }
+    box(0, 0, 160, h, wall[3]); box(0, top, 160, 3, wall[2])
+    for (let i = 0; i < 26; i++) box(noise(i + 11) * 157, top + 5 + noise(i + 71) * (h - foot - top - 8), 3, 1, wall[i % 2 ? 4 : 2])
+    for (let x = 0; x < 160; x += 8) { box(x, h - foot, 8, foot, low[noise(x) > .5 ? 3 : 2]); box(x, h - foot, 1, foot, low[1]) }
+    box(0, h - foot - 2, 160, 2, trim[3]); box(0, h - 3, 160, 3, beam[1])
+    const middle = top + 6, room = h - foot - middle - 6 // free height on the wall
+    if (look.kind === 'school') {
+      for (const x of [10, 38]) pane(x, middle + 2, 20, room * .78)
+      box(80, middle + 3, 62, room * .74, beam[2]); box(82, middle + 5, 58, room * .74 - 4, '#3f5f52')
+      for (const [x, y, bw] of [[88, .2, 22], [88, .34, 30], [120, .5, 12]]) box(x, middle + 5 + room * y, bw, 1, '#d8e4d2')
+      box(82, middle + 3 + room * .74, 58, 2, trim[4])
+    } else if (look.kind === 'gym') {
+      for (const x of [6, 86]) { box(x, top, 6, h - top, beam[2]); box(x + 1, top, 1, h - top, beam[4]) }
+      for (let k = 0; k < 9; k++) { const x = 14 + k * 8; for (let n = 0; n < 5; n++) box(x + n / 2, middle + 1 + n + Math.round(Math.sin(k / 8 * Math.PI) * 4), 5 - n, 1, k % 2 ? low[4] : trim[4]) }
+      pane(100, middle + 3, 36, room * .7)
+      box(38, middle + 16, 20, room - 18, low[3]); box(38, middle + 16, 20, 2, trim[4]); box(45, middle + 16 + (room - 18) * .35, 6, 6, trim[4])
+    } else {
+      pane(100, middle + 2, 40, room * .72)
+      for (const y of [.36, .82]) {
+        const at = middle + room * y
+        box(12, at, 70, 3, beam[3]); box(12, at + 3, 70, 1, beam[1])
+        for (let i = 0; i < 8; i++) { const high = 4 + Math.floor(noise(i + y * 50) * 6), col = [low, trim, wall, beam][i % 4]; box(15 + i * 8, at - high, 6, high, col[4]); box(15 + i * 8, at - high, 6, 1, col[5]) }
+      }
+    }
+    box(0, 0, 160, top, beam[2]); box(0, top - 1, 160, 1, beam[1]); box(0, 0, 160, 1, beam[4])
+  })
+}
 function ground(w, h, unit, kind, r) {
   const tile = 96
   return strip(w, h, tile, unit, 'biGround', g => {
@@ -181,6 +230,16 @@ function ground(w, h, unit, kind, r) {
       for (let i = 0; i < 8; i++) g.fillRect(i * 12 + (i % 2) * 5, 3 + (i % 3) * 10, 1, 8)
       return
     }
+    if (kind === 'paved') { // setts, row by row, each row moved a little
+      for (let y = 3, n = 0; y < h; y += 7, n++) {
+        g.fillStyle = r[2]; g.fillRect(0, y + 6, tile, 1)
+        for (let x = n % 2 * 6; x < tile; x += 12) {
+          g.fillStyle = r[2]; g.fillRect(x, y, 1, 6)
+          if (noise(x + n * 37) > .6) { g.fillStyle = r[noise(x + n * 53) > .5 ? 4 : 5]; g.fillRect(x + 1, y, 11, 6) }
+        }
+      }
+      return
+    }
     // track: a pale path under the partners
     g.fillStyle = r[4]
     if (kind !== 'water') for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
@@ -190,10 +249,10 @@ function ground(w, h, unit, kind, r) {
       if (kind === 'grass') { g.fillRect(x, y - 2, 1, 3); g.fillRect(x + 2, y - 1, 1, 2) }
       else if (kind === 'snow') g.fillRect(x, y, 3, 1)
       else if (kind === 'water') g.fillRect(x, y, 5 + i % 4, 1)
-      else if (kind === 'cave') { g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y - 1, 1, 1) }
+      else if (kind === 'cave' || kind === 'rock') { g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y - 1, 1, 1) }
       else g.fillRect(x, y, 2, 1)
     }
-    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], water: ['#e9fbff', '#bfeaf5'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'] }[kind]
+    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], water: ['#e9fbff', '#bfeaf5'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'], rock: ['#ff9d6b', '#ffd0a0'] }[kind]
     for (let i = 0; i < 9; i++) {
       g.fillStyle = specks[i % specks.length]
       g.fillRect(Math.floor(noise(i + 200) * (tile - 2)), 20 + Math.floor(noise(i + 260) * Math.max(1, h - 24)), 2, 1)
@@ -202,7 +261,7 @@ function ground(w, h, unit, kind, r) {
 }
 // Cover the opponent hides behind: bush, snow, rocks, or a curtain box in gyms.
 function bush(unit, kind, r, tint = [1, 1, 1]) {
-  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', water: '#8fd0e0', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
+  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', water: '#8fd0e0', cave: '#7c6aa6', rock: '#a44939', paved: '#c98a3c', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
   const el = canvas(46, 26, unit, 'biBush'), g = el.getContext('2d')
   for (const [cx, cy, rr] of [[10, 17, 9], [22, 13, 12], [36, 17, 9]]) for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) {
     if (x * x + y * y > rr * rr || cy + y > 25) continue
@@ -249,19 +308,20 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
     built = w + 'x' + h
-    const { look, indoor, beach, floor: under, smoke, minutes, weather, team, foe, side } = opts
+    const { look, indoor, room, beach, floor: under, smoke, minutes, weather, team, foe, side } = opts
     const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach, under)
     const unit = Math.max(2, Math.min(5, Math.round(h / 210)))
     const uw = Math.ceil(W / unit), uh = Math.ceil(h / unit), horizon = Math.round(uh * .56)
     const open = !indoor && kind !== 'cave' && !look.roof, clear = open ? skyOver(minutes, weather, look) : null, over = clear && smoke ? smoky(clear) : clear
     const lit = hex => ramp(over ? tinted(hex, over.tint) : hex)
-    const land = lit(indoor ? '#a9774f' : kind === 'water' ? '#5fa9c9' : kind === 'sand' && (beach || under) ? '#e6cd92' : look.land || '#9cc76e')
-    const far = lit(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : '#86bfa0')
+    const inside = kind === 'indoor' ? room || wallOf() : null
+    const land = lit(inside ? inside.floor : kind === 'paved' ? '#bdae90' : kind === 'water' ? '#5fa9c9' : kind === 'sand' && (beach || under) ? '#e6cd92' : look.land || '#9cc76e')
+    const far = lit({ cave: '#5a5275', rock: look.rock || '#a44939', snow: '#a9bfce' }[kind] || (look.maple === 'all' || look.maple && kind === 'paved' ? '#c39a56' : '#86bfa0'))
     const scene = parts.scene = box('biScene')
     parts.stage.prepend(scene) // text and footprints stay on top
     scene.style.width = W + 'px'
     if (side === 'right') scene.style.left = -w + 'px'
-    scene.append(sky(uw, horizon + 2, over ? over.bands : SKIES[indoor ? 'indoor' : 'cave'], over ? over.stars : 0, unit))
+    if (!inside) scene.append(sky(uw, horizon + 2, over ? over.bands : SKIES.cave, over ? over.stars : 0, unit))
     const scroll = (node, tile, seconds) => loop(node, [{ transform: 'translateX(0)' }, { transform: 'translateX(' + -tile * unit + 'px)' }], seconds * 1000)
     if (over?.clouds) {
       const c = scene.appendChild(clouds(uw, Math.round(horizon * .5), unit))
@@ -269,12 +329,13 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       scroll(c, 128, 24)
     }
     const back = Math.round(horizon * .46), front = Math.round(horizon * .28)
-    for (const [height, color, edge, seed, seconds] of [[back, far[3], far[4], 1.3, 13], [front, far[2], far[3], 4.1, 7]]) {
-      const n = scene.appendChild(hills(uw, height, 160, unit, color, edge, seed, kind === 'cave' || kind === 'snow'))
+    if (inside) scroll(scene.appendChild(wallStrip(uw, horizon + 1, unit, inside, skyOver(minutes, weather, look).bands)), 160, 7)
+    else for (const [height, color, edge, seed, seconds] of [[back, far[3], far[4], 1.3, 13], [front, far[2], far[3], 4.1, 7]]) {
+      const n = scene.appendChild(hills(uw, height, 160, unit, color, edge, seed, kind === 'cave' || kind === 'snow' || kind === 'rock'))
       n.style.top = (horizon - height + 1) * unit + 'px'
       scroll(n, 160, seconds)
     }
-    const floor = scene.appendChild(ground(uw, uh - horizon, unit, kind, land))
+    const floor = scene.appendChild(ground(uw, uh - horizon, unit, inside && under === 'stone' ? 'paved' : kind, land))
     floor.style.top = horizon * unit + 'px'
     scroll(floor, 96, 1.5)
 

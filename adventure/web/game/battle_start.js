@@ -4,7 +4,8 @@ import { tr } from '../i18n.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
 import * as world from '../world.js'
-import { createIntro, introLine, nextExpected } from '../battle_intro.js'
+import { createIntro, introLine, nextExpected, wallOf } from '../battle_intro.js'
+import { ROOMS } from '../rooms/rooms.js'
 import { couchSeat, couchHost, storePrefix, $, remember, reducedMotion } from './page.js'
 import { outdoorCount, state, me, localSharedFight } from './session.js'
 import { fieldShot } from './battle_backdrop.js'
@@ -49,7 +50,7 @@ export function startIntro(a, arena) {
   const region = mine.region ?? 9, kind = a.met || 'wild'
   intro.start({
     id, side, team, foe, kind, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
-    look: world.look(region), indoor: region >= outdoorCount, beach: world.onBeach(region, mine.pos), floor: a.floor, smoke: a.smoke, minutes: fieldMinutes, weather: fieldWeather,
+    look: world.look(region), indoor: region >= outdoorCount, room: region >= outdoorCount ? wallOf(world.index?.regionIds?.[region], ROOMS[world.index?.regionIds?.[region]]) : null, beach: world.onBeach(region, mine.pos), floor: a.floor, smoke: a.smoke, minutes: fieldMinutes, weather: fieldWeather,
     line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : tr('对手'), kind }),
   })
   if (team.some(m => !m.sheet) || !foe.sheet) {

@@ -33,7 +33,7 @@ LINES = {
 }
 NEWS = {'found': '昨天没人跟我数了。怪冷清的。', TOGETHER: '今天有人数到了十。是你们吧？', STAY: '窗口有人冲我挥手。我也挥了挥。'}
 NORTH_NEWS = '前阵子有个背包的人问过路，往坡上去了。走得很慢，老回头看。'
-CARDS = {SHAN: dict(name=NAME, look=LOOK, zone=FOREST, line='一百零七，一百零八……你们一说话，又得从头数。',
+CARDS = {SHAN: dict(name=NAME, look=LOOK, zone=FOREST, line='一百零七，一百零八……别说话，要重数了。',
                     moments=[('pines_shan_met', '在松林里，听她一棵一棵地数树。')])}
 
 

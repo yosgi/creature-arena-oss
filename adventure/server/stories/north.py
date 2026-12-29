@@ -617,7 +617,7 @@ EPISODE = Episode(
     people=lambda f, z: f.north_people(z),
     view=lambda f, i, z: dict(f.north_view(i), north_scarf=f.north_scarf()),
     decorate=lambda f, i, spots: f.north_decorate(i, spots),
-    escort=lambda f: None if f.north_follow() is None else ['aron', f.north_follow(), 1.33],  # as large as at the pot and at the forge (north_wind_homes.js)
+    escort=lambda f: None if f.north_follow() is None else ['aron', f.north_follow(), 1.33, 88],  # as large as at the pot and at the forge (north_wind_homes.js), clear of the partner
     # Old saves can hold the win while the last planks are still missing.
     goals_over={MACHAMP: lambda f, i: MACHAMP in f.flags},
     goal=lambda f, i, home: f.north_goal(i, home),

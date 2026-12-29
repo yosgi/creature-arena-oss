@@ -3,10 +3,13 @@ crossing, the final choice and old saves. Can be finished alone and together wit
 stuck.
 """
 import json
+import subprocess
 import unittest
 from math import dist
+from pathlib import Path
 from types import SimpleNamespace
 
+from field.beside import in_way
 from field.spacing import battle_cells
 from rooms.room import Room
 from rooms.sending import Sending
@@ -23,6 +26,7 @@ from world.places import SPOTS
 from world.regions import GATES, MAPS, cell, center, clear, neighbours, route
 
 DT = 1/20
+WEB = Path(__file__).resolve().parents[1]/'web'
 
 
 def make(solo=True, at=(32, 20)):
@@ -307,12 +311,62 @@ class Trail(unittest.TestCase):
             f.players[0]['pos'] = nail[:2]
             run(f, .2)
         self.assertEqual(6, f.north_trail())
-        self.assertIn(['aron', 0, 1.33], f.trip_view(0)['escorts'])
+        self.assertIn(['aron', 0, 1.33, 88], f.trip_view(0)['escorts'])
         put(f, 0, 55, 19)
         tap(f, 0, TIE)
         pick(f, 0, 'back')
         self.assertIn(TIE, f.flags)
         self.assertTrue(f.visible_spot(SPOTS[ARON]))
+
+
+class Pot(unittest.TestCase):
+    """Where Aron eats nobody stands in the pot: neither a trainer, nor the companion, nor a partner."""
+
+    def eating(self, solo):
+        f = make(solo)
+        f.flags['north_trail'] = 5
+        put(f, 0, 49, 30)
+        f.n_pot = list(f.players[0]['pos'])
+        f.n_aron.update(mode='eat', t=f.now, pos=[f.n_pot[0]+15, f.n_pot[1]], moving=False)
+        return f
+
+    def test_trainers_step_out_of_it(self):
+        for solo in (True, False):
+            for off in ((0, 0), (6, -4)):
+                f = self.eating(solo)
+                for i in (0, 1):
+                    f.stop(i)
+                    f.players[i]['pos'] = [f.n_pot[0]+off[0]*(1-2*i), f.n_pot[1]+off[1]]
+                run(f, 2.5)
+                self.assertEqual('eat', f.n_aron['mode'])
+                aside = f.asides['north_pot'][1]
+                for i in (0, 1):
+                    self.assertFalse(in_way(f.players[i]['pos'], aside), (solo, off, i, f.players[i]['pos'], f.n_pot))
+
+    def test_partners_leave_it_too_and_only_while_it_eats(self):
+        for solo in (True, False):
+            f = self.eating(solo)
+            run(f, .5)
+            keep = f.clear_view(WIND)
+            u, v = f.n_pot
+            self.assertEqual([[], [[[round(u), round(v)], [round(u+15), round(v)]]]], keep)
+            code = """
+import { kept, step } from '%s'
+const own = %s, pot = %s, out = []
+for (const from of [pot, [pot[0] + 8, pot[1] + 2], [pot[0] + 20, pot[1]]]) {
+  let g = {pos: from, anchor: own, trail: [own], length: 40, face: 0, moving: false, motionTime: 0, headingAt: from, walkPhase: 0, idlePhase: 0}
+  const {at, near} = kept(%s, own)
+  for (let k = 0; k < 150; k++) g = step(0, at, own, false, g, [], near, () => true, .033) || g
+  out.push(Math.min(...[at, ...near].map(q => Math.hypot(g.pos[0] - q[0], g.pos[1] - q[1]))))
+}
+console.log(JSON.stringify(out))""" % ((WEB/'world/aside.js').as_uri(), json.dumps([u-50, v]), json.dumps([u, v]), json.dumps(keep))
+            out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+            self.assertEqual(0, out.returncode, out.stderr[-800:])
+            for gap in json.loads(out.stdout):
+                self.assertGreater(gap, 18)
+            f.n_aron['mode'] = 'full'
+            run(f, 2)
+            self.assertIsNone(f.clear_view(WIND))
 
 
 class Tufts(unittest.TestCase):

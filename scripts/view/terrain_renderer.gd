@@ -17,7 +17,14 @@ const SURFACE_PALETTES := {
 	"electric": [Color("383f42"), Color("636763"), Color("938757")],
 	"sand": [Color("8c7350"), Color("b6986a"), Color("d5b780")],
 	"lava": [Color("423a3b"), Color("65504a"), Color("9b5f4f")],
+	# Only looks, from the place where the adventure's battle happens (adventure/server/battle/scenery.py): no rule
+	# knows them. Each is baked when a battle first needs it.
+	"snow": [Color("8fa3b2"), Color("c3d2da"), Color("dfe9ec")],
+	"wood": [Color("6d4b36"), Color("a47750"), Color("c4935f")],
+	"stone": [Color("6b665e"), Color("a19885"), Color("b9b09a")],
+	"cave": [Color("3a374b"), Color("666079"), Color("8a80a6")],
 }
+const LOOKS := ["snow", "wood", "stone", "cave"]
 # Procedural detail colours: [main line, secondary]
 const DETAIL := {
 	"electric": [Color("f2d44a"), Color("fff3a6")],
@@ -101,6 +108,10 @@ func is_transitioning() -> bool:
 
 # origin is the world position the transition spreads from; the default is the arena centre.
 func set_terrain(terrain: String, animate: bool = true, origin: Vector2 = Vector2(-1, -1)) -> void:
+	if terrain in LOOKS and not _textures.is_empty() and not _textures.has(terrain):
+		# Shared as well: the next battle here finds it ready.
+		var size := _grid_size() * SRC_TILE
+		_textures[terrain] = _bake(terrain, size, _bake_lighting(size))
 	if not _textures.has(terrain):
 		terrain = "neutral"
 	if terrain == _current:
@@ -438,6 +449,30 @@ func _bake_courtyard(img: Image, terrain: String, lighting: PackedVector4Array) 
 					var pressure := sin(x * 0.11 + y * 0.034 + sample.z) * cos(y * 0.095 - x * 0.022)
 					var ledge := 1.0 - smoothstep(0.0, 0.19, absf(pressure + 0.18))
 					tone = tone.darkened(ledge * (0.105 + sample.y * 0.15)).lerp(accent, maxf(0.0, pressure) * 0.12)
+				"snow":
+					var drifted := 0.5 + 0.5 * sin(y * 0.062 - x * 0.031 + sample.z * 2.2)
+					tone = tone.lerp(accent, pow(drifted, 2.0) * 0.42)
+				"wood":
+					# Boards across the room, each with its own tone and its joints.
+					var board := y / 16
+					var along := x + _hash(board, 3, 2) % 90
+					tone = tone.lerp(accent, float(_hash(board, along / 90, 6) % 10) / 40.0)
+					if y % 16 == 0 or along % 90 < 2:
+						tone = tone.darkened(0.19)
+					elif y % 16 == 2:
+						tone = tone.lightened(0.05)
+				"stone":
+					# Setts in rows, every other row moved by half a stone.
+					var course_at := y / 16
+					var sett := x + (course_at % 2) * 12
+					tone = tone.lerp(accent, float(_hash(course_at, sett / 24, 9) % 10) / 30.0)
+					if y % 16 == 0 or sett % 24 < 2:
+						tone = tone.darkened(0.15)
+					elif y % 16 == 2:
+						tone = tone.lightened(0.07)
+				"cave":
+					var ledge_at := pow(0.5 + 0.5 * sin(y * 0.071 + x * 0.043 + sample.z * 2.0), 5.0)
+					tone = tone.darkened(ledge_at * 0.16)
 				"electric":
 					var row := floori((y + x * 0.22) / 34.0)
 					var course := fposmod(y + x * 0.22, 34.0)
@@ -470,7 +505,13 @@ func _bake_courtyard(img: Image, terrain: String, lighting: PackedVector4Array) 
 						img.set_pixelv(pt, base.lerp(Color("d2e5e2"), 0.28))
 						if i > 1 and i < 5 and bounds.has_point(pt + Vector2i(0, -i)):
 							img.set_pixelv(pt + Vector2i(0, -i), base.lerp(Color("cadcdb"), 0.17))
-			elif terrain == "neutral" and roll < (79 if edge < 31 else 32):
+			elif terrain == "snow" and roll < (44 if edge < 34 else 13):
+				# Soft dents with a lit edge.
+				img.fill_rect(Rect2i(px, Vector2i(3 + roll % 4, 1)).intersection(bounds), base.darkened(0.10))
+				img.fill_rect(Rect2i(px + Vector2i(1, 1), Vector2i(3 + roll % 4, 1)).intersection(bounds), base.lightened(0.24))
+			elif terrain == "wood" and roll < 22:
+				img.fill_rect(Rect2i(px, Vector2i(5 + roll % 9, 1)).intersection(bounds), base.darkened(0.09))
+			elif terrain in ["neutral", "cave"] and roll < (79 if edge < 31 else 32):
 				img.fill_rect(Rect2i(px, Vector2i(1 + roll % 4, 1)).intersection(bounds), base.darkened(0.11 if edge >= 31 else 0.22))
 				if edge < 23 and roll % 3 == 0:
 					img.fill_rect(Rect2i(px - Vector2i(0, 1), Vector2i(2 + roll % 4, 1)).intersection(bounds), base.lightened(0.17))

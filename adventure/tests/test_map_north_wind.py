@@ -239,6 +239,27 @@ console.log(JSON.stringify(out))""" % (json.dumps(rows), line)
     def test_only_who_brings_a_size_is_drawn_in_it(self):
         self.assertEqual([.62, .62, 1.33], self.drawn(['pup', 0], ['pup', 1, None], ['aron', 1, 1.33]))
 
+    def test_only_who_asks_for_it_walks_further_behind(self):
+        """On the narrow paths the partner covered the lower half of the one behind it."""
+        code = """
+(await import('%s')).setCatalog({field: {tile: 24, forms: {}}, partners: []}, {})
+const {trailCompanion, companions} = await import('%s'), rows = Array.from({length: 60}, () => '.'.repeat(12)), out = []
+for (const escort of [['pup', 0], ['aron', 0, 1.33, 88]]) {
+  for (let y = 200, k = 0; k < 200; k++, y += 4) {
+    trailCompanion({map: {rows}, z: 0}, 'f0', 120, y, 0, -18, .033, {})
+    trailCompanion({map: {rows}, z: 0}, 'escort0', 120, y, 0, 25, .033, {}, escort[3])
+  }
+  const [a, b] = ['f0', 'escort0'].map(k => companions.get(k).pos)
+  out.push(Math.round(a[1] - b[1]))
+  companions.clear()
+}
+console.log(JSON.stringify(out))""" % ((WEB.parent/'world/catalog.js').as_uri(), (WEB.parent/'world/motion.js').as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([18, 44], json.loads(out.stdout))
+        world = (WEB.parent/'world.js').read_text(encoding='utf-8')
+        self.assertEqual(1, world.count("trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])"))
+
     def test_it_is_as_large_behind_a_trainer_as_at_the_pot(self):
         from PIL import Image
         import xml.etree.ElementTree as xml
@@ -256,7 +277,7 @@ console.log(JSON.stringify(out))""" % (json.dumps(rows), line)
         f.solo = False
         f.flags['north_trail'] = 6
         for i in (0, 1):
-            self.assertEqual([['aron', 0, 1.33]], json.loads(json.dumps(f.trip_view(i)['escorts'])))
+            self.assertEqual([['aron', 0, 1.33, 88]], json.loads(json.dumps(f.trip_view(i)['escorts'])))
         self.assertNotIn('escorts', f.flags)
 
 
