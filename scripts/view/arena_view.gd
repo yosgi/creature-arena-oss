@@ -682,7 +682,7 @@ func handle_event(ev: Dictionary) -> void:
 		"evolved":
 			_transitions.on_evolved(ev)
 			_comeback.on_changed(ev)
-		"timing_open", "timing_moved", "timing_closed", "timing_result", "timing_guarded", "timing_together":
+		"timing_open", "timing_moved", "timing_closed", "timing_result", "timing_guarded", "timing_together", "tandem_started":
 			_timing.handle(ev)
 		"comeback_started":
 			_comeback.on_started(ev)

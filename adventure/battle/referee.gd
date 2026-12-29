@@ -9,6 +9,7 @@ const BattleConfig = preload("res://scripts/battle/battle_config.gd")
 const TacticsAI = preload("res://scripts/battle/tactics_ai.gd")
 const StoryStand = preload("res://scripts/battle/story_stand.gd")
 const Comeback = preload("res://scripts/battle/comeback.gd")
+const Tandem = preload("res://scripts/battle/tandem.gd")
 const TimedPress = preload("res://scripts/battle/timed_press.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
@@ -137,6 +138,7 @@ func _initialize():
 	var timed = TimedPress.new()
 	runner.sim.timed = timed
 	var waiting := []   # cards pressed while the field stands still
+	var tandem := Tandem.new()
 	var next_n := {}    # side -> number of the last word about who comes next
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
@@ -157,6 +159,7 @@ func _initialize():
 			sides[1] = "a2"
 			joined = true
 			comeback.allow("a2", cmd.join)
+		var partners := []   # trainers who are there and want timed cards: two of them can use their ultimates together
 		for i in 2:
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)) and not wild)
 			if wild and not joined and i == 1:
@@ -177,6 +180,8 @@ func _initialize():
 				timed.leave(sides[i])
 			else:
 				timed.seat(sides[i], str(timing[i].get("mode", "on")), bool(timing[i].get("known", false)))
+				if str(timing[i].get("mode", "on")) != "off":
+					partners.append(sides[i])
 		# Whom a trainer wants next (shared-hand.js). Only somebody of the own team; whether they can come is asked when the
 		# active one has fainted.
 		for word in cmd.get("next_up", []):
@@ -191,6 +196,8 @@ func _initialize():
 				runner.apply_opening_terrain(spec.phase, enemy)
 				runner.sim.apply_shield(boss, 3.0, 0.35)
 				boss.signature_charge = 1.0
+		if not comeback.frozen():
+			tandem.tick(runner.sim, partners)
 		var rejections := [[],[]]
 		waiting.append_array(cmd.cards)
 		var actions := waiting
@@ -214,6 +221,10 @@ func _initialize():
 				continue
 			if spec.has("parties") and str(card.card_id).contains("evolve"):
 				continue
+			# Both ultimates at once: the first press waits for the friend's.
+			var own_card: Dictionary = runner.sim.rules.find_card(sides[idx], str(card.card_id))
+			if own_card.get("kind") == "signature" and str(own_card.unit_id) == str(runner.sim.active.get(sides[idx], "")) and tandem.press(runner.sim, partners, sides[idx]):
+				continue
 			# Lightweight hand controls ask the referee to aim at the live state.
 			if card.target.get("auto_aim", false) == true:
 				var held: Dictionary = runner.sim.rules.find_card(sides[idx], card.card_id)
@@ -230,6 +241,7 @@ func _initialize():
 				rejections[idx].append({"type":"card_rejected","card_id":card.card_id,"side":sides[idx],"reason":result.reason})
 		runner.advance(float(cmd.delta))
 		var events = runner.drain()
+		var together: Dictionary = tandem.state(runner.sim, partners)
 		var packets := []
 		for i in 2:
 			var stream = Runner.filter_events(events,sides[i])
@@ -245,6 +257,7 @@ func _initialize():
 				# Names in the language of this seat. The simulation itself never reads the locale.
 				Loc.set_locale(str(cmd.get("locales", ["zh_CN", "zh_CN"])[i]))
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
+				packet.controls.tandem = {"on":together.on, "first":"" if together.first == "" else "me" if together.first == sides[i] else "friend", "left":together.left}
 				packet.controls.next = {"unit":str(runner.sim.next_up.get(sides[i], "")), "n":int(next_n.get(sides[i], 0))}
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,

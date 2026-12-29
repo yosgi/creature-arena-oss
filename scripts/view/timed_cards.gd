@@ -61,6 +61,10 @@ class Prompt extends RefCounted:
 var _stage: ArenaStage
 var _prompts: Dictionary = {}   # side -> Prompt
 var _keys: Dictionary = {}      # side -> {x, y, seat}: whose prompts to show, and where the hand of that player lies
+var tandem: Dictionary = {}     # what the hand knows of the double ultimate: {on, first, left}
+var _pair: Array = []           # the two whose ultimates go together
+var _pair_at := -INF
+var _pair_word := TextLine.new()
 var _dim: ColorRect
 var _dim_mat: ShaderMaterial
 var _warm := 2                  # frames drawn once at the start, so the first light finds its shader ready
@@ -117,6 +121,11 @@ func handle(ev: Dictionary) -> void:
 		for side in ev.get("sides", []):
 			if _keys.has(str(side)) and _prompts.has(str(side)):
 				_prompts[str(side)].both_at = _now()
+		return
+	if type == "tandem_started":
+		_pair = ev.get("units", [])
+		_pair_at = _now()
+		_say(_pair_word, "tandem", 44.0)
 		return
 	if type == "damage":
 		_struck(ev)
@@ -245,6 +254,15 @@ func update(delta: float) -> void:
 			if n < SPOTS:
 				_spots[n] = Vector4(spot[0].x, spot[0].y, spot[1], 0.0)
 				n += 1
+	if now - _pair_at < 0.45 and not quiet:
+		wanted = DARK
+		n = 0
+		for uid in _pair:
+			var v = _stage._views.get(str(uid))
+			if v != null and n < SPOTS:
+				var at := _stage._disp_to_screen(_stage._body(v))
+				_spots[n] = Vector4(at.x, at.y, 110.0 * _stage.view_scale / 1.5, 0.0)
+				n += 1
 	_dark = move_toward(_dark, wanted, delta * (5.0 if wanted < _dark else 3.0) * DARK)
 	_warm = maxi(0, _warm - 1)
 	_dim.visible = _dark > 0.005 or _warm > 0
@@ -271,9 +289,10 @@ func _place(p: Prompt) -> void:
 
 
 func draw(_font: Font, k: float, _tags: Array = []) -> void:
+	var now := _now()
+	_draw_pair(k, now)
 	if _prompts.is_empty():
 		return
-	var now := _now()
 	for side in _prompts:
 		_prompts[side].box = Rect2()
 	for side in _prompts:
@@ -364,6 +383,54 @@ func _words(p: Prompt, top: Vector2) -> Rect2:
 
 func _in_field(line: TextLine, y: float, middle: float) -> Vector2:
 	return Vector2(clampf(middle - line.get_size().x * 0.5, _stage.field_rect.position.x + 4.0, maxf(_stage.field_rect.position.x + 4.0, _stage.field_rect.end.x - line.get_size().x - 4.0)), y)
+
+
+# Two partners who can go together are joined by a dotted line, brighter while one waits. When both go, light runs from each
+# to the middle and opens there in three rings, over the flash of the two ultimates themselves.
+func _draw_pair(k: float, now: float) -> void:
+	var ci := _stage._overlay
+	var t := now - _pair_at
+	if t < 1.3 and _pair.size() == 2:
+		var ends := []
+		for uid in _pair:
+			var v = _stage._views.get(str(uid))
+			if v == null:
+				return
+			ends.append(_stage._disp_to_screen(_stage._body(v)))
+		var middle: Vector2 = (ends[0] + ends[1]) * 0.5
+		var colors := [GOLD, ICE]
+		var fade := 1.0 - smoothstep(0.9, 1.3, t)
+		if calm:
+			ci.draw_line(ends[0], ends[1], Color(GOLD, 0.7 * fade), 6.0 * k, true)
+		elif not quiet:
+			var run := clampf(t / 0.22, 0.0, 1.0)
+			for i in 2:
+				ci.draw_line(ends[i], ends[i].lerp(middle, run), Color(colors[i], 1.0 - smoothstep(0.25, 0.6, t)), 12.0 * k, true)
+				for n in 6:   # a star of rays around each
+					var way := Vector2.from_angle(n * PI / 3.0 + i * PI / 6.0 + t)
+					ci.draw_line(ends[i] + way * 40.0 * k, ends[i] + way * (50.0 + 60.0 * run) * k, Color(colors[i], 1.0 - smoothstep(0.2, 0.5, t)), 6.0 * k, true)
+			for i in 3:
+				var u := clampf((t - 0.18 - i * 0.08) / 0.5, 0.0, 1.0)
+				if u > 0.0 and u < 1.0:
+					ci.draw_arc(middle, u * 260.0 * k, 0.0, TAU, 56, Color([GOLD, ICE, Color.WHITE][i], 1.0 - u), (18.0 * (1.0 - u) + 2.0) * k, true)
+		var size := _pair_word.get_size()
+		var field := _stage.field_rect
+		var where := Vector2(clampf(middle.x - size.x * 0.5, field.position.x + 4.0, maxf(field.position.x + 4.0, field.end.x - size.x - 4.0)),
+			clampf(minf(ends[0].y, ends[1].y) - 130.0 * k, field.position.y + 2.0, maxf(field.position.y + 2.0, field.end.y - size.y)))
+		_draw_line(_pair_word, where, Color(GOLD, fade), k)
+		return
+	if not bool(tandem.get("on", false)):
+		return
+	var own: Array = []
+	for side in _stage.sim.sides:
+		if _stage.sim.same_team(side, _stage.viewer_side) and _stage._views.has(str(_stage.sim.active.get(side, ""))):
+			own.append(_stage._disp_to_screen(_stage._body(_stage._views[str(_stage.sim.active[side])])))
+	if own.size() == 2:
+		var waits: bool = str(tandem.get("first", "")) != ""
+		var count := maxi(2, int((own[0] as Vector2).distance_to(own[1]) / (22.0 * k)))
+		for i in range(1, count):
+			var u := float(i) / count if calm else fposmod(i + now * (5.0 if waits else 1.5), count) / count
+			_square(ci, (own[0] as Vector2).lerp(own[1], u), (9.0 if waits else 6.0) * k, Color(GOLD, 0.95 if waits else 0.6))
 
 
 # The place the creature has just left: a ring that opens and streaks that run after it, away from the foe.

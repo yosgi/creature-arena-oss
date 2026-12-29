@@ -35,6 +35,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var tell: Callable         # (unit_id): the player's choice, for the page
 	var _told := 0             # number of the last word the referee knows
 	var _picked_at := -INF
+	var tandem := {}           # the double ultimate (scripts/battle/tandem.gd): {on, first: "me" | "friend" | "", left}
 	const TAB := 84.0          # a finger's room for each reserve, above the card of the switch
 
 	func _init() -> void:
@@ -46,6 +47,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	func _draw() -> void:
 		super._draw()
 		_draw_tabs()
+		_draw_tandem()
 		var now: Dictionary = lit.call() if lit.is_valid() else {}
 		if now.is_empty() or _overlay_visible:
 			return
@@ -159,6 +161,14 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		return super._has_point(point) or tabs().values().any(func(box): return box.has_point(point))
 
 	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
+		if _press.is_empty() and _tandem_on() and get_signature_slot_rect().has_point(pos):
+			if _accept_press(kind, pos):
+				_armed_card = {}   # an earlier tap may have picked it up to aim
+				_clear_preview()
+				_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
+				_press_tandem()
+			_ignored_kind = kind
+			return
 		if _press.is_empty() and _armed_card.is_empty():
 			var all := tabs()
 			for uid in all:
@@ -175,6 +185,32 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 			super._pad_play(slot)
 			return
 		_swap(slot["card"], (slot["rect"] as Rect2).get_center())
+
+	func _tandem_on() -> bool:
+		return bool(tandem.get("on", false)) and signature_slot_unlocked() and not _overlay_visible
+
+	# Over the ultimate, charged or not: what to do now, and how long the first press still waits.
+	func _draw_tandem() -> void:
+		if not _tandem_on():
+			return
+		var box := get_signature_slot_rect()
+		var first := str(tandem.get("first", ""))
+		var bar := Rect2(box.position.x, box.end.y - 46.0 * _scale, box.size.x, 46.0 * _scale)
+		draw_rect(bar, Color("10262d"))
+		if first != "":
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(tandem.get("left", 0.0)) / 0.9, 0.0, 1.0), bar.size.y)), Color("8a6a1c"))
+		_text(BattleText.t("battle.tandem." + (first if first != "" else "on")), Vector2(box.get_center().x, bar.position.y + 31.0 * _scale), 22.0 * _scale, Color("fff6d2"), 1, box.size.x - 8.0 * _scale)
+		draw_rect(box.grow(4.0 * _scale), Color("ffe27a"), false, (8.0 if first == "friend" else 5.0) * _scale)
+
+	func _press_tandem() -> void:
+		if str(tandem.get("first", "")) == "me":
+			return
+		var u = _display_unit(viewer_side)
+		for card in sim.get_hand(viewer_side):
+			if u != null and str(card["kind"]) == "signature" and str(card["unit_id"]) == str(u.id):
+				ui_sound.emit("card_drop")
+				card_play_requested.emit(str(card["card_id"]), {"point": _vec(u.position), "auto_aim": true})
+				return
 
 	func _swap(card: Dictionary, pos: Vector2) -> void:
 		if _pending.has(str(card.get("card_id", ""))):
@@ -194,6 +230,9 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 			step(1 if nav == "right" else -1)
 			cmd = cmd.duplicate()
 			cmd.erase("nav")
+		if bool(cmd.get("lb", false)) and _tandem_on():
+			_press_tandem()
+			return
 		super.pad_input(cmd)
 
 	func _card_face_name_ref(card: Dictionary) -> Dictionary:
@@ -368,6 +407,8 @@ func _process(_delta):
 	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
 	if packet.has("controls"):
 		screen.hud.known(packet.controls.get("next", {}))
+		screen.hud.tandem = packet.controls.get("tandem", {})
+		screen.arena_view._timing.tandem = screen.hud.tandem
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))
 
 # The font of the game has the characters of its own texts. A player's name may need others, so the page draws those.

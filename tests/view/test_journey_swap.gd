@@ -84,6 +84,34 @@ func _run() -> void:
 	hud.choose("player_0")
 	hud.known({"unit": "player_1", "n": 5})
 	_check(hud.framed == "player_0", "nor an answer that was on its way while the player chose")
+	# Both ultimates at once: the slot can be pressed although it is not charged, but only with the offer and once.
+	var ids := []
+	var note := func(id, _target): ids.append(id)
+	hud.card_play_requested.connect(note)
+	for _n in 3:
+		sim.evolve_unit("player_2")
+	sim.grant_signature("player_2")
+	sim.units["player_2"].signature_charge = 0.3
+	sim.units["player_2"].signature_cooldown = 60.0
+	await process_frame
+	var slot: Vector2 = hud.get_signature_slot_rect().get_center()
+	hud.tandem = {"on": false, "first": "", "left": 0.0}
+	_tap(hud, slot)
+	hud.pad_input({"lb": true})
+	_check(ids.is_empty(), "without the offer an uncharged one does nothing: %s" % [ids])
+	hud.tandem = {"on": true, "first": "", "left": 0.0}
+	_tap(hud, slot)
+	_check(ids.size() == 1, "a tap answers the offer: %s" % [ids])
+	hud.tandem = {"on": true, "first": "friend", "left": 0.5}
+	hud.pad_input({"lb": true})
+	_check(ids.size() == 2, "so does the controller")
+	hud.tandem = {"on": true, "first": "me", "left": 0.5}
+	_tap(hud, slot)
+	hud.pad_input({"lb": true})
+	_check(ids.size() == 2, "whoever waits already presses nothing more")
+	hud.tandem = {}
+	hud.card_play_requested.disconnect(note)
+	hud._pending.clear()
 	# One reserve left, then none.
 	sim.units["player_0"].hp = 0
 	sim.units["player_0"].state = "fainted"

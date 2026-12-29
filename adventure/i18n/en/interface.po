@@ -2396,6 +2396,26 @@ msgid "{title}蓄力"
 msgstr "{title} charging"
 
 #: web/shared-hand.js
+msgid "两边一起点，一起放！"
+msgstr "Both tap now and go together!"
+
+#: web/shared-hand.js
+msgid "两边一起按，一起放！你按 {key}"
+msgstr "Both press now and go together! You: {key}"
+
+#: web/shared-hand.js
+msgid "等队友一起…"
+msgstr "Waiting for your friend…"
+
+#: web/shared-hand.js
+msgid "队友在等你，快点这里！"
+msgstr "Your friend is waiting. Tap here!"
+
+#: web/shared-hand.js
+msgid "队友在等你，快按 {key}！"
+msgstr "Your friend is waiting. Press {key}!"
+
+#: web/shared-hand.js
 msgid "可释放"
 msgstr "Ready"
 

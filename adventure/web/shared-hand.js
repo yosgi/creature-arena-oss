@@ -486,7 +486,7 @@ export class SharedHand {
         })
       }
       live.push(() => {
-        const off = !this.playable || !targetsNow().some(t => t.ok)
+        const off = !this.playable || !(targetsNow().some(t => t.ok) || first.kind === 'signature' && this.data.tandem?.on)
         if (el.disabled !== off) el.disabled = off
       })
       el.onclick = () => this.press(first.id)
@@ -511,9 +511,15 @@ export class SharedHand {
     track.append(fill)
     el.append(status, track)
     this.live.push(() => {
-      const card = cardNow(), percent = Math.max(0, Math.min(100, card.charge?.percent || 0))
+      const card = cardNow(), { on = false, first = '', left = 0 } = this.data.tandem || {}
+      const asked = !on || !this.playable ? '' : first || 'both', waits = asked === 'me' || asked === 'friend'
+      // While somebody waits the bar shows how long still.
+      const percent = waits ? Math.round(Math.min(1, left / .9) * 100) : Math.max(0, Math.min(100, card.charge?.percent || 0))
       const ready = this.playable && card.targets.some(t => t.ok)
-      put(status, ready ? fingers() ? tr('可释放') : tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
+      if ((el.dataset.tandem || '') !== asked) el.dataset.tandem = asked
+      const key = keyName('LB')
+      put(status, asked === 'both' ? fingers() ? tr('两边一起点，一起放！') : tr('两边一起按，一起放！你按 {key}', { key }) : asked === 'me' ? tr('等队友一起…')
+        : asked === 'friend' ? fingers() ? tr('队友在等你，快点这里！') : tr('队友在等你，快按 {key}！', { key }) : ready ? fingers() ? tr('可释放') : tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
         ? tr('{percent}% · 预计 {seconds} 秒', { percent, seconds: card.charge?.seconds || 0 })
         : '100% · ' + (reasonText[card.targets[0]?.reason] || tr('等待行动')))
       if (el.dataset.ready !== String(ready)) el.dataset.ready = ready
@@ -525,9 +531,15 @@ export class SharedHand {
   targets(card) {
     return card.kind === 'swap' ? card.targets.filter(t => t.target.unit_id === this.framed) : card.targets
   }
+  // Both ultimates at once: offered, and this player has not pressed yet. Then even one that is not charged can go.
+  get together() {
+    return !!this.data?.tandem?.on && this.data.tandem.first !== 'me'
+  }
   press(id) {
     if (!this.playable) return
-    const card = this.cards.find(c => c.id === id), target = card && this.targets(card).find(t => t.ok)
+    const card = this.cards.find(c => c.id === id)
+    if (card?.kind === 'signature' && this.data.tandem?.on && !this.together) return
+    const target = card && this.targets(card).find(t => t.ok || card.kind === 'signature' && this.together)
     if (!target) return
     this.send('card', {card_id: id, target: target.target}, card.kind)
     this.render()

@@ -205,3 +205,12 @@ body[data-timed] #battleInfo, body[data-timed] #encounterBar { opacity:.38 }
   content:""; position:absolute; top:calc(50% - 7px); border-block:7px solid transparent; z-index:1 }
 #sharedControls .shared-mon[data-framed=true][data-more=true]::before { left:-6px; border-right:8px solid #ffe27a }
 #sharedControls .shared-mon[data-framed=true][data-more=true]::after { right:-6px; border-left:8px solid #ffe27a }
+
+/* Both ultimates at once (scripts/battle/tandem.gd): the card is lit whether it is charged or not. */
+#sharedControls .shared-card[data-kind=signature]:is([data-tandem=both],[data-tandem=me],[data-tandem=friend]) {
+  opacity:1; border:3px solid #ffe27a; background:#4a4224; box-shadow:0 0 0 3px #10262d,0 0 18px #ffe27a80; color:#fff6d2 }
+#sharedControls .shared-card:is([data-tandem=both],[data-tandem=me],[data-tandem=friend]) .shared-charge-status { grid-column:1/-1; justify-self:center; font-size:14px; font-weight:800; white-space:normal; color:#fff6d2 }
+#sharedControls .shared-card[data-tandem=friend] { animation:tandem-call .3s ease-in-out infinite alternate }
+#sharedControls .shared-card:is([data-tandem=me],[data-tandem=friend]) .shared-charge-track i { background:#ffe27a }
+@keyframes tandem-call { to { box-shadow:0 0 0 3px #10262d,0 0 30px 6px #ffe27a } }
+@media(prefers-reduced-motion:reduce) { #sharedControls .shared-card[data-tandem=friend] { animation:none; outline:3px solid #fff6d2 } }

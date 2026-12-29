@@ -73,6 +73,9 @@ export function read(frame) {
   for (const event of frame.events || []) {
     // Both partners were in time. In couch play one of the two pages is enough.
     if (event.type === 'timing_together' && event.sides?.includes(frame.side) && couchSeat !== 2) beep('timingBoth', 0, .12)
+    // A friend waits for this player's ultimate; then both went.
+    if (event.type === 'tandem_waiting' && event.side !== frame.side && frame.controls?.tandem?.on) beep('timingGood')
+    if (event.type === 'tandem_started' && couchSeat !== 2) beep('timingBoth', 0, .12)
     if (event.side !== frame.side || !event.type?.startsWith('timing_')) continue
     if (event.type === 'timing_result') {
       if (open?.prompt === event.prompt) close()
