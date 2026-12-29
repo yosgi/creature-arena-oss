@@ -128,6 +128,7 @@ def roofs(f):
     return out
 
 
+LOWER = 14  # pixels
 # The way of Ninetales with the last flower, as in web/valley.js.
 LAST_WAY = [center(*FOX_MOUTH), (27*TILE, 33*TILE), (18*TILE, 33*TILE)]
 
@@ -135,7 +136,9 @@ LAST_WAY = [center(*FOX_MOUTH), (27*TILE, 33*TILE), (18*TILE, 33*TILE)]
 def beside(f, *who, clear=(), ways=()):
     """Trainers stand to the left and right of these, and hide none of them, nor those in `clear`."""
     found = boxes(f, *who)
-    return Aside(beside=union(found), clear=(*found, *boxes(f, *clear), *roofs(f)), ways=ways)
+    # Somebody may stand at the lower edge of the cell below, and still hides them with head and hat.
+    seen = [(a, b, c, d+LOWER) for a, b, c, d in (*found, *boxes(f, *clear))]
+    return Aside(beside=union(found), clear=(*seen, *roofs(f)), ways=ways)
 
 
 class ValleyStory(ValleyWalk, ValleyFolk):
@@ -959,7 +962,9 @@ EPISODE = Episode(
                        cast=lambda f, i: boxes(f, 'granny', 'fox') if f.valley_phase() == 'farewell' else None,
                        aside=lambda f, i: beside(f, 'granny', 'fox', ways=(LAST_WAY,)) if f.valley_phase() == 'farewell' else None),
         DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
-                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX), near=lambda f, i: LATE not in f.seen[i]),
+                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX), near=lambda f, i: LATE not in f.seen[i],
+                   # It sits down right beside one of them: only the partners keep off its face.
+                   aside=lambda f, i: Aside(clear=(creature(*cell(f.valley_fox.pos), 26, 46),))),
         STAY: Once(still=lambda f, i: f.valley_phase() == 'kept', near=lambda f, i: near(f, i, FOX_MOUTH),
                    aside=lambda f, i: beside(f, 'granny', 'fox') if f.valley_granny.there() else None),
         SEND: Once(still=lambda f, i: f.valley_phase() == 'kept'),

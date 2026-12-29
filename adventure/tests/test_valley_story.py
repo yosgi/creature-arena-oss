@@ -712,6 +712,8 @@ class NobodyHidesThem(Village):
         f.valley_granny, f.valley_fox = V.Walker(V.MOUTH), V.Walker(V.FOX_MOUTH)
         self.put(0, 30, 35)
         self.put(1, 29, 35)
+        for p in f.players:
+            p['pos'] = [p['pos'][0], p['pos'][1]+9]  # at the lower edge of the cell
 
     def test_at_the_choice(self):
         self.at_the_mouth()
