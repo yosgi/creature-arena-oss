@@ -1199,6 +1199,12 @@ class QuietMorning(Village):
         if stroke:
             self.pick(0, 'pet')
             self.run_for(1)
+        self.save_and_load()
+        self.f.news_from = self.f.news_next = self.f.calm = 0
+        self.assertTrue(self.f.mate_news)
+        self.assertGreater(self.away(), 300)  # it is at the grave again
+
+    def save_and_load(self):
         room = Room()
         room.saved_keys = [saves.digest('one'), saves.digest('two')]
         self.game.field = self.f
@@ -1212,9 +1218,6 @@ class QuietMorning(Village):
             self.assertTrue(saves.restore(back, 'one'))
         self.game, self.f = back.game, back.game.field
         self.f.offline = [False, False]
-        self.f.news_from = self.f.news_next = self.f.calm = 0
-        self.assertTrue(self.f.mate_news)
-        self.assertGreater(self.away(), 300)  # it is at the grave again
 
     def away(self):
         return dist(self.f.valley_fox.pos, self.f.players[0]['pos'])
@@ -1254,7 +1257,30 @@ class QuietMorning(Village):
         self.loaded(True)
         self.comes_and_is_stroked()
         self.pick(0, 'later')
+        self.run_for(.2)
         self.assertNotIn(V.STROKED, self.f.seen[0])
+
+    def test_loaded_while_it_was_asked_again(self):
+        """The second question was open when the game was closed: it was never asked again."""
+        for answer in ('later', 'dismiss', 'join'):
+            with self.subTest(answer):
+                self.loaded(True)
+                self.comes_and_is_stroked()
+                self.save_and_load()
+                self.assertFalse(self.f.panel[0])
+                self.comes_and_is_stroked()
+                self.save_and_load()
+                self.comes_and_is_stroked()
+                if answer == 'dismiss':
+                    self.close()
+                else:
+                    self.pick(0, answer)
+                self.run_for(.3)
+                self.assertEqual(answer == 'join', self.f.shared_story_claimed(V.FOX))
+                self.assertNotIn(V.STROKED, self.f.seen[0])
+                self.save_and_load()
+                self.run_for(30)
+                self.assertFalse(any(p and p[0] == V.DAWN for p in self.f.panel))
 
     def test_who_walks_on_while_it_is_stroked_is_told_again(self):
         """It came after them and the hearts began anew, but nothing was said a second time."""
