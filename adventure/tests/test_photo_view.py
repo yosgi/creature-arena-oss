@@ -140,7 +140,7 @@ class NotInABattle(unittest.TestCase):
                   const parent={append:(...a)=>a.forEach(e=>there.add(e))}
                   let on=true, painted, save
                   globalThis.requestAnimationFrame=f=>{painted=f}; globalThis.clearTimeout=()=>0
-                  const encodeHere=async()=>{ painted(); if(how==='before the picture is ready') begins(); return {small:page(),thumb:1,photo:1} }
+                  const encodeHere=async()=>{ await null; painted(); if(how==='before the picture is ready') begins(); return {small:page(),thumb:1,photo:1} }
                   const store=async()=>({save:async()=>{ if(how==='while it flies') begins(); saved.push(1) }})
                   %s
                   const camera=createCamera({parent,ready:()=>on,look:()=>({place:'',names:[]}),sound(){},keys:()=>'P'})
@@ -178,7 +178,8 @@ class NotInABattle(unittest.TestCase):
           for(const [down,up] of [[false,false],[true,false],[false,true],[true,true]]) {
             let fight=down, backAt=0, backFought=false, taken=0
             const inBattle=()=>fight, takePhoto=()=>{ if(!fight) taken++ }
-            const poll=(now,p)=>{ %s }
+            const poll=(now,p)=>{ %s
+            }
             poll(1,{press:{back:true},held:{back:true}}); fight=up; poll(2,{press:{},held:{}})
             out.push(taken)
           }
