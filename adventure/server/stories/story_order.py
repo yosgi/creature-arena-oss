@@ -29,7 +29,7 @@ STAGES = [Stage(frozenset(map(Z, zones)), done, news) for zones, done, news in (
     (('red_rock_valley', 'moonview_cave'), lambda f: f.bay_over(),
      '「他们往北去了。」那就也往北走。去赤岩谷的路开了。'),
     (('mist_pines',), lambda f: f.valley_phase() in ('ruin', 'rest', 'kept'),
-     '再往北，就是雾松林。路开了。'),
+     '村子西边，褪色的古道通了。沿着它走，就是雾松林。'),
     (('north_wind',), lambda f: f.school_over(), '雾松林的尽头能看见雪山。去北风山的路开了。'),
     (('maple_wood', 'maple_bridge'), lambda f: MACHAMP in f.flags,
      '桥通了，山那边是一片枫树林。去枫桥镇的路开了。'))]

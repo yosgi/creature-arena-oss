@@ -253,6 +253,10 @@ class Signposts:
         z = self.players[i]['region']
         if z != s['z']:
             out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
+            home = s['z'] if s['z'] < OUTDOORS else ROOMS[s['z']-OUTDOORS][0]
+            first = next((w for w in (way(self, i, home) for way in hooks('way_on')) if w), None)
+            if first:
+                return dict({k: v for k, v in out.items() if k not in ('note', 'talk')}, z=z, **first)
         return out
 
     def goal_way(self, i):

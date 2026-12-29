@@ -38,7 +38,7 @@ from stories.valley_words import (
     TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES, WHOSE_GRAVE)
 from world.boxes import Aside, creature, person, union
 from world.places import SPOTS, TRACKS
-from world.regions import TILE, VILLAGE, cell, center, clear
+from world.regions import TILE, VILLAGE, Z, cell, center, clear
 
 # First the wish of both, then whether they step up or think again.
 WISH = {'stop': '让它停下来', 'stay': '让它留在这一天'}
@@ -355,6 +355,14 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if self.flags.get(CHOICE) == 'stop' and phase == 'choice':
             out['guard'] = 1
         return dict(valley=out)
+
+    def valley_way_on(self, i, z):
+        """Once the village is over the old path leads straight to the Misty Pines: the news, the journal, the map and
+        the path itself name that one way. The gate beside it leads into the cave."""
+        if z != Z('mist_pines') or self.players[i]['region'] != VALLEY or not self.open_track(FOX):
+            return None
+        s = SPOTS[TRACK]
+        return dict(id=TRACK, x=s['x'], y=s['y'], hint='在雾松林。沿着村子西边的「褪色的古道」走，就到了。')
 
     def valley_target(self):
         """Whom to visit now."""
@@ -1052,6 +1060,7 @@ EPISODE = Episode(
     },
     told={VISITED: lambda f, i: VISITED in f.flags, WHOSE_GRAVE: lambda f, i: SEEN_GRAVE in f.flags, SHADOWS: lambda f, i: ODD in f.flags},
     visible=lambda f, key: f.valley_visible(key),
+    way_on=lambda f, i, z: f.valley_way_on(i, z),
     point=lambda f, point: f.valley_spot(point),
     opened=lambda f, i, key: f.valley_inspected(i, key),
     panel=lambda f, i, key, ticket: f.valley_point(i, key, ticket),

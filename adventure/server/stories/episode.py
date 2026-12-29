@@ -161,6 +161,8 @@ class Episode:
     # (field, i, key) -> dict(id, name, z, x, y), or None. Add exact=True to point there even
     # while clues in STEPS are open.
     goal_location: Hook = None
+    # (field, i, z) -> what to go to first on this map, {id, x, y, hint}, when the way to zone z is no gate; else None
+    way_on: Hook = None
     chapter: int = 0  # number of the chapter; its goals come first inside its zones
     chapter_goals: Hook = None  # (field, i) -> places of the chapter's open goals, in order
 

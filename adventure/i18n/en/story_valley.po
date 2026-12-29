@@ -84,6 +84,10 @@ msgid "和孩子说话"
 msgstr "Talk to the children"
 
 #: server/stories/valley.py
+msgid "在雾松林。沿着村子西边的「褪色的古道」走，就到了。"
+msgstr "In the Misty Pines. Follow the Faded Old Road west of the village and you are there."
+
+#: server/stories/valley.py
 msgid "卖花的婆婆"
 msgstr "The old lady with the flowers"
 

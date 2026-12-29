@@ -19,7 +19,7 @@ from rooms.sending import Sending
 from rooms.session import Adventure
 from stories import valley, valley_words
 from stories import valley_folk as VF
-from test_story_order import hear
+from test_story_order import game, hear
 from field.beside import covers
 from world.boxes import person
 from world.places import SPOTS, STEPS, TRACKS
@@ -1421,6 +1421,35 @@ class BothStroke(Village):
         self.assertGreater(min(had), 3)
         self.assertEqual({0, 1}, told)
         self.assertLess(self.f.now-began, 6)
+
+
+class WayOn(Village):
+    def test_the_news_the_journal_and_the_path_name_one_way(self):
+        """The news said north, where a broken bridge is; the journal named a tunnel, and the sign beside it a cave."""
+        from stories.story_order import STAGES
+        news = str(next(stage.news for stage in STAGES if Z('mist_pines') in stage.zones))
+        for flags in ({V.FOX: V.STOP, V.FADE: 'done', V.DAY: '0'}, {V.FOX: V.LEAVE, V.DAY: '0'}):
+            with self.subTest(flags):
+                self.setUp()
+                f = self.f = game(5)
+                f.flags.update(flags)
+                self.put(0, 26, 33)
+                self.assertIn(Z('mist_pines'), f.story_regions())
+                goal = f.view(0)['goal']
+                self.assertEqual((V.TRACK, VALLEY), (goal['id'], goal['z']))
+                self.assertNotIn('via', goal)
+                s = SPOTS[V.TRACK]
+                self.assertEqual((s['x'], s['y']), (goal['x'], goal['y']))
+                for text in (news, str(goal['hint'])):
+                    self.assertIn(s['name'], text)
+                    self.assertIn('雾松林', text)
+                    self.assertIn('西边', text)
+                    self.assertNotIn('北', text)
+                self.assertLess(s['x'], min(x for x, y in V.VILLAGE['houses']))  # west of the village
+                self.assertTrue(f.valley_visible(V.TRACK))
+
+    def test_before_the_choice_no_path_is_named(self):
+        self.assertIsNone(self.f.valley_way_on(0, Z('mist_pines')))
 
 
 class Ground(Village):
