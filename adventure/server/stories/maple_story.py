@@ -11,7 +11,7 @@ from i18n import say
 from stories.bay_data import PHOTO as HIS_PHOTO
 from stories.episode import Once
 from world import town_train
-from world.boxes import creature, person
+from world.boxes import Aside, creature, person, way
 from world.places import SPOTS
 from world.regions import TILE, Z, center
 
@@ -69,7 +69,6 @@ SIGHTS = {
     'bridge': ((15, 32), '「桥是红的。我开了三十年，都没留意。」', '「桥是红的。水里还有一座，我开了三十年，都没留意。」'),
     'stalls': ((8, 28), '「糖饼的味道，要坐这一节才闻得到。」', '「摊子收了，糖饼的味道还在。」'),
     'tower': ((50, 16), '「那栋楼，以前没有。」', '「那栋楼，以前没有。晚上也不关灯。」')}
-WIDE = 200  # pixels from the station master within which somebody still walks up to him
 LAST = 'tower'
 SPEAKS = 5  # seconds before he says the next thing
 
@@ -82,7 +81,6 @@ class MapleStory:
     """Mixed into Field with MapleTown."""
 
     def init_maple_story(self):
-        self.town_beside = {}  # seat -> (place, when they set out): who steps beside the station master for his talk
         self.town_tale = None  # dict(at, n, seat): the grandpa has been woken and tells
         self.town_seen_at = -99  # when he last named something outside
         self.town_asked = [None, None]  # since when this trainer has the page of the wristband before them
@@ -131,34 +129,15 @@ class MapleStory:
             key = self.maple_wants(i)
             if key and not self.owes(i, key) and not self.paths[i] and not self.players[i]['moving']:
                 self.tide_open(i, key)
-        self.maple_step_beside()
         if any(p and p[0] == RAILS for p in self.panel):
             for seat, p in enumerate(self.players):
                 if self.maple_sees_north(seat) and not p['moving']:
                     p['face'] = 4  # both look out, not at each other
 
-    def maple_step_beside(self):
-        """Whoever hears the station master stands on either side of him: off the rails, and nobody hides him."""
-        from field.placing import way_to  # which imports the stories
-        reads = [i for i in (0, 1) if self.panel[i] and self.panel[i][0] == LOST]
-        if not reads:
-            self.town_beside = {}
-            return
+    def maple_beside(self):
+        """Whoever hears the station master stands on either side of him, off the rails in front of him."""
         x, y = SPOTS[MASTER]['x'], SPOTS[MASTER]['y']
-        sides = [center(x-1, y), center(x+1, y)]
-        near = [i for i, p in enumerate(self.players) if p['region'] == TOWN and dist(p['pos'], center(x, y)) <= WIDE]
-        left = min(near, key=lambda i: self.players[i]['pos'][0], default=None)
-        for i in near:
-            p = self.players[i]
-            goal, since = self.town_beside.get(i, (None, -9))
-            if (not (self.solo or i in reads) or p.get('ride') or self.paths[i] or self.now-since < 1
-                    or goal and dist(p['pos'], goal) < 6):
-                continue  # on the way, there already, or pushed aside by the train a moment ago
-            goal = goal or (sides[i != left] if len(near) == 2 else min(sides, key=lambda q: dist(q, p['pos'])))
-            self.town_beside[i] = goal, self.now
-            way = way_to(p['pos'], goal, TOWN, self.walls(i, TOWN))
-            if way:
-                self.turn_aside(i, way, center(x, y))
+        return Aside(beside=person(x, y), ways=(way((x-4, y+1), (x+4, y+1)),))
 
     def maple_cast(self, key):
         if key == LOST:
@@ -370,7 +349,7 @@ class MapleStory:
 
 TALKS = (LOST, ASKED, HINT, RAILS)
 ONCE = {
-    LOST: Once(cast=lambda f, i: f.maple_cast(LOST)),
+    LOST: Once(cast=lambda f, i: f.maple_cast(LOST), aside=lambda f, i: f.maple_beside()),
     ASKED: Once(near=lambda f, i: f.maple_sees_twins(i), still=lambda f, i: not f.has_read(i, LOST), cast=lambda f, i: f.maple_cast(ASKED)),
     HINT: Once(near=lambda f, i: f.maple_sees_twins(i), still=lambda f, i: not f.has_read(i, RAILS), cast=lambda f, i: f.maple_cast(HINT)),
     RAILS: Once(near=lambda f, i: f.maple_sees_north(i), cast=lambda f, i: f.maple_cast(RAILS)),

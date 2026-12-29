@@ -68,6 +68,21 @@ export function part(seat, owner, moving, follower, other, look, near, free, dt)
   if (!parted.has(seat)) return step(key)
   return step(key, owner, owner, moving, follower, look, [other.pos, ...near], free, dt)
 }
+// What the server wants kept free near this trainer, clear = [boxes, ways] in pixels: { at, near } as step takes them,
+// or null. at: whom they look at; near: everybody else of it and points along each way.
+const LONG = 18, CLOSE = 130
+export function kept(clear, owner) {
+  if (!clear) return null
+  const feet = clear[0].map(([a, , c, d]) => [(a + c) / 2, d - 8, Math.max(0, (c - a) / 2 - 14)]), near = [...feet]
+  for (const way of clear[1]) way.forEach((q, k) => {
+    const next = way[k + 1] || q, n = Math.max(1, Math.ceil(gap(q, next) / LONG))
+    for (let m = 0; m < n; m++) near.push([q[0] + (next[0] - q[0]) * m / n, q[1] + (next[1] - q[1]) * m / n])
+  })
+  const close = near.filter(q => gap(q, owner) < CLOSE).sort((p, q) => gap(p, owner) - gap(q, owner))
+  if (!close.length) return null
+  const at = feet[0] && gap(feet[0], owner) < CLOSE ? feet[0] : close[0]
+  return { at, near: close.filter(q => q !== at) }
+}
 // One frame. owner: where the trainer stands on the ground, which can be walked to; body() says where
 // they are seen. follower: as motion.companionStep keeps it. Returns it, moved, or null to follow as usual.
 export function step(seat, at, owner, moving, follower, look, near, free, dt) {
