@@ -79,6 +79,7 @@ TOLD_LINES = (
     ('木伯', '大风之前过来过一个人，背着个旅行包。'),
     ('木伯', '他说有个伙伴在海边等他。在桥柱上刻完字，站了很久。'),
 )
+TOLD_DRAWN = '校舍黑板上那个往北走的人！灯塔下的电龙，等的就是他吧？'
 TOLD_KNOWN, TOLD_NEW = '是他！我们离他越来越近了。走走走！', '他说的海边，会是哪儿？'
 # What a trainer hears who was not there: what happened meanwhile, from the narrator.
 MISSED = {
@@ -86,6 +87,8 @@ MISSED = {
     'nest': '柱顶有个没搭完的窝。怪力把剩下的绳子全捧了上去。',
     'walk': '桥通了。木伯自己走了过去，怪力撞开了垭口的雪墙。',
 }
+# At Machamp's side they hear where the building goes on.
+HOW = {'rope': '站到桥头去，看准力道，按「抛绳」。', 'beam': '去桥头，歪了就「扶一把」。', 'nail': '站到桥头来，轮着「敲一下」。'}
 CRIES = {QIU: '是绳子——！', TIE: '是钉子——！', NUAN: '好大一根木头——！'}
 SOUP_LINES = (
     ('旁白', '三户人家都来了。可可多拉躲在桌子底下，咔嚓咔嚓地啃勺子。'),

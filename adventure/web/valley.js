@@ -305,7 +305,9 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   }
   // Well, oven, hay rack, grave, bench, lamp post
   const [wu, wv] = at(V.well), [gu, gv] = at(V.grave), [bu, bv] = at(V.bench), [lu, lv] = at(V.lamp), [ou, ov] = at(V.oven), [ru, rv] = at(V.rack), [su, sv] = at(V.stone), [tu, tv] = at(V.track)
-  if (shown(wu, wv)) { if (lamps < 1) layer(wv + 9, 1, () => put(c, 'rv_well', wu, wv + 9, 1)); layer(wv + 9, lamps, () => put(c, 'rv_well', wu, wv + 9)) }
+  // Its roof hides whoever stands behind it, so it is seen through meanwhile.
+  const seen = players.some(([a, b]) => Math.abs(a - wu) < 34 && b < wv + 4 && b > wv - 58) ? .62 : 1
+  if (shown(wu, wv)) { if (lamps < 1) layer(wv + 9, seen, () => put(c, 'rv_well', wu, wv + 9, 1)); layer(wv + 9, lamps * seen, () => put(c, 'rv_well', wu, wv + 9)) }
   layer(ov + 9, lamps * flicker(20), () => put(c, 'rv_oven', ou, ov + 9))
   layer(rv + 9, lamps * flicker(21), () => put(c, 'rv_rack', ru, rv + 9))
   layer(lv + 9, lamps, () => { put(c, 'rv_post', lu, lv + 9); put(c, 'rv_lantern', lu + 8 + Math.sin(T2 * 1.3) * .6, lv - 33) })

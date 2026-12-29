@@ -607,7 +607,10 @@ function step(now) {
   const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
   const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
-  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos, useCore && hostCore.apart())
+  const apart = !!(useCore && hostCore.apart())
+  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos, apart)
+  // A cut runs between the two: a text for both is then said on each side (field/toast_place.js).
+  if (document.body.hasAttribute('data-apart') !== (merged && apart)) document.body.toggleAttribute('data-apart', !!(merged && apart))
   ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
   const beside = splitBattle(layout, one, two, swapped)
   if ((document.body.dataset.splitBattle || '') !== beside) document.body.dataset.splitBattle = beside

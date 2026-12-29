@@ -111,6 +111,15 @@ def choice(s):
     f.valley_granny, f.valley_fox = V.Walker(V.MOUTH), V.Walker(V.FOX_MOUTH)
 
 
+def dawn(s):
+    """The last second of the fading: then the sun rises, and they may stroke Ninetales."""
+    f = ready(s, 28, 35, done={**TRUTH, V.FOX: STOP, FADE: 'wait'}, second=(31, 35))
+    f.valley_granny, f.valley_fox = V.Walker(V.MOUTH), V.Walker(V.FOX_MOUTH)
+    f.valley_told, f.valley_fading = {0, 1}, f.now-V.FADE_END+1
+    if s.solo:
+        f.mate_news = [['grew', 'cyndaquil', 'quilava', f.now]]
+
+
 def local(who, hour, dx=0, dy=1, **more):
     def play(s):
         f = ready(s, 38, 37, hour, **more)
@@ -127,7 +136,7 @@ SCENES = {
     'valley-enter': enter, 'valley-supper': supper,
     'valley-guest-small': guest('gastly'), 'valley-guest-hands': guest('haunter'), 'valley-guest-big': guest('gengar'),
     'valley-shadows': shadows, 'valley-twice': twice, 'valley-lead': lead,
-    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-memory': memory, 'valley-choice': choice, 'valley-kept': kept, 'valley-farewell': farewell,
+    'valley-well': at(17, 35, 18, done=CLUES), 'valley-grave': grave, 'valley-memory': memory, 'valley-choice': choice, 'valley-kept': kept, 'valley-farewell': farewell, 'valley-dawn': dawn,
     'valley-ruin': at(24, 33, 8, done=AFTER, days=3), 'valley-ruin-bowl': at(18, 35, 9, done={**AFTER, BOWL: '1'}, days=1),
     'valley-ruin-grave': at(18, 27, 8, done=AFTER, days=3),
     'valley-rest': at(18, 27, 10, done={**TRUTH, V.FOX: LEAVE, REST: '1'}, days=2),

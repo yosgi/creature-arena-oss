@@ -138,7 +138,7 @@ def told(f, key):
 COURSES = {
     'valley': Course({s: in_valley(s) for s in ('new', 'live', 'odd', 'choice', 'guard', 'farewell', 'kept', 'ruin', 'rest')},
                      lambda f: f.valley_phase() in ('ruin', 'rest', 'kept'), maps=(vw.VALLEY,)),
-    'mountain': Course({s: on_mountain(s) for s in ('new', *nd.ORDER)}, lambda f: f.flags.get(nd.STEP) == 'done' and not f.north_evening(), mountain_hands, (nd.WIND,),
+    'mountain': Course({s: on_mountain(s) for s in ('new', *nd.ORDER)}, lambda f: f.flags.get(nd.STEP) == 'done' and not f.north_supper(), mountain_hands, (nd.WIND,),
                        ((nd.WIND, BRIDGE),)),
     **{f'pines {z}': Course({s: in_school(s, z) for s in ('quiet', 'hide0', 'hide1', 'hide2', 'last', 'play', 'choice', 'together', 'stay')},
                             lambda f: f.school_over(), school_hands, (sc.FOREST, sc.SCHOOL),

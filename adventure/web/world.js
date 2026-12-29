@@ -1049,7 +1049,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       if(!chair && !p.ride && !aboard && !meadow.dozing(s,i,t))meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),held?.face??face,t)
       const full=c.globalAlpha
       c.globalAlpha=full*egg.tagAlpha(i)
-      if (tag) onTop(c,()=>{
+      if (reading.includes(i)) {} // whoever reads puts the own tag away: it would lie on the face of the one who speaks
+      else if (tag) onTop(c,()=>{
         // A tag belongs to somebody in the picture; without them it would lie on the bar of a scene.
         if(bay.barred(bayNow,view,me,joined,b-24-up))return
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'

@@ -208,18 +208,22 @@ export function under(art, c, trip, view, t, feet) {
 // While building or crossing, the camera leans to the middle of the bridge so that the far bank
 // shows, but keeps the player in view. Computed per seat. The third value: whether it leads now.
 const focus = new Map()
+const LANDS = 4.2 // seconds the picture stays with Skarmory when it comes down
+const lands = north => north?.step === 'bird' && north.since < LANDS
 // pts: people in this region, self first. When two share a picture both must get the same camera,
 // so sort by seat before clamping.
 export function camera(trip, me, pts, cx, cy, w, h, t) {
   const north = trip?.north, far = pts.map(([x, y]) => Math.hypot(x - DECK, y - 330)), least = Math.min(...far)
   // The rope is one line from bank to bank: from the throw to the knot both cameras go to the same point. The
   // server says when, and ends it when a friend leaves (north_rope_shared).
-  const reach = !north ? 0 : north.step === 'walk' || north.show || north.shared ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
+  const reach = !north ? 0 : north.step === 'walk' || north.show || north.shared || lands(north) ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
   const on = reach && least < reach && far[0] < reach + 250
   const old = focus.get(me) || [0, t, 0], k = clamp(old[0] + (on ? 1 : -1) * clamp(t - old[1], 0, .1) / .9, 0, 1)
   // The end of the walk happens on the northern side: Machamp clears the pass, and the eleventh snowman. The picture
   // goes there with them, also from whoever has stayed in the south, and comes back when it is over.
   const over = north?.step === 'walk' && on ? clamp((clock('walk', north.walk, t) - 17.6) / 1.8, 0, 1) : k ? old[2] : 0
+  // Skarmory comes down below the picture of the bridge: it goes along, also for whoever stands in the north, and back.
+  const swoop = lands(north) ? clock('bird', north.since, t) : 9, down = north?.step === 'bird' ? clamp(Math.min(swoop / .7, (LANDS - swoop) / .9), 0, 1) : 0
   focus.set(me, [k, t, over])
   if (!k) return [cx, cy]
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
@@ -233,7 +237,8 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   const rows = pts.map(p => p[1]), low = Math.max(...rows) - h / 2 + foot, high = Math.min(...rows) + h / 2 - head
   if (foot < 40 && low > high && low - high < 24) v = lerp(v, (low + high) / 2, e)
   const r = over * over * (3 - 2 * over) * e
-  return [lerp(u, 830, r), lerp(v, 150, r), e > .5]
+  const s = down * down * (3 - 2 * down) * e
+  return [lerp(lerp(u, 830, r), 792, s), lerp(lerp(v, 150, r), 396, s), e > .5]
 }
 
 // ---- On top: wind, strength gauge, bubbles, small motions ----

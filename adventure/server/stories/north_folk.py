@@ -23,6 +23,8 @@ SNOWS = (44, 5)  # where Tang rolls her snowmen, beside the way to the wind gap
 CROWD = {QIU: ((28, 18), 4), TIE: ((38, 20), 4), NUAN: ((27, 20), 4)}
 SUPPER = {MUBO: ((45, 4), 0), TANG: ((46, 4), 0), MOM: ((47, 4), 0), NUAN: ((44, 5), 6), QIU: ((48, 5), 2), TIE: ((48, 4), 2)}
 AFTER = {MUBO: (38, 6), TANG: (39, 6)}  # where they are when they have come over the bridge together
+# Seconds after the last words at which each gets up from the table. Old Mubo goes first: he waits at the post.
+LEAVES = {MUBO: 8, QIU: 24, TANG: 38, MOM: 39, TIE: 54, NUAN: 70}
 SPEED = {TANG: 66}
 WALK = 40
 # (from this hour, cell, what they do, which way they look). The last row also holds for the hours before the first.
@@ -102,7 +104,7 @@ class NorthFolk:
         if at in ('nail', 'walk') and key in CROWD:
             goal, face = CROWD[key]
             return goal, 'crowd', face
-        if self.north_evening():
+        if self.north_supper() or self.north_evening() and self.now-self.n_home_at < LEAVES[key]:
             goal, face = SUPPER[key]
             return goal, 'supper', face
         if at != 'done':

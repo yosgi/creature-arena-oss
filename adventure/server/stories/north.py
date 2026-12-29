@@ -36,8 +36,12 @@ from stories.north_games import NorthGames
 from stories.north_stage import NorthStage
 from stories.north_talks import NorthTalks
 from world import north_map as nm
+from world.boxes import Aside
 from world.places import SPOTS
 from world.regions import Z, cell, center, clear
+
+
+HERE = {WIND, *(room for _, room, *_ in INDOORS.values())}
 
 
 def register(places):
@@ -156,16 +160,34 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             self.changes[i] += 1
 
     def north_evening(self):
-        """The supper in the yard. It lasts until everybody here has read how it ended, though the choice is made."""
+        """The evening in the yard. The table, the pot and the light stay until everybody has left the mountain, though the
+        choice is made."""
         return self.north_step() == 'soup' or EVENING in self.flags
+
+    def north_supper(self):
+        """Everybody sits at the table, until everybody here has read how it ended. Then they go home one by one."""
+        return self.north_step() == 'soup' or self.flags.get(EVENING) == 1
+
+    def north_here(self):
+        """Whether a trainer is on the mountain or in one of its houses."""
+        return any(self.players[i]['region'] in HERE and not self.offline[i] for i in self.north_seats())
 
     def tick_north_evening(self, crew):
         reads = [i for i in range(2) if self.attends(i, ENDING)]
         for i in reads:
             self.card_at[i] = max(self.card_at[i], self.now+.6)  # the card of Machamp comes after the last words
-        if EVENING in self.flags and crew and not any(i in crew for i in reads):
-            del self.flags[EVENING]
-            self.want_save = True
+        if EVENING not in self.flags:
+            return
+        if not self.north_here() or self.north_days() and all(
+                p['region'] != WIND or dist(p['pos'], center(46, 5)) > 26*24 for p in self.players):
+            del self.flags[EVENING]  # nobody is there to see it go
+        elif self.flags[EVENING] == 1 and crew and not any(i in crew for i in reads):
+            self.flags[EVENING] = 2
+            self.n_home_at = self.now
+        else:
+            return
+        self.want_save = True
+        if self.north_step() == 'done':
             for i in range(2):
                 self.changes[i] += 1
 
@@ -237,7 +259,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return False  # per trainer, see north_acts
         if k == MACHAMP:
             return (at in ('gather', 'rope', 'bird', 'beam', 'nail') or done
-                    and not self.north_gone() and not self.north_evening())
+                    and not self.north_gone() and not self.north_supper())
         if k == TANG and at == 'rope' and self.n_rope['mode'] in ('fly', 'catch'):
             return False  # the button belongs to the rope while it comes; she herself is drawn all the same
         if k in PLACES:
@@ -268,7 +290,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if k == STUMP:
             return done and not self.north_evening()
         if k == SNOW:
-            return not self.north_evening()  # the soup is right beside it
+            return not self.north_supper()  # the soup is right beside it
         return True
 
     def north_point(self, point):
@@ -481,6 +503,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
                 # While herding, escorting or building, aggressive wild partners do not attack;
                 # players can still start battles.
                 self.grace[i] = max(self.grace[i], self.now+1)
+        self.north_beside()
         self.north_next(crew)
         if QIU not in self.flags:
             self.tick_north_sheep(dt)
@@ -488,6 +511,14 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         self.tick_north_tufts(dt)
         self.tick_north_build(dt)
         self.tick_north_walk(dt)
+
+    def north_beside(self):
+        """Whoever talks with somebody here stands beside them, and hides neither their face nor that of a neighbour."""
+        for i in self.north_seats():
+            key = self.panel[i] and self.panel[i][0]
+            if key in PLACES and self.players[i]['region'] == WIND and self.north_outside(key):
+                x, y = self.north_folk_of(key)['pos']
+                self.make_way(key, WIND, Aside(beside=(x-14, y-34, x+14, y+8)))
 
     def north_inspected(self, i, key):
         """After a panel opened: whoever was met shows no exclamation mark any more."""

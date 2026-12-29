@@ -10,10 +10,10 @@ from math import dist
 from i18n import say
 from stories import eggs
 from stories.eggs import Cast, Egg, Picture, Take
-from stories.school import GHOST, KEEPER
+from stories.school import FOURTH, GHOST, KEEPER
 from world.regions import TILE, center, route
 
-ID = 'fourth_figure'
+ID, SHADE_ID = FOURTH
 COUNT, SEARCH = 9, 32  # seconds
 # Where they look, a free cell beside each: number five, the thickest pine, the woodpile, the shed.
 PLACES = ((35, 32), (11, 14), (28, 10), (41, 20))
@@ -24,10 +24,25 @@ COUNTING = ('一……二……三……', '四……五……六……', '七�
 BOTH = ('shade', eggs.PARTNER)
 
 
+def night_leads(f):
+    """Who walks in front, by night when the story is over, else nobody."""
+    if not (f.school_over() and f.life.night(f.now)):
+        return []
+    return [f.books[i][f.players[i]['slot']] for i in (0, 1) if f.books[i]]
+
+
 def ready(f):
-    """By night, when the story is over. Shade itself never leads then: it cannot meet itself."""
-    leads = [f.books[i][f.players[i]['slot']] for i in (0, 1) if f.books[i]]
-    return f.school_over() and f.life.night(f.now) and not any(m.get('bond') == GHOST for m in leads)
+    """Shade itself never leads then: it cannot meet itself. Once it has met the small one (shade_ready), that was it."""
+    leads = night_leads(f)
+    return bool(leads) and not f.egg_seen(SHADE_ID) and not any(m.get('bond') == GHOST for m in leads)
+
+
+def shade_ready(f):
+    """Shade has come along and leads: then a small wild one looks out from behind the pine. The drawing has room for
+    one fourth figure, so it is this evening or the other."""
+    leads = night_leads(f)
+    return (any(m.get('bond') == GHOST for m in leads) and not f.egg_seen(ID)
+            and all(m.get('bond') == GHOST for m in leads if m['form'] == 'gengar'))
 
 
 def hiders(f, scene):
@@ -110,14 +125,14 @@ def ending(f, scene):
         f.notice(i, text)
 
 
-def take(touch):
+def take(touch, first='阿影从树影里探出头，愣住了。它从来没见过跟自己一样的。', after=()):
     p, s = eggs.PARTNER, 'shade'
     game = (eggs.line('', '再来一回吧。这次你们藏，它们找！'), eggs.face(s, 'west'), eggs.run(begin),
             eggs.roam(COUNT+SEARCH, seek), eggs.run(ending),
-            eggs.together(eggs.pose(p, 'spin', 1.4), eggs.pose(s, 'spin', 1.4)), eggs.emote(s, 'heart'), eggs.wait(1.4))
+            eggs.together(eggs.pose(p, 'spin', 1.4), eggs.pose(s, 'spin', 1.4)), eggs.emote(s, 'heart'), eggs.wait(1.4), *after)
     meet = (eggs.go(p, 27, 12), eggs.face(p, 'west'), eggs.show(s, 26, 11),
             eggs.emote(s, 'alert'), eggs.wait(.8), eggs.face(s, p), eggs.face(p, s))
-    steps = (*meet, eggs.line('', '阿影从树影里探出头，愣住了。它从来没见过跟自己一样的。'), eggs.emote(s, 'question'),
+    steps = (*meet, eggs.line('', first), eggs.emote(s, 'question'),
              eggs.go(s, 26, 12), eggs.face(s, p), eggs.face(p, s), eggs.wait(.4),
              eggs.together(eggs.pose(s, 'lean', 1.2), eggs.pose(p, 'lean', 1.2)),
              # Nobody holds out a hand: they come closer and walk right through each other.
@@ -134,4 +149,11 @@ EGGS = (Egg(
     label='老松树的影子', verb='看看', when=ready, again='day', grows=False, hush='别出声，正捉迷藏呢。',
     cast={'shade': Cast(spot=KEEPER, form='gengar', at=(26, 11))},
     takes={'small': take('小的那只凑过去看，越凑越近……从对方身上穿过去了！'),
-           'big': take('它们你看我，我看你，越凑越近……从对方身上穿过去了！')}),)
+           'big': take('它们你看我，我看你，越凑越近……从对方身上穿过去了！')}),
+    Egg(SHADE_ID, '第四个小人', 'mist_pines', at=(27, 13), who={'gengar': 'any'},
+        label='老松树的影子', verb='看看', when=shade_ready, again='day', grows=False, hush='别出声，正捉迷藏呢。',
+        cast={'shade': Cast(form='gastly', at=(26, 11))},
+        takes={'any': take(
+            '阿影凑过去看，越凑越近……从对方身上穿过去了！',
+            '老松树后面探出一只小鬼斯，愣住了。阿影也愣住了，它从来没见过跟自己一样的。',
+            (eggs.go('shade', 26, 12), eggs.line('', '小鬼斯钻回树影里去了。明天晚上，它还在这儿等。'), eggs.hide('shade')))}))

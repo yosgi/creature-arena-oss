@@ -646,6 +646,10 @@ msgstr "Your team is full. Choose someone to swap out first."
 msgid "你的编队已经是推荐的样子了。"
 msgstr "Your team is already the suggested one."
 
+#: server/field/party.py
+msgid "已调整编队，首发{mon}。"
+msgstr "Team changed. {mon} goes first."
+
 #: server/field/points.py
 msgid "刚才的动静消失了。"
 msgstr "Whatever it was, it's gone."
@@ -1089,6 +1093,10 @@ msgstr "From your friend"
 #: server/field/trip.py
 msgid "线索已分享。"
 msgstr "Clue shared."
+
+#: server/field/trip.py
+msgid "屋里没有特别的痕迹。摆着的东西倒可以看看，说不定有故事。"
+msgstr "Nothing unusual to track in here. But do have a look at the things around, one of them may have a story."
 
 #: server/field/trip.py
 msgid "附近有动静"

@@ -378,10 +378,6 @@ msgstr "Friend"
 msgid "{mon}：{why}"
 msgstr "{mon}: {why}"
 
-#: server/field/party.py server/stories/north_talks.py
-msgid "已调整编队，首发{mon}。"
-msgstr "Team changed. {mon} goes first."
-
 #: server/field/release.py web/field/crew.js
 msgid "{count} 只伙伴回到了原野。"
 msgstr "{count} {count|partner|partners} returned to the wild."

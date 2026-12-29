@@ -24,6 +24,7 @@ GUEST_TALK, SENT, VISITED = 'valley_guest_talk', 'valley_sent', 'valley_visited'
 BOWL = 'valley_bowl'  # a small bowl is left where the long table stood (valley_guest.py)
 TABLE = 'valley_table'  # the thing one sits down at, in world/maps/red_rock_valley.py
 FLOWER = 'valley_flower'  # key in seen[i]: this trainer received the flower
+STROKED = 'valley_stroked'  # key in seen[i]: has just stroked Ninetales in the morning, and is asked again in a moment
 LATE = 'valley_late'  # key in seen[i]: missed the farewell, and is asked about Ninetales after hearing of it
 # Names of what each trainer is told in full until they have heard it (f.told_long), besides VISITED.
 SHADOWS, WHOSE_GRAVE = 'valley_shadows', 'valley_whose_grave'

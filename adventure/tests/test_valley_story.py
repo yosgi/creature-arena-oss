@@ -1,3 +1,5 @@
+import gzip
+import json
 import random
 import tempfile
 import unittest
@@ -830,6 +832,31 @@ class NobodyHidesThemAlone(NobodyHidesThem):
     solo = True
 
 
+class FaceToFace(Village):
+    def test_whoever_comes_from_below_does_not_stand_before_the_face(self):
+        f = self.f
+        f.flags.update({V.MET: '1'})
+        for i in (0, 1):
+            f.seen[i].update({V.ENTER: 1, V.LOOK: 1, V.FLOWER: 1})
+        f.init_valley()
+        self.run_for(1)
+        for key in (V.GRANNY, V.ALU, V.GU, V.AUNTIE, V.TINDER):
+            with self.subTest(key):
+                self.close()
+                who = f.valley_granny if key == V.GRANNY else f.valley_locals.get(key)
+                pos = who.pos if who else center(SPOTS[key]['x'], SPOTS[key]['y'])
+                x, y = cell(pos)
+                near = [(x, y+1), (x, y-1), (x-1, y), (x+1, y)]
+                self.put(0, *next(q for q in near if clear(center(*q), VALLEY, f.walls(0, VALLEY))))
+                self.put(1, x+4, y+3)
+                f.open_talk(0, key)
+                self.assertEqual(key, f.panel[0][0])
+                self.run_for(3)
+                self.assertEqual(key, f.panel[0][0])  # the page stays
+                u, v = who.pos if who else pos
+                self.assertFalse(covers(f.players[0]['pos'], (u-14, v-34, u+14, v+8)), f.players[0]['pos'])
+
+
 class PagesStayReadable(Village):
     """A page stays open while the friend moves the story on: what is really sent never fails."""
     STAGES = {'live': {V.MET: '1'}, 'odd': {V.MET: '1', V.ODD: '1'}}
@@ -1077,6 +1104,157 @@ class Alone(Village):
         self.assertEqual(V.DAWN, self.f.panel[0][0])
         self.pick(0, 'join')
         self.assertTrue(self.f.shared_story_claimed('village'))
+
+
+class QuietMorning(Village):
+    solo = True
+
+    def test_it_is_stroked_beside_them_and_the_news_wait(self):
+        """The page closed, Ninetales was gone, and two seconds later the friend was glad about an evolution."""
+        for x, y in ((31, 35), (40, 34)):
+            with self.subTest((x, y)):
+                self.setUp()
+                f = self.f
+                self.to_choice()
+                self.win()
+                f.mate_grew('cyndaquil', 'quilava')
+                f.close_result(0)
+                self.run_for(.3)
+                self.close()
+                self.run_for(V.FADE_END+.5)
+                f.players[0]['pos'] = center(x, y)  # the page stays open
+                f.valley_fox.pos, f.valley_fox.goal, f.valley_fox.path = list(center(*V.FOX_GRAVE)), V.FOX_GRAVE, []
+                f.news_from = f.news_next = f.calm = 0
+                self.assertEqual(V.DAWN, f.panel[0][0])
+                chosen = f.now
+                self.pick(0, 'pet')
+                beside = 0
+                while not f.panel[0]:
+                    f.tick(.1)
+                    self.assertLess(f.now, chosen+20)
+                    self.assertFalse(f.banter or any(f.speech))
+                    pet = f.trip_view(0)['valley'].get('pet')
+                    if pet and pet[1] < 4:
+                        self.assertLess(dist(f.valley_fox.pos, f.players[0]['pos']), 66)
+                        beside += .1
+                self.assertGreater(beside, 3)
+                self.assertEqual(V.DAWN, f.panel[0][0])  # it is still there, and they are asked again
+                self.pick(0, 'later')
+                self.close()
+                self.run_for(6)
+                self.assertFalse(f.banter or any(f.speech))
+                f.players[1]['pos'] = [x*24+36, y*24+12]
+                for _ in range(600):
+                    f.tick(.1)
+                    f.act(0, 'dismiss', None)  # a word about the road
+                    if not f.mate_news:
+                        break
+                else:
+                    self.fail('she never tells it')
+
+    def test_it_does_not_leave_the_moment_the_page_is_closed(self):
+        """Seen in play: the page went without an answer of Ninetales, and it had left the picture before one looked."""
+        for how in ('later', 'dismiss'):
+            with self.subTest(how):
+                self.setUp()
+                f = self.f
+                self.to_choice()
+                self.win()
+                f.mate_grew('cyndaquil', 'quilava')
+                f.close_result(0)
+                self.run_for(.3)
+                self.close()
+                self.run_for(V.FADE_END+.5)
+                self.put(0, 34, 36)
+                self.put(1, 31, 34)
+                f.tide_open(0, V.DAWN)
+                self.run_for(4)
+                f.news_from = f.news_next = f.calm = 0
+                self.assertEqual(V.DAWN, f.panel[0][0])
+                if how == 'later':
+                    self.pick(0, 'later')
+                f.act(0, 'dismiss', None)
+                at, closed = list(f.valley_fox.pos), f.now
+                self.assertLess(dist(at, f.players[0]['pos']), 40)
+                while dist(f.valley_fox.pos, f.players[0]['pos']) < 230:
+                    was = list(f.valley_fox.pos)
+                    f.tick(.1)
+                    if f.now-closed < 2.5:
+                        self.assertEqual(at, f.valley_fox.pos)
+                    self.assertLess(dist(was, f.valley_fox.pos), 12)  # it walks
+                    self.assertFalse(f.banter or any(f.speech), f.now-closed)
+                    self.assertLess(f.now, closed+20)
+
+    def loaded(self, stroke):
+        """Saved and loaded at the page of the morning (stroke: a second after they chose to), with news waiting."""
+        self.setUp()
+        self.to_choice()
+        self.win()
+        self.f.mate_grew('cyndaquil', 'quilava')
+        self.f.close_result(0)
+        self.run_for(.3)
+        self.close()
+        self.run_for(V.FADE_END+4)
+        self.assertEqual(V.DAWN, self.f.panel[0][0])
+        if stroke:
+            self.pick(0, 'pet')
+            self.run_for(1)
+        room = Room()
+        room.saved_keys = [saves.digest('one'), saves.digest('two')]
+        self.game.field = self.f
+        room.game = self.game
+        data = json.loads(json.dumps(saves.snapshot(room)))
+        data['keys'] = room.saved_keys
+        with tempfile.TemporaryDirectory() as folder:
+            back = Room()
+            back.path = Path(folder)/'save.gz'
+            back.path.write_bytes(gzip.compress(json.dumps(data).encode()))
+            self.assertTrue(saves.restore(back, 'one'))
+        self.game, self.f = back.game, back.game.field
+        self.f.offline = [False, False]
+        self.f.news_from = self.f.news_next = self.f.calm = 0
+        self.assertTrue(self.f.mate_news)
+        self.assertGreater(self.away(), 300)  # it is at the grave again
+
+    def away(self):
+        return dist(self.f.valley_fox.pos, self.f.players[0]['pos'])
+
+    def comes_and_is_stroked(self):
+        """It runs up without a jump, is stroked, and they are asked again; nobody has other news meanwhile."""
+        self.run_for(.1)  # the first step after loading is a longer one
+        f, start, stroked = self.f, self.f.now, 0
+        while not f.panel[0]:
+            was = list(f.valley_fox.pos)
+            f.tick(.1)
+            self.assertLess(f.now, start+20)
+            self.assertLess(dist(was, f.valley_fox.pos), 14)
+            self.assertFalse(f.banter or any(f.speech))
+            pet = f.trip_view(0)['valley'].get('pet')
+            said = bool(f.notices[0] and f.notices[0][1] == V.PET_JOINED)
+            self.assertEqual(bool(pet), said)  # not said while it is still on its way
+            if pet and pet[1] < 4:
+                self.assertLess(self.away(), 66)
+                stroked += .1
+        self.assertGreater(stroked, 3)
+        self.assertEqual(V.DAWN, f.panel[0][0])
+
+    def test_loaded_while_the_page_was_open(self):
+        self.loaded(False)
+        f = self.f
+        for _ in range(30):
+            f.tick(.1)
+            self.assertFalse(f.banter or any(f.speech))
+            if f.panel[0]:
+                break
+        self.assertEqual(V.DAWN, f.panel[0][0])
+        self.pick(0, 'pet')  # at once, while it is still far away
+        self.comes_and_is_stroked()
+
+    def test_loaded_while_it_was_stroked(self):
+        self.loaded(True)
+        self.comes_and_is_stroked()
+        self.pick(0, 'later')
+        self.assertNotIn(V.STROKED, self.f.seen[0])
 
 
 class Ground(Village):

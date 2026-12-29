@@ -5,7 +5,7 @@ from field.give_way import STOP, give_way, in_the_way, meets
 from field.movement import direction
 from stories.valley_guest import SEAT, SERVES, called
 from stories.valley_words import (
-    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, GUEST_FOX, MET, MOUTH, SEEN_WELL,
+    DAWN, FIELD, FOX_GRAVE, FOX_MOUTH, GRANNY, GRAVE, GRAVE_STAND, GRAVE_TALK, GUEST_FOX, MET, MOUTH, PET_JOINED, SEEN_WELL,
     SEND, SENT, STAY, STROLL, TRACK_STAND, VALLEY, WELL)
 from world.regions import VILLAGE, cell, center, clear, route
 
@@ -67,6 +67,8 @@ class Walker:
                 self.path.pop()
 
 
+BESIDE = 66  # pixels: so near it is stroked where it stands
+STAYS_BESIDE = 3  # seconds it still sits there after the page of the morning
 COMES = 12  # seconds after which she is at the grave, however far she had to go
 
 
@@ -118,8 +120,25 @@ class ValleyWalk:
         face = self.players[nearest]['pos']
         if phase in ('ruin', 'rest'):
             if phase == 'ruin' and self.valley_pet and self.now-self.valley_pet[1] < 4:
-                # being petted, so it stays
-                return fox.turn(*self.players[self.valley_pet[0]]['pos'])
+                # being petted, so it stays; it comes first when it is not beside them yet
+                seat, since = self.valley_pet
+                at = self.players[seat]['pos']
+                x, y = cell(at)
+                beside = [q for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)) if clear(center(*q), VALLEY, walls)]
+                far = self.valley_pet_far and not (fox.goal in beside and fox.there()) or dist(fox.pos, at) > BESIDE
+                self.valley_pet_far = bool(far and beside and seat in self.valley_here() and self.now-self.valley_pet_at < 8)
+                if self.valley_pet_far:
+                    if fox.goal not in beside:
+                        fox.go(min(beside, key=lambda q: dist(center(*q), fox.pos)), walls)
+                    self.valley_step(fox, 130*dt, must=True)
+                    self.valley_pet = (seat, self.now)
+                    if self.valley_ask[seat] is not None:
+                        self.valley_ask[seat] = self.now  # they are asked when it has been stroked
+                    return
+                if not self.valley_pet_told and seat in self.valley_here():
+                    self.valley_pet_told = True
+                    self.share(seat, PET_JOINED)
+                return fox.turn(*at)
             seat = next((i for i in self.valley_here() if self.panel[i]
                          and self.panel[i][0] == DAWN), None)
             if seat is not None:
@@ -132,6 +151,11 @@ class ValleyWalk:
                 self.valley_step(fox, 84*dt, must=True)
                 if fox.there():
                     fox.turn(*self.players[seat]['pos'])
+                self.valley_stays = self.now+STAYS_BESIDE
+                return
+            if phase == 'ruin' and self.now < self.valley_stays:
+                # However that page was closed, it does not leave the same moment, and nobody has other news yet.
+                self.valley_calm = max(self.valley_calm, self.now+STAYS_BESIDE)
                 return
             fox.go(FOX_GRAVE, walls)
             self.valley_step(fox, 64*dt, must=True)

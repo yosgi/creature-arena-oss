@@ -142,7 +142,8 @@ class Beside:
         p = self.players[i]
         z, pos, box = p['region'], p['pos'], aside.beside
         walls, exits = self.walls(i, z), {(g['x'], g['y']) for g in GATES[z]}
-        others = [self.sides[j][1] if j in self.sides and self.turn[j] else self.players[j]['pos']
+        # Where the friend is going to stand, whatever sent them there.
+        others = [self.turn[j][0] if self.turn[j] else self.players[j]['pos']
                   for j in here if j != i and (j not in wants or j in self.sides)]
         steps = walkable([cell(pos)], z, walls)
 

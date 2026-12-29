@@ -95,7 +95,7 @@ function drawGuide(tab){
       const b=document.createElement('button')
       b.dataset.site=s.id
       const d=Math.hypot(p[0]-s.x*24-12,p[1]-s.y*24-12)
-      b.innerHTML='<i class="'+s.kind+'">'+(s.done?'✓':s.kind==='elite'?'？':tags[s.kind])+'</i><span>'+(s.stranger?tr('还没说过话的人'):s.name)+
+      b.innerHTML='<i class="'+s.kind+'">'+(s.done&&s.been&&!s.stranger?'✓':s.kind==='elite'?'？':tags[s.kind])+'</i><span>'+(s.stranger?tr('还没说过话的人'):s.name)+
         (s.level && s.kind!=='elite'?'<small>Lv.'+s.level+'</small>':'')+'</span><b>'+(d<43?tr('查看'):tr('{d} 步', { d: Math.ceil(d/24) }))+' ›</b>'
       b.onclick=()=>{ $('fieldSheet').close();send('site',s.id) }
       $('discoveries').append(b)
