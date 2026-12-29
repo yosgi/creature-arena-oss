@@ -23,6 +23,7 @@ export function skyAt(minutes) {
 // yellow sand and brown roads multiplied by blue would be grey.
 export const NIGHT = { land: [.48, .585, .885], water: [.325, .405, .535], shine: [160, 180, 208, .08], band: [212, 222, 236, .155], sun: [90, 110, 200, 0], shade: 0, moon: [6, 11, 34] }
 const SNOW_NIGHT = [.715, .72, .715]
+const LAVA_NIGHT = [.66, .43, .6]
 const DARK = [0, 0, 0]
 const DAY = { land: [1, 1, 1], water: [1, 1, 1], shine: [255, 220, 170, 0], band: [255, 236, 190, 0], sun: [255, 214, 140, 0], shade: 0 }
 export const ROSE = { land: [.95, .7, .73], water: [.78, .52, .7], shine: [255, 106, 128, .36], band: [255, 158, 104, .5], sun: [255, 120, 112, .24], shade: .3 }
@@ -97,12 +98,13 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
   out.shine[3] *= .35 + .65 * fair; out.band[3] *= fair
   if (rain > 0) for (const f of ['land', 'water']) { out[f][0] *= 1 - .11 * rain; out[f][1] *= 1 - .08 * rain; out[f][2] *= 1 - .05 * rain }
   if (look?.lava) {
-    // Molten rock shines by itself, and by night its red lies on the land.
-    const k = out.night
-    out.land[0] = mix(out.land[0], .66, k); out.land[1] = mix(out.land[1], .43, k); out.land[2] = mix(out.land[2], .6, k)
+    // Molten rock shines by itself, and by night its red lies on the land. A map with its own `night` in its look
+    // (server/world/looks.py) has moonlight on the land instead, once the red of the evening has gone.
+    const k = out.night, land = look.night || LAVA_NIGHT, share = look.night ? moonlight(out) : k
+    for (let i = 0; i < 3; i++) out.land[i] = mix(out.land[i], land[i], share)
     for (let i = 0; i < 3; i++) out.water[i] = mix(1, [1, .86, .8][i], k)
     out.shine[3] = out.band[3] = 0
-    out.moon.fill(0)
+    if (!look.night) out.moon.fill(0)
   } else if (look?.particles === 'snow') {
     // Snow throws the moonlight back: a pale blue grey, about #a9b7ce, and never as dark as grass.
     // A map with its own snow may set `night` in its look (server/world/looks.py).
@@ -110,7 +112,7 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
   }
   return out
 }
-// How much moon there is: 0 by day, in caves and beside lava, 1 at night.
+// How much moon there is: 0 by day, in caves and beside lava (unless its look has a `night`), 1 at night.
 export const moonlight = m => clamp(m.moon[2] / NIGHT.moon[2])
 /* Nothing to paint: plain daylight. */
 export const plain = m => m.shade < .004 && m.shine[3] < .004 && m.sun[3] < .004 && m.land[0] + m.land[1] + m.land[2] > 2.99
