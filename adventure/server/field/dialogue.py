@@ -5,11 +5,12 @@ stops and listens. The listener sees the speaker's own panel, follows it from pa
 answer too: an answer counts for the speaker, who started the talk.
 """
 import logging
+from math import dist
 from zlib import crc32
 
 from field.awake import has_a_say
-from field.settle import REST, SETTLE
-from field.together import AWAY, HELP
+from field.settle import HOLD, REST, SETTLE
+from field.together import AWAY, HELP, NEAR
 from i18n import say
 from stories import scenes
 from world.places import SPOTS
@@ -17,13 +18,12 @@ from world.regions import TILE, region_index
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
-HOLD = 1.1  # seconds both hold a choice that concerns both (web/choices.js)
 FRESH = 1.6  # a client that stops reporting has let go
 
 PLAY = 'play_together'  # one wants to play a small game: together, or alone?
 # Choices the two trainers make together, by panel: the stories add theirs. A panel that asks
 # different questions in turn has a tuple of pairs.
-JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
+JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone'), SETTLE: ('go', 'yield')}
 # Those that one trainer settles alone while the friend is on another map; the others wait. On the
 # same map a plain press by one trainer does not decide them (Panels.resolve).
 ALONE = set()
@@ -817,7 +817,8 @@ class Dialogue:
         if not pair:
             return None
         chief = self.chief(self.panel[i][0])
-        return dict(cmds=list(pair), mate=self.partner_name(i), chief=chief,
+        return dict(cmds=list(pair), mate=self.partner_name(i), chief=chief, gave=chief is not None and self.decider[2],
+                    settle=self.panel[i][0] == SETTLE,
                     host=self.asking[0] if self.asking and self.panel[i][0] == PLAY else None,
                     split=self.split[1] if self.split[0] == self.panel[i][0] else 0,
                     here=self.reads_along(i))
@@ -882,6 +883,8 @@ class Dialogue:
                 self.pledges[i] = None
         if self.asking:
             return self.tick_asking()
+        if self.settling and all(panel and panel[0] == SETTLE for panel in self.panel):
+            return self.tick_answers()
         for i, p in enumerate(self.pledges):
             if p and self.chief(self.panel[i][0]) == i and self.now-p[2] >= HOLD:
                 return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
@@ -940,6 +943,8 @@ class Dialogue:
         j = self.company(i)
         if j is None or self.panel[i] or not self.can_listen(j, i):
             return False
+        if dist(self.players[i]['pos'], self.players[j]['pos']) > NEAR:
+            return False  # busy elsewhere on the map: a small line tells them (town_view: invite), no page stops them
         self.asking = (i, title, start)
         self.ticket += 1
         for seat in (i, j):
@@ -955,7 +960,7 @@ class Dialogue:
         return self.story_panel(dict(
             ticket=ticket, id=PLAY, title=me, form='', level=0,
             text=self.tide_lines(((me, say('{name}，一起来玩「{title}」吧！', name=self.partner_name(i), title=title)),)),
-            buttons=[['join', '一起玩'], ['alone', '一个人玩']]))
+            buttons=[['join', '一起玩'], ['alone', say('让{name}自己玩', name=self.partner_name(1-i))]]))
 
     def tick_asking(self):
         host = self.asking[0]

@@ -238,7 +238,7 @@ class Panels:
             elif clues:
                 text = clues(self, i, key, text, buttons, found)
             elif found:
-                text += say('\u3000已找到 {found} / {count}', found=found, count=len(STEPS[key]))
+                text += say('\n已找到 {found} / {count}', found=found, count=len(STEPS[key]))
         if s['form']:
             fights = self.battle_buttons(i, s)
             buttons += fights
@@ -249,10 +249,8 @@ class Panels:
                          GYM_ASKED.get(key) if self.refused and self.refused[0] == key else None)
                 text = self.tide_lines((again,) if again else GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
-        if won:
-            text += '　已战胜'
         if kind in ('legend', 'boss') and claimed:
-            text += '　已经加入了队伍。'
+            text += '\n已经加入了队伍。'
         if (kind in ('legend', 'boss') and won and not claimed and key not in self.busy_sites
             and not s.get('no_catch') and not self.ch4_holding(i)):
             buttons.append(['befriend', '邀请同行 · 1 球'])
@@ -279,7 +277,7 @@ class Panels:
         if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
         # Last, for it is not always there: the other answers keep their keys (web/choices.js).
-        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
+        if self.could_suggest(i, key):
             buttons.append(['recommend', '推荐编队'])
         return buttons
 
@@ -317,10 +315,7 @@ class Panels:
         if cmd in ('fight', 'coop'):
             return self.story_fight(i, key, cmd == 'coop')
         if cmd == 'recommend':
-            team = self.suggested(i, key)
-            self.party[i][:] = team
-            self.manage(i, ['lead', team[0]])
-            self.notice(i, say('已调整编队，首发{mon}。', mon=FORMS[self.players[i]['lead']]))
+            self.use_suggested(i, key)
             return self.inspect(i, key)
         if cmd == 'befriend':
             return self.befriend(i, key, s)
@@ -337,8 +332,10 @@ class Panels:
 
     def befriend(self, i, key, s):
         """A beaten boss or legend is asked to come along with the team. The ball is spent once, by
-        the trainer who asks.
+        the trainer who asks: whoever pressed it, or the one who began the talk when they have none.
         """
+        if self.pressing is not None and self.life.bags[self.pressing]['balls']:
+            i = self.pressing
         if self.shared_story_claimed(key):
             return
         # The ball-free gym and the starter's own battle cannot be answered with a befriend
