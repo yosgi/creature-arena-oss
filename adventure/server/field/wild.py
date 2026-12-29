@@ -19,6 +19,7 @@ from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
 from creatures.roster import PARTNERS
 from field.both import Both
+from field.beside import Beside
 from field.staging import Staging
 from field.capture import Capture, Captures
 from field.catalog import WORLD  # noqa: F401  (the transport reads it from here)
@@ -49,7 +50,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Cast, Staging, Way, Settling, Together, Placing, Somebody, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Cast, Staging, Beside, Way, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -81,6 +82,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.init_dialogue()
         self.init_both()
         self.init_staging()
+        self.init_beside()
         self.init_way()
         self.init_story_partners()
         self.init_settle()
@@ -336,6 +338,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_placing()
         self.tick_dialogue()
         self.tick_staging()
+        self.tick_beside()
         self.tick_cards()
         self.tick_caught()
         # At rest avoid streaming the whole landscape at LAN movement rates.

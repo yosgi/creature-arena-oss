@@ -84,7 +84,7 @@ class EveryTalk(Two):
     """All that a story tells both, with the friend busy in every way there is."""
 
     def setUp(self):
-        plain = {key: dataclasses.replace(once, first=None, still=None, ready=None, near=None)
+        plain = {key: dataclasses.replace(once, first=None, still=None, ready=None, near=None, aside=None)
                  for key, once in registry.ONCE.items()}
         for change in (mock.patch.object(registry, 'ONCE', plain), mock.patch.object(Field, 'actions', page),
                        mock.patch.object(Field, 'tick_mount', lambda *a: None, create=True)):
@@ -500,7 +500,7 @@ class OnePress(Two):
     walking and the opening are the real ones; only what each story says and does there is left out."""
 
     def setUp(self):
-        plain = {key: dataclasses.replace(once, first=None, still=None, ready=None, near=None)
+        plain = {key: dataclasses.replace(once, first=None, still=None, ready=None, near=None, aside=None)
                  for key, once in registry.ONCE.items()}
         spot = lambda f, i, key: dict(SPOTS[key]) if key == self.key and f.players[i]['region'] == SPOTS[key]['z'] else None
         for change in (mock.patch.object(registry, 'ONCE', plain), mock.patch.object(Field, 'actions', page),
@@ -527,6 +527,8 @@ class OnePress(Two):
         self.key = key
         f = self.start(SPOTS[key]['z'])
         f.panel, f.unread = [None, None], [[], []]
+        for seen in f.seen:
+            seen['north_meet'] = 1  # the first meeting at the bridge comes long before the bird
         return f
 
     def journey(self, f, key, start, via, seconds=60):
