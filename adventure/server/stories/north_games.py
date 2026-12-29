@@ -86,6 +86,8 @@ class NorthGames:
         crew = self.north_crew(HATCH, 230)
         if len(crew) != 1 or dist(self.players[crew[0]]['pos'], GATE_POST) <= 42:
             return None
+        if QIU+'_met' not in self.flags and dist(self.players[crew[0]]['pos'], self.north_folk_of(QIU)['pos']) < 72:
+            return None  # she comes first: only she tells how the herding goes
         return crew[0]
 
     def north_gate(self):

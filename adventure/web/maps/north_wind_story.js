@@ -14,10 +14,10 @@ const night = minutes => { const h = (minutes ?? 720) / 60; return h < 6.3 || h 
 function folk(art, c, objects, north, t, calls, minutes) {
   const crying = north.cry && clock('cry' + north.cry[0], north.cry[1], t) < 3.4, waits = !['walk', 'soup', 'done'].includes(north.step)
   for (const [key, x, y, look, moving, doing, talking] of north.folk) {
-    const who = WHO[key], [u, v] = ease(key, x, y, t), o = { t, step: moving ? t * (who === 'tang' ? 12 : 6) : null }
-    let face = moving || talking ? look : faceNear(u, v, 70) ?? look
+    const who = WHO[key], o = { t, step: moving ? t * (who === 'tang' ? 12 : 6) : null }
+    let [u, v] = ease(key, x, y, t), face = moving || talking ? look : faceNear(u, v, 70) ?? look
     if (who === 'mubo') {
-      Object.assign(o, { bare: north.choice === 'go' || north.gone, rub: doing === 'wait' && !crying, lean: doing === 'wait' ? .05 : 0, carve: doing === 'carve', cane: doing !== 'carve' && doing !== 'supper' })
+      Object.assign(o, { bare: north.choice === 'go', rub: doing === 'wait' && !crying, lean: doing === 'wait' ? .05 : 0, carve: doing === 'carve', cane: doing !== 'carve' && doing !== 'supper' })
       // When she calls he straightens up and looks across.
       if (crying && doing === 'wait') { face = 4; Object.assign(o, { lift: 1, lean: 0 }) }
     } else if (who === 'tang') {
@@ -27,7 +27,10 @@ function folk(art, c, objects, north, t, calls, minutes) {
     } else if (who === 'qiu') o.lift = doing === 'sheep' || waits && !north.mats.includes('north_rope') && t % 3 < .8 ? Math.abs(Math.sin(t * 8)) * (doing === 'sheep' ? 0 : 2) : 0
     else if (who === 'tie') o.hammer = doing === 'forge' && !moving
     else if (who === 'nuan') Object.assign(o, { ladle: doing === 'tea' || doing === 'wait' || doing === 'supper', lean: Math.sin(t * 1.4) * .03 })
-    if (doing === 'supper' && !moving) Object.assign(o, { lift: Math.max(0, Math.sin(t * 2.4 + u)) * 1.4, wave: who === 'tang' && t % 6 < 1.4 })
+    // He tries at once how it feels to be carried.
+    const carried = who === 'mubo' && north.step === 'soup' && north.choice === 'stay' && ease('ride', ...at(...north.machamp), t)
+    if (carried) { u = carried[0]; v = carried[1] - 1; face = 0; Object.assign(o, { cane: false, lean: 0, lift: 21 + Math.sin(t * 3) * .8 }) }
+    else if (doing === 'supper' && !moving) Object.assign(o, { lift: Math.max(0, Math.sin(t * 2.4 + u)) * 1.4, wave: who === 'tang' && t % 6 < 1.4 })
     o.lamp = night(minutes) && (waits || moving) && who !== 'nuan'
     objects.push([v, () => { person(art, c, who, u, v, face, o); if (calls.has(key)) onTop(c, () => call(art, u, v, t)) }])
   }
@@ -88,7 +91,7 @@ function hauler(art, c, objects, north, t, ids, calls) {
       slide = k < 2.4 ? k / 2.4 : k < 3.2 ? 1 - span(k, 2.6, 3.2) * 1.15 : -.15 + span(k, 3.8, 5.4) * .15
       pose = k < 2.4 ? 'push' : k < 3.7 ? 'flail' : 'push'
     }
-  } else if (flexing) pose = 'flex'
+  } else if (flexing || step === 'soup' && north.choice === 'go') pose = 'flex' // proud of the scarf
   else if (step === 'bird') pose = 'flail'
   else if (showing === 'nest') {
     // It scratches its head, walks to the post, and coil after coil goes up into the nest.
@@ -99,7 +102,7 @@ function hauler(art, c, objects, north, t, ids, calls) {
   else if (step === 'nail') pose = north.fx.some(e => e[1] === 'bonk' && clock('fx' + e[0], e[4], t) < 1) ? 'flail' : 'idle'
   if (slide !== null) objects.push([v + 1, () => log(art, u, v - 12 - slide * 26)])
   objects.push([v, () => {
-    machamp(art, c, ids, u, v, face, pose, t)
+    machamp(art, c, ids, u, v, face, pose, t, north.choice === 'go')
     if (pose === 'flail') for (let n = 0; n < 3; n++) { const k = (t * 1.6 + n / 3) % 1; art.oval(u - 14 + n * 14, v - 40 - k * 9, 1.6, 2.4, '#bfe8fa') }
     if (step === 'done') { art.rect(u - 26, v - 16, 13, 3, WOOD); art.rect(u - 26, v - 28, 3, 28, INK); art.rect(u - 25, v - 28, 1, 28, '#c69163'); art.rect(u - 15, v - 15, 2, 15, INK) }
     if (calls.has('bridge')) onTop(c, () => call(art, u, v - 6, t))
@@ -182,6 +185,8 @@ function crossing(art, c, objects, k, t, ids, rest) {
   objects.push([y, () => machamp(art, c, ids, x, y - push, h, proud ? 'flex' : walk ? 'walk' : 'idle', t)])
 }
 // ---- Hot soup in the yard ----
+let served = -9
+const faded = (objects, c, alpha) => ({ push: (...rows) => objects.push(...rows.map(([v, draw]) => [v, () => { c.save(); c.globalAlpha = alpha; draw(); c.restore() }])) })
 function supper(art, c, objects, t, ids, calls) {
   const x = 45 * TILE + 12, y = 5 * TILE + 20
   objects.push([y - 6, () => {
@@ -218,7 +223,9 @@ export function landmarks(art, c, objects, trip, view, t, ids, players = []) {
   if (sees(24, 2, 50, 22)) {
     hauler(art, c, objects, north, t, ids, calls)
     if (north.step === 'walk') crossing(art, c, objects, clock('walk', north.walk, t), t, ids, north.rest)
-    if (north.step === 'soup') supper(art, c, objects, t, ids, calls)
+    if (north.step === 'soup') served = t
+    const left = 1 - (t - served) / 1.2 // cleared away once the last words are read
+    if (left > 0) supper(art, c, left < 1 ? faded(objects, c, left) : objects, t, ids, calls)
     objects.push([DECK_BOTTOM + 3, () => posts(art, DECK_BOTTOM + 3)])
     if (north.rope) objects.push([DECK_BOTTOM + 30, () => rope(art, north, t)])
     carving(art, c, objects, t); stump(art, c, objects, north, t); southMan(art, c, objects, north.man)

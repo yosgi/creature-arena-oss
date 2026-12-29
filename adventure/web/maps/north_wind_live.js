@@ -4,7 +4,7 @@
 import { clamp } from './pix.js'
 import { CHIMES } from './north_wind_props.js'
 import { PANES } from './north_wind_houses.js'
-import { TILE, sway, wind } from './north_wind_kit.js'
+import { TILE, lowSun, sway, wind } from './north_wind_kit.js'
 
 const inView = ({ view }, x, y, w = 70, h = 130) => x > view.x - w && x < view.x + view.w + w && y > view.y - 30 && y < view.y + view.h + h
 // What was pressed when. Houses are drawn without E.row, so they use the one of the last picture.
@@ -212,12 +212,23 @@ export function extras(E) { played = E.row; lamp(E); geode(E); steps(E); pond(E)
 
 // ---- The evening of the story ----
 // Gold while Mubo crosses the bridge, night while they eat, only around the bridge and the yard: further off the real
-// hour goes on. After the soup it fades with the distance alone, so nothing jumps.
-export function sky(trip, [x, y]) {
+// hour goes on. After the last words it fades within five seconds.
+let evening = -99
+// The colours of the hour multiplied with blue snow would be grey: the snow stays pale, and north_wind_air.js lays the gold on it.
+function hours(north, weather) {
+  const [k] = lowSun(north, weather)
+  return k ? { k: k * .8, sky: { k: k * .8, twilight: .3, night: 0 }, long: 1 + k * .8 } : null
+}
+export function sky(trip, [x, y], t) {
   const north = trip?.north
-  if (!north || north.step !== 'walk' && north.step !== 'soup') return null
-  const far = Math.hypot((x - 960) * .8, y - 210), near = 1 - clamp((far - 330) / 260, 0, 1), walk = north.step === 'walk' ? north.walk || 0 : 26
-  const k = near * clamp(walk / 4, 0, 1), dark = clamp((walk - 20) / 6, 0, 1)
+  if (!north) return null
+  const story = north.step === 'walk' || north.step === 'soup'
+  if (story) evening = t
+  const fades = 1 - (t - evening) / 5
+  if (!story && !(fades > 0)) return hours(north, trip.sky)
+  const far = Math.hypot((x - 960) * .8, y - 210), near = 1 - clamp((far - 330) / 260, 0, 1), walk = north.step === 'walk' ? north.walk || 0 : 26 // seconds of it
+  const k = near * clamp(walk / 4, 0, 1) * (story ? 1 : fades), dark = clamp((walk - 20) / 6, 0, 1)
+  if (k < .02) return hours(north, trip.sky)
   const much = k * (.42 + dark * .4) // the rose of a full evening would make the snow pink
   return { k: much, sky: { k: much, twilight: 1 - dark * .6, night: dark * .62 }, long: 1 + k * (1 - dark) * .8 }
 }

@@ -6,7 +6,7 @@ from field.awake import ask_once_more, has_a_say, once_more, overruled, tell_ove
 from field.dialogue import JOINT
 from i18n import listing, say
 from stories.dragon_photo import PHOTO_FLAG
-from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING, ENDINGS, GO, LOGS, MACHAMP, MEET, MEET_ALL,
+from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING, EVENING, ENDINGS, GO, LOGS, MACHAMP, MEET, MEET_ALL,
                                 MEET_LINES, MOM, MUBO, NEARBY, NEED, NEST, NUAN, PETS, QIU, SHEEP, SNOW, SOUP, SOUP_LINES,
                                 SOUTH, SPOT_KEYS, STAY, STUMP, TANG, TIE, TOLD, TOLD_KNOWN, TOLD_LINES, TOLD_NEW, WIND)
 from world.places import SPOTS
@@ -20,7 +20,8 @@ class NorthTalks:
 
     def north_panel(self, i, key, ticket):
         title, rows, buttons, form = SPOTS[key]['name'] if key in SPOTS else '北风山', (), [], ''
-        at, done, mate = self.north_step(), self.north_step() == 'done', self.partner_name(i)
+        at = 'soup' if self.north_evening() else self.north_step()
+        done, mate = at == 'done', self.partner_name(i)
         gone, days = self.north_gone(), self.north_days()
         said = self.seen[i].get('north_more') == [key, at]
         alone = None
@@ -36,7 +37,8 @@ class NorthTalks:
             last = TOLD_KNOWN if PHOTO_FLAG in self.flags else TOLD_NEW
             rows, alone = (*TOLD_LINES, ('A', last)), (*TOLD_LINES, ('*', last))
         elif key == ENDING:
-            title, rows = '小棠家的院子', ENDINGS[self.flags.get(CHOICE, STAY)]
+            title = '小棠家的院子' if self.north_evening() else '怪力'  # it may also be asked days later
+            rows = ENDINGS[self.flags.get(CHOICE, STAY)]
             form = 'machamp'
         elif key == MUBO:
             if at == 'gather':
@@ -136,7 +138,7 @@ class NorthTalks:
                     buttons.append(['begin', '开始搭桥'])
             elif not done:
                 rows = (('旁白', {'rope': '怪力攥着绳子的另一头，朝对岸看。', 'bird': '怪力指指雪地上的盔甲鸟，急得四只手乱挥。',
-                                'beam': '怪力扛着横梁，等着两边的人。', 'nail': '怪力扶着木板，把手指小心地挪开了一点。'}[at]),)
+                                'beam': '怪力扛着横梁，等着两边的人。', 'nail': '怪力扶着木板，把手指小心地挪开了一点。'}.get(at, '桥搭好了。')),)
             else:
                 rows = (('旁白', '怪力背着空椅子，等着接木伯。看见你，它高兴得直晃。'),)
                 buttons.append(['pat', '拍拍它的胳膊'])
@@ -252,9 +254,6 @@ class NorthTalks:
             self.notice(1-i, say('{name}想带怪力一起走，去汤桌那儿商量一下吧。' if cmd == GO else
                                  '{name}想让怪力留下来，去汤桌那儿商量一下吧。', name=self.partner_name(1-i)))
             return self.notice(i, '等同伴也选一样的才算数，之前都可以改主意。')
-        if self.north_pair():
-            if not has_a_say(self, i) and self.n_votes.get(1-i) != cmd:
-                self.notice(i, say('等{name}回来，还可以再商量。', name=self.partner_name(i)))
         theirs = self.n_votes.get(1-i)
         if ask_once_more(self, i, SOUP, cmd, theirs):
             return self.north_tell(i, SOUP)
@@ -262,6 +261,7 @@ class NorthTalks:
         self.n_votes = {}
         self.flags[CHOICE] = cmd
         self.flags[DAY] = self.life.day(self.now)
+        self.flags[EVENING] = 1
         self.north_go('done')
         if cmd == GO:
             self.north_join(i, False)
@@ -279,7 +279,7 @@ class NorthTalks:
         if self.shared_story_claimed(MACHAMP):
             return
         self.flags[CHOICE] = GO
-        self.join_team(i, MACHAMP)
+        self.join_team(i, MACHAMP, wait=1)
         for seat in self.team(i):
             self.keep(seat, 'north_scarf', '木伯的旧头巾', '系在怪力胳膊上。洗得发白了，还带着一点木屑的味道。')
         self.want_save = True

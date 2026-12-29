@@ -3,7 +3,7 @@ import { tr } from '../i18n.js'
 import { RAIN } from '../weather.js'
 import { joinedPicture } from '../world/watcher.js'
 import { gauge, swing } from './north_wind_bridge.js'
-import { DECK, DECK_BOTTOM, DECK_TOP, INK, TILE, clamp, clock, drift, ease, span, wind } from './north_wind_kit.js'
+import { DECK, DECK_BOTTOM, DECK_TOP, INK, TILE, clamp, clock, drift, ease, lowSun, span, wind } from './north_wind_kit.js'
 import { bubble, heart } from './north_wind_people.js'
 import { WALK, sky, track } from './north_wind_story.js'
 
@@ -80,6 +80,14 @@ export function overlay(art, c, trip, view, t, ids) {
     for (const [dy, color, width] of [[1.5, '#7f9fb8', 2.6], [0, '#ffffff', 1.8]]) { c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-54, dy); c.quadraticCurveTo(-20, dy - 5, 10, dy); c.arc(12, dy - 8, 8, Math.PI / 2, -Math.PI, true); c.stroke(); c.beginPath(); c.moveTo(-40, dy + 9); c.quadraticCurveTo(-14, dy + 5, 22, dy + 8); c.stroke() }
     c.restore()
   }
+  // The low sun: gold, in the morning rose, from the side where it stands; blue shade on the other.
+  const [low, morning] = north.step === 'walk' || north.step === 'soup' ? [0] : lowSun(north, trip.sky)
+  if (low) {
+    const g = c.createLinearGradient(morning ? x + w : x, y, morning ? x : x + w, y + h)
+    g.addColorStop(0, morning ? '#ff9f8c' : '#ff9a3c'); g.addColorStop(.6, morning ? '#e8a4b8' : '#f08a5a'); g.addColorStop(1, '#8a7ad0')
+    c.save(); c.globalCompositeOperation = 'soft-light'; c.globalAlpha = low * .75; c.fillStyle = g; c.fillRect(x, y, w, h)
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = low * .1; c.fillRect(x, y, w, h); c.restore()
+  }
   // Words over their heads: called across the gorge, or said on the bridge.
   const says = (u, v, text, k, from, to) => { if (k > from && k < to) bubble(c, clamp(u, x + 80, x + w - 80), clamp(v, y + 52, y + h - 14), text, Math.min(span(k, from, from + .25), 1 - span(k, to - .25, to))) }
   const of = key => { const p = north.folk.find(q => q[0] === key); return p ? [p[1], p[2] - 34] : null }
@@ -94,8 +102,8 @@ export function overlay(art, c, trip, view, t, ids) {
       c.beginPath(); c.moveTo(a + 60, y); c.lineTo(a + 110, y); c.lineTo(a + 20, y + h); c.lineTo(a - 70, y + h); c.closePath(); c.fillStyle = '#fff0b8'; c.fill()
     }
     c.restore()
-    for (const [who, from, to, text] of [['mubo', 2.6, 5.2, tr('我自己走。')], ['tang', 12.1, 14.9, tr('爷爷！你看，十个了！')], ['mubo', 15, 17.9, tr('走，爷爷陪你堆第十一个。')]]) { const [u, v] = track(WALK[who], k); says(u, v - (who === 'tang' ? 32 : 34), text, k, from, to) }
-    if (k > 12 && k < 15.5) for (let n = 0; n < 4; n++) heart(art, 760 + n * 13 + Math.sin(t * 3 + n) * 3, 222 - (k - 12) * 8 - n % 2 * 7, .9)
+    for (const [who, from, to, text] of [['mubo', 2.6, 5.2, tr('我自己走。')], ['tang', 12.1, 14.9, tr('爷爷！你看，十个了！')], ['mubo', 15, 17.9, tr('走，爷爷陪你堆第十一个。')]]) { const [u, v] = track(WALK[who], k); says(u, v - (who === 'tang' ? 46 : 40), text, k, from, to) }
+    if (k > 12 && k < 15.5) for (let n = 0; n < 4; n++) heart(art, 742 + n * 25 + Math.sin(t * 3 + n) * 3, 222 - (k - 12) * 8 - n % 2 * 7, .9)
   } else if (north.show?.[0] === 'nest') {
     const k = clock('nest', north.show[1], t), p = of('north_tang')
     if (p) says(...p, tr('它也是在修自己的家呀。'), k, 2, 5)

@@ -102,7 +102,7 @@ class NorthFolk:
         if at in ('nail', 'walk') and key in CROWD:
             goal, face = CROWD[key]
             return goal, 'crowd', face
-        if at == 'soup':
+        if self.north_evening():
             goal, face = SUPPER[key]
             return goal, 'supper', face
         if at != 'done':
@@ -204,7 +204,7 @@ class NorthFolk:
 
     def north_machamp(self):
         """The cell of Machamp: beside Mubo, on the side where he spends these hours, when it has stayed."""
-        if self.north_step() == 'soup':
+        if self.north_evening():
             return 50, 6
         if self.north_step() == 'walk' and self.n_rest:
             return self.n_rest

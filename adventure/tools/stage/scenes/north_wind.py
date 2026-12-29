@@ -70,6 +70,12 @@ def step(name, *at, apart=None, then=None, flags=(), **more):
     return play
 
 
+def both_choose(s, f, choice):
+    f.tick(.05)
+    f.n_votes[1] = choice
+    f.north_vote(0, choice)
+
+
 DONE = {'bridge': '1', 'north_choice': 'stay', 'north_told': 1, 'north_day': 0}
 
 
@@ -128,8 +134,10 @@ SCENES = {
     'nw-soup-day': step('soup', 45, 6, apart=(47, 6), flags={'bridge': '1', 'north_choice': 'stay'}),
     'nw-soup-night': step('soup', 38, 6, apart=(47, 6), hour=22, flags={'bridge': '1', 'north_choice': 'stay'}),
     'nw-soup-snow': step('soup', 45, 6, apart=(47, 6), hour=19, sky='阵雨', flags={'bridge': '1', 'north_choice': 'stay'}),
+    **{f'nw-end-{choice}': step('soup', 45, 6, apart=(47, 6), hour=11, flags={'bridge': '1'}, then=lambda s, f, choice=choice: both_choose(s, f, choice)) for choice in ('go', 'stay')},
+    'nw-qiu': lambda s: ready(s, 20, 22, apart=(24, 24), flags={'north_met': 1}),
     'nw-told': step('done', 31, 8, apart=(32, 7), flags={**DONE, 'north_told': 0}, hour=20),
-    **{f'nw-day{h}': step('done', 36, 6, apart=(39, 6), flags=DONE, hour=h) for h in (9, 15, 18, 22)},
+    **{f'nw-day{h}': step('done', 36, 6, apart=(39, 6), flags=DONE, hour=h) for h in (7, 9, 15, 17, 18, 22)},
     'nw-south15': step('done', 30, 19, apart=(28, 19), flags=DONE, hour=15),
     'nw-yard-snow': step('done', 36, 6, apart=(39, 6), flags=DONE, sky='阵雨'),
     'nw-sled': play_at(36, 27, apart=(35, 27)), 'nw-echo': play_at(25, 15, apart=(25, 7)), 'nw-cart': play_at(58, 19),

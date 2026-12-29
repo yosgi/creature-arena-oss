@@ -2,10 +2,14 @@
 crossing, the final choice and old saves. Can be finished alone and together without getting
 stuck.
 """
+import json
 import unittest
 from math import dist
+from types import SimpleNamespace
 
 from field.spacing import battle_cells
+from rooms.room import Room
+from rooms.sending import Sending
 from rooms.session import Adventure
 from stories import north_data, north_games
 from stories.north_data import (
@@ -22,6 +26,18 @@ DT = 1/20
 
 
 def make(solo=True, at=(32, 20)):
+    return played(solo, at)[1]
+
+
+def message(game, i, language='zh'):
+    """The message that the page of this seat gets."""
+    room = Room()
+    room.game = game
+    room.clients[i] = SimpleNamespace(language=language, closed=False)
+    return Sending(room, i).message()
+
+
+def played(solo=True, at=(32, 20)):
     game = Adventure()
     game.solo = solo
     game.open_picker()
@@ -34,7 +50,7 @@ def make(solo=True, at=(32, 20)):
         f.seen[i][MEET] = 1
     f.flags['north_met'] = 1
     f.tide_story['active'] = False
-    return f
+    return game, f
 
 
 def run(f, seconds, each=None):
@@ -181,6 +197,7 @@ class Sheep(unittest.TestCase):
     def test_one_player_can_herd_with_a_partner_at_the_gate(self):
         f = make(at=(24, 18))
         self.assertEqual('喊开门', verb(f, 0))
+        f.flags[QIU+'_met'] = 1
         took = self.herd(f, [0])
         self.assertIsNotNone(took, [s['pos'] for s in f.n_sheep])
         self.assertEqual(QIU, f.panel[0][0])
@@ -222,6 +239,18 @@ class Sheep(unittest.TestCase):
             p['pos'] = center(32, 24)
         run(f, 11)
         self.assertEqual(center(*north_data.SHEEP_START[0]), f.n_sheep[0]['pos'])
+
+
+    def test_she_tells_how_to_herd_before_they_can_call_for_the_gate(self):
+        f = make(at=(20, 22))
+        self.assertEqual('', verb(f, 0))
+        put(f, 0, 24, 18)
+        self.assertEqual('喊开门', verb(f, 0))
+        put(f, 0, 20, 22)
+        tap(f, 0, QIU)
+        self.assertEqual(QIU, f.panel[0][0])
+        f.panel[0] = None
+        self.assertEqual('喊开门', verb(f, 0))
 
 
 class Trail(unittest.TestCase):
@@ -437,6 +466,8 @@ class Bridge(unittest.TestCase):
         pick(f, 0, STAY)
         self.assertEqual((STAY, 'done'), (f.flags[CHOICE], f.north_step()))
         self.assertFalse(f.shared_story_claimed('bridge'))
+        f.panel[:] = [None, None]
+        run(f, .3)
         x, y = f.north_machamp()
         put(f, 1, x, y+1)
         tap(f, 1, MACHAMP)
@@ -444,6 +475,66 @@ class Bridge(unittest.TestCase):
         pick(f, 1, 'join')
         self.assertTrue(f.story_claimed(1, 'bridge'))
         self.assertEqual(GO, f.flags[CHOICE])
+
+
+class LastEvening(unittest.TestCase):
+    """The supper stays as it is until its last words are read, though the choice is saved at once."""
+    def supper(self, solo=True):
+        f = make(solo, at=(45, 6))
+        f.flags.update({STEP: 'soup', 'bridge': '通了'})
+        run(f, .2)
+        tap(f, 0, SOUP)
+        return f
+
+    def shown(self, f, i=0):
+        return f.trip_view(i)['north']
+
+    def test_both_endings_keep_the_table_and_machamp(self):
+        for choice in (GO, STAY):
+            f = self.supper()
+            pick(f, 0, choice)
+            self.assertEqual((choice, 'done', ENDING), (f.flags[CHOICE], f.north_step(), f.panel[0][0]))
+            run(f, 6)
+            north = self.shown(f)
+            self.assertEqual(('soup', choice, False, [50, 6]), (north['step'], north['choice'], north['gone'], north['machamp']))
+            self.assertEqual({'supper'}, {who[5] for who in north['folk']})
+            self.assertIsNone(f.gains[0])  # its card waits
+            f.panel[0] = None
+            run(f, .3)
+            north = self.shown(f)
+            self.assertEqual(('done', choice == GO), (north['step'], north['gone']))
+            self.assertNotIn(north_data.EVENING, f.flags)
+            run(f, 2)
+            self.assertEqual(choice == GO, f.gains[0] is not None)
+
+    def test_it_waits_for_the_friend_who_still_reads_but_not_for_one_who_left(self):
+        for leaves in (False, True):
+            f = self.supper(False)
+            put(f, 1, 47, 6)
+            pick(f, 0, GO)
+            tap(f, 1, SOUP)
+            pick(f, 1, GO)
+            self.assertEqual([ENDING]*2, [p[0] for p in f.panel])
+            f.panel[0] = None
+            f.offline[1] = leaves
+            run(f, .3)
+            self.assertEqual('done' if leaves else 'soup', self.shown(f)['step'])
+
+    def test_a_save_in_the_middle_ends_the_evening(self):
+        f = self.supper()
+        pick(f, 0, GO)
+        f.panel[0] = None
+        f.unread[0].clear()
+        f.north_load()
+        run(f, .3)
+        self.assertEqual('done', self.shown(f)['step'])
+
+    def test_a_friend_asleep_gets_no_false_promise(self):
+        f = self.supper(False)
+        f.pressed_at = [f.now, f.now-61]
+        pick(f, 0, GO)
+        self.assertEqual('done', f.north_step())
+        self.assertNotIn('再商量', str(f.notices))
 
 
 class OldSaves(unittest.TestCase):
@@ -511,6 +602,23 @@ class Views(unittest.TestCase):
                 f.panel[0] = None
             goal = f.goal(0)
             self.assertTrue(step == 'done' or goal['z'] == WIND, (step, goal))
+
+    def test_every_page_stays_open_over_every_step(self):
+        """What is really sent (rooms/sending.py), for a page that was opened just before the story went on."""
+        for before, after in zip(north_data.ORDER, north_data.ORDER[1:]):
+            for key in sorted(north_data.SPOT_KEYS-{ACT, GATE, DEN, *TUFTS, *TRAIL})+[ENDING, MEET, north_data.TOLD]:
+                game, f = played()
+                finish_gather(f)
+                f.flags.update({STEP: before, CHOICE: STAY, north_data.DAY: 0, 'north_nest': 1, 'bridge': '通了'})
+                if key in SPOTS and not f.visible_spot(SPOTS[key]):
+                    continue
+                f.tide_open(0, key)
+                message(game, 0)
+                f.north_go(after)
+                with self.subTest(key=key, after=after):
+                    self.assertEqual(key in SPOTS and not f.north_visible(key), f.panel[0] is None)
+                    for language in ('zh', 'en'):
+                        json.dumps(message(game, 0, language))
 
     def test_cards_use_real_flags(self):
         for card in north_data.CARDS.values():

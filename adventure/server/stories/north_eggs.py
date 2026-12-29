@@ -12,6 +12,7 @@ from world.sky import RAIN
 SNOWMEN, ARMS = 'north_snowmen', 'north_arms'
 SHORT, SHINES, STOOL = 'north_snow_short', 'north_snow_shines', 'north_stool'  # what stays, in flags
 P = eggs.PARTNER
+BESIDE = 43, 6  # where Tang comes to look: between her door and the row, in the picture
 
 
 # ---- What stays ----
@@ -52,10 +53,18 @@ def comes(*people):
     return eggs.run(place)
 
 
+def leaves(*people):
+    """They walk back to what they were doing from where the scene has taken them."""
+    def place(f, scene):
+        for key in people:
+            f.north_folk_of(key).update(pos=list(scene['cast'][key]['pos']), path=None)
+    return eggs.run(place)
+
+
 # ---- When ----
 def snow_open(f):
     return (f.north_step() in ('gather', 'done') and not f.n_show and f.north_outside(TANG)
-            and not f.north_folk_of(TANG)['moving'] and f.flags.get(SHORT) != f.egg_morning())
+            and not f.north_evening() and not f.north_folk_of(TANG)['moving'] and f.north_folk_of(TANG)['goal'][1] < 9 and f.flags.get(SHORT) != f.egg_morning())
 
 
 def arms_open(f):
@@ -65,20 +74,22 @@ def arms_open(f):
 
 
 FIRE = (
-    comes(TANG), eggs.go(P, 46, 7), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'gaze', 1), eggs.run(melts), eggs.sound('bump'),
-    eggs.wait(.9), eggs.emote(TANG, 'alert', 1.2), eggs.emote(P, 'alert', 1.2), eggs.pose(P, 'shake', .7), eggs.go(P, 45, 8), eggs.go(P, 34, 8, run=True),
-    eggs.face(P, 'north'), eggs.pose(P, 'puff', 1.4), eggs.face(TANG, P), eggs.pose(TANG, 'hop', 1),
-    eggs.line(TANG, '没关系——！它本来就太胖了——！'), eggs.mark(), eggs.face(P, TANG), eggs.pose(P, 'nod', .8))
-FIRE_AGAIN = (comes(TANG), eggs.go(P, 46, 8), eggs.go(P, 45, 8), eggs.wait(.5), eggs.run(melts), eggs.pose(P, 'shake', .7), eggs.line(TANG, '它又瘦了一点！'))
+    comes(TANG), eggs.together(eggs.go(P, 46, 7), eggs.go(TANG, *BESIDE, run=True)), eggs.face(P, 'west'), eggs.face(TANG, P), eggs.wait(.5),
+    eggs.pose(P, 'gaze', 1), eggs.run(melts), eggs.sound('bump'), eggs.wait(.9), eggs.emote(TANG, 'alert', 1.2), eggs.emote(P, 'alert', 1.2), eggs.pose(P, 'shake', .7), eggs.go(P, 45, 8), eggs.go(P, 40, 8, run=True),
+    eggs.face(P, 'west'), eggs.pose(P, 'puff', 1.4), eggs.face(TANG, P), eggs.pose(TANG, 'hop', 1),
+    eggs.line(TANG, '没关系——！它本来就太胖了——！'), eggs.mark(), eggs.face(P, TANG), eggs.pose(P, 'nod', .8), leaves(TANG))
+FIRE_AGAIN = (
+    comes(TANG), eggs.together(eggs.go(P, 46, 7), eggs.go(TANG, *BESIDE, run=True)), eggs.face(P, 'west'), eggs.face(TANG, P), eggs.wait(.5), eggs.run(melts),
+    eggs.pose(P, 'shake', .7), eggs.line(TANG, '它又瘦了一点！'), leaves(TANG))
 ICE = (
-    comes(TANG), eggs.go(P, 46, 7), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'puff', 1.4), eggs.run(freezes), eggs.sound('itemGet'), eggs.wait(1.2),
+    comes(TANG), eggs.together(eggs.go(P, 46, 7), eggs.go(TANG, *BESIDE, run=True)), eggs.face(P, 'west'), eggs.wait(.5), eggs.pose(P, 'puff', 1.4), eggs.run(freezes), eggs.sound('itemGet'), eggs.wait(1.2),
     eggs.face(TANG, P), eggs.emote(TANG, 'heart'), eggs.pose(TANG, 'hop', 1.4),
-    calls('它在发光——！爷爷你看见没有——！', '它在发光——！爷爷你快来看——！'), eggs.wait(2.6), eggs.mark(), eggs.pose(P, 'hop', .9))
+    calls('它在发光——！爷爷你看见没有——！', '它在发光——！爷爷你快来看——！'), eggs.wait(2.6), eggs.mark(), eggs.pose(P, 'hop', .9), leaves(TANG))
 TO_THE_STUMP = (
     comes(MUBO), eggs.together(eggs.go(MUBO, 25, 19), eggs.go(MACHAMP, 28, 17), eggs.go(P, 26, 17)),
     eggs.face(MACHAMP, 'west'), eggs.face(P, 'east'), eggs.face(MUBO, P), eggs.wait(.6), eggs.run(wrestles))
 SMALL = (
-    *TO_THE_STUMP, eggs.pose(P, 'shake', 1.2), eggs.pose(P, 'hop', 1.6), eggs.line('', '它整个挂在怪力手上，脚都离了地，一晃一晃，还是不松。'),
+    *TO_THE_STUMP, eggs.pose(P, 'shake', 1.2), eggs.pose(P, 'hop', 1.6), eggs.line('', '它又推又蹦，使足了劲。怪力的手一动也不动。'),
     eggs.pose(MACHAMP, 'nod', .8), eggs.line('', '怪力咳了一声，自己把手放倒了。'), eggs.run(lets_go), eggs.pose(P, 'hop', 1.4),
     eggs.line(MUBO, '老伙计，你也有输的时候啊。'), eggs.mark(), eggs.emote(MACHAMP, 'heart'))
 MIDDLE = (

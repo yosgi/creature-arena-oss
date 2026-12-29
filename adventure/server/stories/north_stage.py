@@ -49,6 +49,15 @@ class NorthStage:
     def north_post_boxes(self):
         return [creature(29, 8, 20, 44), person(*nm.POST_MUBO)]
 
+    def north_end_boxes(self):
+        """Machamp and Mubo, at the table or wherever it is asked on a later day."""
+        from field.staging import fits
+        x, y = self.north_machamp()
+        boxes = [creature(x, y, 48, 60)]
+        mubo = self.north_folk_of('north_mubo')
+        old = person(*cell(center(*mubo['goal'])))
+        return [*boxes, old] if self.north_outside('north_mubo') and fits([*boxes, old]) else boxes
+
     # ---- What waits meanwhile ----
     def north_shows(self):
         """Whether something is to be seen first, before they go on building."""
@@ -113,7 +122,7 @@ class NorthStage:
         elif at == 'beam' and 'north_nest' not in flags:
             if self.north_crew(MIDDLE, NEARBY) and not self.north_hold():
                 self.n_show = 'nest', self.now
-        elif at == 'done' and TOLD not in flags:
+        elif at == 'done' and TOLD not in flags and not self.north_evening():
             near = [i for i in crew if dist(self.players[i]['pos'], POST) < 5*TILE and self.north_free(i)]
             if near and not self.north_folk_of('north_mubo')['moving']:
                 flags[TOLD] = 1

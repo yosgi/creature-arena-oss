@@ -359,7 +359,7 @@ msgstr "We got the rope across the gorge, but a Skarmory flew off with one end."
 msgid "盔甲鸟只是想修好自己的窝。怪力把剩下的绳子都给了它。"
 msgstr "Skarmory only wanted to mend its nest. Machamp gave it all the rope that was left."
 
-#: server/stories/north_data.py
+#: server/stories/north_data.py server/stories/north_talks.py
 msgid "桥搭好了。"
 msgstr "The bridge is finished."
 
@@ -496,8 +496,8 @@ msgid "它在发光——！爷爷你快来看——！"
 msgstr "It's glowing! Grandpa, come quick and look!"
 
 #: server/stories/north_eggs.py
-msgid "它整个挂在怪力手上，脚都离了地，一晃一晃，还是不松。"
-msgstr "It dangles from Machamp's hand with both feet off the ground, swinging to and fro, and still won't let go."
+msgid "它又推又蹦，使足了劲。怪力的手一动也不动。"
+msgstr "It pushes and hops with all its might. Machamp's hand does not move at all."
 
 #: server/stories/north_eggs.py
 msgid "怪力咳了一声，自己把手放倒了。"
@@ -1194,10 +1194,6 @@ msgstr "{name} wants Machamp to stay. Go and talk it over at the soup table."
 #: server/stories/north_talks.py
 msgid "等同伴也选一样的才算数，之前都可以改主意。"
 msgstr "It only counts once your friend picks the same. Until then you can both change your minds."
-
-#: server/stories/north_talks.py
-msgid "等{name}回来，还可以再商量。"
-msgstr "Once {name} is back, you can talk it over again."
 
 #: server/stories/north_talks.py
 msgid "带怪力一起走"

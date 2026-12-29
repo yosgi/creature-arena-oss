@@ -24,6 +24,12 @@ export function ease(key, x, y, t) {
   old[0] = lerp(old[0], x, k); old[1] = lerp(old[1], y, k); old[2] = t
   return [old[0], old[1]]
 }
+// How far the sun stands low over the snow: [0-1, whether it is morning]. While it snows there is none.
+export function lowSun(north, sky) {
+  const h = (north.minutes ?? 720) / 60, up = (a, b) => clamp((h - a) / (b - a), 0, 1)
+  if (sky === '阵雨') return [0, false]
+  return h < 12 ? [up(5.4, 6.4) * (1 - up(7.4, 8.6)), true] : [up(15.6, 16.8) * (1 - up(18.7, 19.7)), false]
+}
 export let wind = { x: 0, y: 1, force: .2, phase: 'calm', at: 0 }
 export const drift = [0, 0]
 export function feel(north, t) {
