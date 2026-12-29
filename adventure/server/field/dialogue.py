@@ -78,6 +78,7 @@ class Dialogue:
         self.gave = None  # the answer carried out now or last
         self.through = [None, None]  # (ticket, seat): a page kept from a talk that seat began
         self.agreed = False  # while a decision of both is carried out
+        self.decided = [[], []]  # what the friend settled without this trainer (awake.tell_overruled), kept in the save
         self.once_more = [None, None]  # a question a trainer has to answer again (awake.ask_once_more)
         self.resting = None  # the hour asked for
         self.asking = None  # a small game offered: (seat, title, start)
@@ -441,6 +442,19 @@ class Dialogue:
                     and not any(old[0] == key for old in self.unread[i]) and not (self.solo and i)):
                     self.unread[i].append([key, region_index(region), 0])
                     self.returned[i][key] = times
+
+    def untold_decisions(self):
+        """For the save: what was settled without each trainer and still waits to be read."""
+        return [[text for text in self.decided[i] if any(rows == (('旁白', text),) for _, rows in self.words[i])]
+                for i in (0, 1)]
+
+    def load_decided(self, saved):
+        """Saves from before this existed, and damaged ones, have nothing to tell."""
+        for i, row in enumerate(saved[:2] if isinstance(saved, list) else []):
+            for text in (row if isinstance(row, list) else [])[:5]:
+                if isinstance(text, str) and text and not (self.solo and i):
+                    self.decided[i].append(text)
+                    self.words[i].append(('旁白', (('旁白', text),)))
 
     # ---- Listening ----
     def share_talk(self):

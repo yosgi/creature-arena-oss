@@ -2,6 +2,8 @@
 # Run the story adventure's Python and browser-module tests.
 #
 # Usage: tools/ci/test_adventure.sh [test_module ...]
+# A page that could not be made or sent is only logged by the server (rooms/room.py: complain), so a module
+# with such a line in its log fails as well. A test that wants the error catches it with assertLogs.
 # Each module runs in its own process, TEST_JOBS at a time (default: half the CPUs).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../adventure" || exit 1
@@ -13,7 +15,7 @@ logs=$(mktemp -d "${TMPDIR:-/tmp}/adventure-tests.XXXXXX")
 export logs
 
 run_module() {
-  if python3 -m unittest "$1" > "$logs/$1.log" 2>&1; then
+  if python3 -m unittest "$1" > "$logs/$1.log" 2>&1 && ! grep -q "Sending to seat [01] failed" "$logs/$1.log"; then
     echo "PASS $1 ($(sed -n 's/^Ran \([0-9]*\) test.*/\1/p' "$logs/$1.log"))"
   else
     echo "FAIL $1"

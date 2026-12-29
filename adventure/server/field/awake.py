@@ -51,7 +51,9 @@ def overruled(f, i, cmd, theirs):
 
 
 def tell_overruled(f, i, wish):
-    f.big(1-i, say('你不在的时候，{name}定下来了：{wish}。', name=f.partner_name(1-i), wish=wish))
+    text = say('你不在的时候，{name}定下来了：{wish}。', name=f.partner_name(1-i), wish=wish)
+    f.decided[1-i].append(text)
+    f.big(1-i, text)
 
 
 def waits_for(f, i):

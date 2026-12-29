@@ -1,15 +1,20 @@
 """One trainer settles a question for both while the friend is away: whoever had wanted something else is not
 overruled by a single press, and hears what became of it. And after a defeat every text names the same level."""
+import tempfile
 import unittest
 
 import test_north_story as north
 import test_school_story as school
 import test_valley_story as valley
 from battle.readiness import BATTLE_SIZE, GOALS
+from field.awake import tell_overruled
+from i18n.catalog import translate
+from rooms import saves
 from stories import gym_practice
 from stories.north_data import CHOICE, GO, SOUP, STAY, STEP
 from stories.school import END, TOGETHER
 from stories.school import STAY as GUARD
+from test_saves import restored, room, write
 from world.places import SPOTS
 from world.regions import TOWN, center
 
@@ -92,6 +97,39 @@ class Overruled(unittest.TestCase):
                 s.f.players[1].update(region=TOWN, pos=center(32, 30))
                 s.f.panel[1] = None
                 self.settle(s.f, lambda: s.pick(0, mine), lambda: s.f.actions(0)['text'], lambda: END in s.f.flags, wish, result)
+
+
+class Kept(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.room = room(folder.name)
+        self.f = self.room.game.field
+        self.f.panel, self.f.words = [None, None], [[], []]
+        asleep(self.f)
+        self.f.pressed_at[0] = self.f.now
+        tell_overruled(self.f, 0, '让九尾停下来')
+
+    def news(self, back):
+        return [str(rows[0][1]) for _, rows in back.game.field.words[1] if '你不在的时候' in str(rows)]
+
+    def test_it_is_read_after_the_room_was_closed_and_once_only(self):
+        saves.checkpoint(self.room)
+        back = restored(self.room.path)
+        self.assertEqual(['你不在的时候，小0定下来了：让九尾停下来。'], self.news(back))
+        self.assertIn('While you were away', translate(back.game.field.words[1][-1][1][0][1], 'en'))
+        saves.checkpoint(back)  # not read yet: it stays
+        self.assertEqual(1, len(self.news(restored(self.room.path))))
+        back.game.field.words[1].clear()
+        saves.checkpoint(back)
+        self.assertEqual([], self.news(restored(self.room.path)))
+
+    def test_saves_without_it_and_damaged_ones(self):
+        whole = saves.snapshot(self.room)
+        for bad in (None, 3, [], [[1, None]], ['x', {}], [[], [5, '']]):
+            with self.subTest(bad):
+                write(self.room.path, {k: x for k, x in whole.items() if k != 'decided'} if bad is None else dict(whole, decided=bad))
+                self.assertEqual([], self.news(restored(self.room.path)))
 
 
 class OneLevel(unittest.TestCase):

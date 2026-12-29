@@ -632,9 +632,10 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             self.valley_tell(j, STAY)
 
     def valley_soft(self, i):
-        """The battle with Ninetales, its result and the farewell; a wild battle before them is a victory like any."""
+        """The battle with Ninetales, its result and the farewell; a wild battle (an Encounter, without a site) is a
+        victory like any other."""
         trial, result = self.fights[i], self.results[i]
-        return (trial and trial.site.get('id') == FOX or result and result.get('site') == FOX
+        return (getattr(trial, 'site', {}).get('id') == FOX or result and result.get('site') == FOX
                 or self.valley_phase() in ('farewell', 'fading') and not (trial or result))
 
     def valley_join(self, i):

@@ -11,6 +11,7 @@ from activities.life import HOUR
 from battle.encounter import member
 from reading import hold
 from rooms import saves
+from battle.encounter import Encounter
 from rooms.room import Room
 from rooms.session import Adventure
 from stories import valley, valley_words
@@ -656,6 +657,46 @@ class Flowers(Village):
         self.assertNotIn(V.FLOWER, f.seen[1])
         self.open(1, V.GRANNY)
         self.assertIn(V.FLOWER, f.seen[1])
+
+
+class WildBattle(Village):
+    """The grass to which the journal sends them: a wild battle there is no battle of the story."""
+
+    def reach(self, stage):
+        self.setUp()
+        self.to_choice()
+        if stage != 'choice':
+            self.vote('stop')
+        if stage == 'farewell':
+            self.pick(0, 'fight')
+            self.f.finish_trial(self.f.fights[0], 'A')
+            for i in self.seats():
+                self.f.close_result(i)
+        self.close()
+
+    def test_the_page_goes_on_during_a_wild_battle_and_after_it(self):
+        for stage in ('choice', 'guard', 'farewell'):
+            self.reach(stage)
+            f = self.f
+            with self.subTest(stage, phase=f.valley_phase()):
+                f.panel, f.words = [None, None], [[], []]
+                x, y = f.players[0]['pos']
+                m = f.spawn(VALLEY, [x+20, y], 'pidgey')
+                f.now += 5
+                f.act(0, 'challenge', m['id'])
+                self.assertIsInstance(f.fights[0], Encounter)
+                for i in self.seats():
+                    self.game.view(i)
+                self.assertFalse(self.game.view(0)['quiet'])
+                f.finish(0, 'victory')
+                self.assertTrue(f.results[0])
+                for i in self.seats():
+                    self.game.view(i)
+                self.assertFalse(self.game.view(0)['quiet'])
+
+
+class WildBattleAlone(WildBattle):
+    solo = True
 
 
 class AtTheGrave(Village):
