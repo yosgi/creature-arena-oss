@@ -137,10 +137,16 @@ class Points:
                                    for y in range(s['y']-2, s['y']+3))
                        if dist(q, dest) <= s['reach']-6
                        and clear(q, p['region'], self.walls(i, p['region']))]
+        # Nobody is sent right before a partner of a story or a gravestone: there they would hide it.
+        front = (s['x'], s['y']+1) if s.get('whole') or SPOTS.get(key, {}).get('kind') == 'boss' else None
+        slant = [q for q in (center(s['x']+d, s['y']+1) for d in (-1, 1))
+                 if front and clear(q, p['region'], self.walls(i, p['region'])) and dist(q, dest) <= s.get('reach', 46)-6]
+        if slant:
+            choices = [q for q in choices if q != center(*front) and q not in slant]+slant
         if choices:
             dest = self.own_place(i, [dest], choices, lambda q: (dist(q, p['pos'])-15*(q[1] > dest[1])
                                                              + 40*bool(s.get('before') and q[1] < dest[1])),
-                                  s.get('reach', 46)-4)
+                                  s.get('reach', 46)-4, {front} if slant else ())
         self.paths[i] = self.guide(i, dest, p['region'])
         if self.paths[i]:
             self.walk_to[i] = (dest, ('spot', key))

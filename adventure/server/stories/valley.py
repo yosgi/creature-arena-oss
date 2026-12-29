@@ -62,7 +62,7 @@ def register(places):
                           (ALU, (23, 34), '阿禄'), (KIDS, VILLAGE['stone'], '跑来跑去的孩子'),
                           (GU, (23, 39), '阿谷'), (GUEST, VILLAGE['bench'], '借住的旅人'),
                           (TRACK, VILLAGE['track'], '褪色的古道'), (AUNTIE, HOME[AUNTIE], '石榴婶'), (TINDER, HOME[TINDER], '小灶')):
-        spot(key, VALLEY, *at, name, 'story', transient=True)
+        spot(key, VALLEY, *at, name, 'story', transient=True, whole=key == GRAVE)
     # The note lies under the bench where the traveller sat. It shares his cell and is only
     # visible once he has left.
     places.SPOTS[NOTE] = dict(places.SPOTS[GUEST], id=NOTE, name='长凳底下的纸条')

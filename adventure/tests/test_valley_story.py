@@ -351,6 +351,33 @@ class Together(Village):
         self.pick(0, 'stop')
         self.assertFalse(self.f.valley_can_fight())
 
+    def test_what_both_chose_together_begins_without_another_question(self):
+        for far in (False, True):
+            with self.subTest(far=far):
+                self.setUp()
+                f = self.f
+                self.to_choice()
+                self.vote('stop')
+                self.assertEqual(('coop', 'undo'), f.joint(0))
+                if far:  # they answer from where they stand
+                    f.players[1]['pos'] = center(26, 33)
+                hold(f, 'coop')
+                self.assertIsNone(f.invite)
+                self.assertTrue(f.fights[0])
+                self.assertIs(f.fights[0], f.fights[1])
+
+    def test_a_friend_who_sleeps_is_not_pulled_into_the_battle(self):
+        f = self.f
+        self.to_choice()
+        self.vote('stop')
+        f.pressed_at[1] = f.now-99
+        for _ in range(15):
+            if f.panel[0] and f.joint(0):
+                f.act(0, 'pledge', [f.panel[0][1], 'coop'])
+            f.tick(.1)
+            f.pressed_at[1] = f.now-99
+        self.assertIsNone(f.fights[1])
+
     def test_changing_your_mind_cancels_the_invite(self):
         f = self.f
         self.to_choice()

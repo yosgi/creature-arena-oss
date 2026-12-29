@@ -86,6 +86,11 @@ class Challenges:
         decide. Whoever is nearby runs over then. In solo play the companion helps.
         """
         beside = team and self.side_by_side(i, key)
+        if team and self.both_chose(i):
+            self.request(i, key, team)
+            if self.fights[1-i]:
+                self.come_over(i)
+            return
         if team and self.takes_along(i, key):
             self.request(i, key, team, ask=False)
             if self.fights[1-i]:
@@ -94,6 +99,12 @@ class Challenges:
         self.request(i, key, team)
         if beside and self.invite and self.invite['before'] == i:
             self.invite['over'] = True
+
+    def both_chose(self, i):
+        """Whether the two have just held the same answer (dialogue.agree): nobody is asked again. One whose friend
+        sleeps answered alone."""
+        j = 1-i
+        return self.agreed and not self.offline[j] and not dozes(self, j) and not self.results[j]
 
     def takes_along(self, i, key):
         """Whether a battle that only two can fight begins without asking: the friend, wherever they are, has put the
@@ -219,7 +230,10 @@ class Challenges:
             if not self.wake(j):
                 return
             self.invite = None
-        if not team or self.solo or self.offline[j] or not ask:
+        settled = self.both_chose(i)
+        if settled and team:
+            self.invite = None
+        if not team or self.solo or self.offline[j] or not ask or settled:
             if duel and self.offline[j] and not self.solo:
                 return self.notice(i, '等好友回来再约战吧。')
             return self.begin_trial(i, key, team, rival2, rival3)
