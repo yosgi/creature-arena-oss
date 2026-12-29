@@ -81,9 +81,9 @@ class NorthGames:
 
     def north_shouter(self):
         """With only one trainer herding, their partner works the gate and moves it on a call."""
-        if QIU in self.flags:
+        if QIU in self.flags or QIU+'_met' not in self.flags:
             return None
-        crew = self.north_crew(FIELD_MID, 330)
+        crew = self.north_crew(FIELD_MID, 200)
         if len(crew) != 1 or dist(self.players[crew[0]]['pos'], GATE_POST) <= 42:
             return None
         return crew[0]

@@ -23,7 +23,7 @@ export default {
   },
   flat: ['nw_rail'], free: { nw_harp: [-10, -46, 52, 0] },
   moving: [...men, ['nw_slide', 32, 4, 0], ['nw_slide', 32, 4, 1], ['nw_sled', 36, 27, 0], ['nw_sled', 36, 27, 1], ['nw_cart', 59, 17, 0], ['nw_table', 45, 5, 0],
-    ['nw_flower', 30, 37, 0], ['nw_post', 29, 8, 0], ['nw_cushions', 20, 34, 0], ['nw_stump', 27, 17, 0], ['nw_stump', 27, 17, 1]],
+    ['nw_flower', 30, 37, 0], ...[0, 1, 2, 3, 4, 5].map(v => ['nw_snowlamp', 8, 33, v]), ...[0, 1, 2, 3].map(v => ['nw_geode', 54, 28, v]), ['nw_post', 29, 8, 0], ['nw_cushions', 20, 34, 0], ['nw_stump', 27, 17, 0], ['nw_stump', 27, 17, 1]],
   spots: { north_cart: { x: 1428, y: 440, half: 18, box: [1408, 396, 1448, 446], free: [1408, 396, 1448, 446] } },
   scene: extras, sky,
   critters: ({ still }) => [still('hoppip', 5, 40, { scale: .6 }), still('hoppip', 6, 38, { scale: .6 })],

@@ -787,7 +787,7 @@ msgstr "Dew jar"
 msgid "喊一声"
 msgstr "Call out"
 
-#: server/world/maps/moonview_cave.py server/world/maps/ranch.py server/world/maps/starfall_lake.py
+#: server/world/maps/moonview_cave.py server/world/maps/north_wind.py server/world/maps/ranch.py server/world/maps/starfall_lake.py
 msgid "敲一敲"
 msgstr "Tap it"
 

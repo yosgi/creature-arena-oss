@@ -2,6 +2,7 @@
 import unittest
 
 from activities.life import HOUR
+from field.together import AWAY
 from stories import eggs
 from stories.north_data import CHOICE, MATERIALS, SNOW, STUMP, TOLD
 from stories.north_eggs import ARMS, EGGS, SHINES, SHORT, SNOWMEN, STOOL
@@ -114,6 +115,15 @@ class OneRope(EggCase):
     def test_it_ends_at_once_when_a_friend_leaves(self):
         self.f.offline[1] = True
         self.assertFalse(self.shared())
+
+    def test_it_ends_when_a_friend_puts_the_controller_down(self):
+        f = self.f
+        f.pressed_at[:] = [f.now, f.now]
+        self.assertTrue(self.shared())
+        f.pressed_at[1] = f.now-AWAY-1
+        self.assertFalse(self.shared())
+        f.pressed_at[1] = f.now
+        self.assertTrue(self.shared())
 
 
 if __name__ == '__main__':

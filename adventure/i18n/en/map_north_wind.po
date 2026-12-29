@@ -261,6 +261,58 @@ msgid "它站得好好的，朝着对岸。明早太阳一晒，就没有了。"
 msgstr "It stands there nicely, facing the far side. When the sun gets to it tomorrow, it'll be gone."
 
 #: server/world/maps/north_wind.py
+msgid "堆雪灯"
+msgstr "Build a snow lamp"
+
+#: server/world/maps/north_wind.py
+msgid "毽子草的雪灯"
+msgstr "Hoppip’s snow lamp"
+
+#: server/world/maps/north_wind.py
+msgid "滚几个雪球，围成一个圈。"
+msgstr "You roll a few snowballs and set them in a ring."
+
+#: server/world/maps/north_wind.py
+msgid "再摞一圈，中间留个洞。"
+msgstr "Another ring on top, with a hollow in the middle."
+
+#: server/world/maps/north_wind.py
+msgid "最上面盖一个。手套全湿了。"
+msgstr "One more to close it. Your gloves are soaked through."
+
+#: server/world/maps/north_wind.py
+msgid "暖婆婆给的蜡烛头，小心放进去。"
+msgstr "A candle end from Granny Hearth. In it goes, very carefully."
+
+#: server/world/maps/north_wind.py
+msgid "点着啦！雪球一个个亮起来，像一窝小月亮。"
+msgstr "It’s lit! One snowball after another begins to glow, like a nest of little moons."
+
+#: server/world/maps/north_wind.py
+msgid "雪灯亮着。飘远的毽子草看见光，就认得回来的路了。"
+msgstr "The snow lamp is burning. A Hoppip that has drifted too far sees the light and knows the way home."
+
+#: server/world/maps/north_wind.py
+msgid "圆滚滚的石头"
+msgstr "A very round stone"
+
+#: server/world/maps/north_wind.py
+msgid "咚。石头没事，手麻了。"
+msgstr "Thud. The stone is fine. Your hand is numb."
+
+#: server/world/maps/north_wind.py
+msgid "咔。裂开一条缝，里面闪了一下。"
+msgstr "Crack. A split opens, and something glints inside."
+
+#: server/world/maps/north_wind.py
+msgid "啪！里面是空的，长满了蓝水晶，像一间小房子。"
+msgstr "Pop! It is hollow and full of blue crystals, like a tiny house."
+
+#: server/world/maps/north_wind.py
+msgid "蓝水晶一闪一闪。旁边的大石头后面，有谁咽了一下口水。"
+msgstr "The blue crystals twinkle. Behind the big rock beside you, somebody gulps."
+
+#: server/world/maps/north_wind.py
 msgid "敲敲门"
 msgstr "Knock"
 

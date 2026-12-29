@@ -124,6 +124,28 @@ export const PROPS = {
   nw_rock: make([56, 46, 27, 37], (p, v) => { rock(p, -3, -9, 17, 17, SLATE, v + 21); rock(p, 13, -3, 10, 9, '#9b979c', v + 22); if (v) rock(p, -15, -2, 7, 6, SLATE, v + 23) }, { shade: [3, 2, 24, 6], deep: 6, low: -5 }),
   nw_barrel: make([34, 48, 16, 41], (p, v) => { for (let y = -23; y <= 0; y++) { const q = 9 + Math.sin((y + 23) / 23 * Math.PI) * 2.4; for (let x = -q; x <= q; x++) p.set(x, y, lit(K(TIMBER), 3.8 - (x / q + .3) * 1.6 - ((x + 40 | 0) % 5 === 0 ? 1 : 0))) } for (const y of [-19, -5]) range(21, i => p.fill(-10 + i, y, 1, 2, IRON, i < 7 ? 4 : i < 14 ? 3 : 1)); if (v) { p.ball(0, -23, 9, 3, '#7ab0c8', { flat: .6 }); p.line(3, -24, 10, -33, TIMBER, 4, 2) } }, { shade: [2, 1, 13, 4], deep: 3 }),
   // ---- What the page places itself (north_wind_live.js, north_wind_story.js) ----
+  // The snow lamp by how far it is built: a ring of balls, a second one, the top; then a candle that shines through.
+  nw_snowlamp: make([42, 42, 21, 35], (p, v) => {
+    const ball = (x, y) => p.ball(x, y, 4.6, 4.4, v > 4 ? '#ffe7b4' : '#dfeaf2', { flat: .5 })
+    if (!v) { p.ball(-7, -2, 6, 3, '#dfeaf2', { flat: .5 }); p.ball(5, -2, 7, 4, '#dfeaf2', { flat: .5 }); return }
+    for (const x of [-10, -3.4, 3.4, 10]) ball(x, -4)
+    if (v > 1) for (const x of [-6.6, 0, 6.6]) ball(x, -11)
+    if (v > 2) { ball(-3.3, -18); ball(3.3, -18); ball(0, -24) }
+    if (v > 3) { p.fill(-2, -10, 5, 7, '#5b4a4a', 1); p.fill(0, -8, 2, 5, WOOLLY, 4); if (v > 4) { p.fill(-2, -10, 5, 7, '#ff9f45', 4); p.fill(0, -9, 2, 4, '#fff1b0', 5) } }
+  }, { shade: [1, 1, 14, 4], deep: 0 }),
+  // The round stone: whole, struck, cracked, open with blue crystals inside.
+  nw_geode: make([48, 40, 24, 32], (p, v) => {
+    if (v < 3) {
+      p.ball(0, -10, 13, 11, SLATE, { flat: .3 }); p.ball(-4, -14, 4, 2, '#a7b2be')
+      if (v) p.line(-3, -20, 0, -14, '#3f4a58', 1)
+      if (v > 1) { p.line(0, -14, -4, -8, '#3f4a58', 1); p.line(-4, -8, 1, -2, '#3f4a58', 1); p.fill(-2, -11, 2, 3, '#8fe0f5', 5) }
+      return
+    }
+    for (const s of [-1, 1]) {
+      p.ball(s * 10, -7, 9, 9, SLATE, { flat: .3 }); p.ball(s * 9, -8, 6.4, 6.6, '#2f5f8c', { flat: .8 })
+      for (const [x, y, h] of [[-4, -4, 6], [-1, -3, 9], [3, -4, 7]]) { p.line(s * 9 + x, y, s * 9 + x, y - h, '#5fb4dc', 4); p.set(s * 9 + x, y - h, K('#d8f6ff')[5]); p.line(s * 9 + x + 1, y, s * 9 + x + 1, y - h + 2, '#3a86b8', 3) }
+    }
+  }, { shade: [1, 1, 18, 5], deep: 2, low: -14 }),
   // A snowman: scarf and size by number; 10 the one of grandfather and child, 11 after a warm visit, 12 of clear ice.
   nw_man: make([44, 60, 22, 52], (p, v) => {
     const big = v === 10 ? 1.34 : v === 11 ? .72 : .96 + v % 3 * .06, wide = v === 11 ? 1.32 : 1, ice = v === 12

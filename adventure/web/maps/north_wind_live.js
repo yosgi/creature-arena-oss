@@ -182,7 +182,33 @@ function pass(E) {
     for (let n = 0; n < 34; n++) { const s = Math.sin(n * 12.9) * 43758 % 1, r = Math.cos(n * 4.7) * 9731 % 1; E.art.oval(x + s * (24 + a * 74), y - 20 - Math.abs(r) * 70 - a * 46 + a * a * 74, 7 * (1 - a / 1.7) + 1, 6 * (1 - a / 1.7) + 1, n % 3 ? '#ffffff' : '#c3d5e4') }
   }])
 }
-export function extras(E) { played = E.row; steps(E); pond(E); pass(E); sledges(E); cart(E); voices(E); if (inView(E, 732, 900)) E.objects.push([37 * TILE + 20, () => E.sprite('nw_flower', 0, 30 * TILE + 12, 37 * TILE + 20)]) }
+// ---- The snow lamp and the round stone ----
+function lamp(E) {
+  const [x, y] = [8 * TILE + 12, 33 * TILE + 20]
+  if (!inView(E, x, y)) return
+  const row = E.row('north_lamp'), n = Math.min(5, row?.n ?? 0), { art, t } = E
+  E.objects.push([y, () => {
+    E.sprite('nw_snowlamp', n, x, y)
+    if (n < 5) return
+    art.glow(x, y - 11, 20 + (E.dark || 0) * 38 + Math.sin(t * 5) * 1.5, '#ffcf7a66')
+    // One of those up in the air has seen it and goes round it.
+    const a = t * .5
+    E.wild('hoppip', x + Math.cos(a) * 34, y - 34 + Math.sin(a) * 9 + Math.sin(t * 2) * 3, Math.sin(a) > 0 ? 2 : 6, 'Idle', .56, t)
+  }])
+}
+function geode(E) {
+  const [x, y] = [54 * TILE + 12, 28 * TILE + 20]
+  if (!inView(E, x, y)) return
+  const row = E.row('north_geode'), n = Math.min(3, row?.n ?? 0), ago = row?.ago ?? 99, { art, t } = E
+  E.objects.push([y, () => {
+    E.sprite('nw_geode', n, x + (ago < .35 ? Math.sin(ago * 70) * 1.4 : 0), y)
+    if (ago < .5) for (let k = 0; k < 7; k++) art.rect(x + Math.cos(k * .9) * ago * 50, y - 12 + Math.sin(k * .9) * ago * 30, 2, 2, n > 1 ? '#a8ecff' : '#c9d2da')
+    if (n < 3) return
+    art.glow(x, y - 9, 14 + (E.dark || 0) * 24, '#7fdcff55')
+    for (let k = 0; k < 3; k++) { const f = (t * .5 + k / 3) % 1, h = Math.sin(f * Math.PI) * 2.4; art.rect(x - 11 + k * 10, y - 13 - k % 2 * 3 - h, 1, h * 2, '#ffffff'); art.rect(x - 11 + k * 10 - h, y - 13 - k % 2 * 3, h * 2, 1, '#ffffff') }
+  }])
+}
+export function extras(E) { played = E.row; lamp(E); geode(E); steps(E); pond(E); pass(E); sledges(E); cart(E); voices(E); if (inView(E, 732, 900)) E.objects.push([37 * TILE + 20, () => E.sprite('nw_flower', 0, 30 * TILE + 12, 37 * TILE + 20)]) }
 
 // ---- The evening of the story ----
 // Gold while Mubo crosses the bridge, night while they eat, only around the bridge and the yard: further off the real

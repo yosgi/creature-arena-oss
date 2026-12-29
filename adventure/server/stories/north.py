@@ -200,6 +200,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if z != WIND:
             return ()
         gate = set(nm.PEN_GATE)  # the low gate for sheep; people cannot pass
+        here = tuple(self.north_machamp())
+        # Nobody stands in front of its face; whoever is there already can still walk away.
+        if self.north_visible(MACHAMP) and all(p['region'] != WIND or cell(p['pos']) != here for p in self.players):
+            gate.add(here)
         if self.north_step() == 'soup':
             return gate | nm.TABLE
         return gate if self.north_past('soup') else gate | nm.BRIDGE

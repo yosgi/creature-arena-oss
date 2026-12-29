@@ -131,6 +131,7 @@ SCENES = {
     'nw-sled': play_at(36, 27, apart=(35, 27)), 'nw-echo': play_at(25, 15, apart=(25, 7)), 'nw-cart': play_at(58, 19),
     'nw-harp': play_at(55, 4), 'nw-bench': play_at(50, 5), 'nw-saw': play_at(43, 19), 'nw-bellows': play_at(49, 17), 'nw-logs': play_at(14, 41),
     'nw-ice': play_at(50, 37), 'nw-man': play_at(41, 15), 'nw-hut': play_at(22, 5), 'nw-fall': play_at(13, 5), 'nw-cellar': play_at(22, 38), 'nw-flower': play_at(31, 38),
+    'nw-lamp': play_at(10, 33), 'nw-lamp-night': play_at(10, 33, hour=22), 'nw-geode': play_at(56, 28), 'nw-geode-night': play_at(56, 28, hour=22),
     'nw-pass': lambda s: ready(s, 32, 7, flags={'north_met': 1}),
     'nw-cliff': lambda s: ready(s, 4, 12),
     'nw-egg-fire': egg('charmander', 46, 6, apart=(49, 6), flags={'north_met': 1}), 'nw-egg-ice': egg('sneasel', 46, 6, apart=(49, 6), flags={'north_met': 1}),

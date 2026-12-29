@@ -7,7 +7,7 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 
 # M rock of the mountain, K a low ledge, V the gorge, B the bridge (a wall until it stands, see north_walls), d trodden
 # road, c the path along the cliff, b the small log bridge, v the frozen brook, s the sledge run, i the frozen pond,
-# F the fold, # the row of snowmen and the stump that the page draws, R a single boulder, T a tree, . snow.
+# F the fold, # what the page draws (snowmen, stump, snow lamp, round stone), R a single boulder, T a tree, . snow.
 GROUND_PLAN = '''
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
@@ -37,12 +37,12 @@ MMdddddddddddddddddddddddddd....dddd..TT.....T........ddddddddMM
 MMddddddddddddddddddddddd.......dddd..........T.........ddddddMM
 MMMTTT.........................dddd...KKKMMMMM...............MMM
 MMMMT...................T.....dddd...sss.MM.................MMMM
-MMMM.........................dddd....sss.MM................MMMMM
+MMMM.........................dddd....sss.MM...........#....MMMMM
 MMMM.........................ddd.....sss.MM..RR............M.MMM
 MMMMT........................ddd.....ssssMM..............R...MMM
 MMMMT........................ddd......sssMM..........R..RR...MMM
 MMMM...................ddddddddd......sss..M.................MMM
-MMMM.T.................ddddddddd......ssss.M...RR.........MMMMMM
+MMMM.T..#..............ddddddddd......ssss.M...RR.........MMMMMM
 MMMMT........................dddd......sss.MMM............MMMMMM
 MMMMT.........................dddd.....sss.MMMMM...MMMMMM.MMMMMM
 MMMM.T.........................dddd....sss.M..............MMMMMM
@@ -161,6 +161,14 @@ PLAY = [
          steps=('先滚一个大雪球。越滚越大，差点推不动。', '再滚一个小的，摞上去，拍拍紧。', '两颗小石子当眼睛。它看见你了。', '一根胡萝卜！鼻子歪一点，更像样。',
                 '围上旧围巾，堆好啦！它朝着对岸，站得笔直。'),
          full='它站得好好的，朝着对岸。明早太阳一晒，就没有了。'),
+    # Hoppip's slope: whoever drifts too far finds home by this light.
+    dict(id='north_lamp', at=(10, 33), aim=(-1, 0), do='build', top=5, verb='堆雪灯', name='毽子草的雪灯',
+         steps=('滚几个雪球，围成一个圈。', '再摞一圈，中间留个洞。', '最上面盖一个。手套全湿了。', '暖婆婆给的蜡烛头，小心放进去。', '点着啦！雪球一个个亮起来，像一窝小月亮。'),
+         full='雪灯亮着。飘远的毽子草看见光，就认得回来的路了。'),
+    # The boulder field, where somebody small likes everything that glitters.
+    dict(id='north_geode', at=(56, 28), aim=(-1, 0), do='build', top=3, verb='敲一敲', name='圆滚滚的石头',
+         steps=('咚。石头没事，手麻了。', '咔。裂开一条缝，里面闪了一下。', '啪！里面是空的，长满了蓝水晶，像一间小房子。'),
+         full='蓝水晶一闪一闪。旁边的大石头后面，有谁咽了一下口水。'),
     dict(id='north_door', at=(7, 19), do='knock', verb='敲敲门', name='秋嫂的羊舍'),
     dict(id='north_cellar', at=(22, 38), do='look', verb='掀开看看', name='雪窖',
          lines=dict(day='白菜一颗挨一颗，盖着稻草，像在睡觉。你把门轻轻关上了。', night='里头黑漆漆的，一股萝卜味。你把门轻轻关上了。')),

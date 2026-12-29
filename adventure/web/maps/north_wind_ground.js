@@ -50,26 +50,36 @@ function survey(map) {
 const CELL = [92, 66]
 function summit(X, Y) {
   const gx = Math.floor(X / CELL[0]), gy = Math.floor(Y / CELL[1])
-  let best = -1e9, second = -1e9, bu = 0, bv = 0, id = 0
+  let best = -1e9, second = -1e9, bu = 0, bv = 0, id = 0, su = 0
   for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) {
     const a = gx + i + 40, b = gy + j + 40, px = (gx + i + .15 + hash3(a, b, 11) * .7) * CELL[0], py = (gy + j + .1 + hash3(a, b, 12) * .7) * CELL[1], tall = 46 + hash3(a, b, 13) * 34
     // Steep towards the south, where one looks at them; seen from behind they fall away soon.
     const u = X - px, v = Y - py, z = tall - Math.abs(u) * .92 - (v < 0 ? -v * 2.3 : v * .5)
-    if (z > best) { second = best; best = z; bu = u; bv = v; id = hash3(a, b, 14) } else if (z > second) second = z
+    if (z > best) { second = best; su = bu; best = z; bu = u; bv = v; id = hash3(a, b, 14) } else if (z > second) { second = z; su = u }
   }
-  return [best, best - second, bu, bv, id]
+  // Where two slopes run side by side there is no valley between them.
+  return [best, bu < 0 === su < 0 ? 99 : best - second, bu, bv, id]
+}
+// Between the big ones lie smaller hills, and between those old snow that the wind has combed; nothing is left flat.
+function hills(X, Y, d) {
+  const [z, gap, u] = summit(X * 1.9 + 500 + (noise(15, X / 11, Y / 13) - .5) * 14, Y * 1.9 + 300)
+  if (z > 6) return gap < 2.4 ? SHADE[2] : u > -2 && u < 1.6 ? SNOW[5] : u < 0 ? SNOW[noise(17, X / 5, Y / 19) + d * .2 > .55 ? 2 : 3] : SHADE[noise(17, X / 5, Y / 19) + d * .2 > .55 ? 3 : 4]
+  const n = noise(13, X / 26, (Y + X * .35) / 7) + d * .12
+  return n > .66 ? SNOW[3] : n > .45 ? SNOW[2] : n > .28 ? SHADE[5] : SHADE[4]
 }
 function peaks(X, Y, crest) {
   if (crest < 3) return SNOW[5]
   const bend = (noise(15, X / 19, Y / 23) - .5) * 15, [z, gap, u, v, id] = summit(X + bend, Y + (noise(16, X / 23, Y / 17) - .5) * 9), d = (bayer(X & 1023, Y & 1023) - .5)
-  if (z < 4) return SHADE[z < 1 ? 3 : 4]
+  if (z < 4) return hills(X, Y, d)
   // The valley between two of them, and the ridge that comes down from the top.
   if (gap < 1.6) return SHADE[2]
   const rib = noise(17, u / 6 + id * 90, v / 34), bare = noise(18, X / 9, Y / 13)
   if (u > -1.5 && u < 1 && v > 0) return SNOW[5]
-  if (u < 0) return bare > .76 && v > 6 ? step(STONE[Math.floor(id * 6)], 3.6 + d) : rib + d * .2 > .62 ? SNOW[2] : rib < .3 ? SNOW[4] : SNOW[3]
-  if (bare + rib * .35 > .83 && v > 3) return step(STONE[Math.floor(id * 6)], 1.9 + rib * 1.6 + d)
-  return SHADE[rib + d * .2 > .6 ? 2 : rib < .33 ? 4 : 3]
+  if (u < 0) return bare > .87 && v > 6 ? step(STONE[Math.floor(id * 6)], 3.6 + d) : rib + d * .2 > .62 ? SNOW[2] : rib < .3 ? SNOW[4] : SNOW[3]
+  if (bare + rib * .3 > .97 && v > 3) return step(STONE[Math.floor(id * 6)], 1.9 + rib * 1.6 + d)
+  // The shady side: folds that run down with the slope, a little snow light in them.
+  const fold = noise(14, (X - v * .3) / 7, Y / 31) * .7 + noise(12, X / 3.4, Y / 12) * .3 + d * .16
+  return SHADE[fold > .62 ? 2 : fold > .42 ? 3 : fold > .26 ? 4 : 5]
 }
 // Rock in layers that dip a little, broken into slabs of every width, with ledges full of snow and ice below the edge.
 // down: pixels below the edge.
