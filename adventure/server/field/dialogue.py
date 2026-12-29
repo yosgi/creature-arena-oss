@@ -818,6 +818,7 @@ class Dialogue:
             return None
         chief = self.chief(self.panel[i][0])
         return dict(cmds=list(pair), mate=self.partner_name(i), chief=chief, gave=chief is not None and self.decider[2],
+                    gone=self.decider[3] if chief is not None and dozes(self, 1-chief) else '',
                     settle=self.panel[i][0] == SETTLE,
                     host=self.asking[0] if self.asking and self.panel[i][0] == PLAY else None,
                     split=self.split[1] if self.split[0] == self.panel[i][0] else 0,
@@ -833,6 +834,11 @@ class Dialogue:
         pair = self.joint(i)
         alone = self.decides_alone(i, pair) if pair else key not in VOTES or not has_a_say(self, i)
         return self.partner_name(i) if alone else None
+
+    def costs(self, key):
+        """Whether an answer to this question costs both trainers coins."""
+        pairs = JOINT.get(key, ())
+        return any(SPENDING & set(pair) for pair in (pairs if pairs and isinstance(pairs[0], tuple) else (pairs,)))
 
     def decides_alone(self, i, pair):
         """Whether one press is enough here, because the friend has put the controller down (tick_pledges)."""

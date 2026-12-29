@@ -144,6 +144,14 @@ msgid "两个人都长按「决胜负」才开打"
 msgstr "It starts only when both hold “Settle it”"
 
 #: web/choices.js
+msgid "{mate}赢了，可是这会儿不在，这次{name}来定"
+msgstr "{mate} won, but is away right now, so {name} decides this time"
+
+#: web/choices.js
+msgid "{mate}这会儿不在，这次{name}来定"
+msgstr "{mate} is away right now, so {name} decides this time"
+
+#: web/choices.js
 msgid "这次{name}说了算"
 msgstr "It's up to {name} this time"
 
