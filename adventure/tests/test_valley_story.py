@@ -1436,6 +1436,21 @@ class SameKeys(Village):
         self.assertEqual(pages[V.DAWN], pages[V.FOX])
 
 
+class SameWays(Village):
+    def test_together_has_one_place_in_every_battle(self):
+        """Alone "together" was E at Ninetales and Q at Gengar."""
+        import re
+        f = self.f
+        for solo, want in ((True, ['fight', 'coop']), (False, ['coop', 'fight'])):
+            f.solo = solo
+            self.assertEqual(want, [cmd for cmd, _ in f.fight_buttons(0)])
+            self.assertEqual(want, [c for c, _ in f.battle_buttons(0, dict(SPOTS[V.FOX])) if c in want])
+        for path in (Path(valley.__file__).parent).glob('*.py'):  # nobody writes an order of their own
+            for line in path.read_text('utf-8').splitlines():
+                if re.search(r"\['coop', ", line):
+                    self.assertTrue('ways' in line, (path.name, line))
+
+
 class WayOn(Village):
     def test_the_news_the_journal_and_the_path_name_one_way(self):
         """The news said north, where a broken bridge is; the journal named a tunnel, and the sign beside it a cave."""

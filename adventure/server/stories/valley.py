@@ -528,7 +528,7 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             return '九尾', (('旁白', '这里已经有人在和九尾对战了。'),), []
         if self.valley_can_fight():
             rows = (('旁白', '九尾挡在绯婆婆身前。它没有躲开，也没有先动手。'),)
-            return '九尾', rows, [['coop', '两个人一起上前'], ['fight', '一个人上前'], ['undo', '再想想']]
+            return '九尾', rows, [*self.ways_in([['coop', '两个人一起上前'], ['fight', '一个人上前']]), ['undo', '再想想']]
         rows, mine, other = TRUTH_LINES, self.valley_votes.get(i), self.valley_votes.get(1-i)
         if other and not self.solo:
             rows = (('旁白',

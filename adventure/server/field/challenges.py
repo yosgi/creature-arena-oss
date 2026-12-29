@@ -124,9 +124,13 @@ class Challenges:
             friend['pos'] = self.with_a_way_back(1-i, spot, here['region'])
 
     def fight_buttons(self, i):
-        """The two ways into a story battle. Together comes first."""
-        return [['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '和好友一起上'],
-                ['fight', '自己上']]
+        """The two ways into a story battle, in the order of every battle (ways_in)."""
+        return self.ways_in([['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '和好友一起上'],
+                             ['fight', '自己上']])
+
+    def ways_in(self, ways):
+        """Together comes first with a friend at hand, last for one player alone, everywhere: the same key means the same."""
+        return ways[::-1] if self.solo else ways
 
     def one_way(self, i, point):
         """With a friend at hand a story battle shows only the shared way: nobody is left outside,
