@@ -14,7 +14,7 @@ any second.
 - Progress is in the shared flags. Old saves with the 'school' flag or with Gengar caught load as
 finished (load_school).
 """
-from math import dist
+from math import cos, dist, pi, sin
 from random import Random
 
 from creatures.field_data import FORMS
@@ -39,6 +39,7 @@ KEEPER, BELL, SWING, TREE = 'school_keeper', 'school_bell', 'school_swing', 'sch
 DESKS = tuple('school_desk%d' % n for n in range(6))
 FRAMES, LIGHT, SHUT = 'school_frames', 'school_light', 'school_shut'
 BOARD, PHOTO = 'school_board', 'school_photo'
+FOURTH = ('fourth_figure', 'fourth_shade')  # the evenings on which the drawing gets its fourth figure (pines_seek.py)
 SPOT_KEYS = {GHOST, KEEPER, BELL, SWING, TREE, *DESKS, FRAMES, LIGHT, SHUT, BOARD, PHOTO}
 # Dialogue steps without a place on the map.
 STOLEN_TALK, EARS_TALK, HOME_TALK, NORTH_TALK = 'school_stolen', 'school_ears', 'school_home', 'school_north_talk'
@@ -418,8 +419,16 @@ class SchoolStory:
         self.school_play(kind, seat, hold, note=note, **extra)
 
     def school_slap(self, i, n):
-        if n == self.school_where()[0]:
-            return self.school_caught('pop', i, desk=n)
+        wild, p = self.school_where()[0], self.players[i]
+        # Between two rows both desks are at hand: the one with the eyes counts, else the one they look at.
+        near = [k for k, (x, y) in enumerate(DESK_AT)
+                if dist(p['pos'], center(x, y)) <= 46 or dist(p['pos'], center(x, y-1)) <= 40]
+        if wild in (n, *near):
+            return self.school_caught('pop', i, desk=wild)
+        turn = p.get('face', 0)*pi/4
+        ahead = -sin(turn), cos(turn)
+        n = max(near, default=n, key=lambda k: sum(
+            (a-b)*q for a, b, q in zip(center(DESK_AT[k][0], DESK_AT[k][1]-1), p['pos'], ahead)))
         self.school_mark('dust', n)
         self.notice(i, '只拍起一团灰。旁边有谁在憋笑。')
 
@@ -635,13 +644,13 @@ class SchoolStory:
         if stage == STAY:
             return '里面有人在小声数数，数到十，自己先笑了。'
         if stage == TOGETHER:
-            return '里面静静的。黑板上的粉笔灰，还在太阳里飘。'
+            return '里面静静的。月光照着空课桌，像在等人回来。' if self.life.night(self.now) else '里面静静的。黑板上的粉笔灰，还在太阳里飘。'
         return {'choice': '里面有人抱着膝盖，等你们回来。', 'play': '里面有人笑得喘不过气。', 'last': '里面有铅笔的声音，一道，又一道。',
                 'quiet': '「七……八……九……」玻璃后面，有谁又从头数起了。'}.get(stage, '里面有谁捂着嘴。憋得好辛苦。')
 
     def school_plays(self):
         """Whether it is out at the old pine with somebody of its own kind (pines_seek.py)."""
-        return bool(self.egg_scene and self.egg_scene['egg'].id == 'fourth_figure')
+        return bool(self.egg_scene and self.egg_scene['egg'].id in FOURTH)
 
     def school_sitting(self):
         """Whether it still sits in the classroom with those who left it to guard the door."""
@@ -706,7 +715,7 @@ class SchoolStory:
         """
         z = self.players[i]['region']
         out = dict(stolen=self.school_stolen(i), page=COUNTED in self.flags or self.school_over())
-        if self.egg_seen('fourth_figure'):
+        if any(map(self.egg_seen, FOURTH)):
             out['four'] = True
         if z not in AREA:
             return dict(school=out)
@@ -964,6 +973,8 @@ class SchoolStory:
         self.school_scene_tick()
         if any(panel and panel[0] == GHOST for panel in self.panel):
             self.make_way(GHOST, SCHOOL, SHADE)
+        if any(panel and panel[0] == KEEPER for panel in self.panel):
+            self.make_way(KEEPER, FOREST, Aside(beside=person(*(SPOTS[KEEPER][k] for k in 'xy'))))
         for i in self.school_seats():
             inside = self.players[i]['region'] in AREA
             before, self.school_inside[i] = self.school_inside[i], inside

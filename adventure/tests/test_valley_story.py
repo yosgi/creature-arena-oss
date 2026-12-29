@@ -1119,7 +1119,7 @@ class QuietMorning(Village):
                 f.players[1]['pos'] = [x*24+36, y*24+12]
                 for _ in range(600):
                     f.tick(.1)
-                    f.panel[0], f.pressed_at = None, [f.now]*2  # a word about the road is read, and somebody is there
+                    f.act(0, 'dismiss', None)  # a word about the road
                     if not f.mate_news:
                         break
                 else:

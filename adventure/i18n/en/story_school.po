@@ -332,6 +332,10 @@ msgid "里面有人在小声数数，数到十，自己先笑了。"
 msgstr "Somebody inside counts under their breath, gets to ten, and laughs."
 
 #: server/stories/school.py
+msgid "里面静静的。月光照着空课桌，像在等人回来。"
+msgstr "It's quiet in there. Moonlight lies on the empty desks, as if they were waiting for somebody."
+
+#: server/stories/school.py
 msgid "里面静静的。黑板上的粉笔灰，还在太阳里飘。"
 msgstr "All quiet inside. The chalk dust still floats in the sunlight."
 

@@ -36,6 +36,7 @@ from stories.north_games import NorthGames
 from stories.north_stage import NorthStage
 from stories.north_talks import NorthTalks
 from world import north_map as nm
+from world.boxes import Aside
 from world.places import SPOTS
 from world.regions import Z, cell, center, clear
 
@@ -502,6 +503,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
                 # While herding, escorting or building, aggressive wild partners do not attack;
                 # players can still start battles.
                 self.grace[i] = max(self.grace[i], self.now+1)
+        self.north_beside()
         self.north_next(crew)
         if QIU not in self.flags:
             self.tick_north_sheep(dt)
@@ -509,6 +511,14 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         self.tick_north_tufts(dt)
         self.tick_north_build(dt)
         self.tick_north_walk(dt)
+
+    def north_beside(self):
+        """Whoever talks with somebody here stands beside them, and hides neither their face nor that of a neighbour."""
+        for i in self.north_seats():
+            key = self.panel[i] and self.panel[i][0]
+            if key in PLACES and self.players[i]['region'] == WIND and self.north_outside(key):
+                x, y = self.north_folk_of(key)['pos']
+                self.make_way(key, WIND, Aside(beside=(x-14, y-34, x+14, y+8)))
 
     def north_inspected(self, i, key):
         """After a panel opened: whoever was met shows no exclamation mark any more."""

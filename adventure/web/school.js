@@ -5,7 +5,7 @@
 // first appears, so they do not stutter, and both halves of a merged view read the same instant.
 import { tr } from './i18n.js'
 import {drawEmote,EMOTES} from './emotes.js'
-import {room as paintedRoom,furniture,thing,plates,WINDOWS} from './rooms/old_school.js'
+import {room as paintedRoom,furniture,light,sunny,thing,plates,WINDOWS} from './rooms/old_school.js'
 export const ROOM='room.old_school'
 const T=24, INK='#2b2033'
 const at=(x,y)=>[x*T+12,y*T+12]
@@ -439,6 +439,7 @@ function scenes(A,c,objects,S,pos,t,ids) {
 // they show only to the partner, in a merged view, or in solo play.
 export function draw(A,c,objects,s,me,view,pos,t,ids,indoors,shared) {
   const S=s.scene.trip?.school
+  if(indoors&&S&&'open' in S) light(c,s.scene.minutes??720)
   if(!S?.stage) return
   if(!asked) { asked=true;A.loadWild(['gengar'],['Walk','Idle','Pain','HitGround']).catch(()=>{asked=false}) }
   const here=s.players[me].region, near=pos.filter((_,i)=>s.players[i].region===here)
@@ -496,7 +497,7 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
     const dark=now?clamp(1-(t-shut)/1.2):1
     if(dark>0) { c.globalAlpha=dark;A.rect(35*T+29,8*T,8*T+19,7*T,'#15102af4');A.rect(38*T,6*T,6*T,2*T,'#15102af4');c.globalAlpha=1 }
     // Dust drifting through the light.
-    for(let k=0;k<30;k++) { const w=WINDOWS[k%6]*T, a=(t*.05+k*.137)%1;A.rect(w-20+(k*13)%44-a*18+Math.sin(t+k)*3,62+a*76,1.2,1.2,'#fff7d0a0') }
+    for(let k=0;k<30;k++) { const w=WINDOWS[k%6]*T, a=(t*.05+k*.137)%1;A.rect(w-20+(k*13)%44-a*18+Math.sin(t+k)*3,62+a*76,1.2,1.2,sunny(s.scene.minutes??720)>.5?'#fff7d0a0':'#c4d2ff70') }
   }
   // Two dark ghosts on a dark evening: a pale light goes with each of them. When the fourth figure is added, the page
   // is held up between them.

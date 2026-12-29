@@ -799,8 +799,8 @@ msgid "一决胜负"
 msgstr "Settle it"
 
 #: server/field/settle.py
-msgid "咱俩又想不到一块儿去了。"
-msgstr "We can't agree again."
+msgid "咱俩想不到一块儿去呀。"
+msgstr "We just can't agree, can we?"
 
 #: server/field/settle.py
 msgid "那我们来决胜负吧，赢的人说了算！"
@@ -1081,6 +1081,10 @@ msgstr "From your friend"
 #: server/field/trip.py
 msgid "线索已分享。"
 msgstr "Clue shared."
+
+#: server/field/trip.py
+msgid "屋里没有特别的痕迹。摆着的东西倒可以看看，说不定有故事。"
+msgstr "Nothing unusual to track in here. But do have a look at the things around, one of them may have a story."
 
 #: server/field/trip.py
 msgid "附近有动静"

@@ -699,6 +699,24 @@ class Playful(unittest.TestCase):
         self.assertIsNone(f.race)
         self.assertEqual([30, 30], f.life.coins)
 
+    def test_running_by_the_flag_counts_like_standing_on_it(self):
+        for aside, counts in ((1.8*TILE, True), (5*TILE, False)):
+            with self.subTest(aside=aside):
+                f = self.race()
+                self.to_the_word(f)
+                run(f, .2)
+                (gx, gy), (a, b) = f.race['goal'], f.race['starts']
+                sx, sy = (a[0]+b[0])/2, (a[1]+b[1])/2
+                far = dist((gx, gy), (sx, sy))
+                ux, uy = (gx-sx)/far, (gy-sy)/far
+                spot = [gx+ux*8-uy*aside, gy+uy*8+ux*aside]
+                f.players[1]['pos'] = [spot[0]-ux*20, spot[1]-uy*20]
+                run(f, .05)
+                self.assertIsNotNone(f.race)  # beside it, but not across the line yet
+                f.players[1]['pos'] = spot
+                run(f, .05)
+                self.assertEqual(counts, f.race is None)
+
     def solo_race(self):
         """She has just stepped aside for the player, and he asks for a race."""
         f = field(True)

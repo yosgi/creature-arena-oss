@@ -10,6 +10,8 @@ const range = (n, f) => { for (let i = 0; i < n; i++) f(i) }
 const BEAM = '#75543f', PLASTER = '#d8c7a4', PANEL = '#6f8a7c', RAIL = '#dcc094', PINE = '#c48f5a', PALE = '#e4c48c', DARK = '#5b4034', INK = '#3a2a30', PAPER = '#f3e6c6', SLATE = '#33604f',
   RED = '#c8604a', BLUE = '#5b8fae', GREEN = '#7fa05a', GOLD = '#e0b04a', LILAC = '#a585c8', IRON = '#7c8088', LACQUER = '#4a3442', IVORY = '#f4ead2'
 export const WINDOWS = [3, 13, 19, 25, 32, 40], ROSTER = 5 * T + 4
+// The windows in the wall behind us, by the left edge of each in cells.
+const SILLS = [12.2, 16.4, 28.4, 31.8, 39, 41.6]
 
 // ---- Floors ----
 // Floors stay quiet, so that people and things stand out: only a part of the step from the middle shade.
@@ -54,15 +56,21 @@ function tiles(p, x0, y0, w, h) {
   }
   for (const [a, b] of [[2, 1], [5, 3], [3, 6], [7, 7]]) { const x = x0 + a * T + 5, y = y0 + b * T + 4; p.line(x, y, x + 6, y + 9, '#5f5c60', 1); p.line(x + 6, y + 9, x + 3, y + 16, '#5f5c60', 1); p.line(x + 6, y + 9, x + 13, y + 12, '#5f5c60', 1) }
 }
-// Light on the floor in the shape of a window with its cross; the pixels below only become lighter and warmer.
-function pool(p, x, y, w, h, lean, k = .3) {
+// Light on the floor in the shape of a window with its cross: laid over the boards, so that they only become lighter
+// and warmer, or paler by moonlight.
+function pool(p, x, y, w, h, lean, k, [r, g, b]) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     if (Math.abs(i - w / 2) < 1.6 || Math.abs(j - h / 2) < 1.6) continue
-    const a = Math.round(x + i - lean * j / h), b = Math.round(y + j), o = (b * p.w + a) * 4
-    if (a < 0 || b < 0 || a >= p.w || b >= p.h) continue
-    const q = k * (i < 2 || j < 2 || i > w - 3 || j > h - 3 ? .5 : 1)
-    p.data[o] += (255 - p.data[o]) * q; p.data[o + 1] += (238 - p.data[o + 1]) * q; p.data[o + 2] += (176 - p.data[o + 2]) * q * .7
+    const u = Math.round(x + i - lean * j / h), v = Math.round(y + j), o = (v * p.w + u) * 4
+    if (u < 0 || v < 0 || u >= p.w || v >= p.h) continue
+    p.data[o] = r; p.data[o + 1] = g; p.data[o + 2] = b; p.data[o + 3] = 255 * k * (i < 2 || j < 2 || i > w - 3 || j > h - 3 ? .5 : 1)
   }
+}
+function pools(color) {
+  const p = new Pix(W, H, 0, 0)
+  for (const x of SILLS) pool(p, x * T + 3, 12 * T + 14, 32, 48, -12, .24, color)
+  for (const i of WINDOWS) pool(p, i * T - 2, 3 * T + 3, 34, 64, 32, .3, color)
+  return canvasOf(p)
 }
 function shade(p, x, y, w, h, k) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = ((y + j) * p.w + x + i) * 4, q = 1 - k * (1 - j / h); for (let n = 0; n < 3; n++) p.data[o + n] *= q } }
 function rug(p, x, y, w, h, hex, rim) {
@@ -143,10 +151,9 @@ export function ground() {
   boards(p, 9 * T, 8 * T, 7, 7 * T, '#8b867e', 5); boards(p, 9 * T + 17, 8 * T, 7, 7 * T, '#b0824f', 5); boards(p, 20 * T, 8 * T, 7, 7 * T, '#b0824f', 5); boards(p, 20 * T + 17, 8 * T, 7, 7 * T, '#84705f', 6)
   for (const x of [24 * T, 35 * T]) { p.fill(x, 8 * T, 2 * T, 7 * T, INK, 1); beam(p, x + 19, 8 * T, 10, 7 * T); cases(p, x, x === 24 * T) }
   beam(p, 0, 15 * T, 5 * T, 11); beam(p, 6 * T, 15 * T, 39 * T, 11)
-  // Windows in the wall behind us: only their sills and the light they throw into the rooms.
-  for (const x of [12.2, 16.4, 28.4, 31.8, 39, 41.6]) { p.fill(x * T - 3, 15 * T, 40, 11, INK, 1); p.fill(x * T - 1, 15 * T + 2, 36, 7, '#e9d9a0', 4); p.fill(x * T + 16, 15 * T + 2, 2, 7, PALE, 2); pool(p, x * T + 3, 12 * T + 14, 32, 48, -12, .24) }
-  // Corridor windows and their long light.
-  WINDOWS.forEach((i, n) => { pane(p, i * T - 6, 12, n === 1 || n === 4); pool(p, i * T - 2, 3 * T + 3, 34, 64, 32, .3) })
+  // Windows in the wall behind us: only their sills. The light of all windows changes with the hour (`light`).
+  for (const x of SILLS) { p.fill(x * T - 3, 15 * T, 40, 11, INK, 1); p.fill(x * T - 1, 15 * T + 2, 36, 7, '#e9d9a0', 4); p.fill(x * T + 16, 15 * T + 2, 2, 7, PALE, 2); }
+  WINDOWS.forEach((i, n) => pane(p, i * T - 6, 12, n === 1 || n === 4))
   // On the corridor wall: the roster right of the first window, drawings, hooks with a forgotten hat and a bag.
   p.fill(ROSTER, 15, 32, 31, INK, 1); p.fill(ROSTER + 1, 16, 30, 29, PAPER, 4); p.fill(ROSTER + 1, 16, 30, 5, RED, 3); range(5, k => p.fill(ROSTER + 3, 24 + k * 4, 26, 1, '#a08a6b', 3)); range(4, k => p.fill(ROSTER + 9 + k * 6, 22, 1, 20, '#a08a6b', 3)); p.fill(ROSTER + 4, 40, 23, 3, LILAC, 4)
   ;[8, 9, 10, 15.2, 16.2, 21.2, 22.4, 27.6, 28.7, 34.6, 42.2].forEach((x, n) => drawing(p, Math.round(x * T), 20 + n % 2 * 4, n))
@@ -273,6 +280,21 @@ const STANDS = [
 const canvasOf = p => { const canvas = document.createElement('canvas'); canvas.width = p.w; canvas.height = p.h; canvas.getContext('2d').putImageData(new ImageData(p.data, p.w, p.h), 0, 0); return canvas }
 let floor = null
 export const room = () => floor ||= canvasOf(ground())
+// How much of the light through the windows is the sun's, from 0 by night to 1.
+export const sunny = minutes => clamp((7 - Math.abs(minutes / 60 - 12)) / 1.5, 0, 1)
+let sun = null, moon = null
+export function light(c, minutes) {
+  const k = sunny(minutes), old = c.globalAlpha
+  if (k > 0) { c.globalAlpha = old * k; c.drawImage(sun ||= pools([255, 238, 145]), 0, 0) }
+  if (k < 1) {
+    c.globalAlpha = old * (1 - k) * .4; c.drawImage(moon ||= pools([176, 200, 255]), 0, 0)
+    c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = old * (1 - k); c.fillStyle = '#39487f'
+    for (const i of WINDOWS) c.fillRect(i * T - 5, 12, 34, 35)
+    for (const x of SILLS) c.fillRect(Math.round(x * T) - 1, 15 * T + 2, 36, 7)
+    c.restore()
+  }
+  c.globalAlpha = old
+}
 const made = new Map()
 export function thing(c, name, u, v, n = 0) {
   const key = name + n, [size, paint] = THINGS[name]

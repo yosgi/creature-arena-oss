@@ -119,7 +119,7 @@ class Trip:
         self.next_search[i] = self.now+5
         p = self.players[i]
         if p['region'] >= OUTDOORS:
-            return
+            return self.notice(i, '屋里没有特别的痕迹。摆着的东西倒可以看看，说不定有故事。')
         spots = self.spots_for(i, p['region'])
         targets = [s for s in spots if not s.get('quiet')
                    and (s['id'] not in self.seen[i] or s.get('stage') in (1, 2, 3))]
@@ -172,6 +172,8 @@ class Trip:
             s['done'] = k in self.flags or self.seen[i].get(k) in ('胜利', 'done')
             if s['kind'] == 'elite':
                 self.decorate_trail(s)
+            # Whether this trainer has been there. A story marks as done whatever is not its goal, so that alone is no tick.
+            s['been'] = s['done'] or k in self.seen[i] or 'spoke:'+k in self.seen[i]
         for decorate in hooks('decorate'):
             decorate(self, i, spots)
         for s in spots:

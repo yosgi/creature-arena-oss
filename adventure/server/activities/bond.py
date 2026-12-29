@@ -9,7 +9,7 @@ standing side by side, a shared meal, a gift, a high five, a poke and a race.
 In solo play the companion answers for herself, and now and then offers something from her own bag.
 """
 import time
-from math import ceil, dist
+from math import ceil, dist, hypot
 from random import Random, SystemRandom
 
 from activities import map_play, shop
@@ -65,6 +65,7 @@ RACE_TIME = 30
 SEARCH = 6  # seconds the search for a place to run may take after both agreed
 SLICE = .004  # seconds of one step it may use: then it goes on in the next one
 FINISH = 24
+PASSED = 2.6*TILE  # so far beside or behind the flag it counts as well, for whoever ran across its line
 COINS = 'coins'
 # Extra weight of what just happened, a place, the weather or the hour; anywhere is 1.
 EVENTS = {'won', 'lost', 'badge', 'partner', 'behind', 'nofish', 'fished', 'mount', 'lowballs',
@@ -847,6 +848,14 @@ class Bond:
         """Whether they run a race now: both equally fast, whatever they wear or have eaten."""
         return bool(self.race and self.now >= self.race['go'])
 
+    def past_the_flag(self, pos, race=None):
+        """Whether somebody ran by close to the flag: across the line through it that lies crosswise to the way."""
+        race = race or self.race
+        (gx, gy), (sx, sy) = race['goal'], (sum(q[k] for q in race['starts'])/2 for k in (0, 1))
+        far = hypot(gx-sx, gy-sy) or 1
+        along, aside = ((pos[0]-gx)*(gx-sx)+(pos[1]-gy)*(gy-sy))/far, ((pos[0]-gx)*(gy-sy)-(pos[1]-gy)*(gx-sx))/far
+        return 0 <= along <= PASSED and abs(aside) <= PASSED
+
     def tick_race(self):
         race = self.race
         if not race:
@@ -874,7 +883,7 @@ class Bond:
             end = min((q for q in ends if clear(q, z, walls)), key=lambda q: (dist(q, race['goal']), dist(q, b['pos'])),
                       default=None)
             self.paths[1] = way_to(b['pos'], end, z, walls) if end else []
-        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) <= FINISH]
+        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) <= FINISH or self.past_the_flag(p['pos'])]
         late = self.now-race['go'] > RACE_TIME
         if not there and not late:
             return
@@ -883,7 +892,7 @@ class Bond:
             for seat in range(2):
                 self.notice(seat, '赛跑结束：时间到了，谁也没跑到终点。平手！')
             return self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(RACE_DRAW))
-        left = [dist(p['pos'], race['goal']) for p in (a, b)]
+        left = [0 if self.past_the_flag(p['pos'], race) else dist(p['pos'], race['goal']) for p in (a, b)]
         if len(there) == 2 and abs(left[0]-left[1]) < 1:
             for seat in range(2):
                 self.notice(seat, '赛跑结束：两个人一起冲过终点，平手！')

@@ -9,7 +9,8 @@ from math import dist
 from pathlib import Path
 from types import SimpleNamespace
 
-from field.beside import in_way
+from activities.life import HOUR
+from field.beside import covers, in_way
 from field.spacing import battle_cells
 from rooms.room import Room
 from rooms.sending import Sending
@@ -610,6 +611,30 @@ class Bridge(unittest.TestCase):
         pick(f, 1, 'join')
         self.assertTrue(f.story_claimed(1, 'bridge'))
         self.assertEqual(GO, f.flags[CHOICE])
+
+
+class FaceToFace(unittest.TestCase):
+    def test_whoever_comes_from_below_does_not_stand_before_the_face(self):
+        """The head and the name of the reader lay on the face of the one who spoke, for the whole talk."""
+        for solo in (True, False):
+            for key, flags in ((MUBO, {'north_met': 1}), (QIU, {}), (NUAN, {}), (north_data.TIE, {}), (north_data.TANG, {})):
+                for dx, dy in ((0, 1), (0, -1), (1, 0)):
+                    f = make(solo)
+                    f.flags.update({'north_met': 1, **flags})
+                    f.life.offset = 10*HOUR-f.now
+                    run(f, .1)
+                    x, y = cell(f.north_folk_of(key)['pos'])
+                    at = x+dx, y+dy
+                    if not clear(center(*at), WIND, f.walls(0, WIND)):
+                        continue
+                    with self.subTest(solo=solo, key=key, at=at):
+                        put(f, 0, *at)
+                        tap(f, 0, key)
+                        self.assertEqual(key, f.panel[0][0])
+                        run(f, 3)
+                        self.assertEqual(key, f.panel[0][0])  # the page stays
+                        u, v = f.north_folk_of(key)['pos']
+                        self.assertFalse(covers(f.players[0]['pos'], (u-14, v-34, u+14, v+8)), f.players[0]['pos'])
 
 
 class TuftsHome(unittest.TestCase):

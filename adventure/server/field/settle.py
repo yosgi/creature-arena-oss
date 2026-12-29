@@ -39,7 +39,7 @@ class Settling:
         a, b = self.partner_name(1), self.partner_name(0)
         return self.story_panel(dict(
             ticket=ticket, id=SETTLE, title='一决胜负', form='', level=0,
-            text=self.tide_lines(((a, '咱俩又想不到一块儿去了。'), (b, '那我们来决胜负吧，赢的人说了算！'))),
+            text=self.tide_lines(((a, '咱俩想不到一块儿去呀。'), (b, '那我们来决胜负吧，赢的人说了算！'))),
             buttons=[['go', '来，决胜负！'], ['yield', '听你的']]))
 
     def settle_act(self, i, value):

@@ -281,6 +281,10 @@ msgid "他说有个伙伴在海边等他。在桥柱上刻完字，站了很久�
 msgstr "He said a partner of his was waiting by the sea. He carved those words on the post, then stood there for a long time."
 
 #: server/stories/north_data.py
+msgid "校舍黑板上那个往北走的人！灯塔下的电龙，等的就是他吧？"
+msgstr "The one walking north on the school blackboard! That must be who Ampharos is waiting for, under the lighthouse."
+
+#: server/stories/north_data.py
 msgid "是他！我们离他越来越近了。走走走！"
 msgstr "It's him! We're getting closer and closer. Come on, come on!"
 
@@ -299,6 +303,18 @@ msgstr "There's a half-built nest on top of the post. Machamp carries every last
 #: server/stories/north_data.py
 msgid "桥通了。木伯自己走了过去，怪力撞开了垭口的雪墙。"
 msgstr "The bridge is up. Old Woody walked across by himself, and Machamp knocked down the wall of snow in the pass."
+
+#: server/stories/north_data.py
+msgid "站到桥头去，看准力道，按「抛绳」。"
+msgstr "Go to the end of the bridge, watch your strength and press Throw the rope."
+
+#: server/stories/north_data.py
+msgid "去桥头，歪了就「扶一把」。"
+msgstr "Go to the end of the bridge, and when it leans, press Steady it."
+
+#: server/stories/north_data.py
+msgid "站到桥头来，轮着「敲一下」。"
+msgstr "Come to the end of the bridge and take turns with Tap it."
 
 #. said by 旁白
 #: server/stories/north_data.py
@@ -809,6 +825,14 @@ msgid "她刚才还说不困，这会儿眼睛都睁不开了。"
 msgstr "A minute ago she wasn't sleepy at all. Now she can't keep her eyes open."
 
 #: server/stories/north_games.py
+msgid "横梁歪着呢，就等你了。按「扶一把」！"
+msgstr "The beam is leaning, it's waiting for you. Press Steady it!"
+
+#: server/stories/north_games.py
+msgid "轮到你了。按「敲一下」！"
+msgstr "Your turn. Press Tap it!"
+
+#: server/stories/north_games.py
 msgid "靠太近，又把它吓跑了。离铁锅远一点。"
 msgstr "Too close! You scared it off again. Keep away from the pot."
 
@@ -819,6 +843,10 @@ msgstr "We picked up every nail. Aron, full to the brim, came waddling after us.
 #: server/stories/north_games.py
 msgid "钉子齐了！可可多拉摇摇摆摆地跟了上来，带它去见铁叔吧。"
 msgstr "That's all the nails! Aron comes waddling after you. Take it to see Uncle Iron."
+
+#: server/stories/north_games.py
+msgid "一个嗝，一颗钉子！走过去，把钉子一颗颗捡起来吧。"
+msgstr "One burp, one nail! Walk over and pick them up, one by one."
 
 #: server/stories/north_games.py
 msgid "一只到家了，在暖婆婆头上转了一圈。"
@@ -835,6 +863,22 @@ msgstr "All three are home!"
 #: server/stories/north_games.py
 msgid "走进雪地上的圈里，再接。"
 msgstr "Step into the ring in the snow and try again."
+
+#: server/stories/north_games.py
+msgid "力气小了一点，绳子没够到对岸。等指针走到绿色那段再抛。"
+msgstr "A little too weak, the rope didn't reach the other side. Wait until the needle is in the green part."
+
+#: server/stories/north_games.py
+msgid "力气大了一点，绳子飞过了头。等指针走到绿色那段再抛。"
+msgstr "A little too strong, the rope flew too far. Wait until the needle is in the green part."
+
+#: server/stories/north_games.py
+msgid "绳子滑回去了。看它往哪边飘，站进雪地上的圈里再接。"
+msgstr "The rope slid back. See which way it drifts, and step into the ring in the snow to catch it."
+
+#: server/stories/north_games.py
+msgid "抛得正好，对岸没接住。再抛一次吧。"
+msgstr "A perfect throw, but nobody caught it over there. Throw once more."
 
 #: server/stories/north_games.py
 msgid "横梁架稳了！最后一步：你一锤，我一锤，轮着敲。"
@@ -1017,8 +1061,12 @@ msgid "横梁拆给你们没问题。可我那几只毽子草给风吹到西边�
 msgstr "You're welcome to the beam, dears. But my little Hoppip have been blown away to the western slope."
 
 #: server/stories/north_talks.py
-msgid "横梁拆给你们没问题。可我那{n}只毽子草给风吹到西边坡上去了。"
-msgstr "You're welcome to the beam, dears. But I've still got {n} little Hoppip out on the western slope, blown away by the wind."
+msgid "横梁拆给你们没问题。可我那两只毽子草还在西边坡上吹风呢。"
+msgstr "You're welcome to the beam, dears. But my two little Hoppip are still out on the western slope, blown about by the wind."
+
+#: server/stories/north_talks.py
+msgid "横梁拆给你们没问题。就剩最后一只毽子草，还在西边坡上吹风呢。"
+msgstr "You're welcome to the beam, dears. But there's one last little Hoppip still out on the western slope, blown about by the wind."
 
 #. said by 暖婆婆
 #: server/stories/north_talks.py

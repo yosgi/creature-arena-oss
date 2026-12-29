@@ -762,6 +762,12 @@ class ValleyStory(ValleyWalk, ValleyFolk):
                     and dist(self.players[i]['pos'], center(*LOOKING[1])) < 4.5*TILE):
                     self.tell_team(i, LOOK, self.valley_free, self.valley_tell)
         self.valley_stand_clear(here)
+        for i in here:
+            key = self.panel[i] and self.panel[i][0]
+            who = self.valley_granny if key == GRANNY else self.valley_locals.get(key)
+            if who and not who.moving:
+                x, y = who.pos  # whoever talks with somebody stands beside them, not before their face
+                self.make_way(key, VALLEY, Aside(beside=(x-14, y-34, x+14, y+8)))
         if phase == 'farewell':
             self.valley_say_goodbye(here)
         elif phase == 'fading' and self.valley_time() >= FADE_END:

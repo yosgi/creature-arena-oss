@@ -87,6 +87,33 @@ class Seek(unittest.TestCase):
         self.start('haunter', end=TOGETHER)
         self.assertTrue(self.f.egg_open(egg))
 
+    def test_shade_that_came_along_meets_a_small_one_and_they_play_too(self):
+        self.start('gengar', end=TOGETHER)
+        f = self.f
+        f.books[0][f.players[0]['slot']]['bond'] = S.GHOST
+        self.assertFalse(f.egg_open(eggs.TABLE[S.ID]))
+        self.assertTrue(f.egg_open(eggs.TABLE[S.SHADE_ID]))
+        self.tick(12)  # the bell that greets them has rung out
+        self.assertIs(eggs.TABLE[S.SHADE_ID], f.egg_hint[0])
+        f.act(0, 'site', eggs.TABLE[S.SHADE_ID].key)
+        self.tick(2)
+        self.assertEqual('gastly', f.egg_scene['cast']['shade']['form'])
+        self.assertTrue(f.school_view(0)['school'].get('kin'))
+        told = [set(), set()]
+        said = set()
+        for _ in range(1100):
+            if not f.egg_scene:
+                break
+            said |= {w.get('text') for w in f.egg_scene['says']}
+            for i in (0, 1):
+                told[i].add((f.notices[i] or (0, ''))[1])
+            self.tick(.1)
+        self.assertIsNone(f.egg_scene)
+        for i in (0, 1):
+            self.assertTrue(any('快藏起来' in t for t in told[i]), told[i])
+        self.assertTrue(any('小鬼斯' in (t or '') for t in said))
+        self.assertTrue(f.view(1)['trip']['school']['four'])
+
     def test_far_away_they_win(self):
         self.press()
         said, found = self.play(((54, 24), (55, 24)))

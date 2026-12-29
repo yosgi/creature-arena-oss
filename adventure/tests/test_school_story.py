@@ -230,6 +230,35 @@ class Opening(Helpers):
 
 
 class Hides(Helpers):
+    def test_between_two_rows_the_desk_with_the_eyes_counts(self):
+        f = self.f
+        for wild, at in ((4, (15, 12)), (1, (15, 12)), (1, (15, 11))):
+            with self.subTest(wild=wild, at=at):
+                f.school_where = lambda wild=wild: (wild, 1)
+                caught = []
+                f.school_caught = lambda kind, i, **k: caught.append(k['desk'])
+                self.put(0, at)
+                f.school_slap(0, 1)
+                self.assertEqual([wild], caught)
+        self.put(0, (15, 12))
+        f.school_where = lambda: (0, 1)
+        for face, desk in ((0, 4), (4, 1)):
+            f.players[0]['face'] = face
+            f.school_slap(0, 1)
+            self.assertEqual(desk, f.school_marks['dust'][1])
+
+    def test_the_window_speaks_of_the_night_by_night(self):
+        self.f.school_stage = lambda: TOGETHER
+        for hour, word in ((12, '太阳'), (23, '月光')):
+            self.f.life.offset = hour*HOUR-self.f.now
+            self.assertIn(word, self.f.school_window())
+
+    def test_looking_around_indoors_has_an_answer(self):
+        self.put(0, (15, 12))
+        self.f.notices[0] = None
+        self.f.act(0, 'search', None)
+        self.assertTrue(self.f.notices[0][1])
+
     def test_only_the_laughing_desk_counts(self):
         self.steal()
         right = self.f.school_where()[0]
