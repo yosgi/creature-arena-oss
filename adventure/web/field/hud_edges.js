@@ -17,12 +17,12 @@ function hudLayout() {
   const box=r=>[r.left,r.top,r.right,r.bottom]
   const area=$('ui')?.getBoundingClientRect()
   const avoid=[], fixed=[]
-  for(const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #requestBar, #nav button, #episodeCard .epPaper, #mapTag, #photoButton')){
-    if(el.closest('dialog') || el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility==='hidden') continue
+  for(const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #requestBar, #nav button, #episodeCard .epPaper, .catchCard.show .cr-card, #mapTag, #photoButton')){
+    if(el.closest('dialog') && !el.matches('.cr-card') || el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility==='hidden') continue
     const r=el.getBoundingClientRect()
     if(!r.width || !r.height) continue
     avoid.push(box(r))
-    if(!el.closest('#episodeCard')) fixed.push(box(r))
+    if(!el.closest('#episodeCard, .catchCard')) fixed.push(box(r))
   }
   return hudEdges={safe:area?.width && area?.height?box(area):[0,0,innerWidth,innerHeight],avoid,fixed}
 }

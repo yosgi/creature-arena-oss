@@ -76,7 +76,7 @@ import {
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
 import { floatAt, rodOf } from './rod.js'
-import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
+import { begin as beginTop, NAMES, onTop, paint as paintTop } from './world/on_top.js'
 import { draws, shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
 import { watch, watcher, faceTo } from './world/watcher.js'
@@ -1065,7 +1065,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
-      },true)
+      },NAMES)
       else if (i!==me && !s.solo) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
@@ -1076,7 +1076,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,a,y)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,y)
-      },true)
+      },NAMES)
       c.globalAlpha=full
     }])
   })

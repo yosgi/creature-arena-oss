@@ -36,12 +36,16 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		charge_color = Color("3fc4f2")
 		side_cards = false
 
-	# A tap on the closing ring is only that: it never reaches the cards.
+	# A tap on the closing ring is only that: it never reaches the cards. But a chosen card waits for its target, and then
+	# the tap is the card's.
+	func _for_ring(point: Vector2) -> bool:
+		return _armed_card.is_empty() and ring_at.is_valid() and ring_at.call(point)
+
 	func _has_point(point: Vector2) -> bool:
-		return super._has_point(point) or (ring_at.is_valid() and ring_at.call(point))
+		return super._has_point(point) or _for_ring(point)
 
 	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
-		if _press.is_empty() and ring_at.is_valid() and _accept_press(kind, pos) and ring_at.call(pos):
+		if _press.is_empty() and _accept_press(kind, pos) and _for_ring(pos):
 			ring_tap.call()
 			_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
 			return
@@ -139,6 +143,10 @@ func _process(_delta):
 		events.clear()
 		match_id = ""
 		return
+	if packet.has("ring"):   # the page saw the press: the ring stops at once, the referee's answer follows
+		if screen != null and packet.ring is Dictionary:
+			screen.arena_view._timing.stop(packet.ring)
+		return
 	if not packet.has("state"):
 		return
 	var fresh := str(packet.id) != match_id
@@ -173,6 +181,7 @@ func _process(_delta):
 		screen.hud.ring_tap = func(): browser.arenaTap()
 		browser.arenaMounted(match_id)
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))
+	screen.arena_view._timing.quiet = bool(packet.get("quiet", false))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))
 
 # The font of the game has the characters of its own texts. A player's name may need others, so the page draws those.

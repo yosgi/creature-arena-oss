@@ -2,6 +2,10 @@
 # Build a self-contained universal native client with a bundled WebKit adventure runtime.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# The files of the working tree go into the app: with changes that are in no commit, its number would not tell what is inside.
+if [[ -n "$(git status --porcelain)" ]]; then
+    echo "Commit or remove these changes first:" >&2; git status --short | head -20 >&2; exit 1
+fi
 out="$PWD/build/macos"
 mkdir -p "$out"
 stage="$(mktemp -d "$out/work.XXXXXXXX")"

@@ -21,6 +21,7 @@ from creatures.field_data import FORMS
 from field.awake import ask_once_more, dozes, has_a_say, once_more, overruled, tell_overruled
 from field.dialogue import JOINT, UNKNOWN, VOTES as ASKED
 from i18n import say
+from stories import scenes
 from stories.episode import Episode, Once
 from world.boxes import Aside, creature, person
 from world.places import SPOTS
@@ -1056,6 +1057,7 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tick_school(),
     after_battle=lambda f, trial, outcome: f.school_after_trial(trial, outcome),
     results={'schoolStory': lambda f, i, value: f.school_result_closed(i)},
+    soft=lambda f, i: scenes.battles(f, i, GHOST),  # comforted, not beaten
     playing=lambda f: f.school_scene and (f.school_scene['z'],),
     hush=school_hush,
     # From its last door on until everybody has said goodbye nobody chats about something else.

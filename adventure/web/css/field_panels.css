@@ -8,7 +8,7 @@
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }
 #foundNotes { display:block; margin-bottom:10px; color:#ffdf96 }
-#ui[data-kind=field] ~ #toast { width:max-content; max-width:min(84*var(--vw),365px); white-space:pre-line; padding:10px 16px }
+#ui[data-kind=field] ~ #toast { width:max-content; max-width:min(84*var(--vw),365px); white-space:pre-line; text-wrap:balance; padding:10px 16px } /* no last line of a single character */
 @media(max-width:450px) {
   #exits { grid-template-columns:repeat(3,1fr) }
   #exits button { font-size:13px }

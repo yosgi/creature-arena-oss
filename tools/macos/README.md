@@ -29,8 +29,8 @@ bash tools/macos/build.sh
   stops the build.
 - `MACOS_TEMPLATE` may point to a downloaded `macos.zip` of the same Godot version.
 
-The build uses the files of the working tree; the commit in the file name is only the baseline. The
-result is in `build/macos/<version>-<commit>-<build time>/`. It has a local ad-hoc signature, without a
+The build uses the files of the working tree and stops when something there is not committed, so the commit in
+the file name tells what is inside. (Ignored files, such as the art package, are not checked.) The result is in `build/macos/<version>-<commit>-<build time>/`. It has a local ad-hoc signature, without a
 Developer ID or notarisation, so macOS blocks a downloaded copy the first time. Try to open it once,
 then choose Open Anyway under System Settings, Privacy & Security.
 

@@ -9,6 +9,7 @@ from math import dist
 from activities import town_games as tg
 from activities.life import HOUR
 from creatures.field_data import FORMS
+from rooms import rewind
 from rooms.session import Adventure
 from stories import maple_town as mt
 from world import town_map, town_train as tt
@@ -809,6 +810,15 @@ class Asking(Town):
         self.assertEqual([0, 1], self.f.town_play[0].seats)
         self.assertIs(*self.f.town_play)
         self.assertEqual([None, None], self.f.panel)
+
+    def test_the_room_can_be_copied_while_the_friend_thinks(self):
+        """Without a copy a mistake in these seconds would cost the room (rooms/rewind.py)."""
+        self.ask()
+        game = Adventure()
+        game.players, game.field, game.kind = self.f.players, self.f, 'field'
+        self.f = rewind.Copy(game).game().field
+        self.hold(1, 'join')
+        self.assertEqual([0, 1], self.f.town_play[0].seats)
 
     def test_either_says_alone(self):
         for seat in (0, 1):
