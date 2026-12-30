@@ -782,6 +782,41 @@ class Client(unittest.TestCase):
             for a, b in zip(want, rows):
                 self.assertLess(dist(a[:2], b[:2]), .5, t)
 
+    def test_a_shopping_bag_hangs_from_the_hand(self):
+        """It was a plain box floating beside everybody who walked past, whichever way they went."""
+        import subprocess
+        from pathlib import Path
+        script = '''
+const T=await import(%s);T.configure({town:%s})
+const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':any(),set:()=>true,apply:()=>any()})
+const out=[];let who=null,at=null
+const g={save(){},restore(){at=null},translate(x,y){at=[x,y]},fillRect(x,y,w,h){at&&who&&who.bag.push([at[0]+x,at[1]+y,w,h,this.fillStyle])}}
+const art=new Proxy({dressed:()=>0,hero:(l,x,y,face)=>out.push(who={x,y,face,bag:[]})},{get:(t,k)=>t[k]||any()})
+const all={x:-1e5,y:-1e5,w:2e5,h:2e5}
+for(const wet of [false,true]) for(const now of [3.3,41.7,90.1]) {
+  const objects=[];T.drawCrowd(art,g,objects,all,now,now,[],[],18,{},0,wet,true,null,[])
+  for(const [,paint] of objects) { who=null;paint();if(who) who.wet=wet }
+}
+console.log(JSON.stringify(out))''' % (
+            json.dumps((Path(__file__).parents[1]/'web/town.js').as_uri()), json.dumps(mt.public(), ensure_ascii=False))
+        res = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr[-900:])
+        people = json.loads(res.stdout)
+        shoppers = [p for p in people if p['bag']]
+        self.assertGreater(len(shoppers), 20)
+        self.assertGreater(len(people), 2*len(shoppers), 'not everybody has been shopping')
+        self.assertLessEqual({0, 2, 4, 6}, {p['face'] for p in shoppers})
+        for p in shoppers:
+            # The figure stands on half pixels, rounded as in the page.
+            x, y = (int(p[k]*2+.5)/2 for k in 'xy')
+            left, right = min(r[0] for r in p['bag']), max(r[0]+r[2] for r in p['bag'])
+            self.assertEqual(0, max(r[1]+r[3] for r in p['bag'])-y, 'neither floats nor drags')
+            self.assertLess(min(r[1] for r in p['bag'])-y, -7, 'no handle up to the hand')
+            # The near hand from the side; from the front and the back the one without an umbrella.
+            hand = (-7 if p['wet'] else 7) if p['face'] % 4 == 0 else 2 if p['face'] < 4 else -2
+            self.assertEqual(hand, (left+right)/2-x, p['face'])
+            self.assertGreaterEqual(len({r[4] for r in p['bag']}), 4, 'paper, a fold and a label')
+
     def test_the_parcel_stays_in_sight_on_the_little_train(self):
         """The arrow was tiny, and on the train both it and the name of the house were gone."""
         import subprocess
