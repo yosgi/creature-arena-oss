@@ -157,7 +157,7 @@ function drawGuide(tab){
       // The newest first. What the story keeps is often in the log as well and is told once, in its place there; the
       // rest is older than the log. A mark without words is no memory.
       [...new Set([...a.log.slice().reverse(),...Object.values(a.story).reverse(),a.evolution,a.first])].filter(line=>/\p{L}/u.test(line||'')).map(line=>'<p>'+line+'</p>').join('') + '</div>'
-    body.querySelector('.medals .maple').append(mapleBadge(20).image) // the only badge with a picture so far
+    body.querySelectorAll('.medals .maple').forEach(el=>el.append(mapleBadge(20).image)) // the only badge with a picture so far
     // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))

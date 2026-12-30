@@ -171,6 +171,7 @@ class OwnTeam(Town):
         self.talk()
         f = self.f
         f.act(0, 'dismiss', None)
+        f.act(0, 'team', ['in', 2])
         f.act(0, 'team', ['lead', 2])
         self.assertEqual(2, f.party[0][0])
         f.act(0, 'site', 'maple')
