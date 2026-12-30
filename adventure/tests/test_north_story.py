@@ -302,8 +302,9 @@ class Sheep(unittest.TestCase):
         f.north_gate()
         run(f, 5)
         self.assertTrue(f.north_penned(f.n_sheep[0]['pos']))
-        run(f, 12)
-        self.assertFalse(f.north_penned(f.n_sheep[0]['pos']))
+        out = set()
+        run(f, 21, lambda: out.add(f.north_penned(f.n_sheep[0]['pos'])))
+        self.assertIn(False, out)  # quiet for a while first, but not for ever (it may stroll back in)
 
     def test_leaving_starts_the_household_again(self):
         f = make(at=(24, 18))
@@ -635,6 +636,41 @@ class Bridge(unittest.TestCase):
         if f.trip_view(0)['north']['turn'] == 0:
             tap(f, 0)
         self.assertEqual('等怪力敲', str(verb(f, 0)))
+
+    def herd(self, solo):
+        f = make(solo)
+        f.flags.update({north_data.QIU+'_met': 1, 'north_met': 1, STEP: 'gather'})
+        f.north_reset()
+        put(f, 0, 25, 18)
+        if not solo:
+            put(f, 1, 27, 20)
+        run(f, .2)
+        f.n_sheep[0].update(pos=center(14, 18))
+        f.n_gate, f.n_gate_at = True, f.now
+        return f
+
+    def test_a_sheep_in_the_pen_stays_quiet_for_a_while(self):
+        """With the gate open the ones inside were out again within seconds."""
+        for solo, calm in ((True, 20), (False, 9)):
+            with self.subTest(solo=solo):
+                f = self.herd(solo)
+                run(f, calm-1.5)
+                self.assertFalse(f.n_sheep[0]['slip'])
+                self.assertTrue(f.north_penned(f.n_sheep[0]['pos']))
+                run(f, 4)
+                self.assertTrue(f.n_sheep[0]['slip'] or not f.north_penned(f.n_sheep[0]['pos']))  # but not for ever
+
+    def test_the_partner_stays_at_the_gate_and_hears_the_call(self):
+        """It went off to play when its trainer was a little away, and the button went with it."""
+        f = self.herd(True)
+        for x, y in ((21, 20), (29, 21), (30, 16), (32, 19)):
+            put(f, 0, x, y)
+            run(f, .1)
+            self.assertEqual('gate', (f.trip_view(0)['north'].get('helper') or [0]*5)[4], (x, y))
+            self.assertEqual('喊关门', str(verb(f, 0)), (x, y))
+        tap(f, 0)
+        self.assertFalse(f.n_gate)
+        self.assertEqual('gate', f.trip_view(0)['north']['helper'][4])  # a sheep is in: it goes on
 
     def test_the_rope_does_not_tie_itself_when_one_page_is_back_first(self):
         """After a reload Machamp threw three times and the third was caught, all without a key."""

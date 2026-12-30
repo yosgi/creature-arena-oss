@@ -6,9 +6,9 @@ through north_go and north_give.
 """
 from math import atan2, cos, dist, pi, sin
 
-from stories.north_data import (ASIDE, BLOW, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
+from stories.north_data import (ASIDE, BLOW, CALM_IN, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
                                 NAILS, NEARBY, NOOKS, NORTH, NUAN, PEN_MID, QIU, QUIET, SCARE, SHEEP_START, SHIELD, SLIP,
-                                SLOPE_MID, SOUTH, STUDS, TEA, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
+                                SLOPE_MID, SOUTH, STUDS, TEA, TIE, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
                                 WIND_WARN)
 from world import north_map as nm
 from world.boxes import Aside
@@ -76,6 +76,7 @@ class NorthGames:
     def north_sheep_reset(self):
         self.n_gate = False
         self.n_gate_at = self.now
+        self.n_slip = -99  # when the last one began to wander out
         self.n_sheep = [dict(pos=center(*at), face=2, turn=0, aim=None, moving=False, slip=False)
                         for at in SHEEP_START]
 
@@ -90,17 +91,27 @@ class NorthGames:
         """With only one trainer herding, their partner works the gate and moves it on a call."""
         if QIU in self.flags:
             return None
-        crew = self.north_crew(HATCH, 230)
+        # As far as the sheep are herded, once that has begun; before it only who stands near the pen.
+        crew = self.north_crew(FIELD_MID, 420) if self.north_herding() else self.north_crew(HATCH, 230)
         if len(crew) != 1 or dist(self.players[crew[0]]['pos'], GATE_POST) <= 42:
             return None
         # Only from the field or the pen: outside the fence the button belongs to other things.
         x, y = cell(self.players[crew[0]]['pos'])
         a, b, c, d = nm.FIELD
         if not (self.north_penned(self.players[crew[0]]['pos']) or a-2 <= x <= c+2 and b-2 <= y <= d+2):
-            return None
+            # An open gate can still be called shut from out there, where nobody and nothing else wants the button.
+            here = self.players[crew[0]]['pos']
+            if not self.n_gate or any(dist(here, q) < 72 for q in (
+                    *(t['pos'] for t in self.n_tufts), *(self.north_folk_of(k)['pos'] for k in (QIU, TIE, NUAN)))):
+                return None
         if QIU+'_met' not in self.flags and dist(self.players[crew[0]]['pos'], self.north_folk_of(QIU)['pos']) < 72:
             return None  # she comes first: only she tells how the herding goes
         return crew[0]
+
+    def north_herding(self):
+        """Whether the herding goes on: somebody was asked for it, or has begun by themselves."""
+        return QIU not in self.flags and bool(
+            QIU+'_met' in self.flags or self.n_gate or any(self.north_penned(s['pos']) for s in self.n_sheep))
 
     def north_gate(self):
         if QIU in self.flags:
@@ -141,7 +152,9 @@ class NorthGames:
         threats = [self.players[i]['pos'] for i in crew
                    if dist(self.players[i]['pos'], GATE_POST) > QUIET]
         inside = [s for s in self.n_sheep if self.north_penned(s['pos'])]
-        leak = self.n_gate and self.now-self.n_gate_at > SLIP
+        calm = CALM_IN[len(crew) == 1]
+        for s in self.n_sheep:
+            s['in'] = s.get('in') or self.now if s in inside else None
         for s in self.n_sheep:
             s['moving'] = False
             here = s in inside or cell(s['pos']) in nm.PEN_GATE
@@ -151,10 +164,11 @@ class NorthGames:
                     and self.now-s['turn'] < 1.5):
                     # Walk a few steps in first, so that they do not block the gate.
                     self.north_step_sheep(s, toward(s['pos'], PEN_MID), 46*dt)
-                elif leak and s is min(inside, key=lambda q: dist(q['pos'], HATCH),
-                                       default=None) and not any(
-                        q['slip'] for q in self.n_sheep):
+                elif (self.n_gate and self.now-self.n_gate_at > SLIP and self.now-max(s['in'] or 0, self.n_slip) > calm
+                      and s is min(inside, key=lambda q: dist(q['pos'], HATCH), default=None)
+                      and not any(q['slip'] for q in self.n_sheep)):
                     s.update(slip=True, turn=self.now)
+                    self.n_slip = self.now
                 else:
                     self.north_graze(s, dt)
                 continue

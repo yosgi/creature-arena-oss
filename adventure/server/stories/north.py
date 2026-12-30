@@ -561,6 +561,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
                    met='north_met' in self.flags, since=round(min(99, self.now-self.n_step_at), 2), show=self.north_showing(),
                    cry=self.north_crying(), folk=self.north_folk_view(), machamp=list(self.north_machamp()), minutes=round(self.life.hour(self.now)*60),
                    wind=[phase, round(dx, 3), round(dy, 3), force, round(since, 2)],
+        if shout is None and self.north_herding():
+            # Once the herding goes on it stays at the gate, also while its trainer is a little away.
+            crew = self.north_crew(FIELD_MID, 420)
+            shout = crew[0] if len(crew) == 1 and dist(self.players[crew[0]]['pos'], GATE_POST) > 42 else None
                    trail=self.north_trail(), homed=sorted(self.north_homed())
                    if NUAN not in self.flags else [0, 1, 2],
                    fx=[[n, k, x, y, round(self.now-t, 2)] for n, k, x, y, t in self.n_fx
