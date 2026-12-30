@@ -18,6 +18,12 @@ for bin in "$app/Contents/MacOS/Rumblefield" "$arena/MacOS/Arena"; do
     lipo "$bin" -verify_arch arm64 x86_64
 done
 export RUMBLEFIELD_SHOTS="$shots"
+# From here on every program saves into an empty home folder, not into the player's.
+# Godot finds no user:// in a path with "//", and TMPDIR ends with a slash.
+tmp="${TMPDIR:-/tmp}"
+home="$(mktemp -d "${tmp%/}/rumblefield-check.XXXXXX")"
+trap 'rm -rf "$home"' EXIT
+export HOME="$home" CFFIXED_USER_HOME="$home"
 "$arena/MacOS/Arena" --audio-driver Dummy --quit-after 10 --log-file "$shots/launch.log"
 # Release binaries do not execute external scripts. Inspect the exact same
 # shipped PCK with the matching editor after booting the actual app above.

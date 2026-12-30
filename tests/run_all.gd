@@ -2,6 +2,7 @@ extends SceneTree
 # Runs every suite (tests/*/test_*.gd) one after another in its own process and exits non-zero if
 # one fails. It needs only Godot; tools/ci/run_tests.sh runs the same suites in parallel and
 # documents the "# suite:" comments that both read. Files after "--" run only those suites.
+# Every suite gets an empty save folder of its own.
 
 # A script error after an await leaves a suite in its main loop, so limit its frames.
 const MAX_FRAMES := "8000"
@@ -10,6 +11,7 @@ const ERROR_MARKERS := ["SCRIPT ERROR", "ERROR:", "Parse Error"]
 const PASS_MARKERS := ["PASS", ": OK (", ": passed", ": 0 failures"]
 const ART_SAMPLE := "res://assets/pokemon/pikachu/AnimData.xml"
 const TAG := "# suite: "
+const OwnSaves := preload("res://tests/support/own_saves.gd")
 
 
 func _init() -> void:
@@ -62,8 +64,10 @@ func _run_suite(test_path: String, tags: PackedStringArray) -> bool:
 			if tag.begins_with("quick-args "):
 				args.append("--")
 				args.append_array(tag.trim_prefix("quick-args ").split(" ", false))
+	var saves := OwnSaves.new()
 	var output: Array = []
 	var code := OS.execute(OS.get_executable_path(), args, output, true)
+	saves = null
 	var text := "\n".join(PackedStringArray(output))
 	print(text)
 	var has_error := ERROR_MARKERS.any(func(marker: String) -> bool: return text.contains(marker))

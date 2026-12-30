@@ -6,6 +6,7 @@
 #   - Other suites run in parallel. Server suites bind fixed ports, so they run one after another.
 #   - A suite fails on a non-zero exit, a timeout, or a script or parse error in its output. The
 #     timeout matters because a script error can leave Godot in its main loop.
+#   - Every suite gets an empty home folder, so none reads or writes the saves of the person running it.
 # Suites describe themselves in comment lines, which tests/run_all.gd reads too:
 #   # suite: needs-art          skipped when the art package is not installed
 #   # suite: slow               started first, which shortens the parallel run
@@ -26,6 +27,23 @@ export TEST_TIMEOUT=${TEST_TIMEOUT:-480}
 jobs=${TEST_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 export TEST_LOG_DIR=${TEST_LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/ca-tests.XXXXXX")}
 mkdir -p "$TEST_LOG_DIR"
+# Python modules installed for the user stay available in the empty homes.
+PYTHONUSERBASE=${PYTHONUSERBASE:-$(python3 -m site --user-base 2>/dev/null)}
+export PYTHONUSERBASE
+# Godot finds no user:// in a path with "//", and TMPDIR ends with a slash on a Mac.
+tmp=${TMPDIR:-/tmp}
+TEST_HOMES=$(mktemp -d "${tmp%/}/ca-homes.XXXXXX") || exit 1
+export TEST_HOMES
+trap 'rm -rf "$TEST_HOMES"' EXIT
+
+# Run Godot with the empty home folder $1. Linux looks at the XDG folders before HOME.
+godot_at() {
+  local home="$TEST_HOMES/$1"
+  shift
+  mkdir -p "$home" || return 1
+  HOME="$home" XDG_DATA_HOME="$home" XDG_CONFIG_HOME="$home" XDG_CACHE_HOME="$home" exec "$GODOT" "$@"
+}
+export -f godot_at
 
 if [[ $# -gt 0 ]]; then
   nonserver=(); server=()
@@ -58,7 +76,7 @@ fi
 if [[ ${SKIP_IMPORT:-0} != 1 ]]; then
   # A fresh checkout has no .godot cache, and resources cannot load before an import.
   echo "Importing project..."
-  "$GODOT" --headless --path . --import < /dev/null > "$TEST_LOG_DIR/_import.log" 2>&1 || true
+  (godot_at _import --headless --path . --import) < /dev/null > "$TEST_LOG_DIR/_import.log" 2>&1 || true
 fi
 
 # The balance suites are statistics for people; a few seeds are enough for their sanity checks.
@@ -77,7 +95,7 @@ run_one() {
   log="$TEST_LOG_DIR/$name.log"
   start=$(date +%s)
   # shellcheck disable=SC2046 # test_args prints separate words
-  "$GODOT" --headless --path . -s "$t" $(test_args "$t") < /dev/null > "$log" 2>&1 &
+  godot_at "$name" --headless --path . -s "$t" $(test_args "$t") < /dev/null > "$log" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     elapsed=$(( $(date +%s) - start ))
