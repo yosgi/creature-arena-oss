@@ -62,7 +62,7 @@ class Prompt extends RefCounted:
 var _stage: ArenaStage
 var _prompts: Dictionary = {}   # side -> Prompt
 var _keys: Dictionary = {}      # side -> {x, y, seat}: whose prompts to show, and where the hand of that player lies
-var tandem: Dictionary = {}     # what the hand knows of the double ultimate: {on, first, left}
+var tandem: Dictionary = {}     # what the hand knows of the double ultimate: {on, first, left, busy}
 var _pair: Array = []           # the two whose ultimates go together
 var _pair_at := -INF
 var _pair_word := TextLine.new()
@@ -448,7 +448,7 @@ func _draw_pair(k: float, now: float) -> void:
 			clampf(minf(ends[0].y, ends[1].y) - 130.0 * k, field.position.y + 2.0, maxf(field.position.y + 2.0, field.end.y - size.y)))
 		_draw_line(_pair_word, where, Color(GOLD, fade), k)
 		return
-	if not bool(tandem.get("on", false)):
+	if not bool(tandem.get("on", false)) or bool(tandem.get("busy", false)) and str(tandem.get("first", "")) == "":
 		return
 	var own: Array = []
 	for side in _stage.sim.sides:

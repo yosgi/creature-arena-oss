@@ -164,6 +164,13 @@ func _awaited(sim, side: String) -> bool:
 		and sim.elapsed + float(prompt["waited"]) - float(prompt["moment"]) <= float(prompt["good"]) + LATENCY + STEP
 
 
+# Whether a card of this trainer asks to be pressed right now.
+func lit(sim, side: String) -> bool:
+	var prompt: Dictionary = _open.get(side, {})
+	return not prompt.is_empty() and prompt["grade"] == "" and not prompt.get("passed", false) \
+		and sim.elapsed + float(prompt["waited"]) <= float(prompt["moment"]) + float(prompt["good"])
+
+
 func is_standing() -> bool:
 	return not _standing.is_empty()
 

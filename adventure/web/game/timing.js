@@ -15,6 +15,7 @@ const RECENT = 5 // states that tell the time of the moment
 let open = null // the lit card, { prompt, card, at, moment, … }: at in the time of the battle, moment on this screen
 const GONE = .38 // seconds after its window until the referee drops a prompt (LATENCY + STEP there)
 let streak = 0
+let called = false // the hand asks for this player's ultimate, for a friend who waits
 
 // Three rising notes lead to the moment. They follow it when it moves.
 const LEAD = [.75, .4, .16]
@@ -92,8 +93,6 @@ export function read(frame) {
   for (const event of frame.events || []) {
     // Both partners were in time. In couch play one of the two pages is enough.
     if (event.type === 'timing_together' && event.sides?.includes(frame.side) && couchSeat !== 2) beep('timingBoth', 0, .12)
-    // A friend waits for this player's ultimate; then both went.
-    if (event.type === 'tandem_waiting' && event.side !== frame.side && frame.controls?.tandem?.on) beep('timingGood')
     if (event.type === 'tandem_started' && couchSeat !== 2) beep('timingBoth', 0, .12)
     if (event.side !== frame.side || !event.type?.startsWith('timing_')) continue
     if (event.type === 'timing_result') {
@@ -124,6 +123,10 @@ export function read(frame) {
         at: event.time + event.left, guesses: [], told: null, moment: 0 }
     }
   }
+  // A friend waits for this player's ultimate: heard when the hand says so, not while a lit card comes first.
+  const { on, first, busy } = frame.controls?.tandem || {}, calls = !!on && first === 'friend' && !busy
+  if (calls && !called) beep('timingGood')
+  called = calls
   // An event can be much older than the state it came with (rooms/sending.py collects them), and several
   // frames can arrive at once: the state that came through fastest tells the time. Only the last few
   // count: when the referee stood still for a while, the hit comes later too. The arena does the same.
@@ -145,6 +148,7 @@ export function battle(id) {
 export function forget() {
   close()
   streak = 0
+  called = false
 }
 // The card that is lit now, for the hand: { prompt, card, foe, ultimate, first, from, moment, good }.
 export function lit() {

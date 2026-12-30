@@ -307,6 +307,15 @@ class Page(unittest.TestCase):
                         self.assertEqual(1, len(told), told)
                         self.assertTrue(.09 <= told[0] <= .3, told)
 
+    def test_the_call_of_a_friend_is_heard_when_the_hand_shows_it(self):
+        busy = dict(on=True, first='friend', left=.9, busy=True)
+        call = dict(busy, busy=False)
+        off = dict(on=False, first='', left=0, busy=False)
+        for rows, heard in (([call, call, call], [1, 0, 0]), ([busy, busy, call, call], [0, 0, 1, 0]), ([call, busy, call], [1, 0, 1]),
+                            ([dict(call, first='me')], [0]), ([call, off, call], [1, 0, 1]), ([None], [0])):
+            self.assertEqual(heard, self.page("""return %s.map((tandem,n)=>{ played.length=0
+              read({side:'a',state:{elapsed:5+n},events:[{type:'tandem_waiting',side:'b'}],controls:tandem?{tandem}:undefined}); return played.length })""" % json.dumps(rows)), rows)
+
     def test_a_shared_moment_sounds_once_for_a_couch(self):
         for seat, sounds in ((1, 1), (2, 0)):
             self.assertEqual(sounds, len(self.page(

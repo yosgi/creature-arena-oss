@@ -379,7 +379,7 @@ export class SharedHand {
     for (const write of this.live) write()
     this.shine()
   }
-  // The card came too late for the creature it was meant for: it shakes its head, and nothing was spent.
+  // The card came too late for the creature it was meant for, or too early (press): it shakes its head, and nothing was spent.
   refuse(id) {
     const card = this.cards.find(c => c.id === id), el = card && this.root.querySelector('.shared-card[data-kind="' + card.kind + '"]')
     if (!el) return
@@ -531,8 +531,9 @@ export class SharedHand {
     track.append(fill)
     el.append(status, track)
     this.live.push(() => {
-      const card = cardNow(), { on = false, first = '', left = 0 } = this.data.tandem || {}
-      const asked = !on || !this.playable ? '' : first || 'both', waits = asked === 'me' || asked === 'friend'
+      const card = cardNow(), { on = false, first = '', left = 0, busy = false } = this.data.tandem || {}
+      // One thing at a time: while a card is lit against an attack (busy) this one asks for nothing. A press still counts.
+      const asked = !on || !this.playable || busy && first !== 'me' ? '' : first || 'both', waits = asked === 'me' || asked === 'friend'
       // While somebody waits the bar shows how long still.
       const percent = waits ? Math.round(Math.min(1, left / .9) * 100) : Math.max(0, Math.min(100, card.charge?.percent || 0))
       const ready = this.playable && card.targets.some(t => t.ok)
@@ -560,7 +561,8 @@ export class SharedHand {
     const card = this.cards.find(c => c.id === id)
     if (card?.kind === 'signature' && this.data.tandem?.on && !this.together) return
     const target = card && this.targets(card).find(t => t.ok || card.kind === 'signature' && this.together)
-    if (!target) return
+    // Two who try their ultimates together before either is charged see that they were heard, and that it is too early.
+    if (!target) return card?.kind === 'signature' && this.data.tandem?.pair && this.refuse(id)
     this.send('card', {card_id: id, target: target.target}, card.kind)
     this.render()
   }
