@@ -1,5 +1,6 @@
 """In one picture 1P is on the left and 2P on the right. Two halves open the right way round and keep their sides until
 the two have walked past each other and gone on walking the other way round (web/world/couch_sides.js)."""
+import json
 import unittest
 
 from test_labels import WEB, node
@@ -85,16 +86,39 @@ class Sides(unittest.TestCase):
             .concat([[play([[5,-90],[1,0,{together:false,fresh:true}]]).at(-1)]]))""")
         self.assertEqual([[True, 0], [False, 0], [False, 0], [False]], got)
 
+    # Every step: the battle, page or menu of 1P and of 2P, while the map says which side is 1P's (`right`).
+    def halves_of(self, steps, right=True):
+        source = (WEB/'couch.js').read_text('utf-8')
+        code = source[source.index('let swapped = false'):source.index('function frame(now)')]
+        return node("""
+          const sides=()=>%s, document={body:{hasAttribute:()=>false,toggleAttribute(){}}}
+          %s
+          const seat=q=>({fight:/^\\d/.test(q),fightId:/^\\d/.test(q)?q:'',menu:['result','menu'].includes(q),joined:true,kind:/^\\d/.test(q)?'wildFight':q==='result'?'wildResult':'field'})
+          out(%s.map(([a,b])=>halves(0,false,seat(a),seat(b),null,false)[0]))""" % (json.dumps(right), code, json.dumps(steps)))
+
     def test_in_a_battle_of_both_the_first_player_is_on_the_left(self):
         """They had walked past each other on the map, and the panels of the battle were the wrong way round."""
+        steps = [['', ''], ['7', '7'], ['7', 'result'], ['result', 'result'], ['', 'result'], ['', 'menu'], ['', ''], ['menu', ''], ['7', '']]
+        self.assertEqual(['right', 'left', 'left', 'left', 'left', 'left', 'right', 'right', 'right'], self.halves_of(steps))
+
+    def test_two_battles_of_their_own_never_change_the_sides(self):
+        """One began or ended while the other went on, and the other jumped to the far half in the middle of it."""
+        one = [['', ''], ['', '8'], ['7', '8'], ['7', 'result'], ['7', ''], ['7', '9'], ['result', '9'], ['', '9'], ['', 'result'], ['', '']]
+        for steps in (one, [q[::-1] for q in one]):
+            self.assertEqual({'right'}, set(self.halves_of(steps)))
+            self.assertEqual({'left'}, set(self.halves_of(steps, False)))
+
+    def test_the_map_changes_its_mind_only_after_the_battle(self):
+        """The rule of the map may turn over meanwhile, as when a friend drops out of the room for a moment."""
         source = (WEB/'couch.js').read_text('utf-8')
         code = source[source.index('let swapped = false'):source.index('function frame(now)')]
         got = node("""
-          let was=true; const sides=()=>was, document={body:{hasAttribute:()=>false,toggleAttribute(){}}}
+          let map=true; const sides=()=>map, document={body:{hasAttribute:()=>false,toggleAttribute(){}}}
           %s
-          const q=fight=>({fight,joined:true,kind:'field'}), at=(a,b)=>halves(0,false,q(a),q(b),null,false)
-          out([at(false,false),at(true,true),at(true,false),at(false,false)])""" % code)
-        self.assertEqual([['right', 'left'], ['left', 'right'], ['right', 'left'], ['right', 'left']], got)
+          const at=(kind,joined)=>halves(0,false,{fight:kind==='wildFight',fightId:'7',kind,joined:true},{kind:'field',joined},null,false)[0]
+          const res=[at('field',true)]; map=false
+          out([...res,at('wildFight',false),at('wildFight',true),at('wildResult',true),at('field',true)])""" % code)
+        self.assertEqual(['right', 'right', 'right', 'right', 'left'], got)
 
     def test_the_halves_keep_to_the_sides_of_the_panels(self):
         got = node(ARRANGE+"""
