@@ -20,7 +20,7 @@ from test_chapter4_world import field
 from test_maple_town import Town
 from test_shown_is_done import Page
 from world.places import SPOTS
-from world.regions import SIGNS, Z, center
+from world.regions import MAPS, SIGNS, Z, center, clear
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 
@@ -655,6 +655,31 @@ class OldPhoto(Town):
         f.act(0, 'resolve', [f.panel[0][1], cmd])
         self.run_for(.3)
 
+    def dragon(self):
+        f, s = self.f, SPOTS['lamplight']
+        f.panel, f.words = [None, None], [[], []]
+        for i in range(2):
+            f.stop(i)
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        f.act(0, 'site', 'lamplight')
+        self.run_for(.3)
+        return str(f.actions(0)['text'])
+
+    def look_at(self, room):
+        f, (x, y) = self.f, MAPS[room]['inspect']
+        spot = next(center(x+a, y+b) for a, b in ((0, 1), (0, 2), (1, 1), (-1, 1), (1, 0), (-1, 0)) if clear(center(x+a, y+b), room))
+        f.panel, f.words = [None, None], [[], []]
+        for i in range(2):
+            f.stop(i)
+            f.players[i].update(region=room, pos=list(spot))
+        self.run_for(.3)
+        if f.panel[0] and f.panel[0][0] == bay_data.NORTH:  # what the photo means is said there first
+            for i in range(2):
+                f.act(i, 'dismiss', None)
+        f.act(0, 'interact', 'inspect')
+        self.run_for(1.5)
+        self.assertIn(room, f.finds[0], f.panel)
+
     def test_from_the_hold_to_the_evening_beside_ampharos(self):
         path = WEB.parent/'tools/stage/server.py'
         spec = importlib.util.spec_from_file_location('stage_server', path)
@@ -668,6 +693,7 @@ class OldPhoto(Town):
                 module.Stage.station(SimpleNamespace(f=f, quiet=lambda: None), 3)
                 if played:
                     del f.flags[bay_data.PHOTO]
+                    self.assertEqual(bay_data.BOX, f.bay_goal()['id'])  # the journal leads there
                     self.press(bay_data.HOLD, bay_data.BOX, 'lift')
                 self.assertIn(bay_data.PHOTO, f.flags)
                 self.assertIn('旧照', f.tide_goal_location(0, 'lamplight')['next'])
@@ -675,17 +701,19 @@ class OldPhoto(Town):
                 self.assertIn(bay_data.GIVEN, f.flags)
                 self.assertEqual(bay_data.LAMP, f.panel[0][0])
                 self.assertIn('旧物', f.tide_goal_location(0, 'lamplight')['next'])
-                for finds in f.finds:
-                    finds.update(lamplight.LAMP_ROOMS)
+                self.assertIn('旧物', self.dragon())  # and it says so itself
+                for room in ('lighthouse', 'photo_studio', 'wreck_hold', 'bakery'):
+                    self.look_at(Z('room.'+room))
+                    self.assertIn(Z('room.'+room), f.finds[0], room)
                 self.assertIn('傍晚六点', f.tide_goal_location(0, 'lamplight')['next'])
+                f.life.offset += (12-f.life.hour(f.now)) % 24*HOUR
+                self.assertIn('傍晚六点', self.dragon())
                 f.life.offset += (18.5-f.life.hour(f.now)) % 24*HOUR
                 self.press(Z('tide_town'), 'lamplight', 'stay')
                 self.run_for(9)
                 self.assertEqual('done', f.seen[0]['lamplight'])
 
 
-if __name__ == '__main__':
-    unittest.main()
 class Reeds(Town):
     def test_who_lacks_the_partner_hears_that_the_friend_has_one(self):
         f = self.f
@@ -702,3 +730,5 @@ class Reeds(Town):
         self.assertIn(str(FORMS[mon]), said)
 
 
+if __name__ == '__main__':
+    unittest.main()

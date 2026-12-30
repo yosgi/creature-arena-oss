@@ -419,6 +419,8 @@ class TideStory(TideScenes, DragonPhoto):
                 # Keep this clue about the rescue on its own; the harbour story continues from it.
                 if self.tide_badge_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])
+                elif PHOTO_GIVEN in self.flags and self.seen[i].get('lamplight') != 'done':
+                    text += '\n' + self.tide_evening_hint(i)  # nobody guessed that there is an evening to come
             elif not story['accepted']:
                 text = ('电龙正在灯塔旁吃面包。乔叔还在附近。' if fed else
                         '一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。'
