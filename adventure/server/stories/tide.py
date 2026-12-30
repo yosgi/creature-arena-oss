@@ -16,6 +16,7 @@ from field.together import WITNESS
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, DragonPhoto
 from stories import gym_practice, scenes, tide_folk, tide_people
+from stories.bay_data import GIVEN as PHOTO_GIVEN
 from stories.episode import COMMON, Episode, Once
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
@@ -746,7 +747,7 @@ class TideStory(TideScenes, DragonPhoto):
         if key == DRAGON:
             s = SPOTS[key]
             return dict(id=key, name='灯塔下的电龙', z=s['z'], x=s['x'], y=s['y'],
-                        next='把沉船里找到的旧照拿给它看看。它也许认得照片上的人。' if story['choice'][i] else
+                        next=self.tide_evening_hint(i) if story['choice'][i] else
                         '它在等一个出海的人。把三份蜂蜜面包拿去给它。' if story['heard'] else
                         '三份面包买齐了。拿去灯塔下给电龙。')
         if key == 'tide_quest':
@@ -761,6 +762,16 @@ class TideStory(TideScenes, DragonPhoto):
                         say('去镇子东边的面包房。蜂蜜面包：{n} / 3。', n=self.team_has(0, 'bread')),
                         **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
+
+    def tide_evening_hint(self, i):
+        """What is still open with Ampharos after the bread: the old photo, then the evening beside it."""
+        if PHOTO_GIVEN not in self.flags:
+            return '把沉船里找到的旧照拿给它看看。它也许认得照片上的人。'
+        if not LAMP_KEY <= self.finds[i]:
+            return '看看灯塔、照相馆和沉船底舱里的旧物，也许能知道它在等谁。'
+        if len(self.finds[i] & LAMP_ROOMS) < 4:
+            return '再去风车或面包房看看那里的旧物，然后傍晚来陪它坐一会儿。'
+        return '傍晚六点到九点，来灯塔下陪它坐一会儿。'
 
     def tide_goal(self, i):
         story = self.tide_story

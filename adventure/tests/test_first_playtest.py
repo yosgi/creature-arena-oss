@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import test_friend_first as friends
 from activities.life import HOUR
 from field.settle import SETTLE
-from stories import registry, lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
+from stories import bay_data, registry, lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
 from stories.meadow_data import MEADOW
 from stories.ranch import FRAUD
 from test_chapter4_world import field
@@ -634,7 +634,53 @@ class StartingPoints(unittest.TestCase):
                 self.assertFalse(f.lake_dragon_here())
                 self.assertFalse(n >= 3 and (f.bay_legacy() or f.bay_phase() != 'calm'))
                 goal = f.goal(0)
-                self.assertFalse(goal and goal['id'] == 'lamplight', goal)
+                # Only for the photo that is still theirs to give, never as if Ampharos were in need of help.
+                self.assertFalse(goal and goal['id'] == 'lamplight' and not (n >= 3 and f.bay_photo_waits()), goal)
+                self.assertNotIn(bay_data.GIVEN, f.flags)  # a scene to be played, not one that is over
+
+
+class OldPhoto(Town):
+    """Two rounds of play never got from the photo to the evening: here every step of it by the buttons."""
+
+    def press(self, z, key, cmd, x=0, y=1):
+        f, s = self.f, SPOTS[key]
+        f.panel, f.words = [None, None], [[], []]
+        for i in range(2):
+            f.stop(i)
+            f.players[i].update(region=z, pos=center(s['x']+x, s['y']+y))
+        f.act(0, 'site', key)
+        self.run_for(.3)
+        self.assertIn(cmd, [b[0] for b in f.actions(0)['buttons']], key)
+        f.act(0, 'resolve', [f.panel[0][1], cmd])
+        self.run_for(.3)
+
+    def test_from_the_hold_to_the_evening_beside_ampharos(self):
+        path = WEB.parent/'tools/stage/server.py'
+        spec = importlib.util.spec_from_file_location('stage_server', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for played in (True, False):  # as the story leaves it, and from the starting point the players used
+            with self.subTest(played=played):
+                self.setUp()
+                f = self.f
+                f.tide_story['letters'] = None
+                module.Stage.station(SimpleNamespace(f=f, quiet=lambda: None), 3)
+                if played:
+                    del f.flags[bay_data.PHOTO]
+                    self.press(bay_data.HOLD, bay_data.BOX, 'lift')
+                self.assertIn(bay_data.PHOTO, f.flags)
+                self.assertIn('旧照', f.tide_goal_location(0, 'lamplight')['next'])
+                self.press(Z('tide_town'), 'lamplight', 'give_photo')
+                self.assertIn(bay_data.GIVEN, f.flags)
+                self.assertEqual(bay_data.LAMP, f.panel[0][0])
+                self.assertIn('旧物', f.tide_goal_location(0, 'lamplight')['next'])
+                for finds in f.finds:
+                    finds.update(lamplight.LAMP_ROOMS)
+                self.assertIn('傍晚六点', f.tide_goal_location(0, 'lamplight')['next'])
+                f.life.offset += (18.5-f.life.hour(f.now)) % 24*HOUR
+                self.press(Z('tide_town'), 'lamplight', 'stay')
+                self.run_for(9)
+                self.assertEqual('done', f.seen[0]['lamplight'])
 
 
 if __name__ == '__main__':
