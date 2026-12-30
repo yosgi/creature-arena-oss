@@ -551,6 +551,10 @@ msgid "这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来
 msgstr "This needs a partner good at {tag}. Put {mon} in front and try again."
 
 #: server/field/panels.py
+msgid "这儿得擅长「{tag}」的伙伴来。{name}队里的{mon}就擅长，让它走在最前面来试试。"
+msgstr "This needs a partner that's good at {tag}. {mon} on {name}'s team is: let it walk in front and try here."
+
+#: server/field/panels.py
 msgid "这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。"
 msgstr "This needs a partner good at {tag}. Nobody on the team is yet, so remember this place for later."
 

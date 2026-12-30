@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import test_friend_first as friends
 from activities.life import HOUR
+from creatures.field_data import FORMS
 from field.settle import SETTLE
 from stories import bay_data, registry, lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
 from stories.meadow_data import MEADOW
@@ -685,3 +686,19 @@ class OldPhoto(Town):
 
 if __name__ == '__main__':
     unittest.main()
+class Reeds(Town):
+    def test_who_lacks_the_partner_hears_that_the_friend_has_one(self):
+        f = self.f
+        from creatures.field_data import ability
+        key, tag = 'reed', '寻物'
+        mon = next(k for k in FORMS if ability(k) == tag)
+        for book in f.books:
+            for m in book:
+                m['form'] = next(k for k in FORMS if ability(k) != tag)
+        self.assertIn('先记着', str(f.clue_panel(0, key)[0]))
+        f.books[1][f.party[1][0]]['form'] = mon
+        said = str(f.clue_panel(0, key)[0])
+        self.assertIn('队里的', said)
+        self.assertIn(str(FORMS[mon]), said)
+
+
