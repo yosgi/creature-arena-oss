@@ -3,6 +3,8 @@
 // water moves over the basins and the wall.
 import { floors, headOf, skyOf, moving } from './rooms.js'
 import { T, mid, clamp, smooth, seen, face, each, toward, burst, badge, mon, l3, parts, put, turned, swung } from './gym_play.js'
+import { badgePicture } from '../town_props.js'
+import { stamp } from '../town_pixels.js'
 import { K, step, bayer, hash3, ROPE, bell, wheel, ropes, range, patch } from './gym_kit.js'
 import { crest } from './tide_gym.js'
 import { Pix, WOOD, DARK, CREAM, RED, IRON, BRASS } from './pieces.js'
@@ -160,7 +162,7 @@ export const tide = {
       if (k === 1 && s.state === 'idle' && t % 5 < 1.8) for (let i = 0; i < 2; i++) { c.strokeStyle = '#ffffffb0'; c.lineWidth = 1; c.beginPath(); c.arc(u + 8, v - 20, 4 + i * 4 + t % 5 * 2, -.9, .9); c.stroke() }
       if (s.state === 'enter' && s.age > 1.5) l3(art, u - 2, v - 20, x + 2, 56)
       if (s.state === 'won') { const q = clamp(s.age * 2, 0, 1); art.rect(u - 8, v - 14 + q * 4, 16, 7, '#fffdf4'); art.rect(u - 8, v - 11 + q * 4, 16, 1, '#6fc3cf') }
-      if (s.state === 'lost') { burst(art, u - 8, v - 26, s.age / 1.6, ['#8fd6dc', '#f4fffa', '#4fb0c6']); badge(art, x, y + 8, s.age, '#4fb0c6') }
+      if (s.state === 'lost') { burst(art, u - 8, v - 26, s.age / 1.6, ['#8fd6dc', '#f4fffa', '#4fb0c6']); badge(art, x, y + 8, s.age, '#4fb0c6', (a, b) => stamp(c, badgePicture('浪花徽章', 18), a, b)) } // i18n: skip
     }])
     return [u, v - 34 - hop]
   },

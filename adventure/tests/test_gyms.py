@@ -318,22 +318,28 @@ class MapleGym(unittest.TestCase):
         go(f,1,16,16)
         self.assertEqual('pack',room.helper())
 
-    def test_its_badge_is_a_maple_leaf(self):
+    def test_each_badge_has_its_picture(self):
         web = Path(__file__).resolve().parents[1]/'web'
         got = subprocess.run(['node', '--input-type=module', '-e', """
-          const {mapleBadge}=await import(%s), {data,width}=mapleBadge().image, at=(x,y)=>[...data.slice((y*width+x)*4,(y*width+x)*4+4)]
-          console.log(JSON.stringify([at(0,0),at(10,14)]))""" % json.dumps((web/'town_props.js').as_uri())],
+          const {badgePicture}=await import(%s), look=(id,x,y)=>{const {data,width}=badgePicture(id).image; return [...data.slice((y*width+x)*4,(y*width+x)*4+4)]}
+          console.log(JSON.stringify([...['枫叶徽章','浪花徽章','风铃徽章'].flatMap(id=>[look(id,0,0),look(id,10,14)]),badgePicture('沙岩徽章')]))""" % json.dumps((web/'town_props.js').as_uri())],
                              capture_output=True, text=True, timeout=60)
-        corner, middle = json.loads(got.stdout or got.stderr)
-        self.assertEqual(0, corner[3])
-        self.assertEqual(255, middle[3])
-        self.assertGreater(middle[0], 2*middle[2])  # red
-        # The same leaf wherever the badge is shown: the result, the journal, and when the twins hand it over.
-        for name, use in (('game/result_screen.js', 'mapleBadge()'), ('field/guide.js', 'mapleBadge(20)'), ('gyms.js', 'mapleBadge(18)')):
+        *seen, none = json.loads(got.stdout or got.stderr)
+        self.assertIsNone(none)
+        for corner, middle in zip(seen[::2], seen[1::2]):
+            self.assertEqual([0, 255], [corner[3], middle[3]])
+        leaf, wave, bell = seen[1::2]
+        self.assertGreater(leaf[0], 2*leaf[2])  # red
+        self.assertGreater(wave[2], wave[0])  # blue
+        self.assertGreater(bell[0], bell[2])  # gold
+        # The same picture wherever a badge is shown: the result, the journal, and when the leader hands it over.
+        for name, gym in (('gyms.js', 'maple'), ('rooms/gym_tide.js', 'tide'), ('rooms/gym_wind.js', 'wind')):
+            self.assertIn("badgePicture('%s', 18)" % SPOTS[gym]['badge'], (web/name).read_text(encoding='utf-8'))
+        for name, use in (('game/result_screen.js', 'badgePicture(id)'), ('field/guide.js', 'badgePicture(BADGES[n][0],20)')):
             source = (web/name).read_text(encoding='utf-8')
             self.assertIn(use, source)
-            if name != 'gyms.js':
-                self.assertIn(SPOTS['maple']['badge'], source)
+            for gym in ('maple', 'tide', 'wind'):
+                self.assertIn(SPOTS[gym]['badge'], source)
 
     def test_everybody_hears_how_many_boxes_there_are(self):
         f, room = field('maple', solo=False)

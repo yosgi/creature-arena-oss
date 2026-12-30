@@ -8,7 +8,7 @@ import { storePrefix, ui, $, reducedMotion } from './page.js'
 import { state, ok } from './session.js'
 import { beep } from './sound.js'
 import { toast, btn, on, panel } from './panels.js'
-import { mapleBadge } from '../town_props.js'
+import { badgePicture } from '../town_props.js'
 
 // Plays the evolutions of this result not seen yet, on the result screen and after a release from
 // the box.
@@ -93,10 +93,11 @@ export function wildResult(a) {
   resultAsked(a)
   if (badge) {
     ui.querySelector('.badge-award strong').textContent=badge
-    if (badge==='枫叶徽章' || badge===tr('枫叶徽章')) { // i18n: skip
+    const id=['浪花徽章','风铃徽章','枫叶徽章'].find(id=>badge===id || badge===tr(id)) // i18n: skip
+    if (id) {
       const mark=ui.querySelector('.badge-award i')
-      mark.classList.add('maple')
-      mark.replaceChildren(mapleBadge().image)
+      mark.classList.add('drawn')
+      mark.replaceChildren(badgePicture(id).image)
     }
   }
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
