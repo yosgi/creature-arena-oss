@@ -38,9 +38,12 @@ const careful=()=>CAREFUL.includes(actionNow.primary) ||
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
 let coveredAt=-Infinity, resting=false
+let resultAt=-Infinity // the same for the result of a battle
+const AFTER_RESULT=2000 // ms in which one press more on "continue" opens no menu over the talk that follows
 globalThis.requestAnimationFrame?.(function look(){
   requestAnimationFrame(look) // first: an error further down must not end this for good
   if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
+  if(document.querySelector('.battle-result')) resultAt=performance.now()
   pressKept()
   reportMenu()
   // The keys that rest are pale meanwhile (css/field_hud.css). Those of --fresh rest only while they are new.
@@ -158,6 +161,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
 export function pressNow(slot,id,now=performance.now()) {
   const since=slot==='extra'?extraAt:id==='joinWild'?joinAt:id==='throwBall'?(fell?Math.max(fell.at,fell.calm):-Infinity):slot==='primary'&&id==='challenge'?-Infinity:null
   if(since!==null && now-Math.max(coveredAt,since)<actions.JOIN_AFTER) return 'rests'
+  if(id==='mateButton' && !mateNow?.offer && now-resultAt<AFTER_RESULT) return 'rests'
   if(slot==='primary' && large && now-large.since<actions.UNREAD) return careful() ? 'rests' : 'waits'
   return 'works'
 }
