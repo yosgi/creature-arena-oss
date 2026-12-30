@@ -103,6 +103,8 @@ class Stage:
                         EVIDENCE: '1', CHOICE: 'refused', FRAUD: '1'})
         for part in parts[:n]:
             f.flags.update(part)
+        if bay.PHOTO in f.flags:
+            f.bay_keep_photo()  # and in the album
         f.order_told = None
         assert len(parts) < len(story_order.STAGES)
         self.quiet()

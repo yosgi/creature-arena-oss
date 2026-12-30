@@ -696,6 +696,7 @@ class OldPhoto(Town):
                     self.assertEqual(bay_data.BOX, f.bay_goal()['id'])  # the journal leads there
                     self.press(bay_data.HOLD, bay_data.BOX, 'lift')
                 self.assertIn(bay_data.PHOTO, f.flags)
+                self.assertTrue(f.keepsake(0, 'bay_photo'))
                 self.assertIn('旧照', f.tide_goal_location(0, 'lamplight')['next'])
                 self.press(Z('tide_town'), 'lamplight', 'give_photo')
                 self.assertIn(bay_data.GIVEN, f.flags)
