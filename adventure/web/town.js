@@ -529,7 +529,7 @@ function audience(on,now,share,rows) {
     else Object.assign(q,{x,y,dx:0,dy:-1})
   }
 }
-function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet,stage,rows) {
+export function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet,stage,rows) {
   // quiet: somebody else speaks already.
   const [ex,ey]=carAt(now,0)
   // Fewer people late at night, most in the evening.
@@ -549,7 +549,7 @@ function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet,st
     objects.push([w.y,()=>{
       art.hero(art.dressed(p.look,p.outfit),w.x,w.y-cheer,face,w.moving?now*p.pace/4.4:null,.95)
       if(wet) umbrella(art,w.x,w.y,BROLLIES[n%BROLLIES.length])
-      if(p.bag) shoppingBag(art,w.x,w.y-cheer,face,n)
+      if(p.bag) shoppingBag(g,w.x,w.y-cheer,face,n,wet)
     }])
     if(!w.moving && !guest && !quiet && pos.some(([a,b])=>Math.hypot(w.x-a,w.y-b)<44)) {
       const list=REMARKS()[wet?2:hour>=17||hour<6?1:0], text=list[(n+Math.floor((now+p.rest)/9))%list.length]
