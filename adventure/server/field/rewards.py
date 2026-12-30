@@ -20,7 +20,7 @@ def share_rule():
 
 
 
-NO_XP = {'loss': '没有打赢，这场不加经验。', 'draw': '平手，这场不加经验。', 'error': '连接中断，这场不算。',
+NO_XP = {'loss': '没有打赢，这场不加经验。', 'draw': '平手，这场不加经验。', 'error': '连接中断，这场不算，金币没扣。',
          'repelled': '水君自己退走了，没有分出胜负，这场不加经验。',
          'duel': '劲敌对战是切磋，不加经验。', 'rematch': '先赢下原道馆，这场复赛才算数，不加经验。'}
 # Result rule for the battle that only the starter fights (chapter four).

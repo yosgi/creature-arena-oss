@@ -771,8 +771,8 @@ msgid "平手，这场不加经验。"
 msgstr "A draw. No EXP this time."
 
 #: server/field/rewards.py
-msgid "连接中断，这场不算。"
-msgstr "The connection was lost, so this one doesn't count."
+msgid "连接中断，这场不算，金币没扣。"
+msgstr "The connection was lost, so this one doesn't count and no coins were taken."
 
 #: server/field/rewards.py
 msgid "水君自己退走了，没有分出胜负，这场不加经验。"
