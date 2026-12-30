@@ -2928,6 +2928,10 @@ msgid "到站就下"
 msgstr "getting off there"
 
 #: web/town_games.js
+msgid "包裹给{name}，在{stop}下车最近"
+msgstr "parcel for {name}, get off at {stop}"
+
+#: web/town_games.js
 msgid "挥手"
 msgstr "Wave"
 

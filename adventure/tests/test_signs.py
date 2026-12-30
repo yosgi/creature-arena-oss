@@ -304,6 +304,20 @@ class RegionMapNames(unittest.TestCase):
         goalHere({z:9999,x:1,y:1},0,gates),goalHere(null,0,gates)],house}))
     """
 
+    def test_the_great_wheel_has_its_name_on_the_map(self):
+        """A parcel is sent there, and it has no door to be named by."""
+        from field.catalog import WORLD
+        town = WORLD['town']
+        self.assertIn('摩天轮', [str(q['name']) for q in town['sights']])
+        script = """
+          const said=[], g=new Proxy({},{get:(t,k)=>k==='measureText'?s=>({width:s.length*16}):k==='fillText'?s=>said.push(s):()=>{},set:()=>true})
+          const {minimap}=await import(%s), o=JSON.parse(process.argv[1])
+          minimap({width:o.rows[0].length*9,height:o.rows.length*9,getContext:()=>g},{...o,gates:[],tile:24,region:1,indoor:false,players:[{pos:[60,60],region:1}],seat:0,solo:true,names:()=>''})
+          console.log(JSON.stringify(said))""" % json.dumps((Path(__file__).parents[1]/'web/signs.js').as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', script, json.dumps(dict(rows=MAPS[town['zone']]['rows'], sights=town['sights']), default=str)],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(['摩天轮'], json.loads(out.stdout or 'null'), out.stderr[-900:])
+
     def test_names_cover_neither_the_trainer_nor_each_other(self):
         rows = MAPS[TOWN]['rows']
         gates = [dict(kind='door', to=g['to'], x=g['x'], y=g['y']) for g in GATES[TOWN] if g['kind'] == 'door']

@@ -178,7 +178,9 @@ export function minimap(canvas,o) {
     const keep=players.filter((p,k)=>k===seat||p.region===region&&(solo||!p.offline)).map(p=>pos?.[players.indexOf(p)]||p.pos)
       .map(q=>[X(q[0])-6,Y(q[1])-6,X(q[0])+6,Y(q[1])+6])
     if(o.goal) { const x=X(o.goal.x*tile+12), y=Y(o.goal.y*tile+12); keep.push([x-8,y-18,x+8,y-5]) }
-    writeNames(g,W,H,gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate)]),keep)
+    const sights=(o.sights||[]).map(q=>[X(q.x*tile+12),Y(q.y*tile+12),q.name])
+    for(const [x,y] of sights) { g.fillStyle='#132b33'; g.beginPath(); g.arc(x,y,5,0,Math.PI*2); g.fill(); g.fillStyle='#ffb7a0'; g.beginPath(); g.arc(x,y,3.5,0,Math.PI*2); g.fill() }
+    writeNames(g,W,H,[...gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate)]),...sights],keep)
   }
   // Exits and doors.
   for(const gate of gates){
