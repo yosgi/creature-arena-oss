@@ -5,11 +5,12 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from stories import valley as V
+from stories import sprout, valley as V
 from stories.bay_data import CARP, FED
 from stories.fog_data import LEAD, STRAIGHT
 from test_bay_story import BayStoryTest
 from test_fog_story import Helpers as FogStory
+from test_maple_town import Town
 from test_shown_is_done import static
 from test_tide_letters import TideLettersTest
 from test_valley_story import Village
@@ -172,7 +173,7 @@ class Fox(Village):
         pages.run(6)
         self.assertEqual(opener, f.listen[1-opener])
         self.assertIn('谁选都算两个人的', pages.now['say'])
-        self.assertEqual(['join', 'pet', 'later'], [cmd for cmd, _ in f.actions(opener)['buttons']])
+        self.assertEqual(['pet', 'join', 'later'], [cmd for cmd, _ in f.actions(opener)['buttons']])
         return f, pages
 
     def test_the_other_answer_is_still_given(self):
@@ -180,10 +181,10 @@ class Fox(Village):
             for late in (0, .45):
                 with self.subTest(opener=opener, late=late):
                     f, pages = self.pages(opener)
-                    pages.hold(0, B)
+                    pages.hold(0, A)
                     if late:
                         pages.run(late)
-                    pages.hold(1, A)
+                    pages.hold(1, B)
                     pages.run(HOLD+.9)
                     self.assertIsNotNone(f.valley_pet)
                     self.assertTrue(f.shared_story_claimed(V.FOX))
@@ -191,10 +192,10 @@ class Fox(Village):
                     self.assertEqual([None, None], f.panel)
 
     def test_one_answer_closes_it_for_both(self):
-        for theirs in (None, Y, B):  # nothing, "later", the same
+        for theirs in (None, Y, A):  # nothing, "later", the same
             with self.subTest(theirs=theirs):
                 f, pages = self.pages()
-                pages.hold(0, B)
+                pages.hold(0, A)
                 pages.run(.3)
                 pages.hold(1, theirs)
                 pages.run(HOLD+.3)
@@ -204,7 +205,7 @@ class Fox(Village):
 
     def test_the_friend_leaves_while_one_is_about_to_answer(self):
         f, pages = self.pages()
-        pages.hold(1, A)
+        pages.hold(1, B)
         pages.run(.3)
         pages.hold(0, 'x')  # the key to go
         pages.run(HOLD+1)
@@ -213,9 +214,9 @@ class Fox(Village):
 
     def test_who_lets_go_gives_no_answer(self):
         f, pages = self.pages()
-        pages.hold(1, A)
+        pages.hold(1, B)
         pages.run(.2)
-        pages.hold(0, B)
+        pages.hold(0, A)
         pages.run(.2)
         pages.hold(1, None)
         pages.run(HOLD+.3)
@@ -277,6 +278,29 @@ class Dawn(Village):
                             self.assertFalse(any(n and '就一起走' in str(n[1]) for n in f.notices), 'it would stand beside the card')
 
 
+class StrokeTogether(Dawn):
+    test_an_answer_leaves_the_page_of_the_friend_open = None
+
+    def test_both_strokes_count_and_are_told_apart_from_one(self):
+        """Beside each other the second one only said the same words again, and looked lost."""
+        for first in (0, 1):
+            for late in (0, .3):
+                with self.subTest(first=first, late=late):
+                    f, pages = self.pages()
+                    one, two = (p['pos'] for p in f.players)
+                    f.valley_fox.pos = [(one[0]+two[0])/2, (one[1]+two[1])/2+20]
+                    pages.hold(first, A)
+                    pages.run(late)
+                    pages.hold(1-first, A)
+                    pages.run(HOLD+.4)
+                    self.assertFalse(any(p and p[0] == V.DAWN for p in f.panel))
+                    self.assertEqual([V.PET_BOTH]*2, [f.notices[i][1] for i in (0, 1)])
+                    pages.hold(0, None)
+                    pages.hold(1, None)
+                    pages.run(9)
+                    self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])  # both are asked again
+
+
 class TooSoon(Village):
     """A press that comes with the page, before the answers can be read: it answers nothing, and the box says why."""
 
@@ -328,6 +352,44 @@ class TooSoon(Village):
                         pages.run(HOLD+.3)
                         self.assertIsNotNone(f.valley_pet)
                         self.assertNotEqual(V.DAWN, f.panel[seat] and f.panel[seat][0])
+
+
+class HoldsThePage(Town):
+    """In the archive one holds the page of the ledger open and the other turns the dial."""
+
+    def test_who_holds_the_page_is_not_told_to_let_go(self):
+        for reader in (0, 1):
+            with self.subTest(reader=reader):
+                self.setUp()
+                f, other = self.f, 1-reader
+                f.offline[:], f.pressed_at[:] = [False, False], [f.now, f.now]
+                f.players[reader].update(region=sprout.ARCHIVE, pos=center(9, 8), moving=False)
+                f.players[other].update(region=sprout.ARCHIVE, pos=center(15, 7), moving=False)
+                pages = Pages(f)
+                self.addCleanup(pages.close)
+                pages.run(.5)
+                pages.hold(reader, A)
+                f.sprout_touch(reader, sprout.LEDGER)
+                f.sprout_touch(other, sprout.BOX)
+                for turn in range(3):
+                    said = set()
+                    for _ in range(round(4/TICK)):
+                        f.pressed_at[:] = [f.now, f.now]
+                        said.add(pages.tick()['say'])
+                    self.assertTrue(pages.now['rows'])
+                    self.assertFalse([text for text in said if '松开' in text], turn)
+                    self.assertEqual(reader, f.sprout_reader and f.sprout_reader[0])
+                    self.assertEqual(turn, len(f.sprout_dial))  # the key on the page has turned nothing
+                    if turn == 1:  # nor when they let go for a moment and press again
+                        pages.hold(reader, None)
+                        pages.run(.2)
+                        pages.hold(reader, A)
+                        pages.run(HOLD+.5)
+                        self.assertEqual(1, len(f.sprout_dial))
+                    pages.hold(other, 'abyx'[f.sprout_code[turn]])
+                    pages.run(HOLD+.4)
+                    pages.hold(other, None)
+                    pages.run(.2)
 
 
 class Asleep(Village):

@@ -13,7 +13,7 @@ import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick, inTheDark } from './walking.js'
 import { walkHint } from './walk_hint.js'
-import { takePhoto } from './photo.js'
+import { takePhoto, inBattle } from './photo.js'
 import { turnAlbum } from './album.js'
 import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
@@ -22,6 +22,7 @@ import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 // Buttons that B presses.
 const BACK = '[data-back], .talkBack, #closeSheet, #lanClose, #lobbyBack, #declineTrip.cancel, #prefLeaveCancel, #askCancel, #cancelPick, #bulkCancel, #hideInfo, [data-act=close]'
 let activePad = null, controls = null, backAt = 0
+let backFought = false // whether that press came in a battle
 export function pollPad(now) {
   if (warm.covered) return releasePad()
   if (document.hidden || !document.hasFocus()) return releasePad()
@@ -41,10 +42,10 @@ export function pollPad(now) {
     field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
-  // The Back / Share button: a tap takes a picture, holding it shows what the buttons do.
-  if (p.press.back) backAt = now
-  if (backAt && !p.held.back) { backAt = 0; takePhoto() }
-  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
+  // The Back / Share button: a tap takes a picture (not in a battle), holding it shows what the buttons do.
+  if (p.press.back) { backAt = now; backFought = inBattle() }
+  if (backAt && !p.held.back) { backAt = 0; if (!backFought) takePhoto() } // pressed in a battle and let go after it: none
+  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单') + (inBattle() ? '' : ' · ' + tr('中间左边小键 拍照')))
   padInput(p)
 }
 // The left stick, quantised to 16 directions, or null.
@@ -129,7 +130,7 @@ function padBadges(on) {
   if (on)
     for (const [key, ids] of PAD_KEYS) {
       // In the menu these keys turn and close its pages: a friend's question shows none there.
-      const el = ids.map(padEl).find(el => pad.visible(el) && !el.closest('dialog #requestBar'))
+      const el = ids.map(padEl).find(el => pad.visible(el) && el.dataset.swap !== '' && !el.closest('dialog #requestBar'))
       if (el && !next.has(el)) next.set(el, key)
     }
   // What A does is also shown above the player's head, so nobody has to look into a corner of a

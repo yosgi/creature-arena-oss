@@ -16,7 +16,7 @@ from field.spacing import battle_cells
 from rooms.room import Room
 from rooms.sending import Sending
 from rooms.session import Adventure
-from stories import north_data, north_games
+from stories import north, north_data, north_games
 from stories.north_data import (
     ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN,
     PETS, QIU, SHEEP, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND,
@@ -302,8 +302,9 @@ class Sheep(unittest.TestCase):
         f.north_gate()
         run(f, 5)
         self.assertTrue(f.north_penned(f.n_sheep[0]['pos']))
-        run(f, 12)
-        self.assertFalse(f.north_penned(f.n_sheep[0]['pos']))
+        out = set()
+        run(f, 21, lambda: out.add(f.north_penned(f.n_sheep[0]['pos'])))
+        self.assertIn(False, out)  # quiet for a while first, but not for ever (it may stroll back in)
 
     def test_leaving_starts_the_household_again(self):
         f = make(at=(24, 18))
@@ -600,6 +601,125 @@ class Bridge(unittest.TestCase):
         told.clear()
         run(f, 6)
         self.assertEqual([(1, north_games.NAIL_HINT)], told)
+
+    def test_both_see_whose_blow_is_next(self):
+        """One arrow in the colour of 1P went from side to side, and both buttons looked the same."""
+        for south in (0, 1):
+            with self.subTest(south=south):
+                f = make(False)
+                finish_gather(f)
+                f.flags.update({STEP: 'nail', 'north_nest': 1})
+                f.north_reset()
+                put(f, south, 31, 16)
+                put(f, 1-south, 32, 8)
+                run(f, .3)
+                for blow in range(4):
+                    now = south if blow % 2 == 0 else 1-south
+                    self.assertEqual(blow, f.n_nail['done'])
+                    self.assertEqual('敲一下', str(verb(f, now)))
+                    self.assertEqual('等%s敲' % f.players[now]['name'], str(verb(f, 1-now)))
+                    self.assertEqual([now]*2, [f.trip_view(i)['north']['turn'] for i in (0, 1)])
+                    tap(f, now)
+                    run(f, .4)
+
+    def test_who_hammers_at_an_empty_end_is_named(self):
+        f = make()
+        finish_gather(f)
+        f.flags.update({STEP: 'nail', 'north_nest': 1})
+        f.north_reset()
+        put(f, 0, 31, 16)
+        run(f, .3)
+        tap(f, 0)
+        self.assertEqual(('等小火龙敲', -1), (str(verb(f, 0)), f.trip_view(0)['north']['turn']))
+        put(f, 0, 32, 8)
+        run(f, 2)
+        if f.trip_view(0)['north']['turn'] == 0:
+            tap(f, 0)
+        self.assertEqual('等怪力敲', str(verb(f, 0)))
+
+    def herd(self, solo):
+        f = make(solo)
+        f.flags.update({north_data.QIU+'_met': 1, 'north_met': 1, STEP: 'gather'})
+        f.north_reset()
+        put(f, 0, 25, 18)
+        if not solo:
+            put(f, 1, 27, 20)
+        run(f, .2)
+        f.n_sheep[0].update(pos=center(14, 18))
+        f.n_gate, f.n_gate_at = True, f.now
+        return f
+
+    def test_a_sheep_in_the_pen_stays_quiet_for_a_while(self):
+        """With the gate open the ones inside were out again within seconds."""
+        for solo, calm in ((True, 20), (False, 9)):
+            with self.subTest(solo=solo):
+                f = self.herd(solo)
+                run(f, calm-1.5)
+                self.assertFalse(f.n_sheep[0]['slip'])
+                self.assertTrue(f.north_penned(f.n_sheep[0]['pos']))
+                run(f, 4)
+                self.assertTrue(f.n_sheep[0]['slip'] or not f.north_penned(f.n_sheep[0]['pos']))  # but not for ever
+
+    def test_the_partner_stays_at_the_gate_and_hears_the_call(self):
+        """It went off to play when its trainer was a little away, and the button went with it."""
+        f = self.herd(True)
+        for x, y in ((21, 20), (29, 21), (30, 16), (32, 19)):
+            put(f, 0, x, y)
+            run(f, .1)
+            self.assertEqual('gate', (f.trip_view(0)['north'].get('helper') or [0]*5)[4], (x, y))
+            self.assertEqual('喊关门', str(verb(f, 0)), (x, y))
+        for k in (MUBO, 'stone', TUFTS[1]):  # but beside somebody or something the button is theirs
+            put(f, 0, SPOTS[k]['x'], SPOTS[k]['y']+1)
+            self.assertNotEqual('喊关门', str(verb(f, 0)), k)
+        put(f, 0, 29, 21)
+        tap(f, 0)
+        self.assertFalse(f.n_gate)
+        self.assertEqual('gate', f.trip_view(0)['north']['helper'][4])  # a sheep is in: it goes on
+
+    def test_the_journal_leads_to_the_work_and_not_to_who_asked_for_it(self):
+        f = make()
+        f.flags.update({north_data.QIU+'_met': 1, 'north_met': 1, STEP: 'gather'})
+        self.assertEqual('north_pen', north.goal_location(f, 0, north_data.QIU)['id'])
+        f.flags[NUAN+'_met'] = 1
+        self.assertIn(north.goal_location(f, 0, NUAN)['id'], north_data.TUFTS)
+        f.n_tufts[0].update(mode='follow', seat=0)
+        self.assertEqual(NUAN, north.goal_location(f, 0, NUAN)['id'])  # it follows: back to the tea house
+        finish_gather(f)
+        for step in ('rope', 'beam', 'nail'):
+            f.flags[STEP] = step
+            goal = f.view(0)['goal'] if hasattr(f, 'view') else f.travel_view(0)['goal']
+            self.assertEqual(('north_bridge', north.cell(north.SOUTH)), (goal['id'], (goal['x'], goal['y'])))
+
+    def test_the_rope_does_not_tie_itself_when_one_page_is_back_first(self):
+        """After a reload Machamp threw three times and the third was caught, all without a key."""
+        for why in ('offline', 'away'):
+            with self.subTest(why):
+                f = make(False)
+                finish_gather(f)
+                f.flags[STEP] = 'rope'
+                f.north_reset()
+                put(f, 0, 31, 16)
+                put(f, 1, 32, 8)
+                for _ in range(600):  # one minute
+                    f.offline[0] = why == 'offline'
+                    f.pressed_at[:] = [f.now if why == 'offline' else -999, f.now]
+                    run(f, .1)
+                self.assertEqual('rope', f.north_step())
+                for _ in range(80):  # the next one lies at their feet: their own key takes it
+                    f.pressed_at[1] = f.now
+                    if str(verb(f, 1)) == '接住':
+                        tap(f, 1)
+                    run(f, .1)
+                self.assertEqual('bird', f.north_step())
+
+    def test_the_last_blow_does_not_open_the_old_post(self):
+        """The key of the last blow opened the carving over the bridge while Mubo walked across it."""
+        f = make(False)
+        finish_gather(f)
+        put(f, 0, 29, 9)
+        for step, seen in (('beam', True), ('nail', False), ('walk', False), ('soup', True), ('done', True)):
+            f.flags[STEP] = step
+            self.assertEqual(seen, f.north_visible(north_data.CARVE), step)
 
     def test_two_players_catch_and_take_turns(self):
         f = make(False)

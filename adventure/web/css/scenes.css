@@ -189,6 +189,7 @@ body[data-town-shared] #townPlay { visibility:hidden }
 body[data-half] #townBar { bottom:max(98px,env(safe-area-inset-bottom)); max-width:calc(46*var(--vw)) }
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
+#townBar.way canvas { width:46px; height:46px }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
 @media (pointer:coarse) { #townBar, #townPlay[data-shape=small] { bottom:max(128px,env(safe-area-inset-bottom)) } }
 body[data-half=left] :is(#townPlay,#townBar) { left:25% }

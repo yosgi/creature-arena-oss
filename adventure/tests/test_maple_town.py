@@ -782,6 +782,42 @@ class Client(unittest.TestCase):
             for a, b in zip(want, rows):
                 self.assertLess(dist(a[:2], b[:2]), .5, t)
 
+    def test_the_parcel_stays_in_sight_on_the_little_train(self):
+        """The arrow was tiny, and on the train both it and the name of the house were gone."""
+        import subprocess
+        from pathlib import Path
+        web = Path(__file__).parents[1]/'web'
+        script = '''
+const cls=()=>{const s=new Set();return {toggle(k,on){on?s.add(k):s.delete(k)},remove:k=>s.delete(k),add:k=>s.add(k),contains:k=>s.has(k)}}
+const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':any(),set:()=>true,apply:()=>any()})
+const el=()=>({dataset:{},classList:cls(),children:[],style:{},textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},getContext:any,width:36,setAttribute(){},get firstChild(){return this.children[0]},get lastChild(){return this.children.at(-1)}})
+const kids=(e,n)=>{for(let k=0;k<n;k++)e.children.push(el());return e}
+const box=kids(el(),4),ids={townPlay:box,townBar:kids(el(),3),ui:el()};kids(box.children[0],2)
+globalThis.document={getElementById:i=>ids[i]||null,createElement:el,body:{append(){},toggleAttribute(){}},documentElement:{dataset:{},hasAttribute:()=>false},querySelector:()=>null}
+globalThis.requestAnimationFrame=()=>1
+const T=await import(%s),scene=%s,index=%s
+T.mount(()=>{},()=>{},{loadWild:()=>Promise.resolve()},{})
+const bar=ids.townBar, town=scene.scene.trip.town, out=[]
+const see=()=>{ T.update(scene,1,index); out.push([bar.children[1].textContent,bar.classList.contains('way'),bar.children[0].width]) }
+globalThis.ImageData=class{}
+const W=await import(%s); W.configure(index)
+delete town.play; delete town.invite
+town.job={mine:true,done:false,name:'摩天轮',x:23,y:44}; see()
+town.rides=[null,{car:1,wave:0}]; see()
+delete town.job; see()
+console.log(JSON.stringify(out))'''
+        view = json.dumps(self.town(), ensure_ascii=False, default=str)
+        index = json.dumps(dict(forms={}, town=mt.public()), ensure_ascii=False, default=str)
+        res = subprocess.run(['node', '--input-type=module', '-e', script % (*(json.dumps(v) if v.startswith('file') else v for v in (
+            (web/'town_games.js').as_uri(), view, index, (web/'town.js').as_uri())),)], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr[-900:])
+        walk, ride, empty = json.loads(res.stdout)
+        self.assertEqual(['把包裹送到摩天轮', True, 54], walk)
+        self.assertIn('包裹给摩天轮，在', ride[0])
+        self.assertEqual([True, 54], ride[1:])
+        self.assertNotIn('包裹', empty[0])
+        self.assertEqual([False, 36], empty[1:])
+
     def test_the_town_panel_leaves_with_the_field(self):
         """Accepting a battle invitation during an activity closes the panel and frees the confirm
         key as soon as the battle appears.

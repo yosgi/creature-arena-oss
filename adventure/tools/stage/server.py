@@ -79,13 +79,14 @@ class Stage:
         from stories.ranch import CHOICE, EVIDENCE, FRAUD
         # Every flag that playing a part leaves behind, not only the one that opens the next road: without
         # lake_home, for one, Ampharos is still away from its lighthouse.
+        # The old photo is found but not given: that is played in Tide town, and no part needs it.
         today = str(self.f.life.day(self.f.now)-2)
         parts = [
             {**dict.fromkeys((lake.SEEN, lake.FIRST, *lake.AFTER, lake.HEARD, *lake.KNOT, lake.NET, lake.SWUM, lake.ASKED,
                               LAPRAS, 'spring'), '1'), lake.CAME: 'gone'},
             {**dict.fromkeys((fog.START, *fog.HEARD.values(), fog.THIN, fog.WON, *fog.FOUND, fog.FOX), '1'),
              fog.ROUTE: 'straight', fog.END: 'straight'},
-            {**dict.fromkeys((bay.MET, bay.TALK, *bay.SITES, bay.GYARADOS, bay.RAIN, bay.BYE, bay.SENT, bay.HOME, bay.PHOTO, bay.GIVEN),
+            {**dict.fromkeys((bay.MET, bay.TALK, *bay.SITES, bay.GYARADOS, bay.RAIN, bay.BYE, bay.SENT, bay.HOME, bay.PHOTO),
                              '1'), bay.DAY: today, bay.LOOKED: today, bay.BUILT: str(max(bay.REPAIR))},
             {**dict.fromkeys((valley.SEEN_WELL, valley.SEEN_GRAVE, valley.REST), '1'), valley.FOX: valley.STOP,
              valley.FADE: 'done', valley.CHOICE: 'stop', valley.DAY: today},
@@ -102,6 +103,8 @@ class Stage:
                         EVIDENCE: '1', CHOICE: 'refused', FRAUD: '1'})
         for part in parts[:n]:
             f.flags.update(part)
+        if bay.PHOTO in f.flags:
+            f.bay_keep_photo()  # and in the album
         f.order_told = None
         assert len(parts) < len(story_order.STAGES)
         self.quiet()

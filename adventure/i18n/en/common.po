@@ -250,7 +250,7 @@ msgstr "Maple Wood"
 msgid "果园坡"
 msgstr "Orchard Slope"
 
-#: server/creatures/field_data.py server/world/zones.py
+#: server/creatures/field_data.py server/stories/maple_story.py server/world/zones.py
 msgid "枫桥镇"
 msgstr "Maple Bridge"
 

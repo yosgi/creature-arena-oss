@@ -1,4 +1,4 @@
-// Puts one picture together from what is on screen: map and battle canvases, the lines being
+// Puts one picture together from what is on screen: the canvases of the map, the lines being
 // spoken, and a paper frame with place, date and both names.
 import { tr, language } from '../i18n.js'
 
@@ -12,20 +12,6 @@ export function stamp(at) {
   const two = n => String(n).padStart(2, '0'), clock = two(d.getUTCHours()) + ':' + two(d.getUTCMinutes())
   return language === 'zh' ? d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 ' + clock // i18n: skip
     : d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()) + ' ' + clock
-}
-// The part of a box left visible by a CSS clip-path of the arena: inset(...), or a path whose first
-// rectangle is the outline (holesPath in couch.js). Returns [x, y, w, h].
-export function clipBox(css, w, h) {
-  let m = /^inset\(([^)]*)\)/.exec(css || '')
-  if (m) {
-    const v = m[1].split(' round ')[0].trim().split(/\s+/)
-    const [t, r = t, b = t, l = r] = v
-    const px = (s, whole) => (s.endsWith('%') ? parseFloat(s) / 100 * whole : parseFloat(s) || 0)
-    return [px(l, w), px(t, h), w - px(l, w) - px(r, w), h - px(t, h) - px(b, h)]
-  }
-  m = /M\s*0[ ,]+([\d.]+)\s*H\s*([\d.]+)\s*V\s*([\d.]+)/.exec(css || '')
-  if (m) return [0, Number(m[1]), Math.min(w, Number(m[2])), Number(m[3]) - Number(m[1])]
-  return [0, 0, w, h]
 }
 export function sizes(w, h, ratio = 1) {
   const k = Math.min(MOST_W / w, MOST_H / h, Math.max(1, ratio))
@@ -71,8 +57,8 @@ function talkBox(c, t) {
   c.font = '500 ' + u * 20 + 'px ' + FONT
   rows.forEach((row, i) => c.fillText(row, x + pad, y + pad * .8 + u * 32 + u * 31 * (i + .5)))
 }
-// shot: { w, h, ratio, layers: [{ canvas, x, y, w, h, clip, alpha }], talks: [{ x, y, w, h, speaker, text, face }],
-// split, place, names, at } in CSS pixels of the page. Returns { canvas, arena }.
+// shot: { w, h, ratio, layers: [{ canvas, x, y, w, h, sharp, alpha }], talks: [{ x, y, w, h, speaker, text, face }],
+// split, place, names, at } in CSS pixels of the page. Returns the canvas.
 export function compose(shot, make) {
   const s = sizes(shot.w, shot.h, shot.ratio), out = make(s.w, s.h), c = out.getContext('2d', { alpha: false })
   c.fillStyle = PAPER
@@ -85,18 +71,11 @@ export function compose(shot, make) {
   c.fillRect(s.edge, s.edge, s.pw, s.ph)
   c.translate(s.edge, s.edge)
   c.scale(s.k, s.k)
-  let arena = null
   for (const l of shot.layers) {
     if (!l.canvas.width || !l.canvas.height) continue
-    const [cx, cy, cw, ch] = l.clip || [0, 0, l.w, l.h], fx = l.canvas.width / l.w, fy = l.canvas.height / l.h
     c.globalAlpha = l.alpha ?? 1
     c.imageSmoothingEnabled = !l.sharp
-    if (l.cover) {
-      // Fills its box and keeps its shape, like object-fit: cover.
-      const z = Math.max(l.w / l.canvas.width, l.h / l.canvas.height), sw = l.w / z, sh = l.h / z
-      c.drawImage(l.canvas, (l.canvas.width - sw) / 2, (l.canvas.height - sh) / 2, sw, sh, l.x, l.y, l.w, l.h)
-    } else c.drawImage(l.canvas, cx * fx, cy * fy, cw * fx, ch * fy, l.x + cx, l.y + cy, cw, ch)
-    if (l.arena) arena = [s.edge + (l.x + cx) * s.k, s.edge + (l.y + cy) * s.k, cw * s.k, ch * s.k]
+    c.drawImage(l.canvas, l.x, l.y, l.w, l.h)
   }
   c.globalAlpha = 1
   if (shot.split) { c.fillStyle = '#dfd2a1'; c.fillRect(shot.w / 2 - 2, 0, 4, shot.h) }
@@ -124,11 +103,11 @@ export function compose(shot, make) {
   c.font = '600 ' + small + 'px ' + FONT
   const names = shot.names.filter(Boolean).join(' & ')
   if (names) c.fillText(names, at + wide + s.edge * 1.2, mid, Math.max(20, room - wide - s.edge * 1.2))
-  return { canvas: out, arena }
+  return out
 }
 
 // What one page (this one, or a seat of the couch page) shows. x, y: where the page lies on screen.
-const LAYERS = '#world, #battleBackdrop, #townPlay.show canvas, #sharedTown:not([hidden]) canvas'
+const LAYERS = '#world, #townPlay.show canvas, #sharedTown:not([hidden]) canvas'
 export function pageLayers(doc, x = 0, y = 0) {
   const out = [], win = doc.defaultView
   for (const el of doc.querySelectorAll(LAYERS)) {
@@ -137,17 +116,9 @@ export function pageLayers(doc, x = 0, y = 0) {
     if (!r.width || !r.height || r.width * r.height < 4000) continue
     const css = win.getComputedStyle(el)
     if (css.visibility === 'hidden') continue
-    out.push({ canvas: el, x: x + r.left, y: y + r.top, w: r.width, h: r.height, sharp: el.id !== 'battleBackdrop', cover: el.id === 'battleBackdrop', alpha: Number(css.opacity) })
+    out.push({ canvas: el, x: x + r.left, y: y + r.top, w: r.width, h: r.height, sharp: true, alpha: Number(css.opacity) })
   }
   return out
-}
-// The arena iframe with its canvas. holder: the element whose CSS places and clips it.
-export function arenaLayer(holder, frame, x = 0, y = 0) {
-  const canvas = frame?.contentDocument?.getElementById('canvas')
-  if (!canvas || !holder) return null
-  const css = holder.ownerDocument.defaultView.getComputedStyle(holder), r = holder.getBoundingClientRect()
-  if (css.visibility === 'hidden' || Number(css.opacity) < .05 || !r.width || r.right < 0) return null
-  return { canvas, arena: true, win: frame.contentWindow, x: x + r.left, y: y + r.top, w: r.width, h: r.height, clip: clipBox(css.clipPath, r.width, r.height) }
 }
 // The dialogue being read, as text: textContent needs no layout, and includes words still to
 // appear.

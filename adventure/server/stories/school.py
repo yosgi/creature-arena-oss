@@ -875,9 +875,7 @@ class SchoolStory:
                 buttons = [[k, label] for k, label in CHOICES.items()]
         elif key == GHOST:
             title, form = '阿影', 'gengar'
-            fight = [] if GHOST in self.busy_sites else [['coop', '两个人一起比'], ['fight', '陪它比一场']]
-            if self.solo:
-                fight.reverse()
+            fight = [] if GHOST in self.busy_sites else self.ways_in([['coop', '两个人一起比'], ['fight', '陪它比一场']])
             if GHOST in self.busy_sites:
                 rows = (('旁白', '阿影正比得起劲，一边比一边笑。'),)
             elif stage == 'last':

@@ -195,7 +195,9 @@ def street_people(field, z):
 
 
 def public():
-    return dict(train=town_train.public(), zone=TOWN, wood=WOOD, station=STATION, inn=INN,
+    wheel = SPOTS['game_ferris']
+    # sights: large things without a door that somebody is sent to, for the map page.
+    return dict(train=town_train.public(), sights=[dict(name=wheel['name'], x=wheel['x'], y=wheel['y'])], zone=TOWN, wood=WOOD, station=STATION, inn=INN,
                 bakery=BAKERY, floors=FLOORS, stalls=[list(s) for s in town_map.STALLS],
                 sitters=[list(s) for s in town_map.SITTERS],
                 fountain=list(town_map.FOUNTAIN), dock=[list(d) for d in town_map.DOCK],

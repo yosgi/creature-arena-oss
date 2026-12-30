@@ -1,7 +1,6 @@
 // North Wind Mountain: what lies on top of everything: gusts, light, bubbles, gauges, and the sounds.
 import { tr } from '../i18n.js'
 import { RAIN } from '../weather.js'
-import { joinedPicture } from '../world/watcher.js'
 import { gauge, swing } from './north_wind_bridge.js'
 import { DECK, DECK_BOTTOM, DECK_TOP, INK, TILE, clamp, clock, drift, ease, lowSun, span, wind } from './north_wind_kit.js'
 import { bubble, heart } from './north_wind_people.js'
@@ -64,8 +63,15 @@ export function captionAt({ x, y, w, h }, half, people) {
   for (let v = best - 12; least && v > y + 34; v -= 12) if (covers(v) < least) { best = v; least = covers(v) }
   return best
 }
+// Whose blow is next: an arrow over that trainer, above "1P" or "2P" and in the same colour. Where a partner or Machamp
+// hammers it points at the post, in white. Returns [x, top, colour].
+export function turnMark(north, trainers) {
+  const at = trainers[north.turn]
+  return at ? [at[0], at[1] - 78, ['#ffcf4d', '#6fd0ff'][north.turn]] : [DECK, north.studs % 2 ? DECK_TOP - 34 : DECK_BOTTOM - 40, '#f4f9fb']
+}
 // people: where the trainers and their partners stand.
-export function overlay(art, c, trip, view, t, ids, people = []) {
+// trainers: where each seat stands, or null.
+export function overlay(art, c, trip, view, t, ids, people = [], trainers = []) {
   const north = trip?.north
   if (!north) return
   const { x, y, w, h } = view
@@ -141,8 +147,10 @@ export function overlay(art, c, trip, view, t, ids, people = []) {
       const v = clamp(DECK_TOP + 50, y + 40, y + h - 60)
       art.rect(DECK - 52, v - 5, 104, 14, INK)
       for (let n = 0; n < 8; n++) { art.oval(DECK - 43 + n * 12.3, v + 2, 4.4, 4.4, '#5d6f7c'); if (n < north.studs) art.oval(DECK - 43 + n * 12.3, v + 2, 3.6, 3.6, '#ffe27a') }
-      const turn = north.studs % 2, b = (turn ? DECK_TOP - 34 : DECK_BOTTOM - 40) - Math.abs(Math.sin(t * 6)) * 6
-      if (north.studs < 8) { c.fillStyle = joinedPicture() || turn === north.side ? '#ffe27a' : '#cfdbe3'; c.beginPath(); c.moveTo(DECK - 8, b); c.lineTo(DECK + 8, b); c.lineTo(DECK, b + 10); c.fill() }
+      if (north.studs < 8) {
+        const [u, b, color] = turnMark(north, trainers), v = b - Math.abs(Math.sin(t * 6)) * 6
+        for (const [r, fill] of [[3, INK], [0, color]]) { c.fillStyle = fill; c.beginPath(); c.moveTo(u - 11 - r, v - r); c.lineTo(u + 11 + r, v - r); c.lineTo(u, v + 13 + r * 1.4); c.fill() }
+      }
     }
   }
   if (north.got !== undefined && north.pot && north.nails?.length + north.got > 0) {

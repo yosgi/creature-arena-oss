@@ -1148,7 +1148,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   tide.above(art,c,view,s.scene.people,{haiyin:s.scene.trip?.spots?.filter(q=>q.id==='tide'||q.id==='tide_rematch').map(q=>[q.x*24+12,q.y*24+12])[0]},t)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
-  north.overlay(art,c,s.scene.trip,view,t,ids,[0,1].filter(i=>s.players[i].region===region).flatMap(i=>[pos[i],fresh[i]&&companions.get('f'+i)?.pos]).filter(Boolean))
+  north.overlay(art,c,s.scene.trip,view,t,ids,[0,1].filter(i=>s.players[i].region===region).flatMap(i=>[pos[i],fresh[i]&&companions.get('f'+i)?.pos]).filter(Boolean),pos.map((p,i)=>s.players[i].region===region ? p : null))
   // Action targets come after the night tint, to be just as clear at night; then the names and signs,
   // over everything that stands in the picture (world/on_top.js), and then what is said.
   if(!mute&&!alone)drawFocus(c,s,me,pos,t,R,co,target)

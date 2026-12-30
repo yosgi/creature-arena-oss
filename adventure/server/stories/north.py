@@ -20,14 +20,15 @@ wood.
 from math import dist
 from random import Random
 
+from creatures.field_data import FORMS
 from field.awake import dozes
 from i18n import say
 from stories import scenes
 from stories.episode import Episode, Once
 from stories.north_data import (ACT, ARON, BIRD, CARDS, CATCH, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
-                                ENDING, EVENING, FIELD_MID, FLOOR, FOUND, GATE, GO, HOME, LEVEL,
+                                ENDING, EVENING, FIELD_MID, FLOOR, FOUND, GATE, GATE_POST, GO, HATCH, HOME, HOW, LEVEL,
                                 LOGS, MACHAMP, MACHAMP_LEVEL, MATERIALS, MEET, MUBO, NEED, NEST,
-                                MISSED, MOM, NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID,
+                                MISSED, MOM, NOOKS, NORTH, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID, SOUTH,
                                 SNOW, SOUP, SPOT_KEYS, STAY, STEP, STORY, STUMP, TANG, TIE, TOLD, TRAIL,
                                 TUFTS, TUFT_START, WIND)
 from stories.north_eggs import EGGS, NorthEggs
@@ -287,6 +288,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return at == 'bird'
         if k == NEST:
             return 'north_nest' in self.flags and self.north_past('beam') and at != 'walk'
+        if k == CARVE:
+            return at not in ('nail', 'walk')  # the key of the last blow opened it over the way Mubo walks
         if k == SOUP:
             return at == 'soup'
         if k == STUMP:
@@ -386,7 +389,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         if at == 'beam':
             return '扶一把'
         if at == 'nail':
-            return '敲一下'
+            if side == self.n_nail['done'] % 2:
+                return '敲一下'
+            helper = '怪力' if side else FORMS[self.players[i]['lead']]
+            return say('等{name}敲', name=helper if self.north_turn() is None else self.partner_name(i))
         return ''
 
     def north_touch(self, i, key):
@@ -400,7 +406,7 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             elif verb == '放下铁锅':
                 self.n_pot = list(self.players[i]['pos'])
                 self.north_pop('clank', self.n_pot)
-                self.notice(i, '铁锅放好了。退远一点，等它自己过来。')
+                self.notice(i, '铁锅放好了。大家都退开十步左右，它就会自己过来。')
             elif verb == '拿起铁锅':
                 self.n_pot = None
             elif verb:
@@ -484,6 +490,25 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             return TRAIL[n-1] if k == TIE and 1 <= n <= 4 else DEN if k == TIE and n == 5 else k
         return {'bird': BIRD, 'soup': SOUP}.get(at, MACHAMP)
 
+    def north_work(self, i, key):
+        """Where the work is that somebody has asked for: their own words are heard already."""
+        at, here = self.north_step(), self.players[i]['pos']
+        def place(id, name, pos, text):
+            x, y = cell(pos)
+            return dict(id=id, name=name, z=WIND, x=x, y=y, next=text)
+        if key == MACHAMP and at in HOW:
+            # The other end when the friend already has the near one.
+            far = not self.solo and self.north_side(i) != 0 and 1-i in self.north_hands()[0]
+            return place('north_bridge', '断桥的桥头', NORTH if far else SOUTH, HOW[at])
+        if key == QIU and at == 'gather' and QIU+'_met' in self.flags:
+            return place('north_pen', '羊圈', HATCH, '把三只羊都赶进羊圈，再关上门。')
+        if key == NUAN and at == 'gather' and NUAN+'_met' in self.flags:
+            loose = [t for t in self.n_tufts if t['mode'] == 'roam']
+            if loose and not any(t['seat'] == i for t in self.n_tufts):
+                t = min(loose, key=lambda t: dist(here, t['pos']))
+                return place(TUFTS[self.n_tufts.index(t)], '毽子草', t['pos'], '找到毽子草，带它回暖婆婆的茶棚。')
+        return None
+
     def tick_north(self, dt):
         crew = self.north_crew()
         self.tick_north_evening(crew)
@@ -536,6 +561,10 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
         x, y, action).
         """
         shout = self.north_shouter()
+        if shout is None and self.north_herding():
+            # Once the herding goes on it stays at the gate, also while its trainer is a little away.
+            crew = self.north_crew(FIELD_MID, 420)
+            shout = crew[0] if len(crew) == 1 and dist(self.players[crew[0]]['pos'], GATE_POST) > 42 else None
         if shout is not None:
             return shout, center(19, 20), 'gate'
         south, north = self.north_hands()
@@ -595,6 +624,8 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
             out['beam'] = [round(self.n_beam['tilt'], 2), round(min(1, self.n_beam['grow']), 2)]
         elif at == 'nail':
             out['studs'] = self.n_nail['done']
+            turn = self.north_turn()
+            out['turn'] = -1 if turn is None else turn
         elif at == 'walk':
             out['walk'] = round(self.n_walk, 2)
             if self.n_rest:
@@ -612,6 +643,9 @@ class NorthStory(NorthGames, NorthStage, NorthFolk, NorthTalks, NorthEggs):
 
 
 def goal_location(field, i, key):
+    work = field.north_work(i, key) if key in SPOT_KEYS else None
+    if work:
+        return work
     return field.north_point(dict(SPOTS[key])) if key in SPOT_KEYS else None
 
 

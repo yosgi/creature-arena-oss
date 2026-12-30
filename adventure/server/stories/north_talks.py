@@ -126,7 +126,7 @@ class NorthTalks:
                 rows = (('暖婆婆', '横梁拆给你们没问题。可我那几只毽子草给风吹到西边坡上去了。' if left == 3 else
                          '横梁拆给你们没问题。可我那两只毽子草还在西边坡上吹风呢。' if left == 2 else
                          '横梁拆给你们没问题。就剩最后一只毽子草，还在西边坡上吹风呢。'),
-                         ('暖婆婆', '雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。'))
+                         ('暖婆婆', '雪一斜着飘，就是要起风了。站到风吹来的那一边，替它挡一挡。'))
         elif key == MACHAMP:
             form = 'machamp'
             if at == 'gather':
@@ -149,7 +149,7 @@ class NorthTalks:
                 if MACHAMP not in self.busy_sites:
                     ways = [['coop', '两个人一起上' if not (self.solo or self.offline[1-i])
                              else '和同伴一起上'], ['fight', '比比力气']]
-                    buttons += ways[::-1] if self.solo else ways
+                    buttons += self.ways_in(ways)
                     buttons.append(['join', '邀请它一起走'])
         elif key == BIRD:
             form = 'skarmory'
@@ -160,8 +160,6 @@ class NorthTalks:
                 if self.n_losses:
                     rows += (('旁白', '它也喘着气，翅膀垂下来了一点。'),)
                 buttons = self.fight_buttons(i)
-                if self.solo:
-                    buttons.reverse()
                 if self.could_suggest(i, key):
                     buttons.append(['recommend', '推荐编队'])
         elif key == NEST:

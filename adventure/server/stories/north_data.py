@@ -39,6 +39,7 @@ MACHAMP_LEVEL = 11
 SCARE = 84  # distance at which sheep run from people (pixels)
 QUIET = 60  # someone this close to the gate does not scare them
 SLIP = 6  # after the gate has been open this long (seconds), sheep slip out
+CALM_IN = 9, 20  # but one that has come in stays quiet for so long: with two herding, with one alone
 WIND_PERIOD, WIND_WARN, WIND_GUST, WIND_EASE = 11.0, 6.2, 8.9, 10.5
 BLOW = 74  # how far one gust blows Hoppip (pixels)
 SHIELD = 54  # someone this close on the windward side shields it

@@ -370,7 +370,7 @@ class Starfall(unittest.TestCase):
         """
         from world.places import STEPS
         from stories.bay_data import GIVEN
-        from stories.valley import STORY as VALLEY_STORY
+        from stories.valley import FOX as VALLEY_FOX, STORY as VALLEY_STORY, TRACK
         f=self.f
         f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'],
                             departure=[True,True])  # said when they left the town, long before
@@ -393,6 +393,10 @@ class Starfall(unittest.TestCase):
             if goal['id']=='lamplight' and goal['z']==z:
                 order.append('photo')  # found in the bay, brought to Ampharos
                 f.flags[GIVEN]='1'
+                continue
+            if goal['id']==TRACK:  # no gate: the old path leads straight to the pines (test_valley_story walks it)
+                self.assertTrue(f.open_track(VALLEY_FOX))
+                for p in f.players:p.update(region=Z('mist_pines'),pos=center(32,30))
                 continue
             if goal['z']==z:
                 key='village' if goal['id'] in VALLEY_STORY else 'bay' if goal['id']=='bay_aunt' else 'bridge' if goal['id'].startswith('north_') else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))

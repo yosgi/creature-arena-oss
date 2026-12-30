@@ -20,8 +20,8 @@ msgid "「他们往北去了。」那就也往北走。去赤岩谷的路开了�
 msgstr "“They went north.” Then north it is. The road to Red Rock Valley is open."
 
 #: server/stories/story_order.py
-msgid "再往北，就是雾松林。路开了。"
-msgstr "Further north lie the Misty Pines. The road is open."
+msgid "村子西边，褪色的古道通了。沿着它走，就是雾松林。"
+msgstr "West of the village, the Faded Old Road is open. Follow it and you reach the Misty Pines."
 
 #: server/stories/story_order.py
 msgid "雾松林的尽头能看见雪山。去北风山的路开了。"

@@ -180,8 +180,11 @@ export function choiceKeys({fresh,leave,start,...held}) {
   const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
   const any=SLOTS.some(slot=>held[slot])
   if(fresh||!any)armed=true
-  stuck=any&&!armed
+  // Holds something down for the friend, who turns the dial (works, stories/sprout.py): that key means no answer here.
+  const works=!!storyPoint?.works&&!now.inSheet
+  stuck=any&&!armed&&!works
   if(leave||(now.out==='start'?start:fresh&&held.x)){leaveChoices(now);return true}
+  if(works){ armed=false; if(!pointed)holdRow(null); return true }
   if(fresh&&down.length&&pressedEarly()){ armed=false; stuck=true; holdRow(null); return true }
   if(down.length)pointed=false
   // The rows moved up under a key that is held (paintStory): it goes on filling the answer it began with.
@@ -197,7 +200,7 @@ export function holdView() {
   if(joint)(pledges||[]).forEach((p,seat)=>p&&rows.push({seat,at:joint.cmds.indexOf(p[0]),full:Math.min(1,(p[1]+(now-pledgesAt)/1000)/BOTH)}))
   return rows
 }
-export const holdHint=(holds,both='')=>pressStuck()?state?.solo?tr('先松开，再按住来选'):tr('{name}先松开，再按住来选',{name:trainers()[mySeat]}):picks?.own?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
+export const holdHint=(holds,both='')=>pressStuck()?state?.solo?tr('先松开，再按住来选'):tr('{name}先松开，再按住来选',{name:trainers()[mySeat]}):picks?.own&&!picks.joint?.gone?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
   :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
 // Whether this trainer answers for both, because the friend is not there.
 export const holdsAlone=()=>!!picks?.own

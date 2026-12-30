@@ -34,6 +34,19 @@ def node(body):
     return json.loads(got.stdout)
 
 
+class Opening(unittest.TestCase):
+    def test_the_opening_bar_keeps_its_button_on_one_line_also_beside_a_wide_battle(self):
+        """In landscape the bar of the battle wraps; at 54 pixels its second line stood below the frame."""
+        import re
+        css = re.sub(r'/\*.*?\*/', '', (WEB/'css/battle.css').read_text('utf-8'), flags=re.S)
+        rules = dict((s.strip(), b) for s, b in re.findall(r'([^{}]+)\{([^{}]*)\}', css))
+        over = '#game:has(.battleIntro:not([data-opening])) #encounterBar'
+        self.assertIn('flex-wrap:wrap', rules['body[data-battle=side] #encounterBar'])
+        self.assertIn('flex-wrap:nowrap', rules[over])
+        self.assertIn('flex:1 1 0', rules[over+' div'])
+        self.assertIn('flex:none', rules[over+' button'])
+
+
 class Bar(unittest.TestCase):
     def test_a_gym_can_be_left_until_it_begins(self):
         got = node("""

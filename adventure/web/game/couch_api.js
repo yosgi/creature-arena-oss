@@ -13,7 +13,7 @@ import { fieldWorld, pictured, sharedHand, shapeChanges, engine, warmEngine } fr
 import { recheckMenu, padInput } from './controller.js'
 import { inTheDark } from './walking.js'
 import { reset, connect } from './connection.js'
-import { photoPage } from './photo.js'
+import { photoPage, inBattle } from './photo.js'
 import { talkBox } from '../field/talk_box.js'
 import { boxPlace } from '../world/box_place.js'
 
@@ -31,7 +31,6 @@ window.couchApi = {
       refused: !!refused,
       kind: state?.scene.kind || '',
       fight: !!state?.fight,
-      shape: document.body.dataset.battle || '',
       fightId: state?.fight?.id || '',
       rendererActive: !!engine.frame?.classList.contains('active'),
       rendererLoaded: engine.loaded,
@@ -93,6 +92,7 @@ window.couchApi = {
   townPress: k => field.townPress(k),
   // What the couch page's camera needs from this seat; null outside the game.
   photo: photoPage,
+  inBattle,
   prewarmBattle: () => engine.preload(),
   warmEngine,
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),

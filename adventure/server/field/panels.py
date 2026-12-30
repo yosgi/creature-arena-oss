@@ -214,7 +214,11 @@ class Panels:
                 return listing([*([CLUES[key]] if key in CLUES else []),
                                 say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag)], '\n'), [['help', tag]]
             other = next((self.books[i][n] for n in self.party[i] if ability(self.books[i][n]['form']) == tag), None)
+            theirs = None if self.solo else next(
+                (self.books[1-i][n] for n in self.party[1-i] if ability(self.books[1-i][n]['form']) == tag), None)
             need = (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
+                    say('这儿得擅长「{tag}」的伙伴来。{name}队里的{mon}就擅长，让它走在最前面来试试。', tag=tag,
+                        name=self.partner_name(i), mon=FORMS[theirs['form']]) if theirs else
                     say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag))
             return listing([CLUES[key], need], '\n') if key in CLUES else need, []
         if key in self.flags and key in SETTLED:

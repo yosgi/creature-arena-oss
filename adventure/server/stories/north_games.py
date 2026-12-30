@@ -6,13 +6,14 @@ through north_go and north_give.
 """
 from math import atan2, cos, dist, pi, sin
 
-from stories.north_data import (ASIDE, BLOW, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
+from stories.north_data import (ACT, ASIDE, BLOW, CALM_IN, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
                                 NAILS, NEARBY, NOOKS, NORTH, NUAN, PEN_MID, QIU, QUIET, SCARE, SHEEP_START, SHIELD, SLIP,
-                                SLOPE_MID, SOUTH, STUDS, TEA, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
+                                SLOPE_MID, SOUTH, SPOT_KEYS, STUDS, TEA, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
                                 WIND_WARN)
 from world import north_map as nm
 from world.boxes import Aside
-from world.regions import MAPS, PASSABLE, cell, center, clear
+from world.places import SPOTS
+from world.regions import GATES, MAPS, PASSABLE, SIGNS, cell, center, clear
 
 BEAM_HINT = '横梁歪着呢，就等你了。按「扶一把」！'
 NAIL_HINT = '轮到你了。按「敲一下」！'
@@ -76,6 +77,7 @@ class NorthGames:
     def north_sheep_reset(self):
         self.n_gate = False
         self.n_gate_at = self.now
+        self.n_slip = -99  # when the last one began to wander out
         self.n_sheep = [dict(pos=center(*at), face=2, turn=0, aim=None, moving=False, slip=False)
                         for at in SHEEP_START]
 
@@ -90,17 +92,31 @@ class NorthGames:
         """With only one trainer herding, their partner works the gate and moves it on a call."""
         if QIU in self.flags:
             return None
-        crew = self.north_crew(HATCH, 230)
+        # As far as the sheep are herded, once that has begun; before it only who stands near the pen.
+        crew = self.north_crew(FIELD_MID, 420) if self.north_herding() else self.north_crew(HATCH, 230)
         if len(crew) != 1 or dist(self.players[crew[0]]['pos'], GATE_POST) <= 42:
             return None
         # Only from the field or the pen: outside the fence the button belongs to other things.
         x, y = cell(self.players[crew[0]]['pos'])
         a, b, c, d = nm.FIELD
         if not (self.north_penned(self.players[crew[0]]['pos']) or a-2 <= x <= c+2 and b-2 <= y <= d+2):
-            return None
+            # An open gate can still be called shut from out there, where nobody and nothing else wants the button.
+            if not self.n_gate or self.north_wanted(self.players[crew[0]]['pos']):
+                return None
         if QIU+'_met' not in self.flags and dist(self.players[crew[0]]['pos'], self.north_folk_of(QIU)['pos']) < 72:
             return None  # she comes first: only she tells how the herding goes
         return crew[0]
+
+    def north_wanted(self, here):
+        """Whether something else at this place wants the button: somebody, a thing, a door, a road or the stone."""
+        spots = [self.north_point(dict(SPOTS[k])) for k in SPOT_KEYS if k != ACT and self.visible_spot(SPOTS[k])]
+        at = [(s['x'], s['y']) for s in (*spots, *GATES[WIND])]+[SIGNS[WIND][1:3]]
+        return any(dist(here, center(*q)) < 72 for q in at)
+
+    def north_herding(self):
+        """Whether the herding goes on: somebody was asked for it, or has begun by themselves."""
+        return QIU not in self.flags and bool(
+            QIU+'_met' in self.flags or self.n_gate or any(self.north_penned(s['pos']) for s in self.n_sheep))
 
     def north_gate(self):
         if QIU in self.flags:
@@ -141,7 +157,9 @@ class NorthGames:
         threats = [self.players[i]['pos'] for i in crew
                    if dist(self.players[i]['pos'], GATE_POST) > QUIET]
         inside = [s for s in self.n_sheep if self.north_penned(s['pos'])]
-        leak = self.n_gate and self.now-self.n_gate_at > SLIP
+        calm = CALM_IN[len(crew) == 1]
+        for s in self.n_sheep:
+            s['in'] = s.get('in') or self.now if s in inside else None
         for s in self.n_sheep:
             s['moving'] = False
             here = s in inside or cell(s['pos']) in nm.PEN_GATE
@@ -151,10 +169,11 @@ class NorthGames:
                     and self.now-s['turn'] < 1.5):
                     # Walk a few steps in first, so that they do not block the gate.
                     self.north_step_sheep(s, toward(s['pos'], PEN_MID), 46*dt)
-                elif leak and s is min(inside, key=lambda q: dist(q['pos'], HATCH),
-                                       default=None) and not any(
-                        q['slip'] for q in self.n_sheep):
+                elif (self.n_gate and self.now-self.n_gate_at > SLIP and self.now-max(s['in'] or 0, self.n_slip) > calm
+                      and s is min(inside, key=lambda q: dist(q['pos'], HATCH), default=None)
+                      and not any(q['slip'] for q in self.n_sheep)):
                     s.update(slip=True, turn=self.now)
+                    self.n_slip = self.now
                 else:
                     self.north_graze(s, dt)
                 continue
@@ -389,6 +408,7 @@ class NorthGames:
         at, side = self.north_step(), self.north_side(i)
         if at == 'rope':
             r = self.n_rope
+            r['hand'] = True
             if side == 0 and r['mode'] == 'ready':
                 self.north_throw(r['miss'] >= 2 or .28 <= self.north_mark() <= .72)
             elif side == 1 and r['mode'] in ('fly', 'catch') and r['good'] and self.now-r['t'] > .35:
@@ -405,6 +425,10 @@ class NorthGames:
             self.north_prompted(i)
             self.n_nail['hands'] = {*self.n_nail.get('hands', ()), side}  # also when it is not their turn
             self.north_hammer(side)
+
+    def north_turn(self):
+        """The seat whose blow is next, or None when the partner or Machamp hammers there. Two at that end: the first."""
+        return next(iter(self.north_hands()[self.n_nail['done'] % 2]), None)
 
     def north_prompted(self, i):
         """They have found the button: the hint is not said again for a while."""
@@ -490,12 +514,13 @@ class NorthGames:
                         self.notice(i, '力气小了一点，绳子没够到对岸。等指针走到绿色那段再抛。' if r['weak'] else
                                     '力气大了一点，绳子飞过了头。等指针走到绿色那段再抛。')
             elif (r['mode'] == 'catch'
-                  and (not north and t > .3 or north and r['miss'] >= 2 and t > 1)):
+                  # Never without a hand of theirs: with one page back before the other it tied itself.
+                  and (not north and t > .3 or north and r['miss'] >= 2 and r.get('hand') and t > 1)):
                 self.north_caught()
             elif r['mode'] == 'catch' and t > LIES:
                 r.update(mode='back', t=self.now, miss=r['miss']+1)
                 self.north_pop('plop', center(32, 11))
-                for i in north:
+                for i in north if r['miss'] < 3 or r['miss'] % 4 == 0 else ():  # Machamp goes on throwing
                     self.notice(i, '绳子滑回去了。看它往哪边飘，站进雪地上的圈里再接。')
                 for i in south:
                     self.notice(i, '抛得正好，对岸没接住。再抛一次吧。')

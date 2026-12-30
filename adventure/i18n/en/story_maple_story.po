@@ -170,6 +170,10 @@ msgid "问问中央站的站长，有没有见过那个往北走的人。"
 msgstr "Ask the stationmaster at Central Station whether he has seen the man heading north."
 
 #: server/stories/maple_story.py
+msgid "去枫桥镇看看，问问有没有人见过那个往北走的人。"
+msgstr "Go to Maple Bridge and ask whether anybody has seen the man heading north."
+
+#: server/stories/maple_story.py
 msgid "往北的货车还没排上时刻表。等车的时候，去枫桥双人道馆试试。"
 msgstr "The freight train north isn’t on the timetable yet. While you wait, try the Maple Bridge Twin Gym."
 

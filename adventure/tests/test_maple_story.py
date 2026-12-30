@@ -46,6 +46,38 @@ class Story(Town):
         self.f.stop(i)
 
 
+class JournalBefore(Story):
+    def test_the_freight_train_comes_after_the_station_master(self):
+        """On North Wind Mountain the journal spoke of a train nobody had mentioned yet, and of waiting for it."""
+        f = self.f
+        for been in (False, True):
+            with self.subTest(been=been):
+                if not been:
+                    f.visited[0].remove(mt.TOWN)
+                hint = f.maple_goal_location(0, 'maple')
+                self.assertNotIn('货车', str(hint['next']))
+                self.assertIn('往北走的人', str(hint['next']))
+                self.assertEqual('枫桥镇' if not been else SPOTS[ms.MASTER]['name'], str(hint['name']))
+                f.visited[0].append(mt.TOWN)
+        self.heard(ms.LOST)
+        self.assertIn('货车', str(f.maple_goal_location(0, 'maple')['next']))
+
+
+class FarTrain(Story):
+    def test_the_words_on_arrival_name_the_train(self):
+        """Off the long-distance train it said that they had come to a signpost, as from a stone."""
+        f = self.f
+        s, z = SPOTS['long_train'], next(z for z in range(1, 6) if z != mt.TOWN)
+        for i in (0, 1):
+            self.put(i, mt.TOWN, s['x'], s['y'])
+        f.warp_go(0, z)
+        self.assertEqual(z, f.players[0]['region'])
+        self.assertIn('坐远途列车来到了', str(f.notices[0][1]))
+        self.assertIn('想回去，就找旁边的石碑', str(f.notices[0][1]))  # nobody found the way back in Tide town
+        f.warp_go(0, mt.TOWN)
+        self.assertNotIn('列车', str(f.notices[0][1]))
+
+
 class Together(Story):
     def test_the_station_master_tells_both_and_only_once(self):
         f = self.f

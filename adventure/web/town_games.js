@@ -189,23 +189,32 @@ export function share(on) {
   both=on; document.body.toggleAttribute('data-town-shared',on)
 }
 function raceLine() { const me=play.runners?.find(r=>r[2]===seat); return !me?'':me[7]!=null?tr('跑完啦！'):me[5]?{flower:tr('{name}停下来闻花了——喊它！', { name: me[1] }),butterfly:tr('{name}追蝴蝶去了——喊它！', { name: me[1] }),nap:tr('{name}趴下打盹了——喊它！', { name: me[1] }),dance:tr('{name}跳起舞来了——喊它！', { name: me[1] })}[me[5]]:tr('第 {lap} / {laps} 圈', { lap: Math.min(play.laps,Math.floor(me[4])+1), laps: play.laps }) }
+// The stop of the little train nearest to a place.
+export const stopFor=(stops,x,y)=>stops.reduce((a,b)=>Math.hypot(b.x-x,b.y-y)<Math.hypot(a.x-x,a.y-y)?b:a)
 function strip(town) {
   const bar=$('townBar'), stops=index?.town?.train.stops||[], text=bar.children[1], g=bar.firstChild.getContext('2d')
   let line='', list=[], point=null
+  const job=town.job?.mine&&!town.job.done?town.job:null, p=state.players[seat].pos
+  if(job&&(ride||!town.invite)) point=Math.atan2(job.y*24+12-p[1],job.x*24+12-p[0])
   if(!ride&&town.invite) { line=tr('{name}在玩「{title}」',{name:town.invite.name,title:town.invite.title}); list=[['a',tr('一起玩'),'joinTown'],['b',tr('先不了'),'passTown']] }
   else if(ride) {
     const st=trainAt(clock(state.scene.trip,now())), stop=st.stop!=null
     line=(stop?tr('{name} · 停站中', { name: stops[st.stop].name }):tr('下一站 {name} · {n} 秒', { name: stops[st.next].name, n: Math.max(1,Math.ceil(st.left)) }))+(ride.off&&!stop?' · '+tr('到站就下'):'')
+    if(job&&stops.length) line+=' · '+tr('包裹给{name}，在{stop}下车最近',{name:job.name,stop:stopFor(stops,job.x,job.y).name})
     list=[['a',ride.car?tr('挥手'):tr('拉汽笛')],['x',tr('换车厢')],...(ride.car===2&&!town.away?[['y',tr('叫醒爷爷')]]:[]),['b',stop?tr('下车'):ride.off?tr('再坐会儿'):tr('下站下车')]]
-  } else if(town.job?.mine && !town.job.done) {
-    const p=state.players[seat].pos, j=town.job; point=Math.atan2(j.y*24+12-p[1],j.x*24+12-p[0]); line=tr('把包裹送到{name}', { name: j.name })+(j.there?' · '+tr('小机器人已经到了'):'')
+  } else if(job) {
+    line=tr('把包裹送到{name}', { name: job.name })+(job.there?' · '+tr('小机器人已经到了'):'')
   } else { line=tr('{name} · 小火车还有 {n} 秒', { name: stops[town.wait[0]].name, n: Math.max(1,Math.ceil(town.wait[1])) }) }
   if(text.textContent!==line) text.textContent=line
   buttons(bar.lastChild,list)
-  g.clearRect(0,0,36,36); g.save(); g.translate(18,18)
+  // The arrow is the way to go: drawn larger than the other little pictures.
+  const size=point!=null?54:36
+  if(bar.firstChild.width!==size) bar.firstChild.width=bar.firstChild.height=size
+  bar.classList.toggle('way',point!=null)
+  g.clearRect(0,0,size,size); g.save(); g.translate(size/2,size/2)
   const friend=!ride&&town.invite&&state.players[1-seat]
   if(friend) art.drawOn(g,()=>art.hero(art.dressed(friend.look,friend.outfit,friend.accessories),0,15,0,null,1))
-  else if(point!=null) { g.imageSmoothingEnabled=false; g.rotate(point+PI/2); stamp(g,props.arrow(0),0,0,2) }
+  else if(point!=null) { g.imageSmoothingEnabled=false; g.rotate(point+PI/2); stamp(g,props.arrow(0),0,0,2.8) }
   else { g.imageSmoothingEnabled=false; stamp(g,scenes.wagon(0),0,10,2) }
   g.restore()
 }

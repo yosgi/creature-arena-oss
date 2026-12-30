@@ -303,13 +303,13 @@ function readKeys(map) {
   for (const k of [...Object.keys(BUTTONS), 'left', 'right']) out.held[k] = keyDown(map[k])
   return out
 }
-// One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
+// One picture of the whole screen, whoever presses (not while they fight): Back / Share on a controller, 1 or 0 on the
 // keyboard (P is 2P's ball key).
-const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
+const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
-  if (p.press.back) camera.take()
+  if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()
   p.press.back = false
   return p
 }
@@ -612,8 +612,12 @@ function step(now) {
   // A cut runs between the two: a text for both is then said on each side (field/toast_place.js).
   if (document.body.hasAttribute('data-apart') !== (merged && apart)) document.body.toggleAttribute('data-apart', !!(merged && apart))
   ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
-  const beside = splitBattle(layout, one, two, swapped)
-  if ((document.body.dataset.splitBattle || '') !== beside) document.body.dataset.splitBattle = beside
+  const beside = splitBattle([a, b].map(x => !!(x && guard(() => x.inBattle()))), swapped)
+  if ((document.body.dataset.splitBattle || '') !== beside) {
+    if (beside) camera.clear() // also when only one of the two begins to fight
+    document.body.dataset.splitBattle = beside
+    camera.refresh()
+  }
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) {

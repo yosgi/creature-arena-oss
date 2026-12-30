@@ -194,6 +194,10 @@ class Sprout:
         p = self.players[seat]
         return p['region'] == z and math.dist(p['pos'], center(x, y)) < 48
 
+    def sprout_holds(self, i):
+        """Whether this trainer keeps the page open while the friend is at the dial."""
+        return bool(not self.solo and self.sprout_reader and self.sprout_reader[0] == i and not self.sprout_at_box(i))
+
     def sprout_open(self, seat, words='按住这一页，图案就在这儿。一松手，它又换一页。'):
         self.sprout_reader = [seat, list(self.players[seat]['pos'])]
         self.sprout_code = [random.randrange(len(SIGNS)) for _ in range(4)]
@@ -350,4 +354,5 @@ EPISODE = Episode(
     start=lambda f: f.init_sprout(),
     tick=lambda f, dt: f.tick_sprout(dt),
     seated=lambda f, i: bool(f.sprout_errand and f.solo and i == 1),
+    works=lambda f, i: f.sprout_holds(i),
     view=lambda f, i, z: dict(sprout=f.sprout_view(z)))

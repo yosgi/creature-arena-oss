@@ -19,7 +19,7 @@ from rooms.sending import Sending
 from rooms.session import Adventure
 from stories import valley, valley_words
 from stories import valley_folk as VF
-from test_story_order import hear
+from test_story_order import game, hear
 from field.beside import covers
 from world.boxes import person
 from world.places import SPOTS, STEPS, TRACKS
@@ -1367,7 +1367,7 @@ class BothStroke(Village):
             for i in (0, 1):
                 near = dist(f.valley_fox.pos, f.players[i]['pos'])
                 had[i] += .1*bool(pet and pet[1] < 4 and near < 67)
-                if f.notices[i] and f.notices[i][1] == V.PET_JOINED:
+                if f.notices[i] and f.notices[i][1] in (V.PET_JOINED, V.PET_BOTH):
                     told.add(i)
         self.run_for(1)
         self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])  # both are asked, at about the same time
@@ -1382,6 +1382,37 @@ class BothStroke(Village):
                     self.assertGreater(min(had), 3, had)
                     self.assertEqual({0, 1}, told)
 
+    def test_a_lost_connection_does_not_cost_the_question(self):
+        """Away for some seconds after the stroking, nobody was asked any more."""
+        for read in (0, 30):  # seconds with a page open before
+            for away in (1, 6, 40):
+                with self.subTest(read=read, away=away):
+                    self.morning((30, 35), (39, 34))
+                    f = self.f
+                    f.act(1, 'dismiss', None)
+                    self.pick(0, 'pet')
+                    self.run_for(1)
+                    if read:
+                        f.open_talk(0, V.ALU)
+                        for _ in range(read*10):
+                            f.pressed_at[:] = [f.now, f.now]
+                            f.tick(.1)
+                    f.offline[0] = True
+                    self.run_for(away)
+                    f.offline[0] = False
+                    f.act(0, 'dismiss', None)
+                    for _ in range(200):
+                        f.pressed_at[:] = [f.now, f.now]
+                        f.tick(.1)
+                        if f.panel[0] and f.panel[0][0] == V.DAWN:
+                            break
+                        f.act(0, 'dismiss', None)  # another word
+                    self.assertEqual(V.DAWN, f.panel[0] and f.panel[0][0])
+                    f.act(0, 'dismiss', None)
+                    for _ in range(200):
+                        f.tick(.1)
+                        self.assertNotEqual(V.DAWN, f.panel[0] and f.panel[0][0])  # once
+
     def test_side_by_side_it_is_one_moment(self):
         self.morning((30, 35), (31, 35))
         self.run_for(5)  # it has come to one of them
@@ -1390,6 +1421,63 @@ class BothStroke(Village):
         self.assertGreater(min(had), 3)
         self.assertEqual({0, 1}, told)
         self.assertLess(self.f.now-began, 6)
+
+
+class SameKeys(Village):
+    def test_ninetales_has_the_same_keys_at_dawn_and_at_the_grave(self):
+        """E stroked it at dawn and invited it at the grave: who only wanted to stroke it had it in the team."""
+        f = self.f
+        f.flags.update({V.FOX: V.STOP, V.FADE: 'done', V.DAY: '0'})
+        pages = {}
+        for key in (V.DAWN, V.FOX):
+            f.tide_open(0, key)
+            pages[key] = [cmd for cmd, _ in f.actions(0)['buttons']]
+        self.assertEqual(['pet', 'join', 'later'], pages[V.DAWN])
+        self.assertEqual(pages[V.DAWN], pages[V.FOX])
+
+
+class SameWays(Village):
+    def test_together_has_one_place_in_every_battle(self):
+        """Alone "together" was E at Ninetales and Q at Gengar."""
+        import re
+        f = self.f
+        for solo, want in ((True, ['fight', 'coop']), (False, ['coop', 'fight'])):
+            f.solo = solo
+            self.assertEqual(want, [cmd for cmd, _ in f.fight_buttons(0)])
+            self.assertEqual(want, [c for c, _ in f.battle_buttons(0, dict(SPOTS[V.FOX])) if c in want])
+        for path in (Path(valley.__file__).parent).glob('*.py'):  # nobody writes an order of their own
+            for line in path.read_text('utf-8').splitlines():
+                if re.search(r"\['coop', ", line):
+                    self.assertTrue('ways' in line, (path.name, line))
+
+
+class WayOn(Village):
+    def test_the_news_the_journal_and_the_path_name_one_way(self):
+        """The news said north, where a broken bridge is; the journal named a tunnel, and the sign beside it a cave."""
+        from stories.story_order import STAGES
+        news = str(next(stage.news for stage in STAGES if Z('mist_pines') in stage.zones))
+        for flags in ({V.FOX: V.STOP, V.FADE: 'done', V.DAY: '0'}, {V.FOX: V.LEAVE, V.DAY: '0'}):
+            with self.subTest(flags):
+                self.setUp()
+                f = self.f = game(5)
+                f.flags.update(flags)
+                self.put(0, 26, 33)
+                self.assertIn(Z('mist_pines'), f.story_regions())
+                goal = f.view(0)['goal']
+                self.assertEqual((V.TRACK, VALLEY), (goal['id'], goal['z']))
+                self.assertNotIn('via', goal)
+                s = SPOTS[V.TRACK]
+                self.assertEqual((s['x'], s['y']), (goal['x'], goal['y']))
+                for text in (news, str(goal['hint'])):
+                    self.assertIn(s['name'], text)
+                    self.assertIn('雾松林', text)
+                    self.assertIn('西边', text)
+                    self.assertNotIn('北', text)
+                self.assertLess(s['x'], min(x for x, y in V.VILLAGE['houses']))  # west of the village
+                self.assertTrue(f.valley_visible(V.TRACK))
+
+    def test_before_the_choice_no_path_is_named(self):
+        self.assertIsNone(self.f.valley_way_on(0, Z('mist_pines')))
 
 
 class Ground(Village):
@@ -1440,6 +1528,17 @@ class Saves(Village):
             self.assertTrue(saves.restore(new, 'a'))
             self.game, self.f = new.game, new.game.field
             self.f.offline = [False, False]
+
+    def test_only_who_stroked_it_is_asked_again(self):
+        """Loading makes one record of both: the friend was taken for somebody who had stroked it too."""
+        for seat in (0, 1):
+            with self.subTest(seat):
+                self.setUp()
+                f = self.f
+                f.flags.update({V.FOX: V.STOP, V.FADE: 'done', V.DAY: str(f.life.day(f.now))})
+                f.seen[seat][V.STROKED] = 1
+                self.reload()
+                self.assertEqual([seat == 0, seat == 1], [V.STROKED in seen for seen in self.f.seen])
 
     def test_old_choices_load_into_the_matching_stage(self):
         f = self.f

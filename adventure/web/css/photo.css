@@ -25,34 +25,15 @@
   opacity:0; border-radius:3px; outline:1px solid #1427284d; pointer-events:none; will-change:transform,opacity;
 }
 @media (max-height:500px) { #photoButton, #photoNote { top:46% } }
-/* One arena for both: the hands grow upward along both sides, so the button stands above 1P's hand, at the end of the
-   line with the "split" button (couch.html). The note opens below it. */
-body.shared-battle #photoButton { top:76px; left:calc(var(--seatWidth) - 56px); transform:none }
-/* In a narrower window the bar may take two lines, and the split button is elsewhere. */
-@media (max-aspect-ratio:3/2) { body.shared-battle #photoButton { top:84px } }
-/* Larger panels: below the taller bar, and on a low window there is no free place left. The key still takes pictures. */
-html.big-battle body.shared-battle #photoButton { top:112px }
-@media (max-height:800px) { html.big-battle body.shared-battle #photoButton { visibility:hidden } }
-body.shared-battle #photoNote { top:130px; left:10px; max-width:calc(var(--seatWidth) - 20px); box-sizing:border-box; transform:none }
-/* Alone on a phone held upright the field is as wide as the window: the free line under the name of the opponent. */
-@media (max-width:600px) and (min-aspect-ratio:1/3) and (max-aspect-ratio:3/4) {
-  body:not(.shared-battle):has(#game.combat) #photoButton { top:58px; width:42px; height:42px; transform:none }
-}
-/* On a split screen with a battle in the left half: under the cards beside the field, or hidden where there is no such
-   place (a narrow half, a low window, larger panels). */
-body[data-split-battle=other] #photoButton { visibility:hidden }
-body[data-split-battle=stack] #photoButton { left:calc(50% - 58px); top:auto; bottom:100px; transform:none }
-@media (max-height:699px) { body[data-split-battle=stack] #photoButton { visibility:hidden } }
-html.big-battle body[data-split-battle=stack] :is(#photoButton, .photoFly) { bottom:120px }
-@media (max-height:849px) { html.big-battle body[data-split-battle=stack] #photoButton { visibility:hidden } }
-/* The picture of a battle is small and beside the field, where it covers no ring. */
-body.shared-battle .photoFly { left:14px; top:134px; width:min(var(--seatWidth) - 28px, 190px); margin:0; translate:none }
-body[data-split-battle=stack] .photoFly { left:calc(50% - 142px); top:auto; bottom:100px; width:130px; margin:0; translate:none }
-body[data-split-battle=other] .photoFly { left:8px; top:54px; width:90px; margin:0; translate:none }
-body[data-split-battle=right] .photoFly { left:60px; top:46%; width:160px; margin:0; translate:none }
-#game.combat > .photoFly { left:auto; right:8px; top:52px; width:90px; margin:0; translate:none }
-body[data-battle=side] #game.combat > .photoFly { left:16px; right:auto; top:44%; width:130px; margin:0; translate:none }
-body[data-battle=stack] #game.combat > .photoFly { right:14px; top:auto; bottom:100px; width:120px; margin:0; translate:none }
+/* There are no pictures of a battle (game/photo.js). While only the left half of a split screen fights, the button moves to
+   the half on the map, and its picture stays there. */
+body[data-split-battle=left] #photoButton { left:calc(50% + 10px) }
+body[data-split-battle=left] #photoNote { left:calc(50% + 10px + 54px*var(--ui)); max-width:calc(50% - 90px) }
+body[data-split-battle=left] .photoFlash { left:50% }
+body[data-split-battle=right] .photoFlash { right:50% }
+body[data-split-battle=left] .photoFly { left:75% }
+body[data-split-battle=right] .photoFly { left:25% }
+body:is([data-split-battle=left],[data-split-battle=right]) .photoFly { width:min(24vw,220px); margin-left:calc(min(24vw,220px) / -2) }
 
 /* The album on the title page (game/album.js). */
 dialog#album { color:#fff6dc; width:min(96*var(--vw),1040px); height:min(94*var(--vh),760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }

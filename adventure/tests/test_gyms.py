@@ -336,7 +336,7 @@ class Staff(unittest.TestCase):
                 self.assertIsNone(f.staff_approach[0])
                 f.act(0,'gym',dict(talk=key))
                 point = f.view(0)['trip']['point']
-                self.assertEqual(['hint','coop','fight'],[b[0] for b in point['buttons']])
+                self.assertEqual(['hint','fight','coop'],[b[0] for b in point['buttons']])
                 # Everything is said by the apprentice, nothing by the narrator.
                 for line in point['text'].split('\n'):
                     self.assertRegex(line,'^「.+」$')

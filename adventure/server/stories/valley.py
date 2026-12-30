@@ -33,12 +33,12 @@ from stories.valley_words import (
     FLOWER, FOX, FOX_GRAVE, FOX_MOUTH, FOX_WAITS, GIVE_LINES, GRANNY, GRAVE, GRAVE_BY_ONESELF, GRAVE_LINES,
     GRAVE_MOSS, GRAVE_STAND, GRAVE_TALK, GU, GUEST, GUEST_LINE, GUEST_TALK, HOUSE_GAP, HOUSE_TIME, KIDS, LAID, LATE, LEAVE,
     LEVEL, LOGS, LOOK, LOOKING, LOOK_LINES, MEAL, MEAL_LINES, MEMORY, MEMORY_LINES, MET, MORE_ODD, MORE_TRUTH, MOUTH, NEAR, NOTE, ODD,
-    PET_JOINED, PET_REST, PLAYING, POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT,
+    PET_BOTH, PET_JOINED, PET_REST, PLAYING, POWER, REST, REST_LINES, SAME, SEEN_GRAVE, SEEN_WELL, SEND, SEND_LINES, SENT,
     SHADOWS, SPOT_KEYS, STANDING, STAY, STAY_LINES, STILL, STOP, STORY, STROKED, TABLE, TALKS, TINDER, TRACK,
     TRUTH_LINES, VALLEY, VISITED, WELL, WELL_LINES, WHOSE_GRAVE)
 from world.boxes import Aside, creature, person, union
 from world.places import SPOTS, TRACKS
-from world.regions import TILE, VILLAGE, cell, center, clear
+from world.regions import TILE, VILLAGE, Z, cell, center, clear
 
 # First the wish of both, then whether they step up or think again.
 WISH = {'stop': '让它停下来', 'stay': '让它留在这一天'}
@@ -356,6 +356,14 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             out['guard'] = 1
         return dict(valley=out)
 
+    def valley_way_on(self, i, z):
+        """Once the village is over the old path leads straight to the Misty Pines: the news, the journal, the map and
+        the path itself name that one way. The gate beside it leads into the cave."""
+        if z != Z('mist_pines') or self.players[i]['region'] != VALLEY or not self.open_track(FOX):
+            return None
+        s = SPOTS[TRACK]
+        return dict(id=TRACK, x=s['x'], y=s['y'], hint='在雾松林。沿着村子西边的「褪色的古道」走，就到了。')
+
     def valley_target(self):
         """Whom to visit now."""
         phase = self.valley_phase()
@@ -515,12 +523,12 @@ class ValleyStory(ValleyWalk, ValleyFolk):
         if phase == 'ruin':
             rows = (('旁白', '九尾守在墓前，看见你，尾巴轻轻摇了摇。亮着火的尾尖又多了几条。' if self.valley_days()
                      else '九尾坐在墓前，望着山口的太阳。'),)
-            return '九尾', rows, [['join', '邀请九尾同行'], ['pet', '摸摸它的头'], ['later', '以后再说']]
+            return '九尾', rows, [['pet', '摸摸它的头'], ['join', '邀请九尾同行'], ['later', '以后再说']]  # the keys of the morning
         if FOX in self.busy_sites:
             return '九尾', (('旁白', '这里已经有人在和九尾对战了。'),), []
         if self.valley_can_fight():
             rows = (('旁白', '九尾挡在绯婆婆身前。它没有躲开，也没有先动手。'),)
-            return '九尾', rows, [['coop', '两个人一起上前'], ['fight', '一个人上前'], ['undo', '再想想']]
+            return '九尾', rows, [*self.ways_in([['coop', '两个人一起上前'], ['fight', '一个人上前']]), ['undo', '再想想']]
         rows, mine, other = TRUTH_LINES, self.valley_votes.get(i), self.valley_votes.get(1-i)
         if other and not self.solo:
             rows = (('旁白',
@@ -800,6 +808,8 @@ class ValleyStory(ValleyWalk, ValleyFolk):
             if waited < 3.5 or not (self.valley_free(i) or waited > ASKS or i not in here):
                 continue
             self.valley_ask[i] = None
+            if self.offline[i]:
+                continue  # back again it comes to them once more, and then they are asked (valley_stroke_again)
             self.valley_answered(i)
             if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
                 self.stop(i)
@@ -1050,6 +1060,7 @@ EPISODE = Episode(
     },
     told={VISITED: lambda f, i: VISITED in f.flags, WHOSE_GRAVE: lambda f, i: SEEN_GRAVE in f.flags, SHADOWS: lambda f, i: ODD in f.flags},
     visible=lambda f, key: f.valley_visible(key),
+    way_on=lambda f, i, z: f.valley_way_on(i, z),
     point=lambda f, point: f.valley_spot(point),
     opened=lambda f, i, key: f.valley_inspected(i, key),
     panel=lambda f, i, key, ticket: f.valley_point(i, key, ticket),

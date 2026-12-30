@@ -204,6 +204,8 @@ class Trip:
             point['joint'] = joint
         if point and (away := self.own_choice(i, point['buttons'])):
             point['own'] = away
+        if point and self.listen[i] is not None and any(works(self, i) for works in hooks('works')):
+            point['works'] = True
         if point and self.reads_along(i):
             point['along'] = True
         return dict(dict(

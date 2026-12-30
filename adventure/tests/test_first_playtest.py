@@ -11,14 +11,16 @@ from types import SimpleNamespace
 
 import test_friend_first as friends
 from activities.life import HOUR
+from creatures.field_data import FORMS
 from field.settle import SETTLE
-from stories import registry, lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
+from stories import bay_data, registry, lamplight, maple_eggs, maple_town as mt, meadow as meadow_road, sprout
 from stories.meadow_data import MEADOW
+from stories.ranch import FRAUD
 from test_chapter4_world import field
 from test_maple_town import Town
 from test_shown_is_done import Page
 from world.places import SPOTS
-from world.regions import SIGNS, Z, center
+from world.regions import MAPS, SIGNS, Z, center, clear
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 
@@ -219,24 +221,55 @@ class BothWantTheDuel(unittest.TestCase):
                 f.act(0, 'pledge', [f.panel[0][1], cmd])
             f.tick(.1)
 
-    def test_a_friend_who_never_comes_back_leaves_the_decision_to_who_is_there(self):
-        for outcome in 'AB':  # their creature fights by itself, and may win
-            with self.subTest(outcome=outcome):
-                self.setUp()
-                self.quarrel()
-                f = self.f
-                self.hold(None, None, .2)
-                f.pressed_at[1] = -999
-                self.alone('go')
-                trial = f.fights[0]
-                self.assertTrue(trial.duel)
-                f.finish_trial(trial, outcome)
-                f.act(0, 'ok', None)
-                f.tick(.1)
-                self.assertEqual((None, None), tuple(f.results))
-                self.assertEqual((0, outcome == 'B'), (f.joint_view(0)['chief'], f.joint_view(0)['gave']))
-                self.alone('sleep')
-                self.assertEqual([None, None], f.panel)
+    def test_nobody_fights_a_friend_who_is_not_there(self):
+        """The creature of the friend fought by itself, won, and then the page said that the loser had the say."""
+        for there in (0, 1):
+            for when in ('at once', 'later'):
+                with self.subTest(there=there, when=when):
+                    self.setUp()
+                    self.quarrel()
+                    f = self.f
+                    self.hold(None, None, .2)
+                    if when == 'later':
+                        self.hold('go' if there == 0 else None, 'go' if there else None, 3)
+                    f.pressed_at[there], f.pressed_at[1-there] = f.now, -999
+                    f.tick(.1)
+                    self.assertEqual([None, None], f.fights)
+                    self.assertNotEqual(SETTLE, f.panel[there][0])
+                    view = f.joint_view(there)
+                    self.assertEqual((there, 'away'), (view['chief'], view['gone']))
+                    for _ in range(20):
+                        if f.panel[there]:
+                            f.act(there, 'pledge', [f.panel[there][1], 'sleep'])
+                        f.tick(.1)
+                    self.assertEqual(([None, None], [None, None]), (f.panel, f.fights))
+
+    def test_the_words_change_when_the_friend_is_back(self):
+        self.quarrel()
+        f = self.f
+        self.hold(None, None, .2)
+        f.pressed_at[0], f.pressed_at[1] = f.now, -999
+        f.tick(.1)
+        self.assertEqual('away', f.joint_view(0)['gone'])
+        f.act(1, 'move', [1, 0])
+        self.assertEqual('', f.joint_view(0)['gone'])
+
+    def test_nobody_decides_alone_about_the_coins_of_both(self):
+        f = self.f
+        self.assertTrue(f.costs(FRAUD))
+        self.assertFalse(f.costs(SETTLE))
+        f.settling = dict(key=FRAUD, host=0, hour=None, duel=None)
+        f.choose_alone(0, True, 'away')
+        self.assertIsNone(f.decider)
+
+    def test_the_small_print_says_what_happened(self):
+        words = node('''
+          globalThis.addEventListener = () => {}; globalThis.window = globalThis; globalThis.localStorage = {getItem: () => null, setItem() {}}
+          globalThis.matchMedia = () => ({matches: false, addEventListener() {}})
+          globalThis.document = {documentElement: {lang: 'zh', dataset: {}, hasAttribute: () => false}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null}
+          const { jointHint } = await import('./choices.js')
+          console.log(JSON.stringify(['away', 'won'].map(gone => jointHint({here: true, chief: 0, gave: true, gone}, [], ['甲', '乙'])))); process.exit(0)''')
+        self.assertEqual(['乙这会儿不在，这次甲来定', '乙赢了，可是这会儿不在，这次甲来定'], words)
 
     def test_a_friend_who_is_back_for_the_result_closes_it_and_decides_when_they_won(self):
         for outcome in ('A', 'B', 'draw', 'error'):
@@ -246,8 +279,8 @@ class BothWantTheDuel(unittest.TestCase):
                     self.quarrel()
                     f = self.f
                     self.hold(None, None, .2)
-                    f.pressed_at[1] = -999
-                    self.alone('go')
+                    self.hold('go', 'go')
+                    f.pressed_at[1] = -999  # gone during the duel
                     f.finish_trial(f.fights[0], outcome)
                     f.tick(.1)
                     f.act(1, 'move', [1, 0])  # back, and not on the button yet
@@ -275,14 +308,12 @@ class BothWantTheDuel(unittest.TestCase):
                 self.quarrel()
                 f = self.f
                 self.hold(None, None, .2)
-                if there:
-                    self.hold('go', 'go')
-                else:
+                self.hold('go', 'go')
+                if not there:
                     f.pressed_at[1] = -999
-                    self.alone('go')
                 f.finish_trial(f.fights[0], outcome)
                 f.act(0, 'ok', None)
-                for _ in range(700 if there else 10):  # who fought and then went counts as gone after a minute
+                for _ in range(700):  # who fought and then went counts as gone after a minute
                     f.pressed_at[0] = f.now
                     f.tick(.1)
                 self.assertEqual(([None, None], None, [None, 0]), (f.results, f.settling, f.split))
@@ -307,6 +338,7 @@ class BothWantTheDuel(unittest.TestCase):
             f.tick(.1)
         self.assertIsNone(f.results[1])
         self.assertIsNotNone(f.panel[0])
+        self.assertEqual((0, 'won'), (f.joint_view(0)['chief'], f.joint_view(0)['gone']))
         self.alone('sleep')
         self.assertEqual([None, None], f.panel)
 
@@ -326,17 +358,6 @@ class BothWantTheDuel(unittest.TestCase):
           console.log(JSON.stringify([jointHint({here: true, chief: 0, gave: true}, [], ['甲', '乙']), jointHint({here: true, chief: 0, gave: false}, [], ['甲', '乙'])])); process.exit(0)''')
         self.assertNotIn('赢', words[0])
         self.assertIn('赢', words[1])
-
-    def test_a_friend_who_put_the_controller_down_holds_nobody_up(self):
-        self.quarrel()
-        f = self.f
-        self.hold(None, None, .2)
-        f.pressed_at[1] = f.now-999
-        for _ in range(14):
-            if f.panel[0]:
-                f.act(0, 'pledge', [f.panel[0][1], 'go'])
-            f.tick(.1)
-        self.assertTrue(f.fights[0])
 
 
 class InTheTown(Town):
@@ -614,7 +635,100 @@ class StartingPoints(unittest.TestCase):
                 self.assertFalse(f.lake_dragon_here())
                 self.assertFalse(n >= 3 and (f.bay_legacy() or f.bay_phase() != 'calm'))
                 goal = f.goal(0)
-                self.assertFalse(goal and goal['id'] == 'lamplight', goal)
+                # Only for the photo that is still theirs to give, never as if Ampharos were in need of help.
+                self.assertFalse(goal and goal['id'] == 'lamplight' and not (n >= 3 and f.bay_photo_waits()), goal)
+                self.assertNotIn(bay_data.GIVEN, f.flags)  # a scene to be played, not one that is over
+
+
+class OldPhoto(Town):
+    """Two rounds of play never got from the photo to the evening: here every step of it by the buttons."""
+
+    def press(self, z, key, cmd, x=0, y=1):
+        f, s = self.f, SPOTS[key]
+        f.panel, f.words = [None, None], [[], []]
+        for i in range(2):
+            f.stop(i)
+            f.players[i].update(region=z, pos=center(s['x']+x, s['y']+y))
+        f.act(0, 'site', key)
+        self.run_for(.3)
+        self.assertIn(cmd, [b[0] for b in f.actions(0)['buttons']], key)
+        f.act(0, 'resolve', [f.panel[0][1], cmd])
+        self.run_for(.3)
+
+    def dragon(self):
+        f, s = self.f, SPOTS['lamplight']
+        f.panel, f.words = [None, None], [[], []]
+        for i in range(2):
+            f.stop(i)
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        f.act(0, 'site', 'lamplight')
+        self.run_for(.3)
+        return str(f.actions(0)['text'])
+
+    def look_at(self, room):
+        f, (x, y) = self.f, MAPS[room]['inspect']
+        spot = next(center(x+a, y+b) for a, b in ((0, 1), (0, 2), (1, 1), (-1, 1), (1, 0), (-1, 0)) if clear(center(x+a, y+b), room))
+        f.panel, f.words = [None, None], [[], []]
+        for i in range(2):
+            f.stop(i)
+            f.players[i].update(region=room, pos=list(spot))
+        self.run_for(.3)
+        if f.panel[0] and f.panel[0][0] == bay_data.NORTH:  # what the photo means is said there first
+            for i in range(2):
+                f.act(i, 'dismiss', None)
+        f.act(0, 'interact', 'inspect')
+        self.run_for(1.5)
+        self.assertIn(room, f.finds[0], f.panel)
+
+    def test_from_the_hold_to_the_evening_beside_ampharos(self):
+        path = WEB.parent/'tools/stage/server.py'
+        spec = importlib.util.spec_from_file_location('stage_server', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for played in (True, False):  # as the story leaves it, and from the starting point the players used
+            with self.subTest(played=played):
+                self.setUp()
+                f = self.f
+                f.tide_story['letters'] = None
+                module.Stage.station(SimpleNamespace(f=f, quiet=lambda: None), 3)
+                if played:
+                    del f.flags[bay_data.PHOTO]
+                    self.assertEqual(bay_data.BOX, f.bay_goal()['id'])  # the journal leads there
+                    self.press(bay_data.HOLD, bay_data.BOX, 'lift')
+                self.assertIn(bay_data.PHOTO, f.flags)
+                self.assertTrue(f.keepsake(0, 'bay_photo'))
+                self.assertIn('旧照', f.tide_goal_location(0, 'lamplight')['next'])
+                self.press(Z('tide_town'), 'lamplight', 'give_photo')
+                self.assertIn(bay_data.GIVEN, f.flags)
+                self.assertEqual(bay_data.LAMP, f.panel[0][0])
+                self.assertIn('旧物', f.tide_goal_location(0, 'lamplight')['next'])
+                self.assertIn('旧物', self.dragon())  # and it says so itself
+                for room in ('lighthouse', 'photo_studio', 'wreck_hold', 'bakery'):
+                    self.look_at(Z('room.'+room))
+                    self.assertIn(Z('room.'+room), f.finds[0], room)
+                self.assertIn('傍晚六点', f.tide_goal_location(0, 'lamplight')['next'])
+                f.life.offset += (12-f.life.hour(f.now)) % 24*HOUR
+                self.assertIn('傍晚六点', self.dragon())
+                f.life.offset += (18.5-f.life.hour(f.now)) % 24*HOUR
+                self.press(Z('tide_town'), 'lamplight', 'stay')
+                self.run_for(9)
+                self.assertEqual('done', f.seen[0]['lamplight'])
+
+
+class Reeds(Town):
+    def test_who_lacks_the_partner_hears_that_the_friend_has_one(self):
+        f = self.f
+        from creatures.field_data import ability
+        key, tag = 'reed', '寻物'
+        mon = next(k for k in FORMS if ability(k) == tag)
+        for book in f.books:
+            for m in book:
+                m['form'] = next(k for k in FORMS if ability(k) != tag)
+        self.assertIn('先记着', str(f.clue_panel(0, key)[0]))
+        f.books[1][f.party[1][0]]['form'] = mon
+        said = str(f.clue_panel(0, key)[0])
+        self.assertIn('队里的', said)
+        self.assertIn(str(FORMS[mon]), said)
 
 
 if __name__ == '__main__':

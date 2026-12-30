@@ -14,7 +14,7 @@ from world.places import AFTER, SPOTS
 
 # Entries of `seen` that stay with one trainer: their own partners, talks, tips and presents.
 PERSONAL = {'firstDuel', 'evolution', 'shared', 'chestnut', 'north_more', 'north_ball',
-            'valley_flower'}
+            'valley_flower', 'valley_stroked'}
 PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:', 'met:', 'spoke:')
 WON = '胜利'
 

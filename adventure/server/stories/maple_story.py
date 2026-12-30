@@ -360,6 +360,10 @@ class MapleStory:
         z = self.players[i]['region']
         if key == MASTER:
             return dict(SPOTS[key], next='问问中央站的站长，有没有见过那个往北走的人。')
+        if key == 'maple' and self.maple_known() and not self.has_read(i, LOST):
+            # Nobody has told them of the freight train yet: the station master does.
+            return (dict(SPOTS[key], name='枫桥镇', next='去枫桥镇看看，问问有没有人见过那个往北走的人。') if TOWN not in self.visited[i]
+                    else self.maple_goal_location(i, MASTER))
         if key == 'maple' and self.maple_known() and key not in self.gym_defeats[i] and not self.maple_badge(i):
             return dict(SPOTS[key], next='往北的货车还没排上时刻表。等车的时候，去枫桥双人道馆试试。')
         if key == VIEW:

@@ -184,8 +184,12 @@ msgid "扶一把"
 msgstr "Steady it"
 
 #: server/stories/north.py
-msgid "铁锅放好了。退远一点，等它自己过来。"
-msgstr "The pot is down. Step well back and let it come to you."
+msgid "等{name}敲"
+msgstr "Wait for {name}"
+
+#: server/stories/north.py
+msgid "铁锅放好了。大家都退开十步左右，它就会自己过来。"
+msgstr "The pot is down. Everybody back off about ten steps, and it will come by itself."
 
 #: server/stories/north.py
 msgid "它嗖的一下跑了！硬抓不行。它好像一直在闻你手里的铁锅。"
@@ -222,6 +226,22 @@ msgstr "An iron pot with a bite out of it. Still usable. Better take it along."
 #: server/stories/north.py
 msgid "铲子只剩个柄。岩石堆里，有什么打了个嗝。"
 msgstr "Only the handle is left of the shovel. Somewhere in the rocks, something burps."
+
+#: server/stories/north.py
+msgid "断桥的桥头"
+msgstr "The bridgehead"
+
+#: server/stories/north.py
+msgid "羊圈"
+msgstr "The sheep pen"
+
+#: server/stories/north.py
+msgid "把三只羊都赶进羊圈，再关上门。"
+msgstr "Drive all three sheep into the pen, then shut the gate."
+
+#: server/stories/north.py
+msgid "找到毽子草，带它回暖婆婆的茶棚。"
+msgstr "Find a Hoppip and bring it back to Granny Hearth's tea shed."
 
 #: server/stories/north_data.py
 msgid "铁钉"
@@ -1070,8 +1090,8 @@ msgstr "You're welcome to the beam, dears. But there's one last little Hoppip st
 
 #. said by 暖婆婆
 #: server/stories/north_talks.py
-msgid "雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。"
-msgstr "When the snow starts falling sideways, there's a gust on the way. Stand in front of them and keep the wind off."
+msgid "雪一斜着飘，就是要起风了。站到风吹来的那一边，替它挡一挡。"
+msgstr "When the snow starts falling sideways, there's a gust on the way. Stand on the side the wind comes from and keep it off them."
 
 #: server/stories/north_talks.py
 msgid "怪力抱着木头，冲你点点头。材料还差{names}。"

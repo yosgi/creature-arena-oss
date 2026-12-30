@@ -551,6 +551,10 @@ msgid "这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来
 msgstr "This needs a partner good at {tag}. Put {mon} in front and try again."
 
 #: server/field/panels.py
+msgid "这儿得擅长「{tag}」的伙伴来。{name}队里的{mon}就擅长，让它走在最前面来试试。"
+msgstr "This needs a partner that's good at {tag}. {mon} on {name}'s team is: let it walk in front and try here."
+
+#: server/field/panels.py
 msgid "这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。"
 msgstr "This needs a partner good at {tag}. Nobody on the team is yet, so remember this place for later."
 
@@ -771,8 +775,8 @@ msgid "平手，这场不加经验。"
 msgstr "A draw. No EXP this time."
 
 #: server/field/rewards.py
-msgid "连接中断，这场不算。"
-msgstr "The connection was lost, so this one doesn't count."
+msgid "连接中断，这场不算，金币没扣。"
+msgstr "The connection was lost, so this one doesn't count and no coins were taken."
 
 #: server/field/rewards.py
 msgid "水君自己退走了，没有分出胜负，这场不加经验。"
@@ -885,6 +889,10 @@ msgstr "You need to wear the White Wings to fly from the map."
 #: server/field/signs.py
 msgid "靠近已解锁的石碑才能快速旅行。"
 msgstr "Stand by an unlocked stone to travel fast."
+
+#: server/field/signs.py
+msgid "坐远途列车来到了{place}。想回去，就找旁边的石碑。"
+msgstr "You took the long-distance train to {place}. To go back, use the stone right here."
 
 #: server/field/signs.py
 msgid "来到了{sign}"

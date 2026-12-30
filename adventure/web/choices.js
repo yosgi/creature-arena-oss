@@ -126,6 +126,10 @@ export function jointHint(joint, holds, names) {
   if (yields) return tr('这次听{name}的', { name: names[1 - yields.seat] })
   if (joint.settle && a && !b || joint.settle && b && !a) return tr('{name}也长按「决胜负」才开打', { name: names[a ? 1 : 0] })
   if (joint.settle) return tr('两个人都长按「决胜负」才开打')
+  if (joint.chief != null && joint.gone) {
+    const who = { name: names[joint.chief], mate: names[1 - joint.chief] }
+    return joint.gone === 'won' ? tr('{mate}赢了，可是这会儿不在，这次{name}来定', who) : tr('{mate}这会儿不在，这次{name}来定', who)
+  }
   return joint.chief != null && joint.gave ? tr('这次{name}说了算', { name: names[joint.chief] })
     : joint.chief != null ? tr('{name}赢了，这次{name}说了算', { name: names[joint.chief] })
     : joint.split && !a && !b ? tr('刚才没谈拢。再选得不一样，就比一场决定！')
