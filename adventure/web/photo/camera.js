@@ -62,11 +62,14 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   const lit = new Set() // the light and the picture on the screen now
   let stage = 0 // goes up with every battle: what a picture from before it would still show is left out
   let last = -AGAIN, busy = false, told = false, noteTimer = 0, warmed = false
+  let flying = 0, due = null // pictures on their way to the button, and what is to be read once they are there
   // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same.
   function clear() {
     stage++
     lit.forEach(el => el.remove())
     lit.clear()
+    flying = 0
+    due = null
     note.hidden = true
   }
   // Called with every state too: at the start of a battle the button goes at once, and after it it is back.
@@ -94,11 +97,16 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     ;(await encode(canvas.transferToImageBitmap())).small?.close()
   }
 
-  function say(text) {
+  // The picture flies over the place of the note: nothing is said before it has landed, and what stands there when the
+  // next one starts comes back after it. saved: this is the one line that is told once.
+  function say(text, saved = false) {
     clearTimeout(noteTimer)
+    due = { text, saved }
+    note.hidden = !!flying
+    if (flying) return
+    if (saved) told = true
     note.textContent = text
-    note.hidden = false
-    noteTimer = setTimeout(() => { note.hidden = true }, 2600)
+    noteTimer = setTimeout(() => { note.hidden = true; due = null }, 2600)
   }
   function flash() {
     const el = document.createElement('div')
@@ -114,6 +122,9 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     el.className = 'photoFly'
     parent.append(el)
     lit.add(el)
+    flying++
+    clearTimeout(noteTimer)
+    note.hidden = true
     const r = el.getBoundingClientRect(), x = to.left + to.width / 2 - r.left - r.width / 2, y = to.top + to.height / 2 - r.top - r.height / 2
     const frames = still() ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }]
       : [{ transform: 'scale(1.1) rotate(-2deg)', opacity: 0 }, { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .16 },
@@ -121,6 +132,7 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     el.animate(frames, { duration: 1150 }).finished.finally(() => {
       el.remove()
       if (!lit.delete(el)) return
+      if (!--flying && due) say(due.text, due.saved)
       if (!still()) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 })
     })
   }
@@ -149,10 +161,7 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
       if (at === stage) fly(got.small)
       else got.small.close?.()
       await (await store()).save({ place: got.shot.place, names: got.shot.names }, got.thumb, got.photo)
-      if (!told && at === stage) {
-        say(tr('存进相册了，标题页可以看。'))
-        told = true
-      }
+      if (!told && at === stage) say(tr('存进相册了，标题页可以看。'), true)
       return true
     } catch (e) {
       console.error('photo', e)

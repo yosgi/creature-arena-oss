@@ -28,7 +28,8 @@
 /* There are no pictures of a battle (game/photo.js). While only the left half of a split screen fights, the button moves to
    the half on the map, and its picture stays there. */
 body[data-split-battle=left] #photoButton { left:calc(50% + 10px) }
-body[data-split-battle=left] #photoNote { left:calc(50% + 10px + 54px*var(--ui)); max-width:calc(50% - 90px) }
+body[data-split-battle=left] #photoNote { left:calc(50% + 10px + 54px*var(--ui)) }
+body:is([data-split-battle=left],[data-split-battle=right]) #photoNote { max-width:min(360px,calc((50% - 26px - 54px*var(--ui))/var(--ui))) }
 body[data-split-battle=left] .photoFlash { left:50% }
 body[data-split-battle=right] .photoFlash { right:50% }
 body[data-split-battle=left] .photoFly { left:75% }

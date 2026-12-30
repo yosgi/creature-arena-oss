@@ -130,11 +130,11 @@ class NotInABattle(unittest.TestCase):
         """The picture flew over the opening of the battle, and "saved" stood there. It is saved all the same."""
         source = (WEB / 'photo/camera.js').read_text('utf-8')
         body = source[source.index('export function createCamera'):].replace('export ', '', 1)
-        for how in ('never', 'before the picture is ready', 'while it flies', 'while it says so', 'only the friend'):
+        for how in ('never', 'one more', 'before the picture is ready', 'while it flies', 'while it says so', 'only the friend'):
             with self.subTest(how):
                 got = self.node(self.CAMERA+"""
-                  const how=%s, there=new Set(), saved=[], AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=String, offscreen=()=>false
-                  const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(()=>{})}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
+                  const how=%s, there=new Set(), saved=[], flights=[], AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=String, offscreen=()=>false
+                  const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(done=>flights.push(done))}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
                   const plain=page, compose=page
                   document.createElement=page
                   const parent={append:(...a)=>a.forEach(e=>there.add(e))}
@@ -146,11 +146,20 @@ class NotInABattle(unittest.TestCase):
                   const camera=createCamera({parent,ready:()=>on,look:()=>({place:'',names:[]}),sound(){},keys:()=>'P'})
                   const begins=()=>{ if(how==='only the friend') camera.clear(); else { on=false; camera.refresh() } }
                   performance.now=()=>1e6
+                  const look=()=>[saved.length,[...there].filter(e=>/photoFl/.test(e.className)).length,![...there].find(e=>e.id==='photoNote').hidden]
+                  const land=async()=>{ flights.splice(0).forEach(done=>done()); for(let n=0;n<9;n++) await null }
                   await camera.take()
-                  if(how==='while it says so'||how==='only the friend') begins()
-                  const seen=[...there].filter(e=>/photoFl/.test(e.className)).length, note=[...there].find(e=>e.id==='photoNote')
-                  console.log(JSON.stringify([saved.length,seen,!note.hidden]))""" % (json.dumps(how), body))
-                self.assertEqual([1, 2, True] if how == 'never' else [1, 0, False], got)
+                  const flies=look()
+                  if(how==='only the friend') begins()
+                  await land()
+                  const out=[flies,look()]
+                  if(how==='while it says so') { begins(); out.push(look()) }
+                  if(how==='one more') { performance.now=()=>2e6; await camera.take(); out.push(look()); await land(); out.push(look()) }
+                  console.log(JSON.stringify(out))""" % (json.dumps(how), body))
+                # The picture lies over the place of the note while it flies: the note waits until it has landed.
+                flies, reads, gone = [1, 2, False], [1, 0, True], [1, 0, False]
+                self.assertEqual({'never': [flies, reads], 'one more': [flies, reads, [2, 2, False], [2, 0, True]], 'only the friend': [flies, gone],
+                                  'while it says so': [flies, reads, gone]}.get(how, [gone, gone]), got)
 
     def test_whoever_fights_takes_none_with_the_key(self):
         self.assertIn('if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()', (WEB / 'couch.js').read_text('utf-8'))
@@ -166,6 +175,9 @@ class NotInABattle(unittest.TestCase):
             # Nor does the light of the shutter reach the battle: it ends at the middle on that side.
             self.assertIn(f'body[data-split-battle={half}] .photoFlash {{ {half}:50% }}', css)
         self.assertLess(css.index('.photoFlash { position:fixed; inset:0'), css.index('[data-split-battle=left] .photoFlash'))
+        # The note keeps to that half as well, with large text too.
+        self.assertRegex(css, r'body\[data-split-battle=left\] #photoNote \{ left:calc\(50% \+')
+        self.assertIn('body:is([data-split-battle=left],[data-split-battle=right]) #photoNote { max-width:min(360px,calc((50% - 26px - 54px*var(--ui))/var(--ui))) }', css)
         for gone in ('shared-battle', '.combat', 'data-battle'):  # there is no button in a battle that needs a place
             self.assertNotIn(gone, css)
 
