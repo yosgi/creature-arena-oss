@@ -51,3 +51,15 @@ export function person(art, objects, s, t, wet) {
     if (open) umbrella(art, x, y, '#e0a83c')
   }])
 }
+
+// A paper bag from the shops, hanging from the hand: beside the body from the front and the back, in
+// front of the coat from the side. (x, y) is the ground between the feet; face as in art.hero.
+const PAPER = [['#f3c25a', '#d9983a', '#fff0c4'], ['#8cc9b2', '#5d9a86', '#e4f6ec'], ['#f0a08c', '#cf6f62', '#ffe6dc']]
+export function shoppingBag(art, x, y, face, n) {
+  const [paper, shade, label] = PAPER[n % PAPER.length], turned = face % 4
+  const u = Math.round(x * 2) / 2 + (turned ? face < 4 ? 2 : -2 : 7), v = Math.round(y * 2) / 2
+  const r = (a, b, w, h, colour) => art.rect(u + a, v + b, w, h, colour)
+  r(-2, -9, 1, 2, INK); r(1, -9, 1, 2, INK); r(-1, -10, 2, 1, INK)
+  r(-3, -7, 6, 7, INK)
+  r(-2, -6, 4, 5, paper); r(1, -6, 1, 5, shade); r(-2, -6, 4, 1, label); r(-1, -4, 2, 2, label)
+}

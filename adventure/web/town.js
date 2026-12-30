@@ -8,7 +8,7 @@ import { lampOn, starsOut } from './maps/maple_bridge_eggs.js'
 import { hall } from './maps/maple_state.js'
 import { houses } from './maps/maple_bridge_life.js'
 import { freight } from './maps/maple_bridge_things.js'
-import { person, umbrella } from './maps/maple_bridge_people.js'
+import { person, shoppingBag, umbrella } from './maps/maple_bridge_people.js'
 import { deskLady } from './town_rooms.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
@@ -549,7 +549,7 @@ function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet,st
     objects.push([w.y,()=>{
       art.hero(art.dressed(p.look,p.outfit),w.x,w.y-cheer,face,w.moving?now*p.pace/4.4:null,.95)
       if(wet) umbrella(art,w.x,w.y,BROLLIES[n%BROLLIES.length])
-      if(p.bag) { art.rect(w.x+6,w.y-11,7,8,DARK); art.rect(w.x+7,w.y-10,5,6,n%2?'#e9b34f':'#7fb7a4') }
+      if(p.bag) shoppingBag(art,w.x,w.y-cheer,face,n)
     }])
     if(!w.moving && !guest && !quiet && pos.some(([a,b])=>Math.hypot(w.x-a,w.y-b)<44)) {
       const list=REMARKS()[wet?2:hour>=17||hour<6?1:0], text=list[(n+Math.floor((now+p.rest)/9))%list.length]

@@ -782,6 +782,24 @@ class Client(unittest.TestCase):
             for a, b in zip(want, rows):
                 self.assertLess(dist(a[:2], b[:2]), .5, t)
 
+    def test_a_shopping_bag_hangs_from_the_hand(self):
+        """It was a plain box floating beside everybody who walked past, whichever way they went."""
+        import subprocess
+        from pathlib import Path
+        script = ('const P=await import(%s);const all=[];for(let f=0;f<8;f++){const q=[];'
+                  'P.shoppingBag({rect:(x,y,w,h)=>q.push([x-100,y-200,w,h])},100,200,f,1);all.push(q)}'
+                  'console.log(JSON.stringify(all))') % json.dumps(
+            (Path(__file__).parents[1]/'web/maps/maple_bridge_people.js').as_uri())
+        res = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr)
+        for face, rects in enumerate(json.loads(res.stdout)):
+            left, right = min(r[0] for r in rects), max(r[0]+r[2] for r in rects)
+            self.assertLessEqual(max(r[1]+r[3] for r in rects), 0, 'drags on the ground')
+            self.assertLess(min(r[1] for r in rects), -7, 'no handle up to the hand')
+            # The near hand from the side, the outer one from the front and the back.
+            middle = 7 if face % 4 == 0 else 2 if face < 4 else -2
+            self.assertEqual(middle, (left+right)/2, face)
+
     def test_the_parcel_stays_in_sight_on_the_little_train(self):
         """The arrow was tiny, and on the train both it and the name of the house were gone."""
         import subprocess
