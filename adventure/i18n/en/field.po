@@ -654,6 +654,14 @@ msgstr "Your team is already the suggested one."
 msgid "已调整编队，首发{mon}。"
 msgstr "Team changed. {mon} goes first."
 
+#: server/field/party.py
+msgid "换上：{names}。"
+msgstr "In: {names}."
+
+#: server/field/party.py
+msgid "回电脑箱：{names}。"
+msgstr "Back to the PC Box: {names}."
+
 #: server/field/points.py
 msgid "刚才的动静消失了。"
 msgstr "Whatever it was, it's gone."

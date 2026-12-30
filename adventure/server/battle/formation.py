@@ -34,14 +34,35 @@ def rating(mon, foe):
     return (offense / max(defense, .25)) ** .6 * body * (1 + .02*(mon['level']-1))
 
 
-def suggest(book, foes, size=6, pool=None):
-    """Suggest a team against foes. pool: indexes that may fight (the whole book by default; the
-    field leaves out released partners).
-    """
-    pool = range(len(book)) if pool is None else pool
-    ranked = sorted(pool, key=lambda n: -sum(rating(book[n], f) for f in foes))[:size]
-    lead = max(ranked, key=lambda n: rating(book[n], foes[0]))
-    return [lead] + [n for n in ranked if n != lead]
+NEARLY = 2  # levels a partner from the box may be below the one whose place it takes
+
+
+def improve(book, foes, team, box, size=6):
+    """The team made better against foes with partners from the box. Whoever comes in is rated higher than the
+    one who leaves and is not much lower in level: the types alone put a level 1 starter in place of a level 13."""
+    def score(n):  # the level counts for more than in rating: a level 2 goes before a level 13
+        return sum(rating(book[n], foe) for foe in foes) * book[n]['level']
+    team, box, again = list(team), list(box), True
+    while again:  # whoever left may still be better than somebody else; every step makes the team better, so it ends
+        again = False
+        for n in sorted(box, key=score, reverse=True):
+            level = book[n]['level']
+            weaker = [m for m in team if score(m) < score(n) and book[m]['level'] <= level+NEARLY]
+            if len(team) < size and level >= min((book[m]['level'] for m in team), default=0)-NEARLY:
+                team.append(n)
+                box.remove(n)
+            elif len(team) >= size and weaker:
+                out = min(weaker, key=score)
+                team[team.index(out)] = n
+                box[box.index(n)] = out
+            else:
+                continue
+            again = True
+            break
+    top = max(book[n]['level'] for n in team)
+    ready = [n for n in team if book[n]['level'] >= top-5]
+    lead = max(ready, key=lambda n: rating(book[n], foes[0]))
+    return [lead]+sorted((n for n in team if n != lead), key=score, reverse=True)
 
 
 def advice(form, foe):

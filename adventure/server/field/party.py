@@ -1,10 +1,10 @@
 """The partners of each trainer: the book, the team of up to six, story partners and the journal."""
 from battle.encounter import capped
-from battle.formation import suggest
+from battle.formation import improve
 from creatures.field_data import CATALOG, FORMS, partner_rarity
 from creatures.growth import legend_level, level_cap
 from field.release import Release
-from i18n import say
+from i18n import listing, say
 from stories.registry import SHARES, hooks
 from world.places import SPOTS
 
@@ -242,10 +242,20 @@ class Party(Release):
         team = self.suggested(who, key)
         if self.party[who] == team:
             return self.notice(who, '你的编队已经是推荐的样子了。')
+        was = list(self.party[who])
         self.party[who][:] = team
         self.manage(who, ['lead', team[0]])
-        self.notice(who, say('已调整编队，首发{mon}。', mon=FORMS[self.players[who]['lead']]))
+        def names(slots):
+            return listing(listing([FORMS[self.books[who][n]['form']], 'Lv.%d' % self.books[who][n]['level']], ' ') for n in slots)
+        came, left = [n for n in team if n not in was], [n for n in was if n not in team]
+        lines = [say('已调整编队，首发{mon}。', mon=FORMS[self.players[who]['lead']])]
+        if came:
+            lines.append(say('换上：{names}。', names=names(came)))
+        if left:
+            lines.append(say('回电脑箱：{names}。', names=names(left)))
+        self.notice(who, listing(lines, '\n'))
 
     def suggested(self, i, key):
         s = SPOTS[key]
-        return suggest(self.books[i], [s['form']]+s.get('bench', []), pool=self.kept(i))
+        team = self.party[i]
+        return improve(self.books[i], [s['form']]+s.get('bench', []), team, [n for n in self.kept(i) if n not in team])

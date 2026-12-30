@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from battle.encounter import curve, member, reward
-from battle.formation import suggest
+from battle.formation import improve
 from battle.trials import Trial, active_slots
 from creatures.field_data import LINES
 from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
@@ -463,7 +463,7 @@ class Excluded(unittest.TestCase):
         for key in ('bay', 'gym' if 'gym' in SPOTS else 'school'):
             self.assertFalse({2, 7} & set(f.suggested(0, key)))
         self.assertEqual([0, 1, 3, 4, 5, 6, 8, 9], f.kept(0))
-        self.assertEqual([1], suggest([member('pichu', 3, 9)]*2, ['gyarados'], pool=[1]))
+        self.assertEqual([1], improve([member('pichu', 3, 9)]*2, ['gyarados'], [1], []))
 
     def test_battle_slots_skip_released(self):
         f = self.f

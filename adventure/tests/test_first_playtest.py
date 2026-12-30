@@ -165,6 +165,32 @@ class OwnTeam(Town):
                 self.assertNotEqual(before, f.party[seat])
                 self.assertEqual(theirs, f.party[other])
 
+    def test_the_suggestion_never_brings_in_somebody_much_weaker_and_names_who_changes(self):
+        """A level 1 starter took the place of a level 13, and only the first one was named."""
+        self.talk()
+        f, book = self.f, self.f.books[0]
+        del book[1:]
+        rows = [('gengar', 12), ('sandshrew', 13), ('ampharos', 13), ('ninetales', 11), ('charizard', 13), ('snorlax', 2), ('charmander', 1), ('machamp', 11)]
+        rows = [(k, n) for k, n in rows if k in FORMS]
+        for form, level in rows:
+            f.add_mon(0, dict(book[0], form=form, key=form, level=level), card=False)
+        f.party[0][:] = [n for n in range(1, len(book)) if book[n]['form'] not in ('charmander', 'machamp')]
+        f.manage(0, ['lead', f.party[0][0]])
+        was = list(f.party[0])
+        f.pressing = 0
+        try:
+            f.use_suggested(0, 'maple')
+        finally:
+            f.pressing = None
+        now = f.party[0]
+        self.assertNotIn('charmander', [book[n]['form'] for n in now])
+        self.assertIn('sandshrew', [book[n]['form'] for n in now])
+        said = str(f.notices[0][1])
+        for n in set(now) ^ set(was):
+            self.assertIn('%s Lv.%d' % (FORMS[book[n]['form']], book[n]['level']), said)
+        self.assertTrue(set(now) ^ set(was))  # the machamp for the small snorlax
+        self.assertEqual(now, f.suggested(0, 'maple'))  # and that is that
+
     def test_the_ball_of_whoever_asks_is_spent(self):
         self.talk()
         f, s = self.f, SPOTS['maple']
