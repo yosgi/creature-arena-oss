@@ -887,8 +887,8 @@ msgid "靠近已解锁的石碑才能快速旅行。"
 msgstr "Stand by an unlocked stone to travel fast."
 
 #: server/field/signs.py
-msgid "坐远途列车来到了{place}。"
-msgstr "You took the long-distance train to {place}."
+msgid "坐远途列车来到了{place}。想回去，就找旁边的石碑。"
+msgstr "You took the long-distance train to {place}. To go back, use the stone right here."
 
 #: server/field/signs.py
 msgid "来到了{sign}"

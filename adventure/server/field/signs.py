@@ -194,7 +194,7 @@ class Signposts:
             self.changes[seat] += 1
         self.set_out(i, seats)
         for seat in seats:
-            self.notice(seat, say('坐远途列车来到了{place}。', place=place_name(z)) if by_train else say('来到了{sign}', sign=SIGNS[z][3]))
+            self.notice(seat, say('坐远途列车来到了{place}。想回去，就找旁边的石碑。', place=place_name(z)) if by_train else say('来到了{sign}', sign=SIGNS[z][3]))
 
     def sign_act(self, i, action, value):
         if action == 'sign':

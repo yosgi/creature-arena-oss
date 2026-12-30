@@ -73,6 +73,7 @@ class FarTrain(Story):
         f.warp_go(0, z)
         self.assertEqual(z, f.players[0]['region'])
         self.assertIn('坐远途列车来到了', str(f.notices[0][1]))
+        self.assertIn('想回去，就找旁边的石碑', str(f.notices[0][1]))  # nobody found the way back in Tide town
         f.warp_go(0, mt.TOWN)
         self.assertNotIn('列车', str(f.notices[0][1]))
 
