@@ -135,8 +135,9 @@ export function leaf(p, x, y, k, r, turn = 0) {
   p.polygon(shape.map(at), (u, v) => r[u - x + (v - y) < -2 * k ? 4 : u - x + (v - y) > 5 * k ? 2 : 3])
   if (k > .7) for (const q of [[0, -8], [6, -2], [-6, -2]]) p.line(...at([0, 4]), ...at(q), r[1])
 }
-// The badge of Maple Bridge, for the result of its gym.
-export const mapleBadge = () => sprite('mapleBadge', 28, 28, 14, 14, p => { leaf(p, 14, 14.5, 1.12, RED); p.outline() })
+// The badge of Maple Bridge: on the result of its gym, in the journal, and when the twins hand it over. Painted for each
+// size (in pixels), so that its edge stays clean.
+export const mapleBadge = (size = 28) => sprite('mapleBadge' + size, size, size, size / 2, size / 2, p => { leaf(p, size / 2, size * .518, size * .04, RED); p.outline() })
 // Twisted rope with a ribbon in the player's colour. ry is how far it tilts; half as in hoop.
 export const rope = (seat, ry, half) => sprite('rope' + [seat, ry, half], 38, 30, 19, 15, p => {
   const twist = r => (c, a, off) => { const n = r.findIndex(q => q[0] === c[0] && q[1] === c[1]); return Math.sin(a * 13 + off * 1.8) > .35 ? r[Math.max(0, n - 1)] : c }

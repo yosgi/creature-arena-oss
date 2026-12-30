@@ -328,8 +328,12 @@ class MapleGym(unittest.TestCase):
         self.assertEqual(0, corner[3])
         self.assertEqual(255, middle[3])
         self.assertGreater(middle[0], 2*middle[2])  # red
-        source = (web/'game/result_screen.js').read_text(encoding='utf-8')
-        self.assertIn(SPOTS['maple']['badge'], source)
+        # The same leaf wherever the badge is shown: the result, the journal, and when the twins hand it over.
+        for name, use in (('game/result_screen.js', 'mapleBadge()'), ('field/guide.js', 'mapleBadge(20)'), ('gyms.js', 'mapleBadge(18)')):
+            source = (web/name).read_text(encoding='utf-8')
+            self.assertIn(use, source)
+            if name != 'gyms.js':
+                self.assertIn(SPOTS['maple']['badge'], source)
 
     def test_everybody_hears_how_many_boxes_there_are(self):
         f, room = field('maple', solo=False)

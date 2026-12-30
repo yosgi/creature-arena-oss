@@ -172,6 +172,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint, #fieldSheet #acceptTr
 .tripPhoto canvas { display:block; width:min(100%,440px); margin:0 auto 6px }
 .medals { display:flex; justify-content:center; gap:12px; color:#99b0af }
 .medals .won { color:#ffdb88 }
+.medals .maple canvas { width:20px; height:20px; margin-right:4px; vertical-align:-4px; image-rendering:pixelated }
+.medals span:not(.won) .maple canvas { filter:grayscale(1); opacity:.45 }
 .keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
 .keepsake p { margin:2px 0 0 }
 /* People cards in the journal: two columns when wide, one on half a screen. */
