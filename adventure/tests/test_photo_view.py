@@ -177,6 +177,43 @@ class NotInABattle(unittest.TestCase):
                 self.assertEqual({'never': [flies, reads], 'one more': [flies, reads, [2, 2, False], [2, 0, True]], 'only the friend': [flies, gone],
                                   'while it says so': [flies, reads, gone]}.get(how, [gone, gone]), got)
 
+    def test_a_picture_that_could_not_be_kept_is_always_said(self):
+        """The next one was kept, and "saved" took the place of it; or a battle began, and it was never said."""
+        source = (WEB / 'photo/camera.js').read_text('utf-8')
+        body = source[source.index('export function createCamera'):].replace('export ', '', 1)
+        got = self.node(self.CAMERA+"""
+          const there=new Set(), AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=()=>'no', offscreen=()=>false, out=[]
+          let flights=[], on=true, keeps=false, time=1e6, timers=new Map(), id=0, during=()=>{}
+          const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(done=>flights.push(done))}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
+          const plain=page, compose=page
+          document.createElement=page
+          console.error=()=>{}
+          globalThis.setTimeout=f=>{timers.set(++id,f);return id}; globalThis.clearTimeout=n=>timers.delete(n)
+          performance.now=()=>time
+          const encodeHere=async()=>({small:page(),thumb:1,photo:1})
+          const store=async()=>({save:async()=>{ during(); if(!keeps) throw Error('disk') }})
+          %s
+          const make=()=>{ there.clear(); flights=[]; timers.clear(); on=true; during=()=>{}; return createCamera({parent:{append:(...a)=>a.forEach(e=>there.add(e))},ready:()=>on,look:()=>({place:'',names:[]}),sound(){},keys:()=>'P'}) }
+          const said=()=>{ const e=[...there].find(e=>e.id==='photoNote'); return e.hidden?'':e.textContent }
+          const land=async()=>{ flights.splice(0).forEach(done=>done()); for(let n=0;n<9;n++) await null }
+          const over=()=>{ const all=[...timers.values()]; timers.clear(); all.forEach(f=>f()) } // the note has been read
+          const take=(camera,ok)=>{ time+=1e4; keeps=ok; return camera.take() }
+          let camera=make()                       // the first is lost, the second kept, both still in the air
+          await take(camera,false); await take(camera,true); out.push(said()); await land(); out.push(said())
+          await take(camera,true); await land(); out.push(said()); over()
+          await take(camera,true); await land(); out.push(said()); over(); out.push(said())
+          for(const friend of [false,true]) {     // a battle begins while it is being saved: of both, or of the friend alone
+            camera=make()
+            during=()=>{ if(friend) camera.clear(); else { on=false; camera.refresh() } }
+            await take(camera,false); await land(); out.push(friend||said())
+            on=true; camera.refresh(); out.push(said()); over(); camera.refresh(); out.push(said())
+          }
+          camera=make()                           // it was on screen when the battle began
+          await take(camera,false); await land(); on=false; camera.refresh(); out.push(said()); on=true; camera.refresh(); out.push(said())
+          console.log(JSON.stringify(out))""" % body)
+        kept = '存进相册了，标题页可以看。'
+        self.assertEqual(['', 'no', 'no', kept, '', '', 'no', '', True, 'no', '', '', 'no'], got)
+
     def test_whoever_fights_takes_none_with_the_key(self):
         self.assertIn('if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()', (WEB / 'couch.js').read_text('utf-8'))
 

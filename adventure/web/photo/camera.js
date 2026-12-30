@@ -61,13 +61,15 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   let stage = 0 // goes up with every battle: what a picture from before it would still show is left out
   let last = -AGAIN, busy = false, told = false, noteTimer = 0, warmed = false
   let flying = 0, due = null // pictures on their way to the button, and what is to be read once they are there
-  // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same.
+  // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same. That one could not be
+  // kept is still to be said: it comes once there is room for it.
   function clear() {
     stage++
     lit.forEach(el => el.remove())
     lit.clear()
     flying = 0
-    due = null
+    clearTimeout(noteTimer)
+    if (due?.saved) due = null
     note.hidden = true
   }
   // Called with every state too: at the start of a battle the button goes at once, and after it it is back.
@@ -75,6 +77,7 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     const off = !ready()
     if (off && !button.hidden) clear()
     if (button.hidden !== off) button.hidden = off
+    if (!off && due && note.hidden && !flying) say(due.text, due.saved)
     return off
   }
   setInterval(() => {
@@ -96,12 +99,15 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   }
 
   // The picture flies over the place of the note: nothing is said before it has landed, and what stands there when the
-  // next one starts comes back after it. saved: this is the one line that is told once.
+  // next one starts comes back after it. saved: this is the one line that is told once. It never takes the place of a
+  // picture that could not be kept, or they would believe that all of them were; it is told after a later one.
   function say(text, saved = false) {
+    if (saved && due && !due.saved) return
     clearTimeout(noteTimer)
     due = { text, saved }
-    note.hidden = !!flying
-    if (flying) return
+    const waits = !!flying || !ready()
+    note.hidden = waits
+    if (waits) return
     if (saved) told = true
     note.textContent = text
     noteTimer = setTimeout(() => { note.hidden = true; due = null }, 2600)
@@ -163,7 +169,7 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
       return true
     } catch (e) {
       console.error('photo', e)
-      if (at === stage) say(reason(e))
+      say(reason(e))
       return false
     } finally {
       busy = false
