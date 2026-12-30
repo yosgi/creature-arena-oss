@@ -32,6 +32,7 @@ godot --headless --log-file "$out/export.log" --path "$stage" --export-release "
 if grep -q "SCRIPT ERROR:" "$out/export.txt" "$out/import.txt"; then grep "SCRIPT ERROR:" "$out"/*.txt; exit 1; fi
 cp adventure/web/battle.html "$out/index.html"
 python3 adventure/server/transport/web_audio.py
+python3 adventure/server/transport/web_names.py
 gzip -kf "$out/index.wasm" "$out/index.pck" "$out/index.js"
 echo "$sources" > "$out/sources.txt"
 ls -lh "$out"/*.gz
