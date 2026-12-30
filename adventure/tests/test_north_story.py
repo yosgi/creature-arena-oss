@@ -16,7 +16,7 @@ from field.spacing import battle_cells
 from rooms.room import Room
 from rooms.sending import Sending
 from rooms.session import Adventure
-from stories import north_data, north_games
+from stories import north, north_data, north_games
 from stories.north_data import (
     ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN,
     PETS, QIU, SHEEP, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND,
@@ -671,6 +671,20 @@ class Bridge(unittest.TestCase):
         tap(f, 0)
         self.assertFalse(f.n_gate)
         self.assertEqual('gate', f.trip_view(0)['north']['helper'][4])  # a sheep is in: it goes on
+
+    def test_the_journal_leads_to_the_work_and_not_to_who_asked_for_it(self):
+        f = make()
+        f.flags.update({north_data.QIU+'_met': 1, 'north_met': 1, STEP: 'gather'})
+        self.assertEqual('north_pen', north.goal_location(f, 0, north_data.QIU)['id'])
+        f.flags[NUAN+'_met'] = 1
+        self.assertIn(north.goal_location(f, 0, NUAN)['id'], north_data.TUFTS)
+        f.n_tufts[0].update(mode='follow', seat=0)
+        self.assertEqual(NUAN, north.goal_location(f, 0, NUAN)['id'])  # it follows: back to the tea house
+        finish_gather(f)
+        for step in ('rope', 'beam', 'nail'):
+            f.flags[STEP] = step
+            goal = f.view(0)['goal'] if hasattr(f, 'view') else f.travel_view(0)['goal']
+            self.assertEqual(('north_bridge', north.cell(north.SOUTH)), (goal['id'], (goal['x'], goal['y'])))
 
     def test_the_rope_does_not_tie_itself_when_one_page_is_back_first(self):
         """After a reload Machamp threw three times and the third was caught, all without a key."""

@@ -227,6 +227,22 @@ msgstr "An iron pot with a bite out of it. Still usable. Better take it along."
 msgid "铲子只剩个柄。岩石堆里，有什么打了个嗝。"
 msgstr "Only the handle is left of the shovel. Somewhere in the rocks, something burps."
 
+#: server/stories/north.py
+msgid "断桥的桥头"
+msgstr "The bridgehead"
+
+#: server/stories/north.py
+msgid "羊圈"
+msgstr "The sheep pen"
+
+#: server/stories/north.py
+msgid "把三只羊都赶进羊圈，再关上门。"
+msgstr "Drive all three sheep into the pen, then shut the gate."
+
+#: server/stories/north.py
+msgid "找到毽子草，带它回暖婆婆的茶棚。"
+msgstr "Find a Hoppip and bring it back to Granny Hearth's tea shed."
+
 #: server/stories/north_data.py
 msgid "铁钉"
 msgstr "nails"
