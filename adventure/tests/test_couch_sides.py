@@ -6,7 +6,7 @@ from test_labels import WEB, node
 from test_split_view import ARRANGE
 
 PLAY = """
-  const {createSides,CHANGE}=await import(url+'world/couch_sides.js')
+  const {createSides,CHANGE,WHOLE}=await import(url+'world/couch_sides.js')
   // Frames of 50 ms. dx: how far 2P is to the right of 1P; walk: both walk on, 5 pixels a frame. Returns
   // whether 1P is on the right, by frame. Two halves, except with `one`.
   const play=(steps)=>{ const side=createSides(), got=[]; let t=0, y=300
@@ -27,9 +27,19 @@ class Sides(unittest.TestCase):
         got = node(PLAY + """
           const past=play([[1,-90,one],[400,-200,{walk,...one}],[50,90,{walk,...one}],[50,-90,{told:true,open:true,...one}],[400,-90,{walk,...one}]])
           // The picture parts and comes together again; with a menu open only when it is closed.
-          const back=play([[5,-90,one],[40,-300],[40,-90,one]]), menu=play([[5,-90,one],[40,-300],[40,-90,{open:true,...one}],[5,-90,one]])
-          out([past.some(Boolean),back.lastIndexOf(true),back.indexOf(true),menu.lastIndexOf(true)])""")
-        self.assertEqual([False, 44, 5, 84], got)
+          const back=play([[5,-90,one],[40,-300],[60,-90,one]]), menu=play([[5,-90,one],[40,-300],[60,-90,{open:true,...one}],[5,-90,one]])
+          out([past.some(Boolean),back.indexOf(true),(back.lastIndexOf(true)-44)*50,WHOLE,menu.lastIndexOf(true)])""")
+        self.assertEqual([False, 5], got[:2])
+        self.assertTrue(got[3]-100 <= got[2] <= got[3], got)
+        self.assertEqual(104, got[4])
+
+    def test_parting_and_meeting_again_and_again_changes_once_at_most(self):
+        got = node(PLAY + """
+          const often=(x,y,n)=>Array(8).fill([[n,x],[n,y,one]]).flat()
+          // Crossed all the time, and crossing in between; then they stay together.
+          const a=play([[60,-90,one],...often(-300,-90,20)]), b=play([[60,90,one],...often(-300,90,20)]), stay=play([[60,-90,one],...often(-300,-90,20),[60,-90,one]])
+          out([a,b,stay].map(swaps).concat([stay.at(-1)]))""")
+        self.assertEqual([1, 1, 2, False], got)
 
     def test_nothing_changes_while_both_stand_still(self):
         got = node(PLAY + """
