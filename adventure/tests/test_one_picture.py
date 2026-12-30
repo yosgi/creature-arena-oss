@@ -28,15 +28,15 @@ for(const [w,h] of [[450,253],[360,270]]) for(let seed=1;seed<=8;seed++) {
     const trip=v=>({...v.scene.trip,spots:[],point:null,eggs:{},ranch:{...v.scene.trip.ranch,t:now,called,acts:run?{strap:run}:{}}})
     const seats=[0,1].map(me=>{const v=D.view[me];return {me,s:{...v,scene:{...v.scene,trip:trip(v)},players:v.players.map((p,i)=>({...p,pos:at[i]}))}}})
     W.frame(now,seats)
-    const next=side(now*1000,true,at[0],at[1],{apart:W.partedHalves()})
-    if(right!==null&&next!==right) { r.swaps++; r.hasty+=!W.partedHalves()&&whole<1.9; if(W.partedHalves()&&now-opened>.05&&now-opened<1.9) r.late++ }
+    const next=side(now*1000,true,at[0],at[1],{apart:W.seenApart()})
+    if(right!==null&&next!==right) { r.swaps++; r.hasty+=!W.seenApart()&&whole<1.9; if(W.seenApart()&&now-opened>.05&&now-opened<1.9) r.late++ }
     right=next
-    whole=W.partedHalves()?0:whole+1/60
+    whole=W.seenApart()?0:whole+1/60
     r.wrong+=right&&whole>2.1
     for(const {s,me} of seats) try{W.drawView(paper,s,me,w,h,now,{split:true,clip:me===1,defer:true,pts:at,right:+!right,tags:['1P','2P'],focus:[null,null]})}catch(e){if(e!==ready)throw e}
     const [a,b]=[0,1].map(i=>W.viewOf(i)), gap=Math.hypot(a.x-b.x,a.y-b.y), apart=W.partedHalves()
-    if(apart&&!was) opened=now
-    was=apart
+    if(W.seenApart()&&!was) opened=now
+    was=W.seenApart()
     // Two halves that come together may need a moment; from then on it is one picture until they part.
     r.frames++; r.whole+=!apart
     if(apart) one=false; else if(gap<.01) one=true; else if(one) r.torn=Math.max(r.torn,gap)
@@ -74,7 +74,7 @@ const ready=new Error('the cameras are known'), paper=new Proxy({},{get:(o,k)=>k
 let at, side=createSides(), right=null, called=[]
 const show=(only,house,merged,fight)=>{ now+=1/60
   const seats=[0,1].map(me=>{const v=D.view[me];return {me,s:{...v,scene:{...v.scene,trip:{...v.scene.trip,spots:[],point:null,eggs:{},ranch:{...v.scene.trip.ranch,t:now,called,acts:{}}}},players:v.players.map((p,i)=>({...p,pos:at[i],region:house&&i!==only?p.region+1:p.region}))}}}).filter(q=>only===null||q.me===only)
-  right=side(now*1000,merged,at[0],at[1],{apart:W.partedHalves(),fight})
+  right=side(now*1000,merged,at[0],at[1],{apart:W.seenApart(),fight})
   W.frame(now,seats)
   for(const {s,me} of seats) try{W.drawView(paper,s,me,w,h,now,merged?{split:true,clip:me===1,defer:true,pts:at,right:+!right,tags:['1P','2P'],focus:[null,null]}:{split:false,center:null,tags:['1P','2P'],focus:[null,null]})}catch(e){if(e!==ready)throw e}
 }
@@ -96,6 +96,16 @@ const off=()=>Math.round(W.viewOf(1).x+w/2-at[1][0]), res=[]
 frame(120); res.push(off())
 while(at[0][0]<960){at=[[at[0][0]+3,640],at[1]];frame()} frame(120); res.push(W.partedHalves())
 while(at[0][0]>700){at=[[at[0][0]-3,640],at[1]];frame()} frame(120); res.push(off())
+out(res)"""
+
+# One stops below the other where the pictures have begun to part and no line is to be seen yet, goes on, and comes back.
+STOPS = FRAMES+"""
+at=[[957,560],[900,600]]; now+=30; frame(150)
+const res=[[W.partedHalves(),W.seenApart(),right]], look=()=>res.push([W.partedHalves(),W.seenApart(),right])
+const go=(step,until)=>{ for(let n=0;n<200&&!until();n++){at=[at[0],[900,at[1][1]+step]];frame()} }
+go(2,()=>W.partedHalves()); frame(180); look()
+go(2,W.seenApart); frame(3); look()
+go(-2,()=>!W.seenApart()); look(); frame(180); look()
 out(res)"""
 
 # 2P stands near the western edge, further west than 1P but with the panels on the right.
@@ -166,6 +176,12 @@ class OnePicture(unittest.TestCase):
         """They stayed the wrong way round for two seconds of walking, and Gyarados between them was cut by both."""
         # Nothing changes places while they share it, nor while both still stand there afterwards.
         self.assertEqual([False, False, False, False, True, True], draw(game('ranch', ((40, 26), (41, 26))), SCENE))
+
+    def test_pictures_that_begin_to_part_are_one_until_it_is_seen(self):
+        """It looked like one picture, with the menu and the buttons of 1P on the right."""
+        # The first player stands above and further right: parted, seen, 1P on the right.
+        self.assertEqual([[False, False, False], [True, False, False], [True, True, True], [True, False, True], [True, False, False]],
+                         draw(game('ranch', ((40, 26), (41, 26))), STOPS))
 
     def test_whoever_is_called_still_looks_there_after_the_friend_came_by(self):
         first, parted, again = draw(game('ranch', ((40, 26), (41, 26))), CALLED)
