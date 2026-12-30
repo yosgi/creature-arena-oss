@@ -343,7 +343,7 @@ func _cue(kind: String, opens: float, presses: Dictionary, lit_side := "a2") -> 
 	var began: float = sim.elapsed
 	_check(tandem.press(sim, US, "a1"), "the first press waits")
 	var todo := presses.duplicate()
-	while sim.elapsed < began + 6.0:
+	while sim.elapsed < began + minf(6.0, out["alone"] + 0.5):
 		tandem.tick(sim, US)
 		var now: float = sim.elapsed - began
 		if id == 0 and opens >= 0.0 and now >= opens:
@@ -404,7 +404,7 @@ func _test_one_cue() -> void:
 		_check(got["both"] < got["arrived"] + 0.1 and got.get("units", []).has("a2_1"), "%s: both go with the one who came in: %s, %s" % [presses, got["both"], got.get("units")])
 	# The card of the one who waits: the friend is called as always, and both go after it.
 	got = _cue("dodge", 0.0, {"ult": 0.2, "card": 0.4}, "a1")
-	_check(got["both"] < INF and got["both"] > 0.4 and got.get("units", []).has("a1_1"), "the one who waits may get out of the way first: %s" % got.get("units"))
+	_check(got["both"] < INF and got["both"] > 0.4 and got.get("units", []).has("a1_1"), "the one who waits may get out of the way first: %s" % [got.get("units")])
 
 
 # One card after the other: the first press does not wait for ever.

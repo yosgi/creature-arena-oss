@@ -379,7 +379,7 @@ export class SharedHand {
     for (const write of this.live) write()
     this.shine()
   }
-  // The card came too late for the creature it was meant for: it shakes its head, and nothing was spent.
+  // The card came too late for the creature it was meant for, or too early (press): it shakes its head, and nothing was spent.
   refuse(id) {
     const card = this.cards.find(c => c.id === id), el = card && this.root.querySelector('.shared-card[data-kind="' + card.kind + '"]')
     if (!el) return
@@ -561,7 +561,8 @@ export class SharedHand {
     const card = this.cards.find(c => c.id === id)
     if (card?.kind === 'signature' && this.data.tandem?.on && !this.together) return
     const target = card && this.targets(card).find(t => t.ok || card.kind === 'signature' && this.together)
-    if (!target) return
+    // Two who try their ultimates together before either is charged see that they were heard, and that it is too early.
+    if (!target) return card?.kind === 'signature' && this.data.tandem?.pair && this.refuse(id)
     this.send('card', {card_id: id, target: target.target}, card.kind)
     this.render()
   }

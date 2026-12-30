@@ -58,6 +58,14 @@ class Hand(unittest.TestCase):
             self.assertNotIn('等你', text)
 
 
+    def test_an_ultimate_pressed_too_early_shakes_in_a_battle_for_two(self):
+        self.assertEqual([[0, True], [0, False], [1, False], [1, False], [0, False]], self.page("""Object.defineProperty(Node.prototype,'offsetWidth',{get(){return 1}})
+          """+HAND+"""hand.root.querySelector=q=>hand.root.all().find(n=>q.includes('"'+n.dataset.kind+'"')); const out=[]
+          for(const [t,how] of [[{on:false,first:'',left:0,pair:true}],[{on:false,first:'',left:0,pair:false}],[{on:true,first:'',left:0,pair:true}],[{on:false,first:'',left:0,pair:true},{ok:true}],[{on:true,first:'me',left:.5,pair:true}]]){
+            show(t,how); hand.root.all().forEach(n=>{n.className=(n.className||'').replace(/ ?refused/g,'')}); const n=lb(); out.push([n,/refused/.test(ult().className)]) }
+          console.log(JSON.stringify(out))"""))
+
+
 class Engine(unittest.IsolatedAsyncioTestCase):
     async def test_two_presses_set_both_off_once(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):

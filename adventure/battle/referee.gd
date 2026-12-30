@@ -268,7 +268,7 @@ func _initialize():
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
 				# Who has pressed waits; who has a lit card is asked for nothing else until that is over (busy).
 				var whose := "" if together.first == "" else "me" if together.first == sides[i] or together.answered else "friend"
-				packet.controls.tandem = {"on":together.on, "first":whose, "left":together.left, "busy":sides[i] in together.busy}
+				packet.controls.tandem = {"on":together.on, "first":whose, "left":together.left, "busy":sides[i] in together.busy, "pair":partners.size() == 2}
 				packet.controls.next = {"unit":str(runner.sim.next_up.get(sides[i], "")), "n":int(next_n.get(sides[i], 0))}
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,
