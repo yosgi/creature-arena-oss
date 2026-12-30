@@ -3,10 +3,12 @@ extends RefCounted
 # Two ultimates at once, in a battle for two. When both partners on the field are fully grown and the ultimate of either is
 # charged, both trainers can press their ultimate together: both go at once, the other one even if it was not charged yet, and
 # both begin to charge from nothing. Whoever presses first waits a moment for the friend; if nobody answers, a charged
-# ultimate goes alone and one that was not charged does nothing and loses nothing.
+# ultimate goes alone and one that was not charged does nothing and loses nothing. Alone goes only the creature whose trainer
+# pressed: one that came in meanwhile keeps its charge.
 # One trainer is asked for one thing at a time. While a card of the friend is lit against an attack (timed_press.gd) nobody
 # calls them: the waiting goes on, and begins anew when that card is over, or when whoever it brought in has arrived. If they
-# press their ultimate meanwhile it counts, and both go right after the card.
+# press their ultimate meanwhile both go at once, and the lit card can still be played; only somebody who is just coming in
+# is waited for.
 # Only the adventure referee attaches this. It draws no random numbers and emits nothing but its own events; without a press
 # the battle is step by step the same.
 
@@ -18,7 +20,8 @@ const NOTICE := 0.3      # the offer goes dark this long before a charged ultima
 const LONGEST := 4.0     # seconds after which even a friend with a lit card is waited for no more: the card against an
                          # ultimate that lights at the very end of the wait still fits, with the whole wait after it
 
-var _first := {}         # {side, until, began, answered, cards}: the press that waits. cards: side -> the creature that had a lit card
+var _first := {}         # {side, until, began, answered, cards, units}: the press that waits. cards: side -> the creature that had a lit card;
+                         # units: side -> the creature its trainer pressed for
 
 
 # {a, b} -> what the hands show: whether both can go now, who waits and how long still. A charged ultimate that nobody
@@ -113,29 +116,30 @@ static func _aim(sim, side: String, card: Dictionary) -> Dictionary:
 
 
 # A trainer pressed their ultimate. True when it belongs here: it waits for the friend, or both went. False: it is an
-# ordinary ultimate. A second press of the same trainer while they wait changes nothing.
+# ordinary ultimate. A second press of the same trainer while they wait changes nothing, unless it is for another creature.
 func press(sim, people: Array, side: String) -> bool:
 	if _first.is_empty():
 		if not side in people or not offered(sim, people) or _until_auto(sim, people) <= 0.0:
 			return false
 		for each in people:
 			sim.held_ultimates[each] = true
-		_first = {"side": side, "until": sim.elapsed + WAIT + ON_THE_WAY, "began": sim.elapsed, "answered": false, "cards": {}}
+		_first = {"side": side, "until": sim.elapsed + WAIT + ON_THE_WAY, "began": sim.elapsed, "answered": false, "cards": {}, "units": {side: str(sim.active.get(side, ""))}}
 		_notice_cards(sim, people)
 		sim.emit_event("tandem_waiting", {"side": side, "left": WAIT})
 		return true
 	if not side in people or not _goes_on(sim, people):
 		return false
+	_first["units"][side] = str(sim.active.get(side, ""))
 	if str(_first["side"]) != side:
 		_first["answered"] = true
 		_go(sim, people)
 	return true
 
 
-# Both pressed: they go as soon as neither has a card that is still lit, nor somebody who is just coming in.
+# Both pressed: they go at once, or as soon as whoever is just coming in is there.
 func _go(sim, people: Array) -> bool:
 	if not _first["answered"] or not offered(sim, people) \
-			or sim.elapsed - float(_first["began"]) < LONGEST and people.any(func(side): return _lit(sim, side) or _coming(sim, side)):
+			or sim.elapsed - float(_first["began"]) < LONGEST and people.any(func(side): return _coming(sim, side)):
 		return false
 	_first = {}
 	sim.held_ultimates.clear()
@@ -160,12 +164,12 @@ func tick(sim, people: Array) -> void:
 		if sim.elapsed < float(_first["until"]) and not (_put_off(sim, people) and sim.elapsed + WAIT + ON_THE_WAY > end):
 			return
 	var side := str(_first["side"])
-	var answered: bool = _first["answered"]
+	var units: Dictionary = _first["units"]
 	_first = {}
 	sim.held_ultimates.clear()
 	sim.emit_event("tandem_over", {"side": side})
-	for each in [side] + (people.filter(func(other): return other != side) if answered else []):
-		if each in sim.sides and ready(sim, each):
+	for each in units:
+		if each in sim.sides and str(sim.active.get(each, "")) == units[each] and ready(sim, each):
 			_play(sim, each)
 
 
