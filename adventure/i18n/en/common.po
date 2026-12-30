@@ -554,7 +554,7 @@ msgstr "Tap it"
 msgid "湖东雾桥"
 msgstr "Lake East Mist Bridge"
 
-#: server/stories/home_gyms.py web/field/guide.js
+#: server/stories/home_gyms.py web/field/guide.js web/game/result_screen.js
 msgid "枫叶徽章"
 msgstr "Maple Badge"
 

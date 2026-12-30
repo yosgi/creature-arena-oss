@@ -13,6 +13,7 @@ from activities import gym_puzzles
 from field.wild import Field
 from rooms import saves
 from world.gym_plans import PLANS, cells
+from creatures.field_data import FORMS
 from world.places import GYM_STAFF, SPOTS
 from world.regions import (
     FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route,
@@ -316,6 +317,61 @@ class MapleGym(unittest.TestCase):
         room.missed = 2
         go(f,1,16,16)
         self.assertEqual('pack',room.helper())
+
+    def test_its_badge_is_a_maple_leaf(self):
+        web = Path(__file__).resolve().parents[1]/'web'
+        got = subprocess.run(['node', '--input-type=module', '-e', """
+          const {mapleBadge}=await import(%s), {data,width}=mapleBadge().image, at=(x,y)=>[...data.slice((y*width+x)*4,(y*width+x)*4+4)]
+          console.log(JSON.stringify([at(0,0),at(10,14)]))""" % json.dumps((web/'town_props.js').as_uri())],
+                             capture_output=True, text=True, timeout=60)
+        corner, middle = json.loads(got.stdout or got.stderr)
+        self.assertEqual(0, corner[3])
+        self.assertEqual(255, middle[3])
+        self.assertGreater(middle[0], 2*middle[2])  # red
+        source = (web/'game/result_screen.js').read_text(encoding='utf-8')
+        self.assertIn(SPOTS['maple']['badge'], source)
+
+    def test_everybody_hears_how_many_boxes_there_are(self):
+        f, room = field('maple', solo=False)
+        self.assertIn('一共要装 2 份', str(room.hint()))
+        room.taste()
+        self.assertIn('一共要装 4 份', str(room.hint()))
+        for n in range(1, 4):
+            room.pause, room.box = 0, room.menu[:-1]
+            room.put(room.menu[-1], 19)
+            room.pack(room.belt[-1], [0])
+            for i in (0, 1):
+                self.assertIn('装好 %d 份了，一共要 4 份' % n, str(f.notices[i][1]))
+        room.pause, room.box = 0, room.menu[:-1]
+        room.put(room.menu[-1], 19)
+        room.pack(room.belt[-1], [0])
+        self.assertTrue(room.open)
+
+    def test_the_partner_that_comes_to_help_is_the_one_that_is_named(self):
+        f, room = field('maple', solo=False)
+        f.players[0]['lead'], f.players[1]['lead'] = 'snorlax', 'gengar'
+        room.missed = 1
+        room.put(room.wanted()[0], room.END+1)
+        run(f, .1)
+        self.assertEqual(0, room.mates()[0][0])
+        for i in (0, 1):
+            self.assertIn(str(FORMS['snorlax']), str(f.notices[i][1]))
+
+    def test_nobody_is_taught_while_the_partner_tastes(self):
+        f, room = field('maple')
+        room.tasting = lambda: True
+        room.progress = f.now-gym_puzzles.IDLE_HINT-5
+        run(f, .5)
+        self.assertEqual(0, room.hints)
+
+    def test_who_sees_the_bubble_reads_the_hint_only_there(self):
+        f, room = field('maple', solo=False)
+        guide = f.gym_guide('maple')
+        f.players[0]['pos'], f.players[1]['pos'] = center(guide['x']+1, guide['y']+1), center(19, 14)
+        f.notices[:] = [None, None]
+        room.tip()
+        self.assertIsNone(f.notices[0])
+        self.assertIn('一共要装', str(f.notices[1][1]))
 
     def test_idle_players_get_a_hint(self):
         f, room = field('maple')

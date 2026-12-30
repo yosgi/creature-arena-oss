@@ -8,6 +8,7 @@ import { storePrefix, ui, $, reducedMotion } from './page.js'
 import { state, ok } from './session.js'
 import { beep } from './sound.js'
 import { toast, btn, on, panel } from './panels.js'
+import { mapleBadge } from '../town_props.js'
 
 // Plays the evolutions of this result not seen yet, on the result screen and after a release from
 // the box.
@@ -90,7 +91,14 @@ export function wildResult(a) {
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok',tr('继续探索'),'gold'),'battle-result')
   ui.querySelector('.battle-result h3').textContent=title
   resultAsked(a)
-  if (badge) ui.querySelector('.badge-award strong').textContent=badge
+  if (badge) {
+    ui.querySelector('.badge-award strong').textContent=badge
+    if (badge==='枫叶徽章' || badge===tr('枫叶徽章')) { // i18n: skip
+      const mark=ui.querySelector('.badge-award i')
+      mark.classList.add('maple')
+      mark.replaceChildren(mapleBadge().image)
+    }
+  }
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
     if (state?.scene.kind!=='wildResult') return

@@ -244,12 +244,8 @@ msgid "「两份便当，齐活！」饭厅的门推开了，香味一下子涌�
 msgstr "“Two lunch boxes, all done!” The dining room door opens, and a wonderful smell comes pouring out."
 
 #: server/activities/gym_puzzles.py
-msgid "第一份装好了！双胞胎又喊了一张新菜单。"
-msgstr "The first box is ready! The twins call out a new menu."
-
-#: server/activities/gym_puzzles.py
-msgid "又一份装好了！双胞胎又喊了一张新菜单。"
-msgstr "Another one packed! The twins call out a new menu."
+msgid "装好 {n} 份了，一共要 {all} 份！双胞胎又喊了一张新菜单。"
+msgstr "{n} packed, {all} in all! The twins call out a new menu."
 
 #: server/activities/gym_puzzles.py
 msgid "{mate}看不下去了，跑来帮忙装盒。"
@@ -260,5 +256,5 @@ msgid "多切的{item}被伙伴一口吃掉了。看看菜单还缺什么？"
 msgstr "That was one too many, so your partner gobbled it up. ({item}) What's still missing from the menu?"
 
 #: server/activities/gym_puzzles.py
-msgid "菜单还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。"
-msgstr "Still missing: {names}. Chop them at the tables with their names on. Let the leaves and acorns go by."
+msgid "一共要装 {all} 份，已经好了 {n} 份。这一份还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。"
+msgstr "{all} boxes in all, {n} done. This one still needs {names}. Chop at the stations with those names on the left, and let leaves and acorns go by."
