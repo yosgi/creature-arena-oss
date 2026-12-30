@@ -371,7 +371,7 @@ class Page(unittest.TestCase):
           const talk=(ticket,on,first='x')=>({...point(1,5),id:'gym',ticket,on,dialogue:point(1,5).dialogue.map((r,k)=>k?r:{...r,text:first+r.text})})
           const open=p=>{T.updateStory(p); res.push(at())}
           open(talk(1)); T.talkGo(4)
-          open(talk(2,true))          // the recommended team, straight from her page
+          open(talk(2,true))          // with another team, straight from her page
           T.updateStory(null); open(talk(3))        // came back with the same team
           T.talkGo(2); T.updateStory(null); open(talk(4,true))
           T.updateStory(null); open(talk(5,true,'y')) // she begins differently now

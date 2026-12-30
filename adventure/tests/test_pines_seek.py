@@ -4,7 +4,7 @@ from math import dist
 
 from stories import eggs, pines_seek as S
 from stories.eggs import PARTNER
-from stories.school import DONE, END, FOREST, NOTE, SCHOOL, STAY, TOGETHER
+from stories.school import CARDS, DONE, END, FOREST, GHOST, NOTE, SCHOOL, STAY, TOGETHER
 from battle.encounter import member
 from creatures.field_data import ROOT
 from test_meadow_story import clock, game
@@ -181,6 +181,56 @@ class Seek(unittest.TestCase):
                 self.assertTrue(a == b or way, (a, b))
                 at = [center(*a), *way]
                 self.assertLess(sum(dist(p, q) for p, q in zip(at, at[1:]))/S.SPEED, 14, (a, b))
+
+
+class BothWithShade(Seek):
+    """Two players walked about Maple Bridge with Shade for nights: it is played in the Misty Pines, at the old pine."""
+    def test_it_begins_with_shade_in_front_of_both(self):
+        f = self.f
+        for i in (0, 1):
+            mon = dict(member(ROOT['gengar'], 13, FOREST), form='gengar', bond=GHOST)
+            f.add_mon(i, mon)
+            f.party[i] = [len(f.books[i])-1]
+            f.players[i].update(slot=f.party[i][0], lead='gengar')
+        for hour, there in ((22, True), (1.5, True), (12, False)):
+            clock(f, hour)
+            self.tick(1)
+            with self.subTest(hour=hour):
+                self.assertEqual(there, S.shade_ready(f))
+                self.assertFalse(S.ready(f))
+        clock(f, 22)
+        self.tick(12)  # the bell that greets them has rung out
+        egg = eggs.TABLE[S.SHADE_ID]
+        self.assertIn(egg.key, [row[0] for row in f.view(0)['trip']['eggs'].get('here', [])])
+        f.act(0, 'site', egg.key)
+        self.tick(2)
+        self.assertTrue(f.egg_scene)
+
+    def test_shade_comes_first_when_the_friend_leads_another_gengar(self):
+        egg = eggs.TABLE[S.SHADE_ID]
+        for shade in (0, 1):
+            for presses in (0, 1):
+                with self.subTest(shade=shade, presses=presses):
+                    self.setUp()
+                    f = self.f
+                    for i in (0, 1):
+                        f.add_mon(i, dict(member(ROOT['gengar'], 13, FOREST), form='gengar', **({'bond': GHOST} if i == shade else {})))
+                        f.party[i] = [len(f.books[i])-1]
+                        f.players[i].update(slot=f.party[i][0], lead='gengar')
+                    clock(f, 22)
+                    self.tick(12)
+                    self.assertFalse(S.ready(f))
+                    f.act(presses, 'site', egg.key)
+                    self.tick(2)
+                    self.assertIs(egg, f.egg_scene and f.egg_scene['egg'])
+                    self.assertEqual(shade, f.egg_scene['seat'])  # Shade itself, not the other one
+
+    def test_the_card_of_shade_says_where_it_looks_at_night(self):
+        self.assertIn('老松树', str([m[-1] for m in CARDS['aying']['moments']]))
+
+
+for name in [n for n in dir(Seek) if n.startswith('test_')]:
+    setattr(BothWithShade, name, None)
 
 
 class SeekAlone(Seek):

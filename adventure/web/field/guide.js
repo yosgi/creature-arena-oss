@@ -12,6 +12,7 @@ import { $, send, beep, portrait, state, seat, title, tags, esc } from './contex
 import { imageTag, fillIcons } from './creature_card.js'
 import { keepFocus, tabKeys } from './menu.js'
 import * as pad from '../pad.js'
+import { badgePicture } from '../town_props.js'
 
 // Badges by the id the server sends, with the name shown.
 const BADGES=[['浪花徽章',tr('浪花徽章')],['风铃徽章',tr('风铃徽章')],['枫叶徽章',tr('枫叶徽章')]] // i18n: skip
@@ -149,13 +150,14 @@ function drawGuide(tab){
       '</div><p>' +
       tr('{seen} / {all} 区域　{battles} 场战斗　{coops} 次合作　{rescues} 次救援', { seen: a.visited.filter(z=>z<index.zones.length).length, all: index.zones.length, battles: stats.battles, coops: stats.coops, rescues: stats.rescues }) +
       '</p><div class="medals">' +
-      BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+(a.badges.includes(id)?'◆ ':'◇ ')+name+'</span>').join('') +
+      BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+'<i class="drawn" aria-hidden="true"></i>'+name+'</span>').join('') +
       '</div><small>' + (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>' + (a.school?.page?school.page(a.school.four):'') +
       '<div class="keepsakes">' + (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') + '</div>' +
       '<div class="travelNotes">' +
       // The newest first. What the story keeps is often in the log as well and is told once, in its place there; the
       // rest is older than the log. A mark without words is no memory.
       [...new Set([...a.log.slice().reverse(),...Object.values(a.story).reverse(),a.evolution,a.first])].filter(line=>/\p{L}/u.test(line||'')).map(line=>'<p>'+line+'</p>').join('') + '</div>'
+    body.querySelectorAll('.medals .drawn').forEach((el,n)=>el.append(badgePicture(BADGES[n][0],20).image))
     // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))

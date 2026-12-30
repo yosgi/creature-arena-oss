@@ -602,6 +602,25 @@ class Bridge(unittest.TestCase):
         run(f, 6)
         self.assertEqual([(1, north_games.NAIL_HINT)], told)
 
+    def test_your_turn_is_taken_back_when_the_turn_passes_on(self):
+        for how in ('friend', 'partner'):  # who is told may also not have hammered themselves
+            with self.subTest(how=how):
+                f = make(False)
+                finish_gather(f)
+                f.flags.update({STEP: 'nail', 'north_nest': 1})
+                f.north_reset()
+                put(f, 0, 31, 16)
+                put(f, 1, 32, 8 if how == 'friend' else 16)
+                run(f, 5)
+                self.assertEqual(north_games.NAIL_HINT, f.notices[0][1])
+                if how == 'friend':
+                    f.n_nail.update(done=1, t=f.now)
+                else:
+                    self.assertEqual(north_games.NAIL_HINT, f.notices[1][1])
+                    tap(f, 1)
+                f.tick(.05)
+                self.assertNotEqual(north_games.NAIL_HINT, f.notices[0][1])
+
     def test_both_see_whose_blow_is_next(self):
         """One arrow in the colour of 1P went from side to side, and both buttons looked the same."""
         for south in (0, 1):
@@ -797,29 +816,26 @@ class Bridge(unittest.TestCase):
         self.assertEqual(GO, f.flags[CHOICE])
 
 
-class SuggestedTeam(unittest.TestCase):
-    def test_whoever_presses_it_before_skarmory_changes_only_their_own_team(self):
-        for seat in (0, 1):
-            with self.subTest(seat=seat):
-                f = make(False)
+class BeforeSkarmory(unittest.TestCase):
+    def test_its_page_has_the_two_ways_and_turns_an_old_request_down(self):
+        for solo, ways in ((False, ['coop', 'fight']), (True, ['fight', 'coop'])):
+            with self.subTest(solo=solo):
+                f = make(solo)
                 f.flags.update(dict.fromkeys(MATERIALS, '1'), north_met=1, north_step='bird')
                 f.north_reset()
-                for i in (0, 1):
-                    for root in ('charmander', 'mareep', 'machop'):
-                        f.add_mon(i, member(root, 20, WIND))
-                    f.party[i][:] = [0]
-                    f.sync_lead(i)
+                for root in ('charmander', 'mareep', 'machop'):
+                    f.add_mon(0, member(root, 20, WIND))
+                f.party[0][:] = [0]
+                f.sync_lead(0)
                 at = SPOTS[BIRD]
                 put(f, 0, at['x'], at['y']+2)
                 put(f, 1, at['x']+1, at['y']+2)
                 f.act(0, 'site', BIRD)
                 run(f, 1)
-                self.assertEqual([BIRD]*2, [p and p[0] for p in f.panel])  # the friend reads the same page
-                self.assertIn('recommend', [cmd for cmd, *_ in f.point_of(seat)['buttons']])
-                mine, theirs, lead = list(f.party[seat]), list(f.party[1-seat]), f.players[1-seat]['lead']
-                f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
-                self.assertNotEqual(mine, f.party[seat])
-                self.assertEqual((theirs, lead), (f.party[1-seat], f.players[1-seat]['lead']))
+                self.assertEqual(ways, [cmd for cmd, *_ in f.point_of(0)['buttons']])
+                page = f.panel[0]
+                f.act(0, 'resolve', [page[1], 'recommend'])
+                self.assertEqual(([0], page), (f.party[0], f.panel[0]))
 
 
 class FaceToFace(unittest.TestCase):

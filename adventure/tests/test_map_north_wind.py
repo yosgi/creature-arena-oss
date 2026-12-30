@@ -272,15 +272,17 @@ console.log(JSON.stringify(out))""" % ((WEB.parent/'world/catalog.js').as_uri(),
         world = (WEB.parent/'world.js').read_text(encoding='utf-8')
         self.assertEqual(1, world.count("trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])"))
 
-    def test_the_arrow_of_the_nails_is_over_who_has_the_turn(self):
+    def test_the_arrow_of_the_nails_is_beside_who_has_the_turn(self):
         code = """
 const {turnMark} = await import('%s'), at = [[700, 380], [740, 200]]
 console.log(JSON.stringify([turnMark({turn: 0, studs: 0}, at), turnMark({turn: 1, studs: 1}, at), turnMark({turn: -1, studs: 1}, at), turnMark({turn: 1, studs: 1}, [at[0], null])]))""" % (WEB.parent/'maps/north_wind_air.js').as_uri()
         out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stderr[-800:])
         one, two, nobody, elsewhere = json.loads(out.stdout)
-        self.assertEqual([700, 740], [one[0], two[0]])
-        self.assertTrue(one[1] < 380-60 and two[1] < 200-60)  # above the name over the head
+        # at their side, for above the head it was on the gauge or outside the picture
+        for (x, y), (u, v, _, aside) in zip(((700, 380), (740, 200)), (one, two)):
+            self.assertTrue(aside and x-60 < u < x-25 and y-40 < v < y, (u, v))
+        self.assertEqual(3, len(nobody))
         self.assertEqual(3, len({one[2], two[2], nobody[2]}))
         self.assertEqual(nobody, elsewhere)
 

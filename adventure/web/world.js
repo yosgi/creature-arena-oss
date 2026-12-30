@@ -458,6 +458,11 @@ const seam={shown:0,ux:1,uy:0,off:0}
 // Whether the two stand too far apart for one picture; and whether both cameras showed the same in the last frame.
 let parting=false
 export const partedHalves=()=>parting
+// Whether one sees it: the pictures begin to part long before the line between them shows, and somebody who stops there
+// has one picture before them (couch_sides.js).
+const SEEN=20 // world pixels between the two pictures
+let gapOfHalves=0
+export const seenApart=()=>parting && gapOfHalves>=SEEN
 const alike={t:-1,now:false,before:false}
 export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown,seam.off)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
@@ -574,7 +579,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const chair=fresh[i] && !indoor && seatOf(s,i,...p,t), work=!chair && fresh[i] && !indoor && workOf(s,i,...p,t), on=chair||work
     return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i)+meadow.jumpRoom(s,i,t),wide:chair?.pose==='swing'?16:0}
   })
-  if(!split) parting=true // in different places or in a battle: coming back is no parting (couch_sides.js)
+  if(!split) { parting=true; gapOfHalves=SEEN } // in different places or in a battle: coming back is no parting (couch_sides.js)
   draws(split?'split':indoor?'room'+me:String(me),region,t)
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
@@ -587,7 +592,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const one=index.regionIds?.[region]==='windmill_meadow' && cam?.split ? meadow.onePicture() : null
     whole||=one?.k===1; led||=!!one?.led
     if(cams[me].apart>0 && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
-    parting=!whole
+    parting=!whole; gapOfHalves=Math.hypot(usual[0].at[0]-usual[1].at[0],usual[0].at[1]-usual[1].at[1])
     const centres=cams.map((k,i)=>{ const c=lead(i,k.cx,k.cy); return one?meadow.lookFrom(c,i,pos,w,h):c })
     // One picture has one camera: whatever a story wants of each of them, it stays whole until they part.
     if(alike.t!==t) { alike.before=alike.now && t-alike.t<1; alike.t=t }

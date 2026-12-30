@@ -196,6 +196,10 @@ msgid "留在校舍看门，等人来玩。"
 msgstr "Stayed to mind the school and waits for someone to play with."
 
 #: server/stories/school.py
+msgid "天一黑，就老往雾松林那棵老松树的影子里瞧。"
+msgstr "Once it is dark, keeps glancing at the shadow of the old pine in the Misty Pines."
+
+#: server/stories/school.py
 msgid "风车草原的孩子，沿放学小路来找阿影玩，负责数数。"
 msgstr "A child from Windmill Meadow. Comes up the After-School Path to play with Shade, and does the counting."
 

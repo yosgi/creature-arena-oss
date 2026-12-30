@@ -10,7 +10,6 @@ import unittest
 from pathlib import Path
 
 from battle.encounter import curve, member, reward
-from battle.formation import suggest
 from battle.trials import Trial, active_slots
 from creatures.field_data import LINES
 from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
@@ -453,17 +452,14 @@ class Excluded(unittest.TestCase):
         self.assertNotIn(7, f.party[0])
         self.assertNotEqual(7, f.players[0]['slot'])
 
-    def test_auto_team_and_suggestions_skip_released(self):
+    def test_auto_team_skips_released(self):
         f = self.f
         f.books[0][7] = dict(f.books[0][7], level=30)
         f.act(0, 'team', ['auto'])
         self.assertNotIn(7, f.party[0])
         self.assertNotIn(2, f.party[0])
         self.assertEqual(6, len(f.party[0]))
-        for key in ('bay', 'gym' if 'gym' in SPOTS else 'school'):
-            self.assertFalse({2, 7} & set(f.suggested(0, key)))
         self.assertEqual([0, 1, 3, 4, 5, 6, 8, 9], f.kept(0))
-        self.assertEqual([1], suggest([member('pichu', 3, 9)]*2, ['gyarados'], pool=[1]))
 
     def test_battle_slots_skip_released(self):
         f = self.f

@@ -160,8 +160,6 @@ class NorthTalks:
                 if self.n_losses:
                     rows += (('旁白', '它也喘着气，翅膀垂下来了一点。'),)
                 buttons = self.fight_buttons(i)
-                if self.could_suggest(i, key):
-                    buttons.append(['recommend', '推荐编队'])
         elif key == NEST:
             form = 'skarmory'
             rows = (('旁白', '三只小鸟张着嘴。盔甲鸟落下来，挨个喂了一口，朝你点了点头。'),)
@@ -239,9 +237,6 @@ class NorthTalks:
             if key == MACHAMP and (at != 'done' or self.north_gone()):
                 return
             self.story_fight(i, key, cmd == 'coop')
-        elif cmd == 'recommend' and key == BIRD:
-            self.use_suggested(i, key)  # of whoever pressed it
-            self.inspect(i, key)
         elif cmd == 'join' and key == MACHAMP and at == 'done':
             self.north_join(i)
         elif cmd in (GO, STAY) and key == SOUP:

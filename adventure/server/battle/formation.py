@@ -1,4 +1,4 @@
-"""Type-aware team suggestions for a known opponent. Uses the battle core's own type chart."""
+"""How a partner stands against a known opponent. Uses the battle core's own type chart."""
 from creatures.field_data import CATALOG, FORMS
 from creatures.roster import read
 from i18n import say
@@ -32,16 +32,6 @@ def rating(mon, foe):
     body = (hp/250 + attack/15 + guard/12) / 3
     # Type swings damage by 2x; a level only adds 2% to stats, a later stage far more.
     return (offense / max(defense, .25)) ** .6 * body * (1 + .02*(mon['level']-1))
-
-
-def suggest(book, foes, size=6, pool=None):
-    """Suggest a team against foes. pool: indexes that may fight (the whole book by default; the
-    field leaves out released partners).
-    """
-    pool = range(len(book)) if pool is None else pool
-    ranked = sorted(pool, key=lambda n: -sum(rating(book[n], f) for f in foes))[:size]
-    lead = max(ranked, key=lambda n: rating(book[n], foes[0]))
-    return [lead] + [n for n in ranked if n != lead]
 
 
 def advice(form, foe):

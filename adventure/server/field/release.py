@@ -2,7 +2,7 @@
 
 A released partner is only marked `released: true` and never deleted: indexes into the book are
 used by the team, the follower, running trials, the starter rule (index 0), saves and the journal,
-and all of them would shift. Teams, the box and suggestions look at the partners that are left
+and all of them would shift. Teams and the box look at the partners that are left
 (kept); species counts still use the whole book.
 
 Rules (values in `release` of progression.json):

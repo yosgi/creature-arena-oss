@@ -10,6 +10,8 @@ import { tr } from './i18n.js'
 import { above, person, partner, keepFree, mine } from './world/labels.js'
 import { watcher } from './world/watcher.js'
 import { rowsOf } from './world/bond.js'
+import { badgePicture } from './town_props.js'
+import { stamp } from './town_pixels.js'
 import { T, INK, CREAM, mid, clamp, smooth, seen, face, each, toward, sparkle, burst, badge, mon } from './rooms/gym_play.js'
 import { tide } from './rooms/gym_tide.js'
 import { wind } from './rooms/gym_wind.js'
@@ -284,7 +286,7 @@ const maple = {
         const k = s.state === 'won' ? 0 : Math.sin(t * 1.4), u = x + clamp(k * 1.6, -1, 1) * 17, v = y + 9 - (s.state === 'won' ? 0 : Math.max(0, 1 - Math.abs(k * 1.6)) * 3)
         r2(art, u, v); if (s.state === 'won') steam(art, c, u, v - 6, t, 4, .8)
       }
-      if (s.state === 'lost') { burst(art, x, y - 26, s.age / 1.8, ['#e8622c', '#ffce7a', '#d8403a'], 44); badge(art, x, y + 26, s.age, '#e8622c') }
+      if (s.state === 'lost') { burst(art, x, y - 26, s.age / 1.8, ['#e8622c', '#ffce7a', '#d8403a'], 44); badge(art, x, y + 26, s.age, '#e8622c', (u, v) => stamp(c, badgePicture('枫叶徽章', 18), u, v)) } // i18n: skip
     }])
     for (const [key, side] of [[spot?.form || 'emberstag', -1], ['mapleling', 1]]) { const u = x + side * 104, v = mid(sy) - 2; if (g.stage.state !== 'enter' || s.age > .8) objects.push([v, () => mon(art, ids, key, u, v - (joy ? Math.abs(Math.sin(joy * 5)) * 5 : 0), face(u, v, ...me), key === 'mapleling' ? 30 : 44, t, 'Idle', 1.5)]) }
     return [x, y - 34]

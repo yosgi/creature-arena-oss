@@ -101,7 +101,7 @@ class Letter(EggCase):
         f.act(0, 'lead', n)
         self.assertNotIn(n, f.party[0])
         self.assertNotIn(n, active_slots(f, 0))
-        self.assertNotIn(n, f.suggested(0, 'wind'))
+        self.assertNotIn(n, f.kept(0))
         self.assertFalse(f.books[0][n].get('released'))
         self.assertTrue(f.party[0])
         self.assertEqual(book, len(f.books[0]))

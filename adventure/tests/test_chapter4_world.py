@@ -689,7 +689,7 @@ class NothingEscapes(Helpers, unittest.TestCase):
                     continue
                 a = self.look(f, k)
                 for cmd, _ in a['buttons']:
-                    if cmd in ('fight', 'coop', 'recommend'):
+                    if cmd in ('fight', 'coop'):
                         continue
                     f.panel[0] = None
                     self.look(f, k)

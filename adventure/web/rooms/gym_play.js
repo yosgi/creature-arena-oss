@@ -54,12 +54,13 @@ export function burst(art, x, y, k, colors, reach = 34) {
     art.rect(x + Math.cos(a) * d * (1 + i % 3 * .25), y + Math.sin(a) * d * .7 + k * k * 22, 3, 3, colors[i % colors.length])
   }
 }
-// The badge floats from the leader to the challenger.
-export function badge(art, x, y, age, col) {
+// The badge floats from the leader to the challenger: a disc in the colour of the gym, or its own picture, painted by
+// mark(x, y).
+export function badge(art, x, y, age, col, mark) {
   const k = clamp((age - .8) / 1.4, 0, 1)
   if (age < .8 || age > 4.4) return
   const v = y - 40 + k * 46 + Math.sin(age * 4) * 1.5
-  art.glow(x, v, 15, '#fff0a688'); art.oval(x, v, 6, 6, INK); art.oval(x, v, 5, 5, col); art.oval(x - 1, v - 1, 2, 2, '#fffbe0')
+  art.glow(x, v, 15, '#fff0a688'); if (mark) mark(x, v); else { art.oval(x, v, 6, 6, INK); art.oval(x, v, 5, 5, col); art.oval(x - 1, v - 1, 2, 2, '#fffbe0') }
   sparkle(art, x + 8 * Math.cos(age * 3), v + 6 * Math.sin(age * 3), 3, '#fff6c0')
 }
 export const mon = (art, ids, key, x, y, f, want, t, anim = 'Idle', max = 1.15) => {

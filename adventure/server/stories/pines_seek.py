@@ -39,10 +39,8 @@ def ready(f):
 
 def shade_ready(f):
     """Shade has come along and leads: then a small wild one looks out from behind the pine. The drawing has room for
-    one fourth figure, so it is this evening or the other."""
-    leads = night_leads(f)
-    return (any(m.get('bond') == GHOST for m in leads) and not f.egg_seen(ID)
-            and all(m.get('bond') == GHOST for m in leads if m['form'] == 'gengar'))
+    one fourth figure, so it is this evening or the other. Whoever walks beside the friend does not matter."""
+    return any(m.get('bond') == GHOST for m in night_leads(f)) and not f.egg_seen(ID)
 
 
 def hiders(f, scene):
@@ -151,7 +149,7 @@ EGGS = (Egg(
     takes={'small': take('小的那只凑过去看，越凑越近……从对方身上穿过去了！'),
            'big': take('它们你看我，我看你，越凑越近……从对方身上穿过去了！')}),
     Egg(SHADE_ID, '第四个小人', 'mist_pines', at=(27, 13), who={'gengar': 'any'},
-        label='老松树的影子', verb='看看', when=shade_ready, again='day', grows=False, hush='别出声，正捉迷藏呢。',
+        label='老松树的影子', verb='看看', when=shade_ready, bond=GHOST, again='day', grows=False, hush='别出声，正捉迷藏呢。',
         cast={'shade': Cast(form='gastly', at=(26, 11))},
         takes={'any': take(
             '阿影凑过去看，越凑越近……从对方身上穿过去了！',

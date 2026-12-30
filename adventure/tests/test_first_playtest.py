@@ -153,17 +153,31 @@ class OwnTeam(Town):
         f.panel[0] = ('maple', f.ticket)
         f.panel[1], f.listen[1], f.mirror[1] = f.panel[0], 0, f.panel[0]
 
-    def test_whoever_presses_it_gets_the_suggested_team(self):
+    def test_a_page_from_before_that_asks_for_the_suggested_team_changes_nothing(self):
+        """The button is gone. An old page, or the same request twice, is turned down without a word."""
         for seat in (0, 1):
             with self.subTest(seat=seat):
                 self.setUp()
                 self.talk()
-                f, other = self.f, 1-seat
-                before, theirs = list(f.party[seat]), list(f.party[other])
-                self.assertIn('recommend', [cmd for cmd, _ in f.point_of(seat)['buttons']])
-                f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
-                self.assertNotEqual(before, f.party[seat])
-                self.assertEqual(theirs, f.party[other])
+                f = self.f
+                self.assertEqual(['coop'], [cmd for cmd, _ in f.point_of(seat)['buttons']])
+                before = [list(p) for p in f.party], [p['lead'] for p in f.players], list(f.panel), list(f.notices)
+                for _ in range(2):
+                    f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
+                self.assertEqual(before, ([list(p) for p in f.party], [p['lead'] for p in f.players], list(f.panel), list(f.notices)))
+
+    def test_the_team_can_be_changed_by_hand_before_a_battle(self):
+        """Leave the talk, change it in the menu, and she goes on where she was."""
+        self.talk()
+        f = self.f
+        f.act(0, 'dismiss', None)
+        f.act(0, 'team', ['in', 2])
+        f.act(0, 'team', ['lead', 2])
+        self.assertEqual(2, f.party[0][0])
+        f.act(0, 'site', 'maple')
+        f.tick(.05)
+        self.assertEqual('maple', f.panel[0] and f.panel[0][0])
+        self.assertIn('coop', [cmd for cmd, _ in f.point_of(0)['buttons']])
 
     def test_the_ball_of_whoever_asks_is_spent(self):
         self.talk()

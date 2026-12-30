@@ -12,6 +12,7 @@ from world.gym_plans import GATED, PLANS, cells
 from world.regions import GYM_ROOMS, Z, cell, center
 
 HINT_AFTER = 3
+HEARD = 7*24  # pixels at which a student's own bubble is in the picture for sure
 IDLE_HINT = 75  # also give a hint after this long without progress
 REACH = 46  # as for other places: closer than this to act
 ENTRANCE = 2.6  # entrance of the leader
@@ -75,6 +76,9 @@ class Room:
     def near(self, i, spot, reach=REACH):
         return dist(self.f.players[i]['pos'], center(*spot)) <= reach
 
+    def tasting(self):
+        return False
+
     def step(self):
         """Progress: restart the timer before the next hint."""
         self.progress = self.f.now
@@ -93,8 +97,11 @@ class Room:
         self.step()
         key = 'gym_staff:%s:0' % self.leader
         self.said = dict(key=key, text=self.hint(), at=self.f.now)
-        name = self.f.gym_guide(self.leader)['name']
+        guide = self.f.gym_guide(self.leader)
+        name = guide['name']
         for i in self.seats():
+            if dist(self.f.players[i]['pos'], center(guide['x'], guide['y'])) < HEARD:
+                continue  # the words stand above the student's head in this picture
             self.f.notice(i, name+'：「'+self.hint()+'」')
 
     def hint(self):
@@ -162,7 +169,9 @@ class Room:
                 self.release(i)
         if not self.open:
             self.update()
-            if (self.f.now-self.progress > IDLE_HINT and seats
+            if self.tasting():
+                self.step()  # nobody can work now, and nobody is taught in the middle of it
+            elif (self.f.now-self.progress > IDLE_HINT and seats
                 and not any(self.f.fights[i] for i in seats)):
                 self.tip()
         s = self.stage
@@ -662,8 +671,8 @@ class Maple(Room):
         self.box, self.belt, self.cuts = [], [], {}
         self.menu = self.pick(self.rounds[self.round])
         for i in self.seats():
-            self.f.notice(i, '第一份装好了！双胞胎又喊了一张新菜单。' if self.round == 1
-                          else '又一份装好了！双胞胎又喊了一张新菜单。')
+            self.f.notice(i, say('装好 {n} 份了，一共要 {all} 份！双胞胎又喊了一张新菜单。',
+                                 n=self.round, all=len(self.rounds)))
 
     def update(self):
         now = self.f.now
@@ -694,8 +703,8 @@ class Maple(Room):
                 if item['kind'] in self.wanted():
                     self.missed += 1
                     if self.missed == 2:
-                        for i in seats:
-                            self.f.notice(i, say('{mate}看不下去了，跑来帮忙装盒。', mate=self.f.gym_mate(i)))
+                        for i in seats:  # the partner who goes there (mates), not everybody's own
+                            self.f.notice(i, say('{mate}看不下去了，跑来帮忙装盒。', mate=self.f.gym_mate(seats[0])))
                 elif item['kind'] not in self.STRAYS and mate == 'pack':
                     self.fail(say('多切的{item}被伙伴一口吃掉了。看看菜单还缺什么？', item=self.NAMES[item['kind']]),
                               seats)
@@ -716,8 +725,8 @@ class Maple(Room):
                    else self.STATIONS[self.FOODS.index(busy[0]) if busy else 3])]]
 
     def hint(self):
-        return say('菜单还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。',
-                   names=listing(self.NAMES[k] for k in self.wanted()))
+        return say('一共要装 {all} 份，已经好了 {n} 份。这一份还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。',
+                   all=len(self.rounds), n=self.round, names=listing(self.NAMES[k] for k in self.wanted()))
 
     def state(self, i):
         now = self.f.now

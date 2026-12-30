@@ -494,10 +494,21 @@ let joinAt = 0, joinWait = 3000
 // Each player's half, HUD and dialogs keep their side of the screen (world/couch_sides.js), also in battles.
 const sides = createSides()
 let swapped = false // 1P is on the right
+let joint = false // a battle of both, until its results are closed
+const inBattle = q => !!q?.fight || ['wildFight', 'wildResult'].includes(q?.kind)
 function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
-  const both = [one, two]
-  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  const both = [one, two], fighting = both.some(inBattle), taken = both.some(q => q?.menu || q?.busy || q?.told)
+  const side = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: fighting, fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  // In a battle of both 1P has the left half, as in the arena and on the keyboard, and keeps it on the page of the
+  // results. Two battles of their own stay where they began: nothing moves until the last result is closed.
+  if (one?.fight && two?.fight && one.fightId && one.fightId === two.fightId) {
+    joint = true
+    swapped = false
+  } else if (!fighting && !(joint && taken)) {
+    joint = false
+    swapped = side // the rule of the map again
+  }
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }

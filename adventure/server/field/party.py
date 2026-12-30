@@ -1,6 +1,5 @@
 """The partners of each trainer: the book, the team of up to six, story partners and the journal."""
 from battle.encounter import capped
-from battle.formation import suggest
 from creatures.field_data import CATALOG, FORMS, partner_rarity
 from creatures.growth import legend_level, level_cap
 from field.release import Release
@@ -227,25 +226,3 @@ class Party(Release):
             if (self.players[i].get('slot') != self.party[i][0]
                 or self.players[i].get('lead') != book[self.party[i][0]]['form']):
                 self.sync_lead(i)
-
-    def on_page(self, i):
-        """Who has the page of trainer i open: a friend who reads along as well."""
-        return (i, 1-i) if self.listen[1-i] == i else (i,)
-
-    def could_suggest(self, i, key):
-        """Whether "suggested team" would change anything for somebody who can press it."""
-        return any(len(self.kept(seat)) > 1 and self.party[seat] != self.suggested(seat, key) for seat in self.on_page(i))
-
-    def use_suggested(self, i, key):
-        """The team of whoever pressed it, also in a talk that the friend began."""
-        who = i if self.pressing is None else self.pressing
-        team = self.suggested(who, key)
-        if self.party[who] == team:
-            return self.notice(who, '你的编队已经是推荐的样子了。')
-        self.party[who][:] = team
-        self.manage(who, ['lead', team[0]])
-        self.notice(who, say('已调整编队，首发{mon}。', mon=FORMS[self.players[who]['lead']]))
-
-    def suggested(self, i, key):
-        s = SPOTS[key]
-        return suggest(self.books[i], [s['form']]+s.get('bench', []), pool=self.kept(i))
