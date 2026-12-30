@@ -173,7 +173,7 @@ class Fox(Village):
         pages.run(6)
         self.assertEqual(opener, f.listen[1-opener])
         self.assertIn('谁选都算两个人的', pages.now['say'])
-        self.assertEqual(['join', 'pet', 'later'], [cmd for cmd, _ in f.actions(opener)['buttons']])
+        self.assertEqual(['pet', 'join', 'later'], [cmd for cmd, _ in f.actions(opener)['buttons']])
         return f, pages
 
     def test_the_other_answer_is_still_given(self):
@@ -181,10 +181,10 @@ class Fox(Village):
             for late in (0, .45):
                 with self.subTest(opener=opener, late=late):
                     f, pages = self.pages(opener)
-                    pages.hold(0, B)
+                    pages.hold(0, A)
                     if late:
                         pages.run(late)
-                    pages.hold(1, A)
+                    pages.hold(1, B)
                     pages.run(HOLD+.9)
                     self.assertIsNotNone(f.valley_pet)
                     self.assertTrue(f.shared_story_claimed(V.FOX))
@@ -192,10 +192,10 @@ class Fox(Village):
                     self.assertEqual([None, None], f.panel)
 
     def test_one_answer_closes_it_for_both(self):
-        for theirs in (None, Y, B):  # nothing, "later", the same
+        for theirs in (None, Y, A):  # nothing, "later", the same
             with self.subTest(theirs=theirs):
                 f, pages = self.pages()
-                pages.hold(0, B)
+                pages.hold(0, A)
                 pages.run(.3)
                 pages.hold(1, theirs)
                 pages.run(HOLD+.3)
@@ -205,7 +205,7 @@ class Fox(Village):
 
     def test_the_friend_leaves_while_one_is_about_to_answer(self):
         f, pages = self.pages()
-        pages.hold(1, A)
+        pages.hold(1, B)
         pages.run(.3)
         pages.hold(0, 'x')  # the key to go
         pages.run(HOLD+1)
@@ -214,9 +214,9 @@ class Fox(Village):
 
     def test_who_lets_go_gives_no_answer(self):
         f, pages = self.pages()
-        pages.hold(1, A)
+        pages.hold(1, B)
         pages.run(.2)
-        pages.hold(0, B)
+        pages.hold(0, A)
         pages.run(.2)
         pages.hold(1, None)
         pages.run(HOLD+.3)
