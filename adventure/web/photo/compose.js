@@ -19,6 +19,13 @@ export function sizes(w, h, ratio = 1) {
   const foot = Math.round(Math.max(46, Math.min(pw, ph) * .088))
   return { k, pw, ph, edge, foot, w: pw + edge * 2, h: ph + edge + foot }
 }
+// The small picture for the album, in the proportions of the large one: usually as wide as its place there, and a tall one
+// no higher than HIGH. The server takes none with a longer side than 640 (transport/photos.py).
+const WIDE = 320, HIGH = 480
+export function thumbSize(w, h) {
+  const k = Math.min(WIDE / w, HIGH / h)
+  return { w: Math.max(16, Math.round(w * k)), h: Math.max(16, Math.round(h * k)) }
+}
 export function wrap(c, text, most) {
   const rows = []
   for (const line of text.split('\n')) {

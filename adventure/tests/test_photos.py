@@ -96,6 +96,11 @@ class AlbumTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn((await (await self.client.get('/info')).json())['photos'], ('folder', 'files'))
         self.assertEqual(1, len(await self.list()))
 
+    async def test_a_tall_picture_is_kept(self):
+        for thumb, status in (((221, 480), 200), ((320, 693), 413)):  # what a phone held upright sends, and what it once sent
+            self.assertEqual(status, (await self.post(body(thumb=jpeg(*thumb), photo=jpeg(603, 1277))))[0])
+        self.assertEqual([(603, 1277)], [(p['w'], p['h']) for p in await self.list()])
+
     async def test_bad_pictures_are_refused(self):
         good = body()
         png = b'\x89PNG\r\n\x1a\n'+b'0'*400

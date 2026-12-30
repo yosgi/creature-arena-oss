@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import struct
 import subprocess
 import unittest
 from pathlib import Path
@@ -30,6 +31,21 @@ class PhotoView(unittest.TestCase):
             self.assertAlmostEqual(w/h, s['pw']/s['ph'], delta=.02)
             self.assertLessEqual(max(s['w'], s['h']), 2100)
             self.assertGreaterEqual(s['pw'], min(w, 1900))
+
+    def test_the_small_picture_fits_the_album_of_the_server(self):
+        """A phone held upright could keep no picture: the small one was higher than the server takes."""
+        # A phone upright and on its side, a computer, and one half of a narrow window.
+        for w, h, ratio in ((390, 844, 3), (844, 390, 3), (1280, 720, 1), (320, 900, 1)):
+            with self.subTest((w, h)):
+                full, small = self.run_node(f'const a=c.sizes({w},{h},{ratio});out([a,c.thumbSize(a.w,a.h)])')
+                self.assertAlmostEqual(full['w']/full['h'], small['w']/small['h'], delta=.01)
+                self.assertGreaterEqual(max(small['w'], small['h']), 320)
+                jpeg = (b'\xff\xd8\xff\xc0'+struct.pack('>HBHHB', 11, 8, small['h'], small['w'], 1)+b'\1\x11\0\xff\xda\0\2data\xff\xd9')
+                self.assertEqual((small['w'], small['h']), photos.check_picture(jpeg, photos.MAX_THUMB, 640))
+        # Both ways of making it ask for this size, and the album shows all of it.
+        self.assertEqual(2, (WEB / 'photo/camera.js').read_text('utf-8').count('thumbSize(')) # the worker and older browsers
+        self.assertNotIn('320', (WEB / 'photo/encode_worker.js').read_text('utf-8'))
+        self.assertRegex((WEB / 'css/photo.css').read_text('utf-8'), r'\.albumGrid :is\(img,canvas\) \{[^}]*object-fit:contain')
 
     def test_upload_is_what_the_server_reads(self):
         sent = self.run_node("""

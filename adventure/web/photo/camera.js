@@ -1,7 +1,7 @@
 // The camera: a small button at the left edge, one key, and what happens when it is pressed. The
 // page only puts the picture together (compose.js); encoding runs in a worker.
 import { tr } from '../i18n.js'
-import { compose } from './compose.js'
+import { compose, thumbSize } from './compose.js'
 import { store, reason } from './store.js'
 
 const AGAIN = 700 // ms between two pictures
@@ -19,14 +19,12 @@ function encode(bitmap) {
   return new Promise(resolve => {
     const id = ++asked
     waiting.set(id, resolve)
-    worker.postMessage({ id, bitmap }, [bitmap])
+    worker.postMessage({ id, bitmap, thumb: thumbSize(bitmap.width, bitmap.height) }, [bitmap])
   })
 }
 // Older WebKit without OffscreenCanvas: toBlob, which encodes in the background too.
 async function encodeHere(canvas) {
-  const small = document.createElement('canvas')
-  small.width = 320
-  small.height = Math.max(16, Math.round(320 * canvas.height / canvas.width))
+  const { w, h } = thumbSize(canvas.width, canvas.height), small = plain(w, h)
   small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height)
   const blob = (from, quality) => new Promise((resolve, reject) => from.toBlob(b => (b ? resolve(b) : reject(Error('empty'))), 'image/jpeg', quality))
   const [photo, thumb] = await Promise.all([blob(canvas, .92), blob(small, .8)])
