@@ -1,19 +1,19 @@
-"""Each player's half, buttons and boxes keep their side of the screen until the two have walked past each
-other and gone on walking the other way round (web/world/couch_sides.js)."""
+"""In one picture 1P is on the left and 2P on the right. Two halves open the right way round and keep their sides until
+the two have walked past each other and gone on walking the other way round (web/world/couch_sides.js)."""
 import unittest
 
-from test_labels import node
+from test_labels import WEB, node
 from test_split_view import ARRANGE
 
 PLAY = """
   const {createSides,CHANGE}=await import(url+'world/couch_sides.js')
   // Frames of 50 ms. dx: how far 2P is to the right of 1P; walk: both walk on, 5 pixels a frame. Returns
-  // whether 1P is on the right, by frame.
+  // whether 1P is on the right, by frame. Two halves, except with `one`.
   const play=(steps)=>{ const side=createSides(), got=[]; let t=0, y=300
     for(const [n,dx,more={}] of steps) for(let k=0;k<n;k++) { if(more.walk)y+=5
-      got.push(side(t+=50,more.together??true,[500,y],[500+(typeof dx==='function'?dx(k):dx),y+(more.dy||0)],more)) }
+      got.push(side(t+=50,more.together??true,[500,y],[500+(typeof dx==='function'?dx(k):dx),y+(more.dy||0)],{apart:true,...more})) }
     return got }
-  const swaps=got=>got.slice(1).filter((v,i)=>v!==got[i]).length, walk=true
+  const swaps=got=>got.slice(1).filter((v,i)=>v!==got[i]).length, walk=true, one={apart:false}
 """
 
 
@@ -21,6 +21,15 @@ class Sides(unittest.TestCase):
     def test_the_first_picture_chooses(self):
         got = node(PLAY + "out([play([[1,-90]])[0],play([[1,30]])[0],play([[1,-90,{together:false}]])[0]])")
         self.assertEqual([True, False, False], got)
+
+    def test_in_one_picture_the_first_player_is_always_on_the_left(self):
+        """Whoever plays with WASD sits on the left: with the menus the other way round each hand had the far side."""
+        got = node(PLAY + """
+          const past=play([[1,-90,one],[400,-200,{walk,...one}],[50,90,{walk,...one}],[50,-90,{told:true,open:true,...one}],[400,-90,{walk,...one}]])
+          // The picture parts and comes together again; with a menu open only when it is closed.
+          const back=play([[5,-90,one],[40,-300],[40,-90,one]]), menu=play([[5,-90,one],[40,-300],[40,-90,{open:true,...one}],[5,-90,one]])
+          out([past.some(Boolean),back.lastIndexOf(true),back.indexOf(true),menu.lastIndexOf(true)])""")
+        self.assertEqual([False, 44, 5, 84], got)
 
     def test_nothing_changes_while_both_stand_still(self):
         got = node(PLAY + """
@@ -39,10 +48,10 @@ class Sides(unittest.TestCase):
     def test_a_picture_that_parts_opens_the_right_way_round(self):
         """Not while it opens, nor a moment later: the line between the halves would turn all the way round."""
         got = node(PLAY + """
-          const past=play([[5,30],[20,-90,{walk}],[1,-190,{walk,apart:true}],[400,-300,{walk,apart:true}]])
-          const above=play([[5,30],[1,-20,{dy:190,walk,apart:true}],[30,-20,{dy:190,walk,apart:true}]])
-          const busy=play([[5,30],[1,-190,{apart:true,open:true}],[30,-190,{apart:true}]])
-          const battle=play([[5,30],[9,0,{together:false}],[30,-190,{apart:true}]])
+          const past=play([[5,30,one],[20,-90,{walk,...one}],[1,-190,{walk,apart:true}],[400,-300,{walk,apart:true}]])
+          const above=play([[5,30,one],[1,-20,{dy:190,walk,apart:true}],[30,-20,{dy:190,walk,apart:true}]])
+          const busy=play([[5,30,one],[1,-190,{apart:true,open:true}],[30,-190,{apart:true}]])
+          const battle=play([[5,30,one],[9,0,{together:false}],[30,-190,{apart:true}]])
           out([swaps(past),past.indexOf(true),swaps(above),swaps(busy),swaps(battle)])""")
         self.assertEqual([1, 25, 0, 0, 0], got)
 
@@ -65,6 +74,17 @@ class Sides(unittest.TestCase):
           out([play([[5,-90],[100,0,away],[2000,-90]]),play([[5,30],[100,0,away],[2000,-90]]),play([[5,0,away],[2000,-90]])].map(q=>[q.at(-1),swaps(q)])
             .concat([[play([[5,-90],[1,0,{together:false,fresh:true}]]).at(-1)]]))""")
         self.assertEqual([[True, 0], [False, 0], [False, 0], [False]], got)
+
+    def test_in_a_battle_of_both_the_first_player_is_on_the_left(self):
+        """They had walked past each other on the map, and the panels of the battle were the wrong way round."""
+        source = (WEB/'couch.js').read_text('utf-8')
+        code = source[source.index('let swapped = false'):source.index('function frame(now)')]
+        got = node("""
+          let was=true; const sides=()=>was, document={body:{hasAttribute:()=>false,toggleAttribute(){}}}
+          %s
+          const q=fight=>({fight,joined:true,kind:'field'}), at=(a,b)=>halves(0,false,q(a),q(b),null,false)
+          out([at(false,false),at(true,true),at(true,false),at(false,false)])""" % code)
+        self.assertEqual([['right', 'left'], ['left', 'right'], ['right', 'left'], ['right', 'left']], got)
 
     def test_the_halves_keep_to_the_sides_of_the_panels(self):
         got = node(ARRANGE+"""

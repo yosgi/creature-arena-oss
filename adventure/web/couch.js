@@ -498,6 +498,8 @@ function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
   const both = [one, two]
   swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  // In a battle of both 1P has the left half, as in the arena and on the keyboard. The map keeps its own sides for afterwards.
+  if (both.every(q => q?.fight)) swapped = false
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }

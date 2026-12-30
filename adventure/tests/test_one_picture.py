@@ -1,5 +1,5 @@
 """The couch picture while two trainers walk about at random and the story turns the cameras: as long as it is
-one picture both halves show the same place, and the sides change once at most when the two pass each other."""
+one picture both halves show the same place, with 1P on the left."""
 import unittest
 
 from picture import draw, game
@@ -13,8 +13,8 @@ const HOME=[960,640], REACH=210, res=[]
 for(const [w,h] of [[450,253],[360,270]]) for(let seed=1;seed<=8;seed++) {
   now+=30
   const dice=chance(seed*7919), side=createSides(), at=[[HOME[0]-20,HOME[1]],[HOME[0]+20,HOME[1]]], go=[[0,0],[0,0]]
-  const r={w,seed,frames:0,whole:0,led:0,torn:0,swaps:0,crossed:0,late:0}
-  let right=null, way=0, opened=-9, was=false, one=false, run=null, called=[]
+  const r={w,seed,frames:0,whole:0,led:0,torn:0,swaps:0,wrong:0,late:0}
+  let right=null, opened=-9, was=false, one=false, run=null, called=[]
   for(let n=0;n<60*70;n++) {
     now+=1/60
     for(const i of [0,1]) {
@@ -29,11 +29,9 @@ for(const [w,h] of [[450,253],[360,270]]) for(let seed=1;seed<=8;seed++) {
     const seats=[0,1].map(me=>{const v=D.view[me];return {me,s:{...v,scene:{...v.scene,trip:trip(v)},players:v.players.map((p,i)=>({...p,pos:at[i]}))}}})
     W.frame(now,seats)
     const next=side(now*1000,true,at[0],at[1],{apart:W.partedHalves()})
-    const dx=at[1][0]-at[0][0], sign=Math.abs(dx)>25?Math.sign(dx):way
-    if(way&&sign!==way) r.crossed++
-    way=sign
-    if(right!==null&&next!==right) { r.swaps++; if(now-opened>.05&&now-opened<1.9) r.late++ }
+    if(right!==null&&next!==right) { r.swaps++; if(W.partedHalves()&&now-opened>.05&&now-opened<1.9) r.late++ }
     right=next
+    r.wrong+=right&&!W.partedHalves()
     for(const {s,me} of seats) try{W.drawView(paper,s,me,w,h,now,{split:true,clip:me===1,defer:true,pts:at,right:+!right,tags:['1P','2P'],focus:[null,null]})}catch(e){if(e!==ready)throw e}
     const [a,b]=[0,1].map(i=>W.viewOf(i)), gap=Math.hypot(a.x-b.x,a.y-b.y), apart=W.partedHalves()
     if(apart&&!was) opened=now
@@ -156,12 +154,8 @@ out(res)"""
 
 
 class OnePicture(unittest.TestCase):
-    def test_who_was_moved_by_a_scene_finds_the_buttons_on_their_side_with_the_first_step(self):
-        """At the lake they stood crossed after a talk until they walked far away, for they were in one picture."""
-        moved, untold, near = draw(game('ranch', ((40, 26), (41, 26))), MOVED)
-        self.assertEqual([False]*4+[True]*2, moved)
-        self.assertEqual([False]*6, untold)  # without a talk they keep their sides until they walk on like that
-        self.assertEqual([False]*6, near)  # one above the other is neither way round
+    def test_a_scene_that_moves_them_changes_no_side_in_one_picture(self):
+        self.assertEqual([[False]*6]*3, draw(game('ranch', ((40, 26), (41, 26))), MOVED))
 
     def test_coming_back_from_a_house_or_a_battle_keeps_the_sides(self):
         got = draw(game('ranch', ((40, 26), (41, 26))), BACK)
@@ -183,7 +177,7 @@ class OnePicture(unittest.TestCase):
         for r in got:
             with self.subTest(size=r['w'], seed=r['seed']):
                 self.assertEqual(0, r['torn'], r)
-                self.assertLessEqual(r['swaps'], r['crossed'], r)
+                self.assertEqual(0, r['wrong'], r)
                 self.assertEqual(0, r['late'], r)  # never while the halves open
         self.assertGreater(min(r['whole'] for r in got), 100, got)
         self.assertGreater(sum(r['led'] for r in got), 300, got)  # the story did turn the picture
