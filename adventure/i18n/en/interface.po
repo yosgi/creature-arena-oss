@@ -315,6 +315,10 @@ msgstr "Wait for night"
 msgid "{name}，剩余 {count} 个；切换球"
 msgstr "{name}, {count} left. Switch ball"
 
+#: web/field/bag.js
+msgid "换球"
+msgstr "Swap ball"
+
 #: web/field/battle_bar.js
 msgid "再按一次：两个人都不打了"
 msgstr "Press again: neither of you fights"

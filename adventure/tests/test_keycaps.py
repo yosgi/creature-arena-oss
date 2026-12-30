@@ -48,6 +48,23 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual([True]*5, got['true'])
         self.assertEqual([False, False, True, True, False], got['false'])
 
+    def test_the_key_beside_the_balls_says_that_it_changes_them(self):
+        """"Ball R" beside the coins read as the key that throws, which is E."""
+        css = (WEB/'css/field_hud.css').read_text('utf-8')
+        self.assertIn('#quickBall::after { content:"R" attr(data-swap) }', css)
+        self.assertIn('#quickBall[data-swap=""]::after { content:none }', css)
+        source = (WEB/'field/bag.js').read_text('utf-8')
+        code = source[source.index('export function updateFieldWallet'):source.index('export function cycleBall')].replace('export ', '')
+        nxt = (WEB/'shop.js').read_text('utf-8')
+        nxt = nxt[nxt.index('export function nextBall'):].split('\n}\n')[0].replace('export ', '')+'\n}\n'
+        got = node(body="""(()=>{
+          const button={dataset:{},setAttribute(){}}, BALLS=['balls','great'], seat=0, index={}, tr=s=>s, $=()=>button, walletPop=()=>{}
+          %s
+          const shopUi={nextBall,itemIcon:()=>'',ballInfo:a=>({kind:a.ball,count:a.bag[a.ball]||0,name:''})}
+          %s
+          return [{balls:3},{balls:3,great:1},{balls:0},{balls:0,great:2}].map(bag=>{updateFieldWallet({bag,ball:'balls',lines:[]});return button.dataset.swap})})()""" % (nxt, code))
+        self.assertEqual(['', ' 换球', '', ' 换球'], got)
+
     def test_the_line_of_keys_leaves_a_battle_with_the_first_finger(self):
         """Solo battle: "E / Q / F / R" stood over the cards for whoever plays by touch."""
         source = (WEB/'game/arena.js').read_text(encoding='utf-8')

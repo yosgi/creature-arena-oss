@@ -126,7 +126,9 @@
     background:#122b41; color:#ffe58a; border:1px solid #ffe58a66;
   }
   html:not([data-couch],[data-gamepad],[data-touch]) #sneak::after { content:"Q" }
-  html:not([data-couch],[data-gamepad],[data-touch]) #quickBall::after { content:"R" }
+  /* R changes the kind of ball; E throws. */
+  html:not([data-couch],[data-gamepad],[data-touch]) #quickBall::after { content:"R" attr(data-swap) }
+  html:not([data-couch],[data-gamepad],[data-touch]) #quickBall[data-swap=""]::after { content:none }
   html:not([data-couch],[data-gamepad],[data-touch]) #fieldMenu::after { content:"L" }
   html:not([data-couch],[data-gamepad],[data-touch]) #journalQuick::after { content:"J" }
   html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
