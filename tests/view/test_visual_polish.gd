@@ -38,6 +38,7 @@ func _run_checks() -> void:
 	ground.fissure(Vector2(200, 230), Vector2.RIGHT, 34.0)
 	ground.wake(Vector2(100, 300), Vector2(220, 300), 42.0)
 	assert(ground.marks.size() == 3 and ground.marks.back()["to"] == Vector2(220, 300), "heavy footprints follow the authored impact and path")
+	_check_meshes("res://scripts")
 	ground._process(1.6)
 	assert(ground.marks.size() == 2, "the water trail recedes before the ground impact marks")
 	ground._process(0.5)
@@ -66,3 +67,14 @@ func _run_checks() -> void:
 				assert(absf((motion * top).x - top.x) > 20.0, "hatch still visibly rocks its upper shell")
 	print("PASS test_visual_polish")
 	quit(0)
+
+
+# The engine leaves the transform of draw_mesh out when it asks whether a node is on the picture: whatever is placed with it is
+# gone once the origin is off screen, and no test without a real picture sees that. Place it with draw_set_transform.
+func _check_meshes(folder: String) -> void:
+	for sub in DirAccess.get_directories_at(folder):
+		_check_meshes(folder.path_join(sub))
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			for call in FileAccess.get_file_as_string(folder.path_join(file)).split("draw_mesh(").slice(1):
+				assert("Transform2D.IDENTITY" in call.get_slice("\n", 0), "%s: draw_mesh gets no transform but Transform2D.IDENTITY" % file)
