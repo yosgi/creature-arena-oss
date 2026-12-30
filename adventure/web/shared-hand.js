@@ -154,6 +154,7 @@ export class SharedHand {
     this.framed = '' // the reserve that comes in next
     this.chosen = false // whether the player has picked one: then nobody else changes it
     this.next = new NextUp(send)
+    this.pressedFor = '' // whose ultimate the player pressed last
     this.page = 0
     this.key = ''
     this.root = document.createElement('section')
@@ -552,9 +553,10 @@ export class SharedHand {
   targets(card) {
     return card.kind === 'swap' ? card.targets.filter(t => t.target.unit_id === this.framed) : card.targets
   }
-  // Both ultimates at once: offered, and this player has not pressed yet. Then even one that is not charged can go.
+  // Both ultimates at once: offered, and this player has not pressed yet for the partner on the field; whoever came in
+  // after the first press can be pressed for as well. Then even one that is not charged can go.
   get together() {
-    return !!this.data?.tandem?.on && this.data.tandem.first !== 'me'
+    return !!this.data?.tandem?.on && (this.data.tandem.first !== 'me' || this.pressedFor !== this.data.active)
   }
   press(id) {
     if (!this.playable) return
@@ -563,6 +565,7 @@ export class SharedHand {
     const target = card && this.targets(card).find(t => t.ok || card.kind === 'signature' && this.together)
     // Two who try their ultimates together before either is charged see that they were heard, and that it is too early.
     if (!target) return card?.kind === 'signature' && this.data.tandem?.pair && this.refuse(id)
+    if (card.kind === 'signature') this.pressedFor = this.data.active
     this.send('card', {card_id: id, target: target.target}, card.kind)
     this.render()
   }
