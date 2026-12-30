@@ -63,11 +63,12 @@ export function captionAt({ x, y, w, h }, half, people) {
   for (let v = best - 12; least && v > y + 34; v -= 12) if (covers(v) < least) { best = v; least = covers(v) }
   return best
 }
-// Whose blow is next: an arrow over that trainer, above "1P" or "2P" and in the same colour. Where a partner or Machamp
-// hammers it points at the post, in white. Returns [x, top, colour].
+// Whose blow is next: an arrow beside that trainer, in the colour of "1P" or "2P". Above the head it lay on the gauge
+// for one of them and outside the picture for the other. Where a partner or Machamp hammers it points down at the post,
+// in white. Returns [x, y, colour, aside]: the end it starts from.
 export function turnMark(north, trainers) {
   const at = trainers[north.turn]
-  return at ? [at[0], at[1] - 78, ['#ffcf4d', '#6fd0ff'][north.turn]] : [DECK, north.studs % 2 ? DECK_TOP - 34 : DECK_BOTTOM - 40, '#f4f9fb']
+  return at ? [at[0] - 38, at[1] - 22, ['#ffcf4d', '#6fd0ff'][north.turn], true] : [DECK, north.studs % 2 ? DECK_TOP - 34 : DECK_BOTTOM - 40, '#f4f9fb']
 }
 // people: where the trainers and their partners stand.
 // trainers: where each seat stands, or null.
@@ -148,8 +149,9 @@ export function overlay(art, c, trip, view, t, ids, people = [], trainers = []) 
       art.rect(DECK - 52, v - 5, 104, 14, INK)
       for (let n = 0; n < 8; n++) { art.oval(DECK - 43 + n * 12.3, v + 2, 4.4, 4.4, '#5d6f7c'); if (n < north.studs) art.oval(DECK - 43 + n * 12.3, v + 2, 3.6, 3.6, '#ffe27a') }
       if (north.studs < 8) {
-        const [u, b, color] = turnMark(north, trainers), v = b - Math.abs(Math.sin(t * 6)) * 6
-        for (const [r, fill] of [[3, INK], [0, color]]) { c.fillStyle = fill; c.beginPath(); c.moveTo(u - 11 - r, v - r); c.lineTo(u + 11 + r, v - r); c.lineTo(u, v + 13 + r * 1.4); c.fill() }
+        const [u, b, color, aside] = turnMark(north, trainers), hop = Math.abs(Math.sin(t * 6)) * 6
+        const at = (along, across) => aside ? [u - hop + along, b + across] : [u + across, b - hop + along]
+        for (const [r, fill] of [[3, INK], [0, color]]) { c.fillStyle = fill; c.beginPath(); c.moveTo(...at(-r, -11 - r)); c.lineTo(...at(-r, 11 + r)); c.lineTo(...at(13 + r * 1.4, 0)); c.fill() }
       }
     }
   }

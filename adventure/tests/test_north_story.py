@@ -602,6 +602,25 @@ class Bridge(unittest.TestCase):
         run(f, 6)
         self.assertEqual([(1, north_games.NAIL_HINT)], told)
 
+    def test_your_turn_is_taken_back_when_the_turn_passes_on(self):
+        for how in ('friend', 'partner'):  # who is told may also not have hammered themselves
+            with self.subTest(how=how):
+                f = make(False)
+                finish_gather(f)
+                f.flags.update({STEP: 'nail', 'north_nest': 1})
+                f.north_reset()
+                put(f, 0, 31, 16)
+                put(f, 1, 32, 8 if how == 'friend' else 16)
+                run(f, 5)
+                self.assertEqual(north_games.NAIL_HINT, f.notices[0][1])
+                if how == 'friend':
+                    f.n_nail.update(done=1, t=f.now)
+                else:
+                    self.assertEqual(north_games.NAIL_HINT, f.notices[1][1])
+                    tap(f, 1)
+                f.tick(.05)
+                self.assertNotEqual(north_games.NAIL_HINT, f.notices[0][1])
+
     def test_both_see_whose_blow_is_next(self):
         """One arrow in the colour of 1P went from side to side, and both buttons looked the same."""
         for south in (0, 1):

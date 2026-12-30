@@ -556,6 +556,9 @@ class NorthGames:
             # The partner hammers at an empty end. At a staffed one it is their turn; Machamp only helps when the friend
             # at the other end has tried as well and would have to wait for them.
             staffed = (south, north)[turn]
+            for i in (0, 1):  # two texts "your turn" at once said the opposite of the button
+                if i not in staffed and self.notices[i] and self.notices[i][1] == NAIL_HINT:
+                    self.unsay(i)
             if self.now-n['t'] > (.6 if not staffed else 6) and (not staffed or 1-turn in n.get('hands', ())):
                 self.north_hammer(turn)
             elif staffed and self.now-n['t'] > 4:
