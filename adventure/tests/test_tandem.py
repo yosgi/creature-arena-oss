@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 import try_battles  # noqa: E402
 
 HAND = """
-const show=(tandem,{ok=false,playable=true}={})=>hand.update({id:'f',controls:{active:'a',energy:3,maxEnergy:5,roster:[mon('a',{active:true}),mon('b')],tandem,
-  cards:[{id:'u',kind:'signature',title:'ULT',cost:0,charge:{percent:ok?100:40},targets:[{ok,reason:ok?'':'not_charged',target:{unit_id:'a'},name:'Na'}]}]}},playable,{appendChild(){}})
+const show=(tandem,{ok=false,playable=true,active='a'}={})=>hand.update({id:'f',controls:{active,energy:3,maxEnergy:5,roster:[mon('a',{active:active==='a'}),mon('b',{active:active==='b'})],tandem,
+  cards:[{id:'u',kind:'signature',title:'ULT',cost:0,charge:{percent:ok?100:40},targets:[{ok,reason:ok?'':'not_charged',target:{unit_id:active},name:'N'+active}]}]}},playable,{appendChild(){}})
 const ult=()=>hand.root.all().find(n=>n.dataset.kind==='signature')
 const lb=()=>{ sent.length=0; hand.input({lb:true}); return sent.length }
 """
@@ -56,6 +56,15 @@ class Hand(unittest.TestCase):
         for _, text, _ in said[:2]:
             self.assertNotIn('一起', text)
             self.assertNotIn('等你', text)
+
+
+    def test_who_waits_may_press_again_only_for_another_creature(self):
+        self.assertEqual([1, 0, 1, 0, 1, 0], self.page(HAND+"""const out=[], me={on:true,first:'me',left:.9}
+          show({on:true,first:'',left:0},{ok:true}); out.push(lb())
+          show(me,{ok:true}); out.push(lb())
+          show(me,{ok:true,active:'b'}); out.push(lb()); show(me,{ok:true,active:'b'}); out.push(lb())
+          show(me,{active:'a'}); out.push(lb()); show(me,{active:'a'}); out.push(lb())
+          console.log(JSON.stringify(out))"""))
 
 
     def test_an_ultimate_pressed_too_early_shakes_in_a_battle_for_two(self):
