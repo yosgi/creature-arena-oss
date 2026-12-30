@@ -5,10 +5,13 @@ extends SceneTree
 # forced placeholders.
 const MAIN_SCENE := "res://scenes/main.tscn"
 const CaptureLogger := preload("res://tests/support/capture_logger.gd")
+const OwnSaves := preload("res://tests/support/own_saves.gd")
 const DT := 1.0 / 30.0
 const MAX_SECONDS := 300.0
 
 
+# The main scene saves like the real game.
+var saves := OwnSaves.new()
 var logger := CaptureLogger.new()
 var failures: Array[String] = []
 var checks := 0

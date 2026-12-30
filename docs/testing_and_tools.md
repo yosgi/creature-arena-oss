@@ -23,6 +23,10 @@ variables, such as `TEST_JOBS` for the number of parallel processes.
 
 Server suites use fixed ports. Never run two of them at once.
 
+The runners give every suite an empty home folder, so your own saves stay as they are. A suite that you start
+directly with `godot -s` uses your real `user://`. If it opens the main scene or the default save, it must keep
+`tests/support/own_saves.gd`, as `tests/app/test_integration.gd` does.
+
 | Directory | Tests |
 | --- | --- |
 | `tests/battle/` | The battle core and its balance limits |
