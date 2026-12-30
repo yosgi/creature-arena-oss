@@ -101,6 +101,8 @@ body[data-half=right] #haulCard { left:75% }
 
 .badge-award { display:grid; justify-items:center; gap:4px; padding:14px; color:#ffe5a0; background:radial-gradient(ellipse,#86652e66,#142833); border:1px solid #bc9a58; border-radius:12px }
 .badge-award i { display:grid; place-items:center; width:64px; height:64px; margin:2px; font:normal 38px/1 sans-serif; color:#d6f5ff; background:#267b94; border:5px double #ffe4a0; border-radius:50%; box-shadow:0 0 20px #f4c45e66 }
+/* A badge with its own picture (game/result_screen.js). */
+.badge-award i.drawn canvas { width:80%; height:80%; image-rendering:pixelated }
 .badge-award span { font-size:13px; letter-spacing:.12em }
 .badge-award strong { font-size:20px }
 @media (prefers-reduced-motion:no-preference) {

@@ -4,6 +4,26 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/gym_practice.py
+msgid "上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级再去见九尾。"
+msgstr "Three can fight, and you’re {n} short. Catch more, and face Ninetales when all three are Lv. {level}."
+
+#: server/stories/gym_practice.py
+msgid "上场能带三只，还少 {n} 只。带上在家的伙伴，都到 {level} 级再去见九尾。"
+msgstr "Three can fight, and you’re {n} short. Bring partners from home, and face Ninetales when all three are Lv. {level}."
+
+#: server/stories/gym_practice.py
+msgid "换{who}上场，就可以去见九尾了。"
+msgstr "Send out {who} instead, and you’re ready to face Ninetales."
+
+#: server/stories/gym_practice.py
+msgid "自己的三只都到 {level} 级再去见九尾。还没到的：{who}。"
+msgstr "Face Ninetales when your own three are all Lv. {level}. Not there yet: {who}."
+
+#: server/stories/gym_practice.py
+msgid "选「两个人一起上前」，{name}就一起上。"
+msgstr " Choose “Step forward together”, and {name} joins in."
+
+#: server/stories/gym_practice.py
 msgid "镇子北边的草丛里有野生宝可梦。"
 msgstr " Wild Pokémon live in the grass north of town."
 
@@ -18,6 +38,18 @@ msgstr " The grass behind the barn is a good place to train."
 #: server/stories/gym_practice.py
 msgid "铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只，三只都到 {level} 级再去找她。"
 msgstr "Bellamy's team is all Electric, and Hoppip hardly minds it. Catch one on Windmill Meadow, and go to her once all three are at Lv. {level}."
+
+#: server/stories/gym_practice.py
+msgid "枫林小路那头的草地上正好练。"
+msgstr " The grass at the far end of Maple Wood Path is a good place to train."
+
+#: server/stories/gym_practice.py
+msgid "别泄气，饭还热着。"
+msgstr "Don’t lose heart. The rice is still warm. "
+
+#: server/stories/gym_practice.py
+msgid "村子东边的草地上正好练。"
+msgstr " The grass east of the village is a good place to train."
 
 #: server/stories/gym_practice.py
 msgid "上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级再去道馆。"
@@ -52,6 +84,10 @@ msgid "你的伙伴准备好了，等{name}也准备好，一起去更稳。独�
 msgstr "Your partners are ready. Going together is safer once {name}'s are ready too. You can also go alone."
 
 #: server/stories/gym_practice.py
+msgid "你的伙伴准备好了，等{name}的三只也都到 {level} 级，一起去更稳。"
+msgstr "Your partners are ready. Once {name}’s three are Lv. {level} too, you’ll do better together."
+
+#: server/stories/gym_practice.py
 msgid "上场能带三只呢，凑齐了，都练到 {level} 级再来！"
 msgstr "You can bring three, you know. Find the rest, train them all to Lv. {level} and come back!"
 
@@ -66,10 +102,6 @@ msgstr "My team is all Electric, and Hoppip hardly minds it. Catch one and train
 #: server/stories/gym_practice.py
 msgid "{mon}不怎么怕电，让它也上场。三只都练到 {level} 级再来！"
 msgstr "{mon} hardly minds electricity, so let it fight too. Train all three to Lv. {level} and come back!"
-
-#: server/stories/gym_practice.py
-msgid "换{who}上场，再来一次！"
-msgstr "Put {who} among your first three and try again!"
 
 #: server/stories/gym_practice.py
 msgid "上场的三只都练到 {level} 级，再来一次！"

@@ -48,6 +48,41 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual([True]*5, got['true'])
         self.assertEqual([False, False, True, True, False], got['false'])
 
+    def test_the_key_beside_the_balls_says_that_it_changes_them(self):
+        """"Ball R" beside the coins read as the key that throws, which is E."""
+        css = (WEB/'css/field_hud.css').read_text('utf-8')
+        self.assertIn('#quickBall::after { content:"R" attr(data-swap) }', css)
+        self.assertIn('#quickBall[data-swap=""]::after { content:none }', css)
+        source = (WEB/'field/bag.js').read_text('utf-8')
+        code = source[source.index('export function updateFieldWallet'):source.index('export function cycleBall')].replace('export ', '')
+        nxt = (WEB/'shop.js').read_text('utf-8')
+        nxt = nxt[nxt.index('export function nextBall'):].split('\n}\n')[0].replace('export ', '')+'\n}\n'
+        got = node(body="""(()=>{
+          const button={dataset:{},setAttribute(){}}, BALLS=['balls','great'], seat=0, index={}, tr=s=>s, $=()=>button, walletPop=()=>{}
+          %s
+          const shopUi={nextBall,itemIcon:()=>'',ballInfo:a=>({kind:a.ball,count:a.bag[a.ball]||0,name:''})}
+          %s
+          return [{balls:3},{balls:3,great:1},{balls:0},{balls:0,great:2}].map(bag=>{updateFieldWallet({bag,ball:'balls',lines:[]});return button.dataset.swap})})()""" % (nxt, code))
+        self.assertEqual(['', ' 换球', '', ' 换球'], got)
+
+    def test_the_line_of_keys_leaves_a_battle_with_the_first_finger(self):
+        """Solo battle: "E / Q / F / R" stood over the cards for whoever plays by touch."""
+        source = (WEB/'game/arena.js').read_text(encoding='utf-8')
+        code = source[source.index('let keyHintFor'):source.index('// Shows the hint again')]
+        got = node(body="""(()=>{
+          const said=[], root=document.documentElement, pad=P, tr=s=>s, couchSeat=0, couchHost=()=>false, state={fight:{id:7}}
+          const engine={frame:{classList:{contains:()=>true}},pad:o=>said.push(o.hint)}
+          %s
+          at.add('data-touch'); battleKeyHint(); const phone=said.length
+          at.delete('data-touch'); battleKeyHint(); battleKeyHint()
+          at.add('data-touch'); battleKeyHint(); battleKeyHint()
+          return [phone,said.map(s=>!!s)]})()""" % code)
+        self.assertEqual([0, [True, False]], got)
+
+    def test_the_empty_album_names_no_key_on_touch(self):
+        source = (WEB/'game/album.js').read_text(encoding='utf-8')
+        self.assertIn("pad.fingers() ? tr('冒险时点左边的相机，就能拍一张。') : tr('冒险时点左边的相机，或按", source)
+
     def test_every_cap_drawn_by_a_style_sheet_is_off_on_touch(self):
         key = re.compile(r'content:\s*(?:["\'](?:[A-Z]|Esc|LB|RB)["\']|var\(--key-\w\)|attr\(data-(?:pad|shoulder)\))')
         found = 0

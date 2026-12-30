@@ -309,16 +309,26 @@ class OneBox(unittest.TestCase):
 
 
 class Lobby(unittest.TestCase):
-    def test_everyone_in_the_lobby_gets_the_wristband(self):
-        for there in (True, False):
-            f = game()
-            put(f, 0, town.LOBBY, 8, 8)
-            put(f, 1, town.LOBBY if there else RANCH, 9, 8)
-            f.town_set('maple_tour', 0)
-            self.assertTrue(f.town_leaving(0, GATES[town.LOBBY][0]))
-            answer(f, 0, 'yes')
-            self.assertEqual('yes', f.flags[town.band_flag(0)])
-            self.assertEqual('yes' if there else None, f.flags.get(town.band_flag(1)))
+    def test_one_answer_never_counts_for_the_friend(self):
+        """Who is in the lobby and was upstairs is asked on a page of their own; nobody else is asked."""
+        for zone, upstairs in ((town.LOBBY, True), (town.LOBBY, False), (RANCH, True)):
+            with self.subTest(zone=zone, upstairs=upstairs):
+                f = game()
+                put(f, 0, town.LOBBY, 8, 8)
+                put(f, 1, zone, 9, 8)
+                f.town_set('maple_tour', 0)
+                if upstairs:
+                    f.town_set('maple_tour', 1)
+                asked = zone == town.LOBBY and upstairs
+                self.assertTrue(f.town_leaving(0, GATES[town.LOBBY][0]))
+                self.assertEqual(asked, bool(f.panel[1]))
+                answer(f, 0, 'yes')
+                self.assertEqual('yes', f.flags[town.band_flag(0)])
+                self.assertNotIn(town.band_flag(1), f.flags)
+                if asked:
+                    answer(f, 1, 'no')
+                    self.assertEqual('no', f.flags[town.band_flag(1)])
+                    self.assertEqual('yes', f.flags[town.band_flag(0)])
 
 
 class Grave(unittest.TestCase):

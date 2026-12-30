@@ -38,7 +38,7 @@ const TOGETHER = {
   dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
   lift: 'same', give_photo: 'same',
   'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close',
-  'valley_memory:truth': 'same', 'valley_dawn:join': 'close', 'valley_dawn:later': 'same',
+  'valley_memory:truth': 'same',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
@@ -67,13 +67,14 @@ export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd
 // Whether each chooses alone on a page with these answers: at least one of them is for whoever picks it.
 // "Back" has no command: you only leave, so it does not count as a separate choice.
 export const eachAlone = (id, cmds) => cmds.some(cmd => cmd && !partnerMove(id, cmd))
-// What the friend's page does when cmd was picked on the page both read. Where each chooses alone, a friend
-// who is holding an answer (holds: which) finishes it, whoever was first; where one answer counts for both, too,
-// unless it is the same one or only leaves. An invitation still takes the place of their page: that is where
-// they answer it. heard: one of them began the talk and the other reads along (dialogue.py: keep_page).
+// What the friend's page does when cmd was picked on the page both read. Where each chooses alone it stays as it is,
+// as on two devices: what is over for both the server closes itself. Where one answer counts for both, a friend who
+// is holding another one (holds: which) finishes it, unless that only leaves. An invitation still takes the place of
+// their page: that is where they answer it. heard: one of them began the talk and the other reads along
+// (dialogue.py: keep_page).
 const LEAVES = /^(later|dismiss|awake|leave|no|bye)$/
 export const friendMove = (id, cmd, cmds, holds, heard) =>
-  holds && cmd !== 'coop' && (!heard && eachAlone(id, cmds) || holds !== cmd && cmd !== 'fight' && !LEAVES.test(holds)) ? ''
+  cmd !== 'coop' && (!heard && eachAlone(id, cmds) || holds && holds !== cmd && cmd !== 'fight' && !LEAVES.test(holds)) ? ''
     : heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".
@@ -101,13 +102,15 @@ export function createTalk(press, seats = () => []) {
     foot.append(b)
   }
   let picking = null, litAt = 0
+  // The page that speaks for the box: of whoever decides alone while the friend is not there, else the first.
+  const speaker = () => seats().find(seat => seat?.holds?.().own) || seats()[0]
   requestAnimationFrame(function draw() {
     if (picking && !box.hidden) {
       const [one, two] = seats().map(seat => seat?.holds?.())
       // A decision of both comes from the server and is the same on both pages.
       const rows = [...(one?.view || []), ...(two?.view || [])]
       const holds = rows.filter((row, n) => rows.findIndex(other => other.seat === row.seat) === n)
-      if (one) paintChoices(box, holds, one.names, one.hint(picking.say))
+      if (one) paintChoices(box, holds, one.names, (two?.stuck || two?.own && !one.stuck ? two : one).hint(picking.say))
     }
     requestAnimationFrame(draw)
   })
@@ -159,8 +162,8 @@ export function createTalk(press, seats = () => []) {
       box.classList.toggle('picking', !!picking)
       if (picking) {
         const keys = slot => [...new Set([a, b].map(one => one.picks.keys[slot === a.picks.out ? 'leave' : slot]))]
-        const both = act => { for (const seat of a.picks.joint ? seats().slice(0, 1) : seats()) act(seat) }
-        drawChoices(box, a.picks.rows, keys, n => seats()[0]?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
+        const both = act => { for (const seat of a.picks.joint ? [speaker()] : seats()) act(seat) }
+        drawChoices(box, a.picks.rows, keys, n => speaker()?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
         box.hidden = false
         return
       }
@@ -191,7 +194,6 @@ export function createTalk(press, seats = () => []) {
 // life.js). Everyone else is found by the spot's name.
 const CAST = {
   阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 22], 路过的旅人: ['ranch_fraud', 22], 黑衣人: ['lake_net', 14],
-  木伯: ['north_soup', 20], 暖婆婆: ['north_soup', 13], // those around the soup table
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 16], 铃野: ['wind', 9], 阿穗: ['maple', 17], 阿麦: ['maple', 11],
 }
 const HERDER = ['阿牧', '@12'] // i18n: skip, the herder following a player (trip.escorts)
@@ -293,9 +295,11 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   return s.flee ? drawn[0] ? [drawn[0].x, drawn[0].top] : null : near(s, drawn, 72)
 }
 
+const OUTWARD = new Set(['maple_rails']) // talks in which both look at the distance, not at each other
 // The way somebody at (x, y) looks while a line is on screen: to whoever speaks, or to the thing the
 // story tells about. Null: as they stand. spot: its middle in pixels; players: where both stand.
 export function lookAt(talk, i, [x, y], players, spot) {
+  if (OUTWARD.has(talk.spot)) return null
   const said = talk.who && lastAt.get(talk.who), mate = !talk.who && talk.seat === 1 - i && players[1 - i]
   const to = mate || (said && !Number.isNaN(said[0]) ? [said[0], said[1] + 32] : spot)
   if (!to) return null

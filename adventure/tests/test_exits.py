@@ -103,6 +103,7 @@ class Exits(unittest.TestCase):
                 for off in (-32, 32):
                     f = game()
                     f.gate_open, f.road_blocked = lambda *a: True, lambda *a: False
+                    f.seen = [dict(row, valley_enter=1) for row in f.seen]  # who enters the valley first hears its first talk
                     x, y = center(g['x'], g['y'])
                     at = [x+step[0]*72+step[1]*off, y+step[1]*72+step[0]*off]
                     ground = [clear([at[0]-step[0]*n, at[1]-step[1]*n], z, f.walls(0, z)) for n in range(0, 97, 8)]
@@ -198,7 +199,7 @@ class Exits(unittest.TestCase):
                         run(f, 3.5, axis=[.707*(along[n]-step[n]) for n in (0, 1)])
                         self.assertEqual(z, f.players[0]['region'], (z, g['name'], way, deep))
                         strolls += 1
-        self.assertGreater(strolls, 60)
+        self.assertGreater(strolls, 45)  # the maps of batch 3 are closer to their edges
 
     def test_nobody_who_keeps_the_stick_is_sent_to_and_fro(self):
         for z in range(OUTDOORS):

@@ -35,6 +35,8 @@ export function handled(scene, i, { focus, at, look, map, room, rows, thrown = [
     thing(used?.box || used?.free || [px(u) - 14, px(v) - 16, px(u) + 14, px(v) + 12])
   }
   if (room && Number.isInteger(id?.prop) && scene.touched?.some(([n, , age]) => n === id.prop && age < rooms.TALK)) rooms.about(room, id.prop).forEach(thing)
+  // The signs over the night book are what the dial needs (rooms/sprout.js), and the words above them say how.
+  if (scene.trip?.sprout?.code?.length) thing([180, 46, 276, 140])
   // The float of their line, and the tree or stone they shake.
   const line = scene.lines?.[i]
   if (line) thing([px(line.x) - 14, px(line.y) - 14, px(line.x) + 14, px(line.y) + 10])

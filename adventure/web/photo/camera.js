@@ -1,7 +1,7 @@
 // The camera: a small button at the left edge, one key, and what happens when it is pressed. The
 // page only puts the picture together (compose.js); encoding runs in a worker.
 import { tr } from '../i18n.js'
-import { compose } from './compose.js'
+import { compose, thumbSize } from './compose.js'
 import { store, reason } from './store.js'
 
 const AGAIN = 700 // ms between two pictures
@@ -10,7 +10,7 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let worker = null, asked = 0
 const waiting = new Map()
-function encode(bitmap, arena) {
+function encode(bitmap) {
   if (!worker) {
     worker = new Worker(new URL('./encode_worker.js', import.meta.url))
     worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id) }
@@ -19,14 +19,12 @@ function encode(bitmap, arena) {
   return new Promise(resolve => {
     const id = ++asked
     waiting.set(id, resolve)
-    worker.postMessage({ id, bitmap, arena }, [bitmap])
+    worker.postMessage({ id, bitmap, thumb: thumbSize(bitmap.width, bitmap.height) }, [bitmap])
   })
 }
 // Older WebKit without OffscreenCanvas: toBlob, which encodes in the background too.
 async function encodeHere(canvas) {
-  const small = document.createElement('canvas')
-  small.width = 320
-  small.height = Math.max(16, Math.round(320 * canvas.height / canvas.width))
+  const { w, h } = thumbSize(canvas.width, canvas.height), small = plain(w, h)
   small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height)
   const blob = (from, quality) => new Promise((resolve, reject) => from.toBlob(b => (b ? resolve(b) : reject(Error('empty'))), 'image/jpeg', quality))
   const [photo, thumb] = await Promise.all([blob(canvas, .92), blob(small, .8)])
@@ -34,23 +32,6 @@ async function encodeHere(canvas) {
 }
 const offscreen = () => typeof OffscreenCanvas === 'function' && typeof Worker === 'function' && !!OffscreenCanvas.prototype.transferToImageBitmap
 const plain = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
-
-// Runs right after the arena has drawn: its picture is gone once the frame is over. Without a
-// frame soon (window in the background) take what there is.
-function afterArena(win, run) {
-  if (!win) return run()
-  return new Promise((resolve, reject) => {
-    let done = false
-    const go = () => {
-      if (done) return
-      done = true
-      clearTimeout(late)
-      try { resolve(run()) } catch (e) { reject(e) }
-    }
-    const late = setTimeout(go, 400)
-    win.requestAnimationFrame(go)
-  })
-}
 
 // The two-window mark on the controller's own button (View, Share or Back).
 export const PAD_KEY = '⧉'
@@ -76,10 +57,31 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   note.setAttribute('role', 'status')
   note.hidden = true
   parent.append(button, note)
+  const lit = new Set() // the light and the picture on the screen now
+  let stage = 0 // goes up with every battle: what a picture from before it would still show is left out
   let last = -AGAIN, busy = false, told = false, noteTimer = 0, warmed = false
-  setInterval(() => {
+  let flying = 0, due = null // pictures on their way to the button, and what is to be read once they are there
+  // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same. That one could not be
+  // kept is still to be said: it comes once there is room for it.
+  function clear() {
+    stage++
+    lit.forEach(el => el.remove())
+    lit.clear()
+    flying = 0
+    clearTimeout(noteTimer)
+    if (due?.saved) due = null
+    note.hidden = true
+  }
+  // Called with every state too: at the start of a battle the button goes at once, and after it it is back.
+  function refresh() {
     const off = !ready()
+    if (off && !button.hidden) clear()
     if (button.hidden !== off) button.hidden = off
+    if (!off && due && note.hidden && !flying) say(due.text, due.saved)
+    return off
+  }
+  setInterval(() => {
+    const off = refresh()
     button.classList.toggle('covered', !off && covered())
     const key = keys()
     if (cap.textContent !== key) {
@@ -92,21 +94,30 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   async function warm() {
     if (busy || !offscreen()) return
     const talk = { x: 0, y: 0, w: innerWidth, h: innerHeight, speaker: 'A', text: 'A' }
-    const { canvas } = compose({ w: innerWidth, h: innerHeight, ratio: devicePixelRatio, layers: [], talks: [talk], place: 'A', names: ['A'], at: 0 }, (w, h) => new OffscreenCanvas(w, h))
-    ;(await encode(canvas.transferToImageBitmap(), null)).small?.close()
+    const canvas = compose({ w: innerWidth, h: innerHeight, ratio: devicePixelRatio, layers: [], talks: [talk], place: 'A', names: ['A'], at: 0 }, (w, h) => new OffscreenCanvas(w, h))
+    ;(await encode(canvas.transferToImageBitmap())).small?.close()
   }
 
-  function say(text) {
+  // The picture flies over the place of the note: nothing is said before it has landed, and what stands there when the
+  // next one starts comes back after it. saved: this is the one line that is told once. It never takes the place of a
+  // picture that could not be kept, or they would believe that all of them were; it is told after a later one.
+  function say(text, saved = false) {
+    if (saved && due && !due.saved) return
     clearTimeout(noteTimer)
+    due = { text, saved }
+    const waits = !!flying || !ready()
+    note.hidden = waits
+    if (waits) return
+    if (saved) told = true
     note.textContent = text
-    note.hidden = false
-    noteTimer = setTimeout(() => { note.hidden = true }, 2600)
+    noteTimer = setTimeout(() => { note.hidden = true; due = null }, 2600)
   }
   function flash() {
     const el = document.createElement('div')
     el.className = 'photoFlash'
     parent.append(el)
-    el.animate([{ opacity: still() ? .25 : .8 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.finally(() => el.remove())
+    lit.add(el)
+    el.animate([{ opacity: still() ? .25 : .8 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.finally(() => { el.remove(); lit.delete(el) })
   }
   function fly(small) {
     const el = plain(small.width, small.height), to = button.getBoundingClientRect()
@@ -114,29 +125,28 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     small.close?.()
     el.className = 'photoFly'
     parent.append(el)
+    lit.add(el)
+    flying++
+    clearTimeout(noteTimer)
+    note.hidden = true
     const r = el.getBoundingClientRect(), x = to.left + to.width / 2 - r.left - r.width / 2, y = to.top + to.height / 2 - r.top - r.height / 2
     const frames = still() ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }]
       : [{ transform: 'scale(1.1) rotate(-2deg)', opacity: 0 }, { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .16 },
         { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .6, easing: 'cubic-bezier(.6,0,.8,.4)' }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(.12) rotate(8deg)', opacity: .3 }]
     el.animate(frames, { duration: 1150 }).finished.finally(() => {
       el.remove()
+      if (!lit.delete(el)) return
+      if (!--flying && due) say(due.text, due.saved)
       if (!still()) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 })
     })
   }
   async function shoot() {
-    let shot = null
-    const began = performance.now(), first = look()
-    if (!first) return null
-    const live = first.layers.find(l => l.arena)?.win || null, looked = performance.now() - began
-    const picture = await afterArena(live, () => {
-      const from = performance.now(), fast = offscreen()
-      shot = first
-      const { canvas, arena } = compose(shot, fast ? (w, h) => new OffscreenCanvas(w, h) : plain)
-      const out = { arena, canvas: fast ? null : canvas, bitmap: fast ? canvas.transferToImageBitmap() : null }
-      performance.measure('photo', { start: from - looked, end: performance.now() })
-      return out
-    })
-    const done = picture.bitmap ? await encode(picture.bitmap, picture.arena) : await encodeHere(picture.canvas)
+    const from = performance.now(), shot = look()
+    if (!shot) return null
+    const fast = offscreen(), canvas = compose(shot, fast ? (w, h) => new OffscreenCanvas(w, h) : plain)
+    const bitmap = fast && canvas.transferToImageBitmap()
+    performance.measure('photo', { start: from, end: performance.now() })
+    const done = bitmap ? await encode(bitmap) : await encodeHere(canvas)
     if (done.error) throw Error(done.error)
     return { ...done, shot }
   }
@@ -145,21 +155,17 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     if (busy || now - last < AGAIN || !ready()) return false
     last = now
     busy = true
+    refresh() // from here on the button going means that a battle began
+    const at = stage
     try {
       const job = shoot()
-      // The picture of a map is taken by now; with a battle it follows in this same frame.
-      requestAnimationFrame(() => { sound(); flash() })
-      let got = await job
-      if (got?.dark) {
-        // The arena had not drawn yet: once more.
-        got.small.close?.()
-        got = await shoot()
-      }
+      requestAnimationFrame(() => { sound(); if (at === stage) flash() })
+      const got = await job
       if (!got) return false
-      fly(got.small)
+      if (at === stage) fly(got.small)
+      else got.small.close?.()
       await (await store()).save({ place: got.shot.place, names: got.shot.names }, got.thumb, got.photo)
-      if (!told) say(tr('存进相册了，标题页可以看。'))
-      told = true
+      if (!told && at === stage) say(tr('存进相册了，标题页可以看。'), true)
       return true
     } catch (e) {
       console.error('photo', e)
@@ -169,5 +175,5 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
       busy = false
     }
   }
-  return { take, button }
+  return { take, button, refresh, clear }
 }

@@ -44,13 +44,37 @@ export function castScale(team, foe, unit, w, h) {
 }
 // Region look to scenery set. floor: the ground the battle will stand on (battle/scenery.py): the same one lies here.
 export function sceneryFor(look = {}, indoor = false, beach = false, floor = '') {
-  if (indoor) return 'indoor'
+  if (indoor) return floor === 'cave' ? 'cave' : 'indoor' // a room cut into the rock has no papered wall
   if (floor === 'water') return 'water'
-  if (look.frost || look.detail === 'snow') return 'snow'
-  if (look.music?.family === 'cave' || look.crystal) return 'cave'
+  if (look.frost || look.detail === 'snow' || floor === 'snow') return 'snow'
+  if (look.roof || look.music?.family === 'cave' || floor === 'cave') return 'cave'
+  if (floor === 'stone') return 'paved'
   if (floor === 'sand' || floor === 'grass') return floor
+  if (look.crystal) return 'rock' // crystals under the open sky: a red canyon, no cave
   if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles' || beach) return 'sand'
   return 'grass'
+}
+/* What grows behind a battle on a grassy map, so that the picture is of the place one comes from:
+     far     colour of the hills    cover  colour of the bush a wild one hides in    specks  on the ground, or null
+     trees   'pine', 'maple' or ''  thick  how many of them, 0-1                     mist    hangs between them */
+export function wildsOf(look = {}) {
+  const [r, g] = parseHex(look.land || '#9cc76e'), autumn = look.maple === 'all' || !!look.persimmon || !!look.maple && r >= g // the ranch has a maple as well, on green grass
+  const mist = !!(look.mist || look.haze || look.veil)
+  if (look.pine) return { far: '#5f8f86', cover: '#3f7a58', specks: ['#e8d9a8', '#c98a4a'], trees: 'pine', thick: 1, mist }
+  if (autumn) return { far: '#c39a56', cover: '#cf7a35', specks: ['#e8743a', '#f2b544', '#c94f34'], trees: 'maple', thick: look.maple === 'all' ? 1 : .55, mist }
+  return { far: '#86bfa0', cover: '#5aa84a', specks: null, trees: '', thick: 0, mist }
+}
+// What the wall behind a battle in a room is like: { kind, wall, low, trim, beam, floor }. spec: how the room itself
+// is painted (rooms/rooms.js), whose colours it takes; the rest is told here.
+const PAINTED = {
+  'room.old_school': { wall: '#c9bb9d', low: '#6a7f77', trim: '#d9c8a0', beam: '#4a3a4c', floor: '#8f6f55' },
+  'room.maple_gym': { wall: '#f3dfb6', low: '#b8674a', trim: '#b27a52', beam: '#7a4a34', floor: '#c98d58' },
+}
+export function wallOf(id = '', spec = null) {
+  const kind = id.includes('school') ? 'school' : id.endsWith('_gym') ? 'gym' : 'shop', from = PAINTED[id] || {}
+  const wall = from.wall || spec?.wall?.hex || '#ead9b8', low = from.low || spec?.wall?.low?.hex || '#a87448'
+  return { kind, wall, low, trim: from.trim || spec?.wall?.rail || '#f0dcb0', beam: from.beam || spec?.wall?.beam || '#6f4c38',
+    floor: from.floor || spec?.floor?.hex || '#a9774f' }
 }
 // The line shown while waiting, picked by fight id so that both seats show the same one.
 // kind: who is met, see Trial.met on the server; 'wild' for the creatures of the field.
@@ -85,7 +109,6 @@ const SKIES = {
   dusk: ['#6a6fb0', '#a87fae', '#e28d8f', '#f9ae7a', '#ffd596'],
   night: ['#18244a', '#1f3059', '#294069', '#365279', '#4a6787'],
   cave: ['#232035', '#2b2741', '#342f4e', '#3f395b', '#4b4468'],
-  indoor: ['#5b4a5e', '#64526a', '#64526a', '#6d5a72', '#6d5a72'],
 }
 // The hours between which one sky turns into the next, as the light in daylight.js.
 const HOURS = [[0, 'night'], [4.7, 'night'], [5.9, 'dawn'], [7.3, 'day'], [16, 'day'], [17.8, 'dusk'], [18.4, 'dusk'], [20, 'night'], [24, 'night']]
@@ -169,7 +192,83 @@ function clouds(w, h, unit) {
     }
   })
 }
-function ground(w, h, unit, kind, r) {
+// The wall of a room, with the hour in its windows: tall ones and a board in a school, pennants between the posts of a
+// gym, shelves with goods in a shop or a home. One strip of 160 pixels, h high.
+function wallStrip(w, h, unit, look, glass) {
+  const wall = ramp(look.wall), low = ramp(look.low), beam = ramp(look.beam), trim = ramp(look.trim), foot = Math.round(h * .26), top = 7
+  return strip(w, h, 160, unit, 'biHills', g => {
+    const box = (x, y, bw, bh, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(bw), Math.round(bh)) }
+    const pane = (x, y, bw, bh) => {
+      box(x - 2, y - 2, bw + 4, bh + 5, beam[2]); box(x, y, bw, bh, glass[1]); box(x, y + bh * .55, bw, bh * .45, glass[3])
+      box(x + bw / 2 - 1, y, 1, bh, beam[3]); box(x, y + bh / 2, bw, 1, beam[3]); box(x - 3, y + bh + 2, bw + 6, 2, trim[3])
+    }
+    box(0, 0, 160, h, wall[3]); box(0, top, 160, 3, wall[2])
+    for (let i = 0; i < 26; i++) box(noise(i + 11) * 157, top + 5 + noise(i + 71) * (h - foot - top - 8), 3, 1, wall[i % 2 ? 4 : 2])
+    for (let x = 0; x < 160; x += 8) { box(x, h - foot, 8, foot, low[noise(x) > .5 ? 3 : 2]); box(x, h - foot, 1, foot, low[1]) }
+    box(0, h - foot - 2, 160, 2, trim[3]); box(0, h - 3, 160, 3, beam[1])
+    const middle = top + 6, room = h - foot - middle - 6 // free height on the wall
+    if (look.kind === 'school') {
+      for (const x of [10, 38]) pane(x, middle + 2, 20, room * .78)
+      box(80, middle + 3, 62, room * .74, beam[2]); box(82, middle + 5, 58, room * .74 - 4, '#3f5f52')
+      for (const [x, y, bw] of [[88, .2, 22], [88, .34, 30], [120, .5, 12]]) box(x, middle + 5 + room * y, bw, 1, '#d8e4d2')
+      box(82, middle + 3 + room * .74, 58, 2, trim[4])
+    } else if (look.kind === 'gym') {
+      for (const x of [6, 86]) { box(x, top, 6, h - top, beam[2]); box(x + 1, top, 1, h - top, beam[4]) }
+      for (let k = 0; k < 9; k++) { const x = 14 + k * 8; for (let n = 0; n < 5; n++) box(x + n / 2, middle + 1 + n + Math.round(Math.sin(k / 8 * Math.PI) * 4), 5 - n, 1, k % 2 ? low[4] : trim[4]) }
+      pane(100, middle + 3, 36, room * .7)
+      box(38, middle + 16, 20, room - 18, low[3]); box(38, middle + 16, 20, 2, trim[4]); box(45, middle + 16 + (room - 18) * .35, 6, 6, trim[4])
+    } else {
+      pane(100, middle + 2, 40, room * .72)
+      for (const y of [.36, .82]) {
+        const at = middle + room * y
+        box(12, at, 70, 3, beam[3]); box(12, at + 3, 70, 1, beam[1])
+        for (let i = 0; i < 8; i++) { const high = 4 + Math.floor(noise(i + y * 50) * 6), col = [low, trim, wall, beam][i % 4]; box(15 + i * 8, at - high, 6, high, col[4]); box(15 + i * 8, at - high, 6, 1, col[5]) }
+      }
+    }
+    box(0, 0, 160, top, beam[2]); box(0, top - 1, 160, 1, beam[1]); box(0, 0, 160, 1, beam[4])
+  })
+}
+// A row of trees at the edge of the field: 160 pixels that repeat, h high. Whatever leans over one end comes in at the other.
+const LEAVES = ['#d9602f', '#e88f36', '#c4482f', '#efb544']
+function woods(w, h, unit, kind, thick, tint) {
+  const lit = hex => ramp(tinted(hex, tint)), pine = lit('#3a6b52'), bark = lit('#6b4a38'), leaves = LEAVES.map(lit)
+  const count = Math.round((kind === 'pine' ? 11 : 8) * thick), step = 160 / count
+  return strip(w, h, 160, unit, 'biHills', g => {
+    const dot = (x, y, bw, col) => { g.fillStyle = col; for (let i = 0; i < bw; i++) g.fillRect(((Math.round(x) + i) % 160 + 160) % 160, Math.round(y), 1, 1) }
+    for (let k = 0; k < count; k++) {
+      const x = k * step + noise(k + 500) * step * .5, high = h * (.62 + noise(k + 540) * .36), top = h - high
+      if (kind === 'pine') {
+        for (let y = top + high * .8; y < h; y++) dot(x - 1, y, 3, bark[2])
+        for (let n = 0; n < 4; n++) { // four skirts of branches, each wider than the one above
+          const from = top + high * .19 * n, long = high * .27, wide = high * (.1 + n * .045)
+          for (let y = 0; y < long; y++) {
+            const half = Math.max(.5, wide * y / long)
+            dot(x - half, from + y, Math.ceil(half * 2), pine[n % 2 ? 2 : 1])
+            dot(x - half, from + y, Math.ceil(half * .7), pine[3])
+          }
+        }
+      } else {
+        const col = leaves[k % leaves.length], rr = high * .34, cy = top + rr
+        for (let y = cy + rr * .6; y < h; y++) dot(x - 1, y, 3, bark[2])
+        for (const [dx, dy, part] of [[-.6, .3, .72], [.6, .35, .68], [0, 0, 1]]) for (let y = -Math.floor(rr * part); y <= rr * part; y++) for (let q = -Math.floor(rr * part); q <= rr * part; q++) {
+          if (q * q + y * y > (rr * part) ** 2) continue
+          const light = (-q - y * 1.4) / (rr * part), stray = noise((q + 40) * 7 + (y + 40) * 131 + k) > .84 // single leaves, as on the bush
+          dot(x + dx * rr + q, cy + dy * rr + y, 1, col[stray ? light > .2 ? 5 : 1 : light > .9 ? 5 : light > .3 ? 4 : light > -.5 ? 3 : 2])
+        }
+      }
+    }
+  })
+}
+// Mist between the trees: three soft banks that drift, lying on the ground line.
+function mistBank(w, h, unit) {
+  return strip(w, h, 160, unit, 'biMist', g => {
+    for (let x = 0; x < 160; x += 2) for (const [n, at, thick] of [[1, .22, .1], [2, .5, .16], [1, .8, .2]]) {
+      const mid = h * (at + wave(x, 160, n, at * 9) * .06), half = h * thick * (.75 + .25 * wave(x, 160, n + 1, at * 5))
+      for (const [part, alpha] of [[1, '38'], [.6, '40'], [.3, '48']]) { g.fillStyle = '#f2f6f1' + alpha; g.fillRect(x, Math.round(mid - half * part), 2, Math.round(half * part * 2)) }
+    }
+  })
+}
+function ground(w, h, unit, kind, r, fallen = null) {
   const tile = 96
   return strip(w, h, tile, unit, 'biGround', g => {
     g.fillStyle = r[3]; g.fillRect(0, 0, tile, h)
@@ -181,6 +280,16 @@ function ground(w, h, unit, kind, r) {
       for (let i = 0; i < 8; i++) g.fillRect(i * 12 + (i % 2) * 5, 3 + (i % 3) * 10, 1, 8)
       return
     }
+    if (kind === 'paved') { // setts, row by row, each row moved a little
+      for (let y = 3, n = 0; y < h; y += 7, n++) {
+        g.fillStyle = r[2]; g.fillRect(0, y + 6, tile, 1)
+        for (let x = n % 2 * 6; x < tile; x += 12) {
+          g.fillStyle = r[2]; g.fillRect(x, y, 1, 6)
+          if (noise(x + n * 37) > .6) { g.fillStyle = r[noise(x + n * 53) > .5 ? 4 : 5]; g.fillRect(x + 1, y, 11, 6) }
+        }
+      }
+      return
+    }
     // track: a pale path under the partners
     g.fillStyle = r[4]
     if (kind !== 'water') for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
@@ -190,10 +299,10 @@ function ground(w, h, unit, kind, r) {
       if (kind === 'grass') { g.fillRect(x, y - 2, 1, 3); g.fillRect(x + 2, y - 1, 1, 2) }
       else if (kind === 'snow') g.fillRect(x, y, 3, 1)
       else if (kind === 'water') g.fillRect(x, y, 5 + i % 4, 1)
-      else if (kind === 'cave') { g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y - 1, 1, 1) }
+      else if (kind === 'cave' || kind === 'rock') { g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y - 1, 1, 1) }
       else g.fillRect(x, y, 2, 1)
     }
-    const specks = { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], water: ['#e9fbff', '#bfeaf5'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'] }[kind]
+    const specks = fallen || { grass: ['#fff3f6', '#ffd35c', '#f58fa8'], sand: ['#fff2dc', '#f2a48f'], water: ['#e9fbff', '#bfeaf5'], snow: ['#ffffff'], cave: ['#b896ec', '#8fd9e8'], rock: ['#ff9d6b', '#ffd0a0'] }[kind]
     for (let i = 0; i < 9; i++) {
       g.fillStyle = specks[i % specks.length]
       g.fillRect(Math.floor(noise(i + 200) * (tile - 2)), 20 + Math.floor(noise(i + 260) * Math.max(1, h - 24)), 2, 1)
@@ -201,8 +310,8 @@ function ground(w, h, unit, kind, r) {
   })
 }
 // Cover the opponent hides behind: bush, snow, rocks, or a curtain box in gyms.
-function bush(unit, kind, r, tint = [1, 1, 1]) {
-  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', water: '#8fd0e0', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
+function bush(unit, kind, r, tint = [1, 1, 1], leaf = '') {
+  const base = leaf || { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', water: '#8fd0e0', cave: '#7c6aa6', rock: '#a44939', paved: '#c98a3c', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
   const el = canvas(46, 26, unit, 'biBush'), g = el.getContext('2d')
   for (const [cx, cy, rr] of [[10, 17, 9], [22, 13, 12], [36, 17, 9]]) for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) {
     if (x * x + y * y > rr * rr || cy + y > 25) continue
@@ -249,19 +358,21 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
     built = w + 'x' + h
-    const { look, indoor, beach, floor: under, smoke, minutes, weather, team, foe, side } = opts
+    const { look, indoor, room, beach, floor: under, smoke, minutes, weather, team, foe, side } = opts
     const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach, under)
     const unit = Math.max(2, Math.min(5, Math.round(h / 210)))
     const uw = Math.ceil(W / unit), uh = Math.ceil(h / unit), horizon = Math.round(uh * .56)
     const open = !indoor && kind !== 'cave' && !look.roof, clear = open ? skyOver(minutes, weather, look) : null, over = clear && smoke ? smoky(clear) : clear
     const lit = hex => ramp(over ? tinted(hex, over.tint) : hex)
-    const land = lit(indoor ? '#a9774f' : kind === 'water' ? '#5fa9c9' : kind === 'sand' && (beach || under) ? '#e6cd92' : look.land || '#9cc76e')
-    const far = lit(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : '#86bfa0')
+    const inside = kind === 'indoor' ? room || wallOf() : null
+    const land = lit(inside ? inside.floor : kind === 'paved' ? '#bdae90' : kind === 'water' ? '#5fa9c9' : kind === 'sand' && (beach || under) ? '#e6cd92' : look.land || '#9cc76e')
+    const wilds = kind === 'grass' ? wildsOf(look) : null
+    const far = lit(wilds?.far || { cave: '#5a5275', rock: look.rock || '#a44939', snow: '#a9bfce' }[kind] || (look.maple === 'all' || look.maple && kind === 'paved' ? '#c39a56' : '#86bfa0'))
     const scene = parts.scene = box('biScene')
     parts.stage.prepend(scene) // text and footprints stay on top
     scene.style.width = W + 'px'
     if (side === 'right') scene.style.left = -w + 'px'
-    scene.append(sky(uw, horizon + 2, over ? over.bands : SKIES[indoor ? 'indoor' : 'cave'], over ? over.stars : 0, unit))
+    if (!inside) scene.append(sky(uw, horizon + 2, over ? over.bands : SKIES.cave, over ? over.stars : 0, unit))
     const scroll = (node, tile, seconds) => loop(node, [{ transform: 'translateX(0)' }, { transform: 'translateX(' + -tile * unit + 'px)' }], seconds * 1000)
     if (over?.clouds) {
       const c = scene.appendChild(clouds(uw, Math.round(horizon * .5), unit))
@@ -269,12 +380,24 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       scroll(c, 128, 24)
     }
     const back = Math.round(horizon * .46), front = Math.round(horizon * .28)
-    for (const [height, color, edge, seed, seconds] of [[back, far[3], far[4], 1.3, 13], [front, far[2], far[3], 4.1, 7]]) {
-      const n = scene.appendChild(hills(uw, height, 160, unit, color, edge, seed, kind === 'cave' || kind === 'snow'))
+    if (inside) scroll(scene.appendChild(wallStrip(uw, horizon + 1, unit, inside, skyOver(minutes, weather, look).bands)), 160, 7)
+    else for (const [height, color, edge, seed, seconds] of [[back, far[3], far[4], 1.3, 13], [front, far[2], far[3], 4.1, 7]]) {
+      const n = scene.appendChild(hills(uw, height, 160, unit, color, edge, seed, kind === 'cave' || kind === 'snow' || kind === 'rock'))
       n.style.top = (horizon - height + 1) * unit + 'px'
       scroll(n, 160, seconds)
     }
-    const floor = scene.appendChild(ground(uw, uh - horizon, unit, kind, land))
+    if (wilds?.trees) {
+      const high = Math.round(horizon * .42), n = scene.appendChild(woods(uw, high, unit, wilds.trees, wilds.thick, over?.tint || [1, 1, 1]))
+      n.style.top = (horizon - high + 1) * unit + 'px'
+      scroll(n, 160, 5)
+    }
+    if (wilds?.mist) {
+      const high = Math.round(horizon * .5), n = scene.appendChild(mistBank(uw, high, unit))
+      n.style.top = (horizon - Math.round(high * .92)) * unit + 'px'
+      n.style.opacity = .35 + .5 * Math.min(1, over?.tint[1] ?? 1)
+      scroll(n, 160, 11)
+    }
+    const floor = scene.appendChild(ground(uw, uh - horizon, unit, inside && under === 'stone' ? 'paved' : kind, land, wilds?.specks))
     floor.style.top = horizon * unit + 'px'
     scroll(floor, 96, 1.5)
 
@@ -292,7 +415,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       loop(m.hop, [{ transform: 'translateY(0)' }, { transform: 'translateY(' + -2 * unit + 'px)', offset: .5 }, { transform: 'translateY(0)' }], m.n * 50)
     })
     const wild = (opts.kind || 'wild') === 'wild'
-    const hide = bush(Math.round(unit * 1.5), kind, land, over?.tint), bw = parseFloat(hide.style.width), bh = parseFloat(hide.style.height)
+    const hide = bush(Math.round(unit * 1.5), kind, land, over?.tint, wilds?.cover), bw = parseFloat(hide.style.width), bh = parseFloat(hide.style.height)
     const wrap = parts.bush = box('biHide', wild ? scene : null)
     wrap.style.width = bw + 'px'
     place(wrap, W * .74 - bw / 2, line + 2 * unit)

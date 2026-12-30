@@ -9,8 +9,9 @@ from math import dist
 from activities import town_games as tg
 from activities.life import HOUR
 from creatures.field_data import FORMS
+from rooms import rewind
 from rooms.session import Adventure
-from stories import maple_town as mt
+from stories import maple_story as ms, maple_town as mt
 from world import town_map, town_train as tt
 from world.places import SPOTS
 from world.regions import GATES, MAPS, cell, center, clear, route
@@ -129,7 +130,7 @@ class Train(Town):
         self.assertEqual(1, f.town_ride[0]['car'])
         self.tap(0, 'x')
         self.tap(0, 'y')
-        self.tap(0, 'y')
+        self.run_for(4)
         self.assertIn(mt.GRANDPA, f.flags)
         for _ in range(2):
             self.tap(0, 'x')
@@ -349,6 +350,26 @@ class Games(Town):
         for i in (0, 1):
             self.assertEqual(2, len(f.keepsake(i, 'maple_photo')['snap']['seats']))
 
+    def test_a_friend_who_stands_beside_is_in_the_picture_too(self):
+        f = self.f
+        for far, seats in ((30, 2), (400, 1)):
+            self.go(0, 'game_photo')
+            f.players[1].update(region=mt.TOWN, pos=[f.players[0]['pos'][0]+far, f.players[0]['pos'][1]])
+            self.until(lambda: f.town_play[0].phase == 'play')
+            self.assertEqual(seats, len(self.town(0)['play']['shown']))
+            self.tap(0, 'a')
+            self.until(lambda: f.town_play[0].phase == 'end', 20)
+            self.assertEqual(seats, len(f.town_play[0].snap['seats']))
+            self.tap(0, 'b')
+
+    def test_one_fish_is_spoken_of_as_one(self):
+        self.go(0, 'game_koi')
+        play = self.f.town_play[0]
+        play.fish[0]['by'] = 0
+        self.assertIn('捞起一条', str(play.summary(0)))
+        play.fish[1]['by'] = 0
+        self.assertIn('2 条', str(play.summary(0)))
+
     def test_the_picture_does_not_wait_forever_for_the_friend(self):
         self.go(0, 'game_photo')
         self.go(1, 'game_photo')
@@ -548,6 +569,36 @@ class Games(Town):
             self.assertIn('delivery', self.town(0)['stamps'])
             self.until(lambda: not f.town_job, 60)
 
+    def test_the_robot_waits_only_at_the_door_it_went_to(self):
+        f = self.f
+        self.go(0, 'game_delivery')
+        self.go(1, 'game_delivery')
+        job, heard = f.town_job, [set(), set()]
+        self.assertNotEqual(*job['goals'].values())
+        for _ in range(round(60/STEP)):
+            f.tick(STEP)
+            for i, note in enumerate(f.notices):
+                if note:
+                    heard[i].add(note[1])
+            if job['robotDone']:
+                break
+        self.assertTrue(job['robotDone'])
+        self.assertIn('小机器人先到了，它在门口等着你。', heard[0])
+        self.assertFalse(any('小机器人' in s for s in heard[1]), heard[1])
+        self.assertEqual([True, False], [self.town(i)['job']['there'] for i in (0, 1)])
+        _, x, y, _ = mt.PARCELS[job['goals'][1]]
+        f.players[1]['pos'] = center(x, y)
+        f.tick(STEP)
+        self.assertTrue(f.notices[1][1].startswith('也送到了！\n'))
+
+    def test_the_telescopes_start_apart_and_between_two_places(self):
+        self.go(0, 'game_ferris')
+        self.go(1, 'game_ferris')
+        g = self.f.town_play[0]
+        self.assertGreater(g.eye[1]-g.eye[0], .9)
+        for x in g.eye.values():
+            self.assertGreater(min(abs(x-at) for at in g.PLACES.values()), g.REACH)
+
     def test_stamps_give_a_crown_then_a_carriage(self):
         f = self.f
         for n, (k, _) in enumerate(mt.STAMPS, 1):
@@ -626,6 +677,12 @@ class Company(Town):
             self.assertEqual('sprout_band', point['id'])
             f.act(0, 'resolve', [point['ticket'], answer])
             self.assertEqual(answer, f.flags[mt.band_flag(0)])
+            self.run_for(ms.GOODBYE+.2)  # her last words are heard inside, and what the check-up brought is read
+            if f.panel[0]:
+                self.assertIn('体检卡', f.actions(0)['text'])
+                self.assertEqual(mt.LOBBY, f.players[0]['region'])
+                f.act(0, 'dismiss', None)
+                self.run_for(.1)
             self.assertEqual(mt.TOWN, f.players[0]['region'])
         self.assertNotIn(mt.band_flag(1), f.flags)
 
@@ -725,6 +782,42 @@ class Client(unittest.TestCase):
             for a, b in zip(want, rows):
                 self.assertLess(dist(a[:2], b[:2]), .5, t)
 
+    def test_the_parcel_stays_in_sight_on_the_little_train(self):
+        """The arrow was tiny, and on the train both it and the name of the house were gone."""
+        import subprocess
+        from pathlib import Path
+        web = Path(__file__).parents[1]/'web'
+        script = '''
+const cls=()=>{const s=new Set();return {toggle(k,on){on?s.add(k):s.delete(k)},remove:k=>s.delete(k),add:k=>s.add(k),contains:k=>s.has(k)}}
+const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':any(),set:()=>true,apply:()=>any()})
+const el=()=>({dataset:{},classList:cls(),children:[],style:{},textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},getContext:any,width:36,setAttribute(){},get firstChild(){return this.children[0]},get lastChild(){return this.children.at(-1)}})
+const kids=(e,n)=>{for(let k=0;k<n;k++)e.children.push(el());return e}
+const box=kids(el(),4),ids={townPlay:box,townBar:kids(el(),3),ui:el()};kids(box.children[0],2)
+globalThis.document={getElementById:i=>ids[i]||null,createElement:el,body:{append(){},toggleAttribute(){}},documentElement:{dataset:{},hasAttribute:()=>false},querySelector:()=>null}
+globalThis.requestAnimationFrame=()=>1
+const T=await import(%s),scene=%s,index=%s
+T.mount(()=>{},()=>{},{loadWild:()=>Promise.resolve()},{})
+const bar=ids.townBar, town=scene.scene.trip.town, out=[]
+const see=()=>{ T.update(scene,1,index); out.push([bar.children[1].textContent,bar.classList.contains('way'),bar.children[0].width]) }
+globalThis.ImageData=class{}
+const W=await import(%s); W.configure(index)
+delete town.play; delete town.invite
+town.job={mine:true,done:false,name:'摩天轮',x:23,y:44}; see()
+town.rides=[null,{car:1,wave:0}]; see()
+delete town.job; see()
+console.log(JSON.stringify(out))'''
+        view = json.dumps(self.town(), ensure_ascii=False, default=str)
+        index = json.dumps(dict(forms={}, town=mt.public()), ensure_ascii=False, default=str)
+        res = subprocess.run(['node', '--input-type=module', '-e', script % (*(json.dumps(v) if v.startswith('file') else v for v in (
+            (web/'town_games.js').as_uri(), view, index, (web/'town.js').as_uri())),)], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr[-900:])
+        walk, ride, empty = json.loads(res.stdout)
+        self.assertEqual(['把包裹送到摩天轮', True, 54], walk)
+        self.assertIn('包裹给摩天轮，在', ride[0])
+        self.assertEqual([True, 54], ride[1:])
+        self.assertNotIn('包裹', empty[0])
+        self.assertEqual([False, 36], empty[1:])
+
     def test_the_town_panel_leaves_with_the_field(self):
         """Accepting a battle invitation during an activity closes the panel and frees the confirm
         key as soon as the battle appears.
@@ -809,6 +902,15 @@ class Asking(Town):
         self.assertEqual([0, 1], self.f.town_play[0].seats)
         self.assertIs(*self.f.town_play)
         self.assertEqual([None, None], self.f.panel)
+
+    def test_the_room_can_be_copied_while_the_friend_thinks(self):
+        """Without a copy a mistake in these seconds would cost the room (rooms/rewind.py)."""
+        self.ask()
+        game = Adventure()
+        game.players, game.field, game.kind = self.f.players, self.f, 'field'
+        self.f = rewind.Copy(game).game().field
+        self.hold(1, 'join')
+        self.assertEqual([0, 1], self.f.town_play[0].seats)
 
     def test_either_says_alone(self):
         for seat in (0, 1):

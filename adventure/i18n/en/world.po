@@ -84,10 +84,6 @@ msgid "最下面一层专放烤糊的小面包。"
 msgstr "The bottom shelf is for the little buns that got burnt."
 
 #: server/world/furniture.py server/world/rooms/tide_town.py
-msgid "长桌"
-msgstr "Long table"
-
-#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
 
@@ -204,10 +200,6 @@ msgid "这石头到夜里会发光。"
 msgstr "This stone glows at night."
 
 #: server/world/furniture.py
-msgid "矿车"
-msgstr "Mine cart"
-
-#: server/world/furniture.py
 msgid "车轮上全是海盐。"
 msgstr "The wheels are covered in sea salt."
 
@@ -260,22 +252,14 @@ msgid "两个坐垫挨在一起，中间放着一副筷子。"
 msgstr "Two cushions side by side, with one pair of chopsticks between them."
 
 #: server/world/furniture.py server/world/gym_plans.py
-msgid "票价牌"
-msgstr "Ticket prices"
+msgid "菜单牌"
+msgstr "Menu board"
 
 #: server/world/furniture.py server/world/gym_plans.py
-msgid "「枫桥 → 潮汐镇"
-msgstr "“Maple Bridge → Tide Town"
+msgid "「今日便当：枫叶饭团，配煎蛋。」下面画着两双筷子。"
+msgstr "“Today's bento: maple leaf rice balls with fried egg.” Two pairs of chopsticks are drawn below."
 
-#: server/world/furniture.py server/world/gym_plans.py
-msgid "末班 18:10"
-msgstr "Last train 18:10"
-
-#: server/world/furniture.py server/world/gym_plans.py
-msgid "首班 6:10」"
-msgstr "First train 6:10”"
-
-#: server/world/furniture.py server/world/zones.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py server/world/zones.py
 msgid "线路图"
 msgstr "Route map"
 
@@ -283,7 +267,7 @@ msgstr "Route map"
 msgid "小火车一圈四站。有人在每一站旁边画了一样好吃的。"
 msgstr "The little train stops at four stations. Someone has drawn a treat next to each one."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py
 msgid "火车模型"
 msgstr "Model train"
 
@@ -291,7 +275,7 @@ msgstr "Model train"
 msgid "按一下红按钮，小车头就「呜」地跑一圈。"
 msgstr "Press the red button, and the little engine goes “toot!” and runs a lap."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py
 msgid "候车长椅"
 msgstr "Waiting bench"
 
@@ -299,7 +283,7 @@ msgstr "Waiting bench"
 msgid "椅背做成了车厢的样子，坐上去就想晃腿。"
 msgstr "The back looks like a train car. Sit down and your legs start to swing."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/maple_bridge.py
 msgid "行李堆"
 msgstr "Luggage"
 
@@ -427,7 +411,7 @@ msgstr "Boat stand"
 msgid "一条小渔船翻过来架在木台上，船底新补了几块木板。"
 msgstr "A small fishing boat is lying upside down on a wooden stand. Its bottom has a few new planks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/north_wind.py
 msgid "工具墙"
 msgstr "Tool wall"
 
@@ -547,7 +531,7 @@ msgstr "Spare wind chime"
 msgid "铃身的刻线记录着历次比赛的风速。"
 msgstr "The marks on the chime show how strong the wind was at each past match."
 
-#: server/world/furniture.py server/world/rooms/ranch.py
+#: server/world/furniture.py server/world/rooms/north_wind.py server/world/rooms/ranch.py
 msgid "毛线筐"
 msgstr "Yarn basket"
 
@@ -1252,7 +1236,7 @@ msgstr "From the whole village: three pots, two fish and a chair that creaks."
 msgid "它竖着尾巴站得笔直，在帮忙看房梁歪不歪。"
 msgstr "Standing tall on its tail, it checks whether the beams are straight."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/north_wind.py
 msgid "刨花堆"
 msgstr "Wood Shavings"
 
@@ -1475,8 +1459,8 @@ msgid "潮汐暗道"
 msgstr "Hidden Tide Path"
 
 #: server/world/places.py
-msgid "山脊石桥"
-msgstr "Ridge Stone Bridge"
+msgid "山脊小道"
+msgstr "Ridge Trail"
 
 #: server/world/places.py server/world/zones.py
 msgid "麦田小径"
@@ -1577,6 +1561,114 @@ msgstr "The lamp faces the wood. The window is all misted over, and somebody has
 #: server/world/rooms/fog_woods.py
 msgid "雨顺着玻璃往下淌，灯在里面一点也不晃。"
 msgstr "Rain runs down the glass. Inside, the lamp does not flicker at all."
+
+#: server/world/rooms/maple_bridge.py
+msgid "售票窗"
+msgstr "Ticket window"
+
+#: server/world/rooms/maple_bridge.py
+msgid "窗口后面挂着一排剪票钳。有一把特别小，给个子矮的客人自己剪。"
+msgstr "A row of ticket punches hangs behind the window. One is very small, so that little travellers can punch their own."
+
+#: server/world/rooms/maple_bridge.py
+msgid "一圈轨道弯成枫叶的样子。最上面还画了一条虚线，出了图的边。"
+msgstr "The loop of track is shaped like a maple leaf. At the top a dashed line runs off the edge of the map."
+
+#: server/world/rooms/maple_bridge.py
+msgid "小火车跑得和外面那列一样慢。车厢里坐着豆子大的老爷爷，也在打瞌睡。"
+msgstr "The little train is as slow as the real one outside. A grandpa the size of a bean sits in it, dozing too."
+
+#: server/world/rooms/maple_bridge.py
+msgid "椅背上刻着「给等人的人」。"
+msgstr "Carved into the back: “For those who wait for someone.”"
+
+#: server/world/rooms/maple_bridge.py
+msgid "坐垫有一块磨得最亮，正对着出站口。"
+msgstr "One spot on the seat is worn shiny. It faces the exit."
+
+#: server/world/rooms/maple_bridge.py
+msgid "最上面的箱子贴满了车站的贴纸，一张压着一张。"
+msgstr "The top case is covered with station stickers, one over the other."
+
+#: server/world/rooms/maple_bridge.py
+msgid "失物招领架"
+msgstr "Lost and found"
+
+#: server/world/rooms/maple_bridge.py
+msgid "一只手套、三把伞、半块枫糖饼。饼上插着小纸条：「还要，请不要吃」。"
+msgstr "One glove, three umbrellas and half a maple cake. A note is stuck in the cake: “Still wanted. Please do not eat.”"
+
+#: server/world/rooms/north_wind.py
+msgid "小木桥"
+msgstr "Little wooden bridge"
+
+#: server/world/rooms/north_wind.py
+msgid "跟外头那座一模一样，十五块桥板，一块不少。桥中间站着两个指头大的小人。"
+msgstr "Exactly like the one outside. Fifteen boards, and none missing. In the middle stand two people the size of a finger."
+
+#: server/world/rooms/north_wind.py
+msgid "一卷一卷的，松木是黄的，枫木是红的。踩上去沙沙响。"
+msgstr "Curl upon curl. The pine is yellow, the maple is red. They rustle when you step on them."
+
+#: server/world/rooms/north_wind.py
+msgid "锯子、刨子、凿子，按大小挂好。最小的那把锯子上，用红笔写着「小棠」。"
+msgstr "Saws, planes and chisels, hung up by size. On the smallest saw, somebody has written “Berry” in red."
+
+#: server/world/rooms/north_wind.py
+msgid "木伯的床"
+msgstr "Old Woody's bed"
+
+#: server/world/rooms/north_wind.py
+msgid "被子叠得方方正正。枕头朝着北边的窗，一睁眼就能看见对岸。"
+msgstr "The blanket is folded perfectly square. The pillow faces the north window. Open your eyes and there's the far side."
+
+#: server/world/rooms/north_wind.py
+msgid "小铁炉"
+msgstr "Small iron stove"
+
+#: server/world/rooms/north_wind.py
+msgid "炉子上烤着一双手套，掌心都磨薄了。"
+msgstr "A pair of gloves is drying on the stove. The palms are worn thin."
+
+#: server/world/rooms/north_wind.py
+msgid "枕头朝着北边的窗。对岸也亮着一扇窗，一高一低，像在说话。"
+msgstr "The pillow faces the north window. There's a lit window on the far side, too, one high, one low, as if they were talking."
+
+#: server/world/rooms/north_wind.py
+msgid "红的、蓝的、黄的。雪人的围巾，一条一个颜色，绝不重样。"
+msgstr "Red, blue, yellow. Every snowman's scarf is a different colour."
+
+#: server/world/rooms/north_wind.py
+msgid "织到一半的围巾"
+msgstr "Half-knitted scarf"
+
+#: server/world/rooms/north_wind.py
+msgid "特别长，也特别宽。小棠说，是给最大的那个雪人织的。"
+msgstr "Extra long, and extra wide. Berry says it's for the biggest snowman."
+
+#: server/world/rooms/north_wind.py
+msgid "小棠的床"
+msgstr "Berry's bed"
+
+#: server/world/rooms/north_wind.py
+msgid "枕头边躺着一只木头小狗，耳朵被摸得发亮。"
+msgstr "A little wooden dog lies by the pillow, its ears rubbed shiny."
+
+#: server/world/rooms/north_wind.py
+msgid "炉灶"
+msgstr "Stove"
+
+#: server/world/rooms/north_wind.py
+msgid "锅里煮着萝卜。盖子一跳一跳的，像里头有谁在敲门。"
+msgstr "Radishes are on the boil. The lid keeps hopping, as if somebody were knocking from inside."
+
+#: server/world/rooms/north_wind.py
+msgid "饭桌"
+msgstr "Dinner table"
+
+#: server/world/rooms/north_wind.py
+msgid "四把椅子。最高的那把一直空着，坐垫倒是晒得软软的。"
+msgstr "Four chairs. The tallest has been empty for a while, but its cushion has been aired and fluffed."
 
 #: server/world/rooms/ranch.py
 msgid "毯子上沾着几根羊毛，摸着就暖和。"
@@ -1761,10 +1853,6 @@ msgstr "The blanket is spread, the bed is empty. At this hour he is out on the l
 #: server/world/rooms/tide_town.py
 msgid "玻璃罩下面，每只面包都朝着门口。"
 msgstr "Under the glass, every loaf faces the door."
-
-#: server/world/rooms/tide_town.py
-msgid "柴堆"
-msgstr "Firewood"
 
 #: server/world/rooms/tide_town.py
 msgid "劈得一样长。最上面那根舍不得烧，它长得像一条鱼。"
@@ -2152,6 +2240,10 @@ msgid "电池早就没电了。头灯里面，一颗小石头还在发光。"
 msgstr "The battery died long ago. Inside the lamp, a little stone is still glowing."
 
 #: server/world/zones.py
+msgid "红叶旅馆"
+msgstr "Red Leaf Inn"
+
+#: server/world/zones.py
 msgid "留言簿"
 msgstr "Guest book"
 
@@ -2404,6 +2496,10 @@ msgid "每一格都写着值日生的名字。最下面一格每天都是同一�
 msgstr "Every box has the name of the child on duty. The bottom one is the same every day: “Shade: in charge of hiding well”."
 
 #: server/world/zones.py
+msgid "枫糖面包店"
+msgstr "Maple Syrup Bakery"
+
+#: server/world/zones.py
 msgid "今日黑板"
 msgstr "Today's board"
 
@@ -2474,6 +2570,10 @@ msgid "一只会凉得很快。"
 msgstr "One alone soon gets cold."
 
 #: server/world/zones.py
+msgid "糖果屋"
+msgstr "SWEETS"
+
+#: server/world/zones.py
 msgid "糖果时刻表"
 msgstr "Candy Timetable"
 
@@ -2496,6 +2596,10 @@ msgstr "Language of Flowers"
 #: server/world/zones.py
 msgid "向日葵：你好呀。铃兰：回来啦。仙人掌：抱是可以抱，轻一点。"
 msgstr "Sunflower: hello there. Lily of the valley: welcome back. Cactus: you may hug me, but gently."
+
+#: server/world/zones.py
+msgid "观星台"
+msgstr "STARS"
 
 #: server/world/zones.py
 msgid "星图"
@@ -2558,6 +2662,10 @@ msgid "睡过了。全镇也睡过了。"
 msgstr "Overslept. So did the whole town."
 
 #: server/world/zones.py
+msgid "玩具店"
+msgstr "TOYS"
+
+#: server/world/zones.py
 msgid "修理单"
 msgstr "Repair Slip"
 
@@ -2577,6 +2685,10 @@ msgstr "Pins all over town, and every route goes past the sugar cake stall. Besi
 #: server/world/zones.py
 msgid "顺路，不算偷懒。"
 msgstr "It's on the way. That's not slacking."
+
+#: server/world/zones.py
+msgid "玻璃温室"
+msgstr "GREENHOUSE"
 
 #: server/world/zones.py
 msgid "植物名牌"
@@ -2714,6 +2826,30 @@ msgid "苇子编的，十一只，排成一队。一年一只，从那两个老�
 msgstr "Eleven ducks woven from reed, all in a row. One a year, since the year those two old men stopped talking. The last one still has no beak."
 
 #: server/world/zones.py
+msgid "木工棚"
+msgstr "Workshop"
+
+#: server/world/zones.py
+msgid "一架子的小动物"
+msgstr "A shelf of little animals"
+
+#: server/world/zones.py
+msgid "一年一只，都是给小棠的。最早那只看不出是什么，底下刻着：「狗，或者羊」。"
+msgstr "One a year, all of them for Berry. Nobody can tell what the first one is. Underneath it says: “Dog, or sheep.”"
+
+#: server/world/zones.py
+msgid "小棠家"
+msgstr "Berry's house"
+
+#: server/world/zones.py
+msgid "窗台上的纸爷爷"
+msgstr "Paper grandpas on the sill"
+
+#: server/world/zones.py
+msgid "纸剪的，每个都拄着拐杖，手拉手站成一排。桥断几天，就剪了几个。"
+msgstr "Cut out of paper, each with a walking stick, all holding hands in a row. One for every day without a bridge."
+
+#: server/world/zones.py
 msgid "松针坡"
 msgstr "Pine Needle Slope"
 
@@ -2824,10 +2960,6 @@ msgstr "Entrance to Persimmon Lane"
 #: server/world/zones.py
 msgid "铁道小路"
 msgstr "Railway Path"
-
-#: server/world/zones.py
-msgid "旧铁路桥"
-msgstr "Old Railway Bridge"
 
 #: server/world/zones.py
 msgid "林间深径"

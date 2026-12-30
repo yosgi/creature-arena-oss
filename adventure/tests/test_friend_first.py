@@ -167,10 +167,10 @@ class Quarrel(unittest.TestCase):
 
     def duel(self, outcome):
         f = self.f
-        f.trip_action(1, 'resolve', [f.panel[1][1], 'go'])
+        self.hold(None, None, .2)
+        self.hold('go', 'go')  # both want it
         trial = f.fights[0]
         self.assertTrue(trial.duel and trial is f.fights[1])
-        self.assertEqual(1, trial.host)
         f.finish_trial(trial, outcome)
         f.tick(.05)
         self.assertEqual([None, None], f.panel, 'the result is read first')
@@ -181,7 +181,7 @@ class Quarrel(unittest.TestCase):
 
     def test_the_winner_of_the_duel_decides(self):
         self.quarrel()
-        self.duel('A')  # the host, seat 1, wins
+        self.duel('B')  # seat 1 wins
         f = self.f
         self.assertEqual(1, f.joint_view(0)['chief'])
         self.hold('sleep', None)
@@ -207,7 +207,7 @@ class Quarrel(unittest.TestCase):
         self.assertEqual([SETTLE]*2, [p[0] for p in f.panel])
         for i in (0, 1):
             self.assertNotIn('on', f.actions(i))
-        self.duel('A')
+        self.duel('B')
         f.tick_dialogue()
         self.assertEqual(['lamplight']*2, [p and p[0] for p in f.panel])
         for i in (0, 1):

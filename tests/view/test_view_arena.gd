@@ -48,6 +48,7 @@ func _run() -> void:
 	_test_projectile_paths()
 	_test_flip_mapping()
 	await _test_barrel_partner_coords()
+	await _test_laid_floor()
 	await _run_battle(false, true, "player", false)
 	await _run_battle(true, false, "opponent", false)
 	await _run_battle(false, true, "opponent", true)
@@ -646,6 +647,30 @@ func _test_barrel_partner_coords() -> void:
 		_check(view.screen_to_world(view.world_to_screen(bpos)).distance_to(bpos) < 0.001, tag + ": barrel inverse mapping")
 		await process_frame
 		view.free()
+
+
+# What a gym begins with is drawn on top of its own floor and fades when it no longer counts.
+func _test_laid_floor() -> void:
+	var floor_view: Node2D = load("res://scripts/view/terrain_renderer.gd").new()
+	root.add_child(floor_view)
+	floor_view.set_process(false)
+	floor_view.setup(Vector2(480, 576), 32.0)
+	floor_view.set_terrain("wood", false)
+	for terrain: String in ["electric", "grass", "ice"]:
+		for moving: bool in [true, false]:
+			floor_view.ambient = moving
+			floor_view.laid = terrain
+			floor_view._process(1.0)
+			await process_frame
+			_check(floor_view._laid_shown == terrain and is_equal_approx(floor_view._laid_alpha, 1.0), "%s lies on the floor" % terrain)
+			_check(floor_view.get_terrain() == "wood", "the floor below stays")
+			floor_view.laid = ""
+			floor_view._process(0.1)
+			_check(floor_view._laid_alpha > 0.0 and floor_view._laid_alpha < 1.0, "%s fades" % terrain)
+			await process_frame
+			floor_view._process(1.0)
+			_check(floor_view._laid_shown == "", "%s is gone" % terrain)
+	floor_view.free()
 
 
 func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bool) -> void:

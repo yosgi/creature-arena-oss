@@ -68,7 +68,7 @@ export {
 export { cardWaits, dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, resultClosed, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
+  readOn, resultClosed, lineHeld, choosing, storyTicket, choiceKeys, holdChoice, holdView, holdHint, holdNames, holdsAlone, pressStuck, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -236,12 +236,9 @@ function updateLife(a) {
   }
   if(!sheet.open){
     sheet.showModal()
-    // On the first thing one can buy: "back" would close the shop with one press too many.
+    // Not on something to buy: the presses of the talk would pay for it.
     shopUi.shopOpens(sheet)
-    const ware=sheet.querySelector('#sheetBody :is([data-buy],#purchase):not(:disabled)')
-    if($('sheetBody').querySelector('.boutique')) {
-      if(!document.activeElement?.matches('#sheetBody button:not(#purchase)')) $('closeSheet').focus({preventScroll:true})
-    } else (ware||$('closeSheet')).focus({preventScroll:true})
+    if(!$('sheetBody').querySelector('.boutique')||!document.activeElement?.matches('#sheetBody button:not(#purchase)')) $('closeSheet').focus({preventScroll:true})
   }
 }
 // Interaction state the picture needs (bindField in world.js).
@@ -349,6 +346,7 @@ function carryNotices() {
 function showNotices(now=performance.now()) {
   while(notices.length && now>=noticeAt) {
     const {message:[,text,cue,told],full}=notices.shift()
+    if(cue==='unsaid') { hideToast(); continue } // it is no longer so (wild.py: unsay)
     if(!told)toast(cue==='invitation'?townUi.keyed(text,state.scene.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
     noticeAt=full ? now+(told?500:NOTICE_MS) : 0
@@ -430,6 +428,8 @@ export function update(s,me) {
   bay.sounds(s,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
   tideSounds(s,performance.now()/1000,me,beep)
   $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene||a.trip?.tide?.petting)?.seats.includes(me))
+  // Beside Ampharos in the evening whoever has seen enough may get up (stories/lamplight.py).
+  $('ui').classList.toggle('may-rise',!!a.trip?.spots.some(s=>s.id==='lamp_rise'))
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
@@ -664,4 +664,5 @@ export function reelPulled(key) { fishing.pulled(key) }
 // the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
 export const townShared=()=>townUi.sharedInfo(), townShare=on=>townUi.share(on)
+export const shopRests=()=>shopUi.shopRests()
 export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=(x,y)=>townUi.steer(x,y), townPress=k=>townUi.press(k)

@@ -9,10 +9,10 @@ standing side by side, a shared meal, a gift, a high five, a poke and a race.
 In solo play the companion answers for herself, and now and then offers something from her own bag.
 """
 import time
-from math import ceil, dist
+from math import ceil, dist, hypot
 from random import Random, SystemRandom
 
-from activities import shop
+from activities import map_play, shop
 from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, GIVES, GREW, POKED,
                                    POKED_OUT, RACE_DRAW, RACE_EARLY, RACE_LOST, RACE_TIE, RACE_WON, THANKS)
 from creatures.field_data import FORMS
@@ -22,13 +22,14 @@ from i18n import say
 from stories import scenes
 from stories.episode import Episode
 from world.regions import (OUTDOORS, REGION_IDS, ROOMS, TILE, Z, ZONES, cell, center, clear, near_gate,
-                           route, visible)
+                           neighbours, route, visible)
 from world.sky import RAIN
 
 # ---- Speech ----
 HEAR = 130  # pixels between two trainers who chat
 CALM = 4  # seconds without anything else before somebody starts
 AFTER = 2.5  # seconds after a scene of a story in which the key is not for the friend yet
+WATCH = 5  # seconds in which nobody chats after something of the map was started
 SETTLE = 12  # and after coming to another map
 GAP = (75, 150)  # seconds between two exchanges
 AGAIN = 90*60  # before the same exchange may come back
@@ -64,6 +65,7 @@ RACE_TIME = 30
 SEARCH = 6  # seconds the search for a place to run may take after both agreed
 SLICE = .004  # seconds of one step it may use: then it goes on in the next one
 FINISH = 24
+PASSED = 2.6*TILE  # so far beside or behind the flag it counts as well, for whoever ran across its line
 COINS = 'coins'
 # Extra weight of what just happened, a place, the weather or the hour; anywhere is 1.
 EVENTS = {'won', 'lost', 'badge', 'partner', 'behind', 'nofish', 'fished', 'mount', 'lowballs',
@@ -102,6 +104,7 @@ class Bond:
         self.speech_id = SystemRandom().randrange(1<<20)
         self.banter = []  # the rest of the exchange: (seat, text)
         self.banter_next = 0
+        self.chatted = set()  # which lines in `speech` belong to small talk
         self.banter_from = 40
         # What the solo companion has yet to tell: [kind, old form, new form, time], oldest first.
         self.mate_news = []
@@ -169,8 +172,11 @@ class Bond:
         return self.flags.get(MOURNED+REGION_IDS[z]) == str(self.egg_morning())
 
     def quiet_day(self, i):
-        """Whether this trainer's page sounds softer today: no fanfares (QUIET_CUES in web/story_music.js)."""
-        return self.mourning(self.players[i]['region']) or self.fog_mourns()
+        """Whether this trainer's page is softer today: no fanfares (QUIET_CUES in web/story_music.js) and a plain
+        page after a victory (web/game/result_screen.js)."""
+        from stories import registry
+        return (self.mourning(self.players[i]['region']) or self.fog_mourns()
+                or any(soft(self, i) for soft in registry.hooks('soft')))
 
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
@@ -207,15 +213,25 @@ class Bond:
         """Whether a story shows something around one of them, or did a moment ago. Whoever presses the
         key then is reading on or looking, and does not mean the friend."""
         shown = [scenes.scene_of(self, i, but='map_play')[0] for i in range(1 if self.solo else 2)]
-        if any(name and name != 'bond' for name in shown):
+        if (any(name and name != 'bond' for name in shown) or self.asides
+                or any(self.cast_of(i) for i in range(1 if self.solo else 2) if not self.panel[i])):
             self.scene_until = self.now+AFTER
         return self.now < self.scene_until
+
+    def bond_watching(self):
+        """Whether they are on a train, in a game of the town, or have just started something of the map: what
+        happens there, and what is said about it, comes first."""
+        z = self.players[0]['region']
+        return (any(self.town_busy(i) for i in (0, 1)) or self.sprout_watching(z)
+                or any(self.now-at < WATCH and map_play.SPOTS[key]['z'] == z for key, at in self.play_at.items()))
 
     def together(self, i):
         return self.bond_idle() and self.at_ease(i) and self.at_ease(1-i)
 
     # ---- Speaking ----
     def speak_up(self, i, text, kind='', stay=None):
+        if not text:
+            return self.now  # nothing to say: no empty bubble, and nobody waits for it
         if not kind and dozes(self, i):
             i = 1-i  # nobody talks in their sleep: the one who plays says it
         self.speech_id += 1
@@ -333,13 +349,16 @@ class Bond:
             return
         ease = (self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
                 and not dozes(self, 0) and not dozes(self, 1))
-        gap = self.bond_gap()
-        if not ease or gap is None or gap > HEAR*1.6:
+        gap, scene = self.bond_gap(), self.bond_scene() or self.bond_watching()
+        if not ease or gap is None or gap > HEAR*1.6 or scene:
             self.calm = self.now
             self.telling = None  # she tells it again
-            if self.banter:
+            if self.banter or self.chatted and scene:
                 self.banter = []
-                self.speech = [None, None]
+                # In a scene the last line of a chat goes as well, but never what the story lets them say.
+                self.speech = [None if row and row[1] in self.chatted else row for row in self.speech] \
+                    if scene else [None, None]
+                self.chatted.clear()
             return
         if self.banter:
             if self.now >= self.banter_next:
@@ -351,6 +370,7 @@ class Bond:
                     self.news_next = self.now+self.bond_rng.uniform(*NEWS_GAP)
                     self.telling = None
                 self.banter_next = self.speak_up(seat, line)+.15
+                self.chatted.add(self.speech_id)
             return
         news = self.mate_news and self.news_ready()
         if (self.now < self.banter_from and not news or self.now-self.calm < CALM or gap > HEAR
@@ -828,6 +848,14 @@ class Bond:
         """Whether they run a race now: both equally fast, whatever they wear or have eaten."""
         return bool(self.race and self.now >= self.race['go'])
 
+    def past_the_flag(self, pos, race=None):
+        """Whether somebody ran by close to the flag: across the line through it that lies crosswise to the way."""
+        race = race or self.race
+        (gx, gy), (sx, sy) = race['goal'], (sum(q[k] for q in race['starts'])/2 for k in (0, 1))
+        far = hypot(gx-sx, gy-sy) or 1
+        along, aside = ((pos[0]-gx)*(gx-sx)+(pos[1]-gy)*(gy-sy))/far, ((pos[0]-gx)*(gy-sy)-(pos[1]-gy)*(gx-sx))/far
+        return 0 <= along <= PASSED and abs(aside) <= PASSED
+
     def tick_race(self):
         race = self.race
         if not race:
@@ -835,6 +863,8 @@ class Bond:
         a, b = self.players
         if any(self.fights) or any(p['region'] != race['z'] for p in (a, b)) or any(self.offline):
             self.race = None
+            for seat in range(2):
+                self.notice(seat, '赛跑先停在这儿，这次不算。')
             return
         if self.now < race['go']:
             return self.line_up(race)
@@ -846,8 +876,14 @@ class Bond:
                 self.speak_up(n, self.bond_rng.choice(RACE_EARLY))
             race['early'] = []
         if self.solo and self.now >= race['free'][1] and not self.paths[1]:
-            self.paths[1] = route(b['pos'], race['goal'], race['z'], True, self.walls(1, race['z']))
-        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) < FINISH]
+            from field.placing import way_to  # which imports the hooks of this file
+            z, walls = race['z'], self.walls(1, race['z'])
+            # Beside the flag when somebody stands there: that counts for both of them.
+            ends = [race['goal'], *(center(*q) for q in neighbours(*cell(race['goal'])))]
+            end = min((q for q in ends if clear(q, z, walls)), key=lambda q: (dist(q, race['goal']), dist(q, b['pos'])),
+                      default=None)
+            self.paths[1] = way_to(b['pos'], end, z, walls) if end else []
+        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) <= FINISH or self.past_the_flag(p['pos'])]
         late = self.now-race['go'] > RACE_TIME
         if not there and not late:
             return
@@ -856,7 +892,7 @@ class Bond:
             for seat in range(2):
                 self.notice(seat, '赛跑结束：时间到了，谁也没跑到终点。平手！')
             return self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(RACE_DRAW))
-        left = [dist(p['pos'], race['goal']) for p in (a, b)]
+        left = [0 if self.past_the_flag(p['pos'], race) else dist(p['pos'], race['goal']) for p in (a, b)]
         if len(there) == 2 and abs(left[0]-left[1]) < 1:
             for seat in range(2):
                 self.notice(seat, '赛跑结束：两个人一起冲过终点，平手！')

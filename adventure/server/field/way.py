@@ -41,7 +41,8 @@ class Way:
             self.for_both(key) and self.says_once(i, key, ticket))
 
     def staged(self, i):
-        return bool(self.held(i) or scene_of(self, i)[0])
+        # town_parting: the lady at the desk is still saying goodbye, and her words are read first
+        return bool(self.held(i) or scene_of(self, i)[0] or self.town_parting[i])
 
     def why_not(self, i, told):
         """Just pressed: they go, something opens, or one line says why not. told: the notice before."""
@@ -112,7 +113,7 @@ class Way:
         for i in range(2):
             self.follow_way(i)
             way = self.on_way[i]
-            if way and way['paused'] and self.hands_free(i) and not self.staged(i) and not self.owes(i) and self.can_read(i):
+            if way and way['paused'] and self.hands_free(i, throw=False) and not self.staged(i) and not self.owes(i) and self.can_read(i):
                 self.go_on(i)
 
     def go_on(self, i):

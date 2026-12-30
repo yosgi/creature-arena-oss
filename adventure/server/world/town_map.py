@@ -43,6 +43,9 @@ BRIDGE = range(23, 26)  # the old red-leaf bridge
 BOARDWALK = range(34, 36)
 RIVER = range(14, 17)
 LAGOON = (15, 40, 5.6, 4.6)
+# The freight line leaves the main line, passes the siding where the wagon waits, and turns north through
+# a cut in the wood. Only a signal at its end stands in the way (maps/maple_bridge.py).
+CUT = 58
 # The railway that crosses the maple wood.
 WOOD_RAIL = 30
 
@@ -88,7 +91,7 @@ def layout(rows):
                  (23, 26), (21, 31), (35, 21), (35, 17), (34, 27), (41, 28), (30, 30), (45, 17),
                  (45, 21), (46, 26), (60, 27), (60, 31), (59, 29), (22, 34), (25, 35), (33, 36),
                  (34, 43), (34, 45), (52, 36), (53, 44), (60, 40), (60, 44), (20, 45), (28, 45),
-                 (8, 44), (3, 36), (3, 42), (9, 35), (4, 33), (31, 45), (59, 33), (12, 11),
+                 (8, 44), (3, 36), (3, 42), (9, 35), (4, 33), (59, 33), (12, 11),
                  (52, 12)]:
         rows[y][x] = 'T'
     # The river enters from the north, crosses the market, widens to a small lake beside the park
@@ -100,7 +103,8 @@ def layout(rows):
             if in_lagoon(x, y):
                 rows[y][x] = '~'
     # Main street and square.
-    fill(9, 59, 23, 25, '=')
+    fill(9, 61, 23, 25, '=')
+    fill(62, 62, 24, 24, '=')  # the lane to the east leaves between two trees
     fill(27, 37, 17, 22, '=')
     fill(29, 42, 26, 31, '=')
     fill(31, 33, 14, 41, '=')
@@ -124,14 +128,20 @@ def layout(rows):
     fill(26, 31, 39, 40, '=')
     fill(20, 31, 44, 44, '=')
     fill(20, 20, 35, 44, '=')
-    fill(31, 33, 41, 44, '=')
+    fill(31, 33, 41, 45, '=')
+    fill(32, 32, 46, 46, '=')  # the road to the orchards, closed at its last three cells (zones.ROAD_ENDS)
     fill(55, 59, 37, 37, '=')
     fill(59, 59, 33, 37, '=')
     # The road to the small platform for the misty woods, and the platform for the long-distance
     # train.
     fill(50, 51, 8, 14, '=')
     fill(3, 60, 7, 9, '.')
+    fill(CUT-1, CUT+1, 1, 6, '.')
     fill(50, 50, 7, 9, '=')
+    # The canal runs on under the main line, which crosses it on a trestle that nobody can walk on. In the west the
+    # line comes out of a tunnel, in the east it leaves the picture through a gap in the trees.
+    fill(RIVER[0], RIVER[-1], 7, 9, '~')
+    fill(62, 63, 7, 9, 'R')
     fill(36, 37, 10, 15, '=')
     fill(27, 27, 10, 15, '=')
     fill(27, 37, 10, 10, '=')

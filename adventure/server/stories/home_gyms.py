@@ -43,7 +43,7 @@ def register(places):
         'tide': '馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
         'wind': '风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
         'maple': '便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。'
-            '「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。',
+            '「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」妹妹阿麦接上。',
     })
     places.GYM_DIALOGUE.update({
         'tide': [('海音', '我小时候在码头替船家看潮。有人听见浪大就慌，我反倒怕它突然安静。'),
@@ -81,7 +81,8 @@ def register(places):
          ('米栗', 'tapwren', 9,
           '便当剩最后一盒，别争。赢了我，你们一人一半。'),
          ('栖舟', 'nestkeeper', 11,
-          '我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')])
+          '我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')],
+        looks=((3, 'maple_mili'), (2, 'maple_qizhou')))
 
 
 # After the badge Lingye mentions the wind from the lake: the way on, and a first hint of the smell.

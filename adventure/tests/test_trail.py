@@ -262,10 +262,10 @@ class Lamplight(unittest.TestCase):
         self.assertEqual([], a['buttons'])
         self.assertNotIn('fight', str(a))
         f.panel[0] = None
-        f.finds[0].update({Z('room.lighthouse'), Z('room.photo_studio'), Z('room.wreck_hold')})
+        f.finds[0].update({Z('room.lighthouse'), Z('room.photo_studio')})
         self.assertEqual([], self.talk(18)['buttons'])
         f.panel[0] = None
-        f.finds[0].add(Z('room.windmill'))
+        f.finds[0].add(Z('room.wreck_hold'))
         self.assertEqual([], self.talk(16)['buttons'])  # the sun is not down yet
         f.panel[0] = None
         a = self.talk(18)

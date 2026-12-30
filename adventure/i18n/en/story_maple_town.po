@@ -68,12 +68,16 @@ msgid "坐小火车"
 msgstr "Ride the little train"
 
 #: server/stories/maple_town.py
-msgid "站长"
-msgstr "Stationmaster"
-
-#: server/stories/maple_town.py
 msgid "看集章卡"
 msgstr "Look at the stamp card"
+
+#: server/stories/maple_town.py
+msgid "时刻板"
+msgstr "Timetable board"
+
+#: server/stories/maple_town.py
+msgid "看看时刻板"
+msgstr "Look at the timetable"
 
 #: server/stories/maple_town.py
 msgid "小画家"
@@ -156,74 +160,6 @@ msgid "跟着拍手"
 msgstr "Clap along"
 
 #: server/stories/maple_town.py
-msgid "我数过了，镇上一共有九十九只猫。"
-msgstr "I've counted them. There are ninety-nine cats in this town."
-
-#: server/stories/maple_town.py
-msgid "不对，刚才那只数过两遍。"
-msgstr "Wait, no. I counted that last one twice."
-
-#: server/stories/maple_town.py
-msgid "我约了三个朋友，来了五个。"
-msgstr "I invited three friends, and five turned up."
-
-#: server/stories/maple_town.py
-msgid "多出来的两位正在吃我的冰淇淋。"
-msgstr "The other two are eating my ice cream."
-
-#: server/stories/maple_town.py
-msgid "刚钓上来的靴子，左脚的。"
-msgstr "I've just fished up a boot. A left one."
-
-#: server/stories/maple_town.py
-msgid "右脚那只昨天钓到的，正好一双！"
-msgstr "And I caught the right one yesterday. That makes a pair!"
-
-#: server/stories/maple_town.py
-msgid "我家伙伴坐摩天轮，会一直喊「哇」。"
-msgstr "My partner shouts “Wow!” the whole way round on the Ferris Wheel."
-
-#: server/stories/maple_town.py
-msgid "其实喊的是我。"
-msgstr "All right, it's me who shouts."
-
-#: server/stories/maple_town.py
-msgid "送货机器人见人就点头。"
-msgstr "The delivery robot nods at everyone it meets."
-
-#: server/stories/maple_town.py
-msgid "所以我也见它就点头，已经点了一早上了。"
-msgstr "So I nod back every time. I've been nodding all morning."
-
-#: server/stories/maple_town.py
-msgid "新路灯晚上特别亮，我家窗台上天天有蛾子开会。"
-msgstr "The new street lamps are so bright that the moths hold a meeting on my windowsill every night."
-
-#: server/stories/maple_town.py
-msgid "它们比我们睡得还晚。"
-msgstr "They stay up later than we do."
-
-#: server/stories/maple_town.py
-msgid "赛跑那天，我的伙伴拿了第三。"
-msgstr "On race day, my partner came third."
-
-#: server/stories/maple_town.py
-msgid "一共三只。我们庆祝了一整晚！"
-msgstr "Out of three. We celebrated all night!"
-
-#: server/stories/maple_town.py
-msgid "在这儿晾被子，会多出一股红叶味。"
-msgstr "Hang your quilt out here, and it comes in smelling of autumn leaves."
-
-#: server/stories/maple_town.py
-msgid "小火车一过，被子还会朝你招手。"
-msgstr "And when the little train goes by, the quilt waves at you."
-
-#: server/stories/maple_town.py
-msgid "镇民"
-msgstr "Townsperson"
-
-#: server/stories/maple_town.py
 msgid "落叶堆"
 msgstr "Leaf pile"
 
@@ -234,6 +170,14 @@ msgstr "Lift"
 #: server/stories/maple_town.py
 msgid "坐电梯"
 msgstr "Take the lift"
+
+#: server/stories/maple_town.py
+msgid "招试菜员"
+msgstr "Taster Wanted"
+
+#: server/stories/maple_town.py
+msgid "看看那张纸"
+msgstr "Read the Notice"
 
 #: server/stories/maple_town.py
 msgid "给伙伴体检"
@@ -300,6 +244,14 @@ msgid "晨芽的员工"
 msgstr "Dawnbud employee"
 
 #: server/stories/maple_town.py
+msgid "北边的栏杆"
+msgstr "North railing"
+
+#: server/stories/maple_town.py
+msgid "看看铁轨"
+msgstr "Look at the tracks"
+
+#: server/stories/maple_town.py
 msgid "看看墙上的画"
 msgstr "Look at the pictures on the wall"
 
@@ -356,16 +308,20 @@ msgid "又画了一张，和上一张一样不像。"
 msgstr "Painted another one. It looks as little like us as the first."
 
 #: server/stories/maple_town.py
-msgid "坐过站的爷爷"
-msgstr "The grandpa who missed his stop"
-
-#: server/stories/maple_town.py
-msgid "我知道啊，我就是喜欢坐。"
-msgstr "Oh, I know. I just like the ride."
-
-#: server/stories/maple_town.py
 msgid "在小火车上叫醒了他。他没坐过站，他就是喜欢坐。"
 msgstr "We woke him up on the little train. He hadn't missed his stop at all. He just likes the ride."
+
+#: server/stories/maple_town.py
+msgid "往北的货车那一行还空着。站长说，一排上就来叫我们。"
+msgstr "The line for the freight train north is still blank. The station master said he'll come for us once it's scheduled."
+
+#: server/stories/maple_town.py
+msgid "往北的货车那一行还空着，没写几点开。"
+msgstr "The line for the freight train north is still empty. It has no time yet."
+
+#: server/stories/maple_town.py
+msgid "铁轨穿过树林，一直往北，看不到头。"
+msgstr "The tracks run through the woods and on to the north, with no end in sight."
 
 #: server/stories/maple_town.py
 msgid "这张集章卡送你！玩一样，盖一个章。"
@@ -456,14 +412,6 @@ msgid "不用了，谢谢"
 msgstr "No, thank you"
 
 #: server/stories/maple_town.py
-msgid "戴上真好看！路上小心。"
-msgstr "Oh, that looks lovely! Safe journey."
-
-#: server/stories/maple_town.py
-msgid "好的，下次再来玩！"
-msgstr "Of course. Come and see us again!"
-
-#: server/stories/maple_town.py
 msgid "滴——地下一层要刷员工卡。"
 msgstr "Beep! You need a staff card for Basement 1."
 
@@ -484,8 +432,8 @@ msgid "集章卡盖上了「{stamp}」 {n} / {count}"
 msgstr "New stamp: “{stamp}” {n} / {count}"
 
 #: server/stories/maple_town.py
-msgid "五个章！红叶头饰戴上了"
-msgstr "Five stamps! You're wearing the Maple Leaf Headpiece"
+msgid "五个章！红叶头饰放进了衣柜，想戴随时能换"
+msgstr "Five stamps! The Maple Leaf Headpiece is in your wardrobe, ready whenever you like"
 
 #: server/stories/maple_town.py
 msgid "小火车多挂了一节新车厢，上面写着我们俩的名字。"
@@ -548,6 +496,10 @@ msgid "小机器人也领了一个，看看谁先到。"
 msgstr "The little robot has one too. Let's see who gets there first."
 
 #: server/stories/maple_town.py
+msgid "包裹先送回送货站了。还想送的话，去那儿再领一个。"
+msgstr "Your parcel went back to the delivery station. Pick up another one there if you still want to deliver."
+
+#: server/stories/maple_town.py
 msgid "小机器人先到了，它在门口等着你。"
 msgstr "The little robot got there first. It's waiting for you at the door."
 
@@ -568,6 +520,10 @@ msgid "也送到了！小机器人和你碰了碰拳。"
 msgstr "You made it too! The little robot gives you a fist bump."
 
 #: server/stories/maple_town.py
+msgid "也送到了！"
+msgstr "You made it too!"
+
+#: server/stories/maple_town.py
 msgid "小火车还有 {eta} 秒到{name}，在这儿等一等。"
 msgstr "The little train will be at {name} in {eta} {eta|second|seconds}. Wait here for it."
 
@@ -578,10 +534,6 @@ msgstr "{name} sits down next to you."
 #: server/stories/maple_town.py
 msgid "{name}到了。"
 msgstr "This is {name}."
-
-#: server/stories/maple_town.py
-msgid "嗯……到哪儿了？"
-msgstr "Mm... where are we?"
 
 #: server/stories/maple_town.py
 msgid "下一站{name}下车。"

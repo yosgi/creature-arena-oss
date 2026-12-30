@@ -2,6 +2,7 @@
 import { tr } from '../i18n.js'
 import { map, art, ids } from '../world.js'
 import * as pad from '../pad.js'
+import { placePartnerCard } from './card_place.js'
 import { portrait, beep, send, toast, state, seat } from './context.js'
 
 let card=null, reopened=0, rewardTimer=0, rewardAt=0
@@ -106,7 +107,9 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   // The close event comes later, when the next card already shows.
   if(box.open){ reopened++; box.close() }
   box.classList.add('show')
+  box.style.translate=''
   if(choice) return box.showModal()
+  placePartnerCard(box) // it blocks nothing, so it also hides nobody and nothing that is said
   rewardTimer=setTimeout(()=>dismissReward(),tier==='legendary'||tier==='mythical'?7000:big?5600:4400)
 }
 

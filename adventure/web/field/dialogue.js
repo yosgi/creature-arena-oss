@@ -2,12 +2,13 @@
 // the host shows one box for both seats (talk.js).
 import { tr, idOf, language, SOURCE } from '../i18n.js'
 import { map, art } from '../world.js'
+import { bandPicture } from '../town_rooms.js'
 import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
 import { $, send, beep, state, seat as mySeat, DIFFICULTY_LABEL } from './context.js'
 import { fillIcons } from './creature_card.js'
 import { dim, finish, reveal } from '../reveal.js'
-import { SLOTS, HOLD, BOTH, drawChoices, paintChoices, jointHint } from '../choices.js'
+import { SLOTS, HOLD, BOTH, drawChoices, paintChoices, jointHint, ownHint } from '../choices.js'
 import { forgetSpeaker, whoIs, speakerNow, showSpeaker, talkFace } from './speaker.js'
 
 let storyPoint=null, storyLine=0
@@ -55,11 +56,9 @@ const FIRST_HOLD=450, SHOWN_HOLD=120, SHARED_HOLD=700, LAST_PHRASE=450
 const PAUSE=350, CALM=1500
 let resultAt=-Infinity
 export const resultClosed=()=>{ resultAt=performance.now() }
-let lineUntil=0, readAt=0, firstUntil=0, lineBox=null, early=false
+let lineUntil=0, firstUntil=0, lineBox=null, early=false
 let restUntil=0, choiceFrom=0, kept=null
 export const lineHeld=()=>performance.now()<lineUntil
-// Holding A reads on by itself, a moment after there was time to read the line.
-export const readsOn=()=>performance.now()>readAt+600
 function showLine() {
   if(!lineHeld()||early)return
   const now=performance.now()
@@ -97,7 +96,7 @@ export function talkComing(ms) {
   dim(lineBox,ms)
 }
 function lineTimes(now,hold) {
-  lineUntil=readAt=now+hold
+  lineUntil=now+hold
   restUntil=(hold?lineUntil-LAST_PHRASE:now)+SHARED_HOLD
   choiceFrom=lineUntil+CHOICE_HOLD
 }
@@ -106,6 +105,10 @@ export const talkShown=showLine
 // Choosing (choices.js): the rows on screen, what this trainer holds, and for a decision of both
 // the state of the two trainers from the server.
 let picks=null, holding=null, pointed=false, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
+// A press that began before the answers could be chosen never becomes an answer, however long it lasts: it may
+// have been meant for the page before. Once that would matter the small print says to let go first.
+let stuck=false, soon=false // by a key; by a finger or the mouse
+export const pressStuck=()=>!!picks&&(stuck||soon)&&performance.now()>=choiceFrom
 const later=/^(later|dismiss|awake|leave)$/
 let movedRow=null // {from, at}: a held key whose answer has another place since the page was drawn anew
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
@@ -119,15 +122,15 @@ export const choosing=()=>{
 }
 // buttons: the plain buttons of these choices, clicked once a row is full; they stay in the page,
 // out of sight. inSheet: in the card instead of the story box.
-function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
+function offerChoices(box,buttons,{joint=null,own=null,leave,inSheet=false}) {
   picks=holding=movedRow=null
-  armed=false
+  armed=stuck=false
   // More answers than keys (the floors of a lift): a grid with a cursor, here and in talk.js.
   box.classList.toggle('many',buttons.length>SLOTS.length)
   if(buttons.length<2||buttons.length>SLOTS.length)return
   if(joint)buttons.sort((a,b)=>(joint.cmds.indexOf(a.dataset.resolve)+1||9)-(joint.cmds.indexOf(b.dataset.resolve)+1||9))
   const out=buttons.length<SLOTS.length?'x':'start'
-  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty,'shut' in b.dataset]),
+  picks={box,buttons,joint,own,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty,'shut' in b.dataset]),
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
@@ -164,6 +167,8 @@ function holdRow(n) {
 const shared=n=>n!=null&&!!picks?.joint&&n<picks.joint.cmds.length
 // A finger or mouse on row n, or null once it is gone. The keys, read in every frame, do not end it.
 export function holdChoice(n) {
+  soon=n!=null&&(soon||!!choosing()&&pressedEarly())
+  if(soon)return
   pointed=n!=null
   holdRow(n)
 }
@@ -173,9 +178,14 @@ export function choiceKeys({fresh,leave,start,...held}) {
   const now=choosing()
   if(!now)return false
   const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
-  if(fresh||!SLOTS.some(slot=>held[slot]))armed=true
+  const any=SLOTS.some(slot=>held[slot])
+  if(fresh||!any)armed=true
+  // Holds something down for the friend, who turns the dial (works, stories/sprout.py): that key means no answer here.
+  const works=!!storyPoint?.works&&!now.inSheet
+  stuck=any&&!armed&&!works
   if(leave||(now.out==='start'?start:fresh&&held.x)){leaveChoices(now);return true}
-  if(fresh&&down.length&&pressedEarly())return true // the key may stay down: its row fills afterwards
+  if(works){ armed=false; if(!pointed)holdRow(null); return true }
+  if(fresh&&down.length&&pressedEarly()){ armed=false; stuck=true; holdRow(null); return true }
   if(down.length)pointed=false
   // The rows moved up under a key that is held (paintStory): it goes on filling the answer it began with.
   if(movedRow&&(fresh||!held[SLOTS[movedRow.from]]))movedRow=null
@@ -190,8 +200,10 @@ export function holdView() {
   if(joint)(pledges||[]).forEach((p,seat)=>p&&rows.push({seat,at:joint.cmds.indexOf(p[0]),full:Math.min(1,(p[1]+(now-pledgesAt)/1000)/BOTH)}))
   return rows
 }
-export const holdHint=(holds,both='')=>picks?.joint?jointHint(picks.joint,holds,trainers())
+export const holdHint=(holds,both='')=>pressStuck()?state?.solo?tr('先松开，再按住来选'):tr('{name}先松开，再按住来选',{name:trainers()[mySeat]}):picks?.own&&!picks.joint?.gone?ownHint(picks.own):picks?.joint?jointHint(picks.joint,holds,trainers())
   :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
+// Whether this trainer answers for both, because the friend is not there.
+export const holdsAlone=()=>!!picks?.own
 export const holdNames=()=>state?.solo?null:trainers()
 const trainers=()=>[0,1].map(n=>state.players?.[n]?.name||(n+1)+'P')
 export function updatePledges(next) {
@@ -332,6 +344,8 @@ export function gymGreeting(greeting) {
     endLabel:tr('开始对战'),
   })
 }
+// Which page is open, for a key that is held from before it.
+export const storyTicket=()=>storyPoint?.ticket
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
 }
@@ -460,6 +474,7 @@ function showPhoto(point) {
   if(!key)return
   card.className=point.photo
   if(point.photo==='old')art.oldPhoto(card.firstChild)
+  else if(point.photo==='band')bandPicture(card.firstChild)
   else{
     art.dragonPhoto(card.firstChild,state.scene.trip.dragonPhoto)
     beep('pageTurn')
@@ -530,11 +545,13 @@ function paintStory(quiet=false) {
   // Words of the story go on to their last line; only then, and in small talk, one can leave (dialogue.py: unheard).
   if(point.keep&&!last){ back.hidden=true; back.onclick=()=>{} }
   choices.append(back)
-  if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,leave:()=>{
+  if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,own:point.own,leave:()=>{
     chooseStory(point,'dismiss')
     if(point.joint)talkDone(point.id,'dismiss')
   }})
   if(last&&picks?.box===box)picks.ticket=point.ticket
+  // More answers than keys: the cursor is there from the start, so nobody has to guess which one is meant.
+  if(box.classList.contains('many')&&!pad.fingers())pad.mark(choices.querySelector('button'))
   const at=held&&held.ticket===point.ticket&&picks?.box===box?picks.buttons.findIndex(b=>b.dataset.resolve===held.cmd):-1
   if(at>=0&&!shared(at)&&!picks.rows[at][2]){
     showLine() // read already: the line does not come once more before the answer counts
@@ -573,6 +590,7 @@ export function updateStory(point) {
   $('ui').classList.add('story-talking')
   paintStory(!!resumed)
 }
+const ARROW={ w:'up', a:'left', s:'down', d:'right', arrowup:'up', arrowleft:'left', arrowdown:'down', arrowright:'right' }
 export function storyKey(key) {
   if(!storyActive())return false
   const box=$('storyDialogue'), buttons=[...box.querySelectorAll('button')]
@@ -584,10 +602,11 @@ export function storyKey(key) {
     else if(current?.tagName==='BUTTON')current.click()
     else if(buttons.length===2)buttons[0].click()
     else buttons[0]?.focus()
-  }else if(['arrowleft','arrowright','arrowup','arrowdown'].includes(key)){
-    const current=buttons.indexOf(document.activeElement)
-    const offset=key==='arrowleft'||key==='arrowup'?-1:1
-    buttons[(current<0?0:(current+offset+buttons.length)%buttons.length)]?.focus()
+  }else if(ARROW[key]){
+    // As in the menus: to the answer that lies in this direction, and at once, also when no cursor was there.
+    const list=pad.candidates(box), at=pad.marked(), from=box.contains(at)?at:box.contains(document.activeElement)?document.activeElement:pad.preferred(list)
+    const next=from&&pad.step(list,from,ARROW[key])
+    if(next||from)pad.mark(next||from)
   }
   return true
 }

@@ -4,6 +4,7 @@ extends Node2D
 const MAX_MARKS := 32
 const LIFE := 2.4
 const STEP := 38.0
+const DISC_SIDES := 64  # as draw_circle has them
 const TERRAIN_COLORS := {
 	"neutral": Color("b79d78"), "grass": Color("79a86b"),
 	"sand": Color("d6b377"), "water": Color("7bc4ce"),
@@ -21,6 +22,7 @@ var marks: Array[Dictionary] = []
 var tracks: Dictionary = {}
 var terrain := "neutral"
 var density := 1.0
+static var _disc: ArrayMesh
 
 
 func clear() -> void:
@@ -110,6 +112,24 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+# draw_circle makes new buffers for every circle in every picture, and this dust alone was almost half of all shapes of a
+# battle. One disc with the same corners stays in memory and is only moved and scaled.
+static func disc() -> ArrayMesh:
+	if _disc == null:
+		var corners := PackedVector2Array([Vector2.ZERO])
+		var order := PackedInt32Array()
+		for i in DISC_SIDES:
+			corners.append(Vector2.from_angle(float(i) * TAU / float(DISC_SIDES)))
+			order.append_array([0, i + 1, (i + 1) % DISC_SIDES + 1])
+		var parts := []
+		parts.resize(Mesh.ARRAY_MAX)
+		parts[Mesh.ARRAY_VERTEX] = corners
+		parts[Mesh.ARRAY_INDEX] = order
+		_disc = ArrayMesh.new()
+		_disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	return _disc
+
+
 func _draw() -> void:
 	var base: Color = TERRAIN_COLORS.get(terrain, TERRAIN_COLORS["neutral"])
 	for mark in marks:
@@ -151,7 +171,12 @@ func _draw() -> void:
 			for i in particles:
 				var a := TAU * float(i) / float(particles) + float(mark["seed"]) * 0.08
 				var offset := Vector2(cos(a) * radius, sin(a) * radius * 0.38)
-				draw_circle(p + offset, (3.2 if bool(mark["heavy"]) else 2.2) * k * (1.0 - t * 0.4), col)
+				var size := (3.2 if bool(mark["heavy"]) else 2.2) * k * (1.0 - t * 0.4)
+				# Not the transform of draw_mesh: the engine leaves it out when it asks whether this node is on the picture, and
+				# all the dust would be gone as soon as the camera leaves the origin.
+				draw_set_transform(p + offset, 0.0, Vector2(size, size))
+				draw_mesh(disc(), null, Transform2D.IDENTITY, col)
+			draw_set_transform(Vector2.ZERO)
 
 
 func _draw_landing(at: Vector2, radius: float, progress: float, base: Color) -> void:

@@ -8,6 +8,7 @@ import { storePrefix, ui, $, reducedMotion } from './page.js'
 import { state, ok } from './session.js'
 import { beep } from './sound.js'
 import { toast, btn, on, panel } from './panels.js'
+import { badgePicture } from '../town_props.js'
 
 // Plays the evolutions of this result not seen yet, on the result screen and after a release from
 // the box.
@@ -63,6 +64,9 @@ export function wildResult(a) {
   // A large banner tells the result first, since bosses without a badge (elites, legends, staff,
   // rematches) otherwise look the same whether won or lost.
   const verdict={victory:[tr('胜利！'),'★'],caught:[tr('收服成功！'),'★'],loss:[tr('落败'),'✕'],draw:[tr('平手'),'＝'],repelled:[tr('击退！'),'≈']}[result]
+  // On a day when something sad has happened a victory is said in small letters, without gold or stars.
+  const plain=!!state?.quiet && result==='victory'
+  if (plain) verdict[0]=tr('打赢了')
   const badge=a.badge
   const loot=[a.coins?tr('金币 +{coins}', { coins: a.coins }):'',a.refill?tr('补给 +1 球'):'',a.coins && a.wallet!=null?tr('余额 {wallet} 金币', { wallet: a.wallet }):''].filter(Boolean).join('　')
   const rows=growthRows(a)
@@ -71,7 +75,7 @@ export function wildResult(a) {
   // The same result drawn again (reconnect, new rev): show it without replaying the experience
   // bars.
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
-  panel((verdict?'<div class="verdict'+(resultsAnimated.has(key)?' still':'')+'" data-result="'+result+'"><i aria-hidden="true">'+verdict[1]+'</i><strong>'+verdict[0]+'</strong><i aria-hidden="true">'+verdict[1]+'</i></div>':'')+'<h3></h3>'+
+  panel((verdict?'<div class="verdict'+(resultsAnimated.has(key)?' still':'')+(plain?' plain':'')+'" data-result="'+result+'">'+[plain?'':verdict[1],verdict[0],plain?'':verdict[1]].map((v,n)=>n===1?'<strong>'+v+'</strong>':v&&'<i aria-hidden="true">'+v+'</i>').join('')+'</div>':'')+'<h3></h3>'+
     (badge?'<section class="badge-award" aria-label="' + tr('获得徽章') + '"><i aria-hidden="true">◆</i><span>' + tr('获得徽章') + '</span><strong></strong></section>':'')+
     (caught?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>'+
       (a.eliteCapture?tr('已收服')+' · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?tr('队伍已满，已自动送入电脑箱'):tr('加入队伍'))+'</div>':'')+
@@ -87,7 +91,15 @@ export function wildResult(a) {
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok',tr('继续探索'),'gold'),'battle-result')
   ui.querySelector('.battle-result h3').textContent=title
   resultAsked(a)
-  if (badge) ui.querySelector('.badge-award strong').textContent=badge
+  if (badge) {
+    ui.querySelector('.badge-award strong').textContent=badge
+    const id=['浪花徽章','风铃徽章','枫叶徽章'].find(id=>badge===id || badge===tr(id)) // i18n: skip
+    if (id) {
+      const mark=ui.querySelector('.badge-award i')
+      mark.classList.add('drawn')
+      mark.replaceChildren(badgePicture(id).image)
+    }
+  }
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
     if (state?.scene.kind!=='wildResult') return

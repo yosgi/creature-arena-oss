@@ -13,7 +13,7 @@ import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick, inTheDark } from './walking.js'
 import { walkHint } from './walk_hint.js'
-import { takePhoto } from './photo.js'
+import { takePhoto, inBattle } from './photo.js'
 import { turnAlbum } from './album.js'
 import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
@@ -22,6 +22,7 @@ import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 // Buttons that B presses.
 const BACK = '[data-back], .talkBack, #closeSheet, #lanClose, #lobbyBack, #declineTrip.cancel, #prefLeaveCancel, #askCancel, #cancelPick, #bulkCancel, #hideInfo, [data-act=close]'
 let activePad = null, controls = null, backAt = 0
+let backFought = false // whether that press came in a battle
 export function pollPad(now) {
   if (warm.covered) return releasePad()
   if (document.hidden || !document.hasFocus()) return releasePad()
@@ -41,10 +42,10 @@ export function pollPad(now) {
     field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
-  // The Back / Share button: a tap takes a picture, holding it shows what the buttons do.
-  if (p.press.back) backAt = now
-  if (backAt && !p.held.back) { backAt = 0; takePhoto() }
-  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
+  // The Back / Share button: a tap takes a picture (not in a battle), holding it shows what the buttons do.
+  if (p.press.back) { backAt = now; backFought = inBattle() }
+  if (backAt && !p.held.back) { backAt = 0; if (!backFought) takePhoto() } // pressed in a battle and let go after it: none
+  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记 · RT 接受邀请 · LB 潜行 · RB 换球 · L3 菜单') + (inBattle() ? '' : ' · ' + tr('中间左边小键 拍照')))
   padInput(p)
 }
 // The left stick, quantised to 16 directions, or null.
@@ -129,7 +130,7 @@ function padBadges(on) {
   if (on)
     for (const [key, ids] of PAD_KEYS) {
       // In the menu these keys turn and close its pages: a friend's question shows none there.
-      const el = ids.map(padEl).find(el => pad.visible(el) && !el.closest('dialog #requestBar'))
+      const el = ids.map(padEl).find(el => pad.visible(el) && el.dataset.swap !== '' && !el.closest('dialog #requestBar'))
       if (el && !next.has(el)) next.set(el, key)
     }
   // What A does is also shown above the player's head, so nobody has to look into a corner of a
@@ -283,7 +284,7 @@ function padMenu(root, p) {
     el.style.position = 'relative'
   }
   padHint(list.length && !couchSeat && !talk && !dlg ? back ? tr('✛ 选择 · A 确认 · B 返回') : tr('✛ 选择 · A 确认') : '')
-  if (e.a && cur) ((talk && field.talkNext()) || cur).click()
+  if (e.a && cur && !field.shopRests()) ((talk && field.talkNext()) || cur).click()
   if (e.b) {
     if (back) back.click()
     // A gym trainee's challenge starts the battle when closed and has no way back, so B does
@@ -292,8 +293,22 @@ function padMenu(root, p) {
   }
 
 }
+// A direction that is still held when a page or a battle opens belongs to the walk, or to the page before: it moves no
+// cursor, and picks nobody to come in next, until it was let go. A battle opens twice: when it begins, and when its first
+// picture brings the hand.
+let pageWas = null, navShut = false
+function freshNav(p) {
+  const dialog = [...ui.querySelectorAll('dialog[open]')].pop(), fight = state?.fight?.id
+  const page = dialog || fight && 'battle ' + fight + (sharedHand.next?.match === fight ? ' hand' : '') ||
+    field.storyActive() && field.storyTicket() || null
+  const pushed = Math.max(Math.abs(p.x || 0), Math.abs(p.y || 0)) > 0.3
+  if (page !== pageWas) { pageWas = page; navShut = !!page && pushed }
+  if (!pushed) navShut = false
+  return navShut && page ? { ...p, nav: '' } : p
+}
 export function padInput(p) {
   walkHint()
+  p = freshNav(p)
   if (p.nav || [p.press, p.held].some(keys => Object.values(keys || {}).some(Boolean)) || Math.hypot(p.x || 0, p.y || 0) > .5) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
@@ -324,7 +339,6 @@ export function padInput(p) {
     watchPadMenu(null)
     padBadges(false)
     padHint('')
-    if (p.press.rb) engine.answer()
     if (p.nav || p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press, p.nav)
     return
   }
@@ -339,7 +353,6 @@ export function padInput(p) {
     if (pad.visible($('retreat'))) hint.push(tr('{key} 撤退', { key: k('Start') }))
     const text = hint.join(' · ')
     const e = p.press
-    if (e.rb) engine.answer()
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
       padArenaHint = text
       engine.pad({ nav: p.nav, press: { a: e.a, b: e.b, x: e.x, y: e.y, lb: e.lb }, hint: text })
@@ -370,7 +383,7 @@ export function padInput(p) {
     if(padWalking){padWalking=false;setStick(null)}
     // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
-    if((p.press.a || p.held?.a && field.readsOn()) && next){ next.click();pad.clear();return }
+    if(p.press.a && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
   }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()

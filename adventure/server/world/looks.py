@@ -7,6 +7,7 @@ from world.zones import ZONES
 # crystal  crystals on the stones (colour); frost snow on the stones; pine pine trees; maple
 # 'some' or 'all' maples
 # roof     underground: no rain or sky, and storms sound muffled (weather.js)
+# night    colour of the land by night, for snow and lava (web/daylight.js)
 # fruit    fruit on the trees; soil no small grass; lava the water is lava; coast glitter on the
 # sea, Dragonite in a storm
 # wind     a breeze: grass leans in gusts, leaves and soft curls (wind.js); spray has it too
@@ -15,22 +16,23 @@ from world.zones import ZONES
 # particles what drifts through the air: fireflies, snow, embers, spray, leaves, petals
 # scenery  permanent scenery (web/fog_art.js): bridge railing (left, right, top, bottom in cells),
 # ditch, roots
+# haze     mist between the trees behind a battle, where the map itself has none on the ground
 # mist     mist on the ground; detail small things on the ground; pond small things on the water
 # straight cells [x0, y0, x1, y1] (ends included) where a wall holds the water: canals and quays
 #          keep a straight stone rim there, all other shores are curves (web/shores.js)
 # music    family and variant of the generated music (STYLES and VARIANTS in audio.js)
 LOOKS = {
-    'mist_pines': dict(land='#60947a', rock='#777075', boulder='#75676b', pine=True, maple='some',
-                       particles='fireflies', mist=True, detail='mushroom-purple',
+    'mist_pines': dict(land='#b3834a', rock='#8a7868', boulder='#94806c', water='#6fb3b8', dirt='#dfc28c', pine=True,
+                       soil=True, haze=True, particles='fireflies',
                        music=dict(family='forest')),
-    'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True,
-                       particles='snow', detail='snow', music=dict(family='mountain')),
+    'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True, night=(.79, .8, .8),
+                       particles='snow', music=dict(family='mountain')),
     'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0',
                           roof=True,
                           particles='fireflies', mist=True, detail='crystal',
                           music=dict(family='cave')),
     'red_rock_valley': dict(land='#c68050', water='#d64120', rock='#a44939', boulder='#864236',
-                            crystal='#f87547',
+                            crystal='#f87547', night=(.38, .51, .87),
                             particles='embers', detail='cracks', pond='lava',
                             music=dict(family='mountain')),
     'evergreen_wood': dict(land='#75ae5c', particles='fireflies', detail='mushroom-red',

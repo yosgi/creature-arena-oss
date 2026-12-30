@@ -175,6 +175,8 @@ def snapshot(r):
         # Talks said only once that a trainer has not read to the end (dialogue.py): key,
         # region and how often it came back.
         unread=[[[key, region_id(z), times] for key, z, times in row] for row in f.unread_talks()],
+        # What the friend settled for both while a trainer was away, until they have read it.
+        decided=f.untold_decisions(),
         # The long talks this save knows about (Dialogue.load_long).
         longTalks=f.long_talks()))
 
@@ -219,7 +221,7 @@ def checkpoint(r):
 EXPANDED_GYMS = {Z(r) for r, gym in GYM_ROOMS.items() if 'plan' not in gym}
 REMODELED_REGIONS = {TOWN, *(Z(r) for r in OWN_ROOMS if r in REGION_IDS), *(Z(r) for r in ('fog_harbor', 'fog_woods', 'clock_district', 'maple_bridge', 'ranch',
                                             'wind_stones', 'deepwood', 'thunder_gorge',
-                                            'mist_pines', 'shipwreck_bay', 'north_wind',
+                                            'mist_pines', 'shipwreck_bay', 'north_wind', 'red_rock_valley',
                                             'windmill_meadow', 'starfall_lake',
                                             'maple_wood', 'room.homing_tent',
                                             'room.maple_station', 'room.sprout_lobby'))}
@@ -343,6 +345,7 @@ def restore(r, key):
     registry.load(f, v)
     f.load_titles(v.get('titles'))
     f.load_unread(v.get('unread'))
+    f.load_decided(v.get('decided'))
     for settle in registry.hooks('settle'):
         settle(f, v)
     f.load_long(v.get('longTalks'))

@@ -25,7 +25,7 @@ from stories.meadow_play import MeadowPlay
 from stories.meadow_words import CART_SPOT, FED, MeadowWords
 from stories.ranch import FRAUD
 from world.places import SPOTS
-from world.regions import REGION_IDS, TILE, cell, center, route
+from world.regions import MAPS, REGION_IDS, TILE, cell, center, route
 from world.sky import RAIN
 
 # Bread or flute, when the team has both, is for both to decide.
@@ -36,6 +36,8 @@ PUSH, HAND, BELLY, PAW = 'mead_push', 'mead_hand', 'mead_belly', 'mead_paw'
 WALKED_TO = {PUSH, BELLY, SING}  # the journal offers these from anywhere on the meadow
 IN_SIGHT = ('fight', 'flute')  # then it lies down before them, and is in the picture while they read about it
 BEGUN = .5  # seconds in which a scene has only just begun, see hold_scenes
+TASTER_BACK = 30  # seconds until the Snorlax for the kitchen is there again
+OUT_OF_SIGHT = 460  # pixels, beyond the edge of the picture
 ROAD_AWAKE = NAPS['fight']  # beside the mouth of the lane
 
 
@@ -62,6 +64,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_walk = None  # its way to the new place: dict(at, path, long)
         self.mead_crowd = None  # who stands and watches it wake up: dict(seats, at), see road_gather
         self.mead_wild_day = None  # the day whose wild partners have made room for it
+        self.mead_taster_at = 0  # when the Snorlax the kitchen asks for may come (back)
         self.mead_shove = [None, None]  # when this trainer began to push
         self.mead_paw, self.mead_hellos = None, 0  # who says hello to it: dict(seat, at), and how often somebody did
         self.mead_react = None  # what the push did: dict(kind, at, seats)
@@ -607,9 +610,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             way = 'bread'
         # It points at whoever fed it: that one kept the promise of the battle, or fears for their face.
         ends = SNACK_ENDS[way]
-        if not self.solo and self.mead_pair(i) and i != {'fight': 0, 'lullaby': 1}.get(way, i):
+        if not self.solo and self.friend_joins(i) and i != {'fight': 0, 'lullaby': 1}.get(way, i):
             ends = swapped(ends)
-        self.tell(i, (SNACK_UP if up else SNACK)+self.mead_cast(i, ends, SNACK_ALONE[way]), '卡比兽',
+        self.tell(i, (SNACK_UP if up else SNACK)+self.cast_lines(i, ends, SNACK_ALONE[way]), '卡比兽',
                   both=self.company(i) is not None)
         self.team_take(i, 'bread', 1)  # afterwards: a note about whose bread it was comes last
 
@@ -639,7 +642,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if n < 2 and self.road_asleep() and not self.mead_react_now():
             self.mead_react = dict(kind='roll', at=self.now, seats=[])  # as it is told: it only turns over
             self.mead_effect('roll', i)
-        self.tell(i, self.mead_cast(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
+        self.tell(i, self.cast_lines(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
 
     def road_goal(self, home):
         """On the meadow the open road leads to the ranch, not yet to the gym in it: that comes after the
@@ -727,6 +730,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if self.mead_wild_day != (day := self.wild_days.get(REGION_IDS[MEADOW])):
             self.mead_wild_day = day
             self.mead_make_room()
+        self.mead_taster()
         self.tick_scene_walk(dt)
         self.tick_push()
         self.tick_hops()
@@ -741,6 +745,42 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         return bool(self.mead_here() and (self.road_move or self.mead_walk or any(self.mead_shove)
                                           or self.mead_pat or any(self.mead_slide) or any(self.mead_hop) or any(self.mead_go)
                                           or self.mead_cart is not None))
+
+    def mead_taster(self):
+        """While the kitchen in Maple Bridge looks for a taster (maple_eggs.py) a wild Snorlax is about, until one is
+        caught. One that got away comes back out of sight of everybody, a little later. How often others come is
+        not changed, nor is this one easier to beat or to catch."""
+        here = self.mead_here()
+        if not here:
+            self.mead_taster_at = self.now  # there already when they arrive
+            return
+        fought = [target for target in (getattr(f, 'target', None) for f in self.fights) if isinstance(target, dict)]
+        people = [self.players[i]['pos'] for i in here]
+        out_of_sight = lambda q: all(dist(q, p) > OUT_OF_SIGHT for p in people)
+        if self.taster_wanted():
+            for m in list(self.local[MEADOW].values()):
+                if m['key'] == 'snorlax' and self.mead_covered(m['pos']) and out_of_sight(m['pos']):
+                    self.take(m)  # one that came by itself lies hidden: it goes where they can find it
+                    self.mead_taster_at = self.now
+        if any(m['key'] == 'snorlax' for m in self.local[MEADOW].values()) or any(m.get('key') == 'snorlax' for m in fought):
+            self.mead_taster_at = self.now+TASTER_BACK
+            return
+        if self.now < self.mead_taster_at or not self.taster_wanted():
+            return
+        from field.spacing import open_sites, open_spot  # which imports the stories
+        others = [m['home'] for m in self.local[MEADOW].values()]
+        sites = [q for q in open_sites(MEADOW) if out_of_sight(q) and not self.mead_covered(q)]
+        if not sites:
+            return  # a moment later they stand elsewhere
+        self.spawn(MEADOW, open_spot(MEADOW, others, self.rng, people, sites=sites), 'snorlax')
+        self.mead_wild_day = None  # it does not stand on a closed cell (mead_make_room)
+
+    def mead_covered(self, pos):
+        """Whether corn around it, or a tree, a sheaf or a wall in front of it, hides a creature here."""
+        x, y = cell(pos)
+        rows = MAPS[MEADOW]['rows']
+        return (any(',' in row[max(0, x-2):x+3] for row in rows[max(0, y-1):y+4])
+                or any(k in 'T#R' for row in rows[y:y+4] for k in row[max(0, x-2):x+3]))
 
     def road_playing(self):
         # The lullaby is a scene of its own until its singer has gone back (egg_scene.py).

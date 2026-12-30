@@ -135,6 +135,24 @@ export function leaf(p, x, y, k, r, turn = 0) {
   p.polygon(shape.map(at), (u, v) => r[u - x + (v - y) < -2 * k ? 4 : u - x + (v - y) > 5 * k ? 2 : 3])
   if (k > .7) for (const q of [[0, -8], [6, -2], [-6, -2]]) p.line(...at([0, 4]), ...at(q), r[1])
 }
+// A wave that curls over, with foam on its back and on the tip.
+function wave(p, x, y, k) {
+  const at = ([a, b]) => [x + a * k, y + b * k], water = tones('#3f9fd0')
+  p.polygon([[-11, 10], [-10, 3], [-7, -4], [-2, -9], [4, -10], [9, -7], [11, -2], [10, 2], [7, 0], [5, -3], [2, -3], [0, 0], [0, 4], [4, 7], [11, 7], [11, 10]].map(at),
+    (u, v) => { const a = (u - x) / k, b = (v - y) / k; return b > 7.5 ? water[1] : a + b < -8 || b < -6.5 || a > 7 && b < 3 ? WHITE[4] : a < -3 ? water[4] : water[3] })
+}
+// A small bell of the wind with its clapper and its strip of paper.
+function windBell(p, x, y, k) {
+  const at = ([a, b]) => [x + a * k, y + b * k]
+  p.polygon([[-1, -11.6], [1, -11.6], [1, -9], [-1, -9]].map(at), () => GOLD[1])
+  p.polygon([[-2.6, -10], [2.6, -10], [5, -8], [6, -4], [6.4, -1.4], [8.4, 1.4], [-8.4, 1.4], [-6.4, -1.4], [-6, -4], [-5, -8]].map(at), (u, v) => (v - y) / k > -1 ? GOLD[1] : (u - x) / k < -2 ? GOLD[4] : GOLD[3])
+  p.line(...at([0, 1.4]), ...at([0, 6]), OUTLINE)
+  p.polygon([[-2, 5], [2, 5], [2, 10.4], [-2, 10.4]].map(at), (u, v) => (v - y) / k > 8.4 ? RED[2] : RED[4])
+}
+// The badges of the gyms: on the result, in the journal, and when the leader hands them over. Painted for each size (in
+// pixels), so that the edge stays clean. Null for a badge without a picture.
+const BADGES = { '浪花徽章': wave, '风铃徽章': windBell, '枫叶徽章': (p, x, y, k) => leaf(p, x, y, k, RED) } // i18n: skip
+export const badgePicture = (id, size = 28) => BADGES[id] ? sprite('badge' + id + size, size, size, size / 2, size / 2, p => { BADGES[id](p, size / 2, size * .518, size * .04); p.outline() }) : null
 // Twisted rope with a ribbon in the player's colour. ry is how far it tilts; half as in hoop.
 export const rope = (seat, ry, half) => sprite('rope' + [seat, ry, half], 38, 30, 19, 15, p => {
   const twist = r => (c, a, off) => { const n = r.findIndex(q => q[0] === c[0] && q[1] === c[1]); return Math.sin(a * 13 + off * 1.8) > .35 ? r[Math.max(0, n - 1)] : c }

@@ -106,6 +106,7 @@ class Egg:
     cast: dict = default(default_factory=dict)
     hush: str = ''  # to who wants a wild battle meanwhile; a neutral sentence without it
     own: bool = False  # written for the person of the story itself
+    bond: str = ''  # only this partner of a story plays it, not another one of the same form
     props: dict = default(default_factory=dict)  # {name: (x, y[, 'flat'])}
     hint: int = 7  # cells
     reach: int = 46  # pixels
@@ -156,6 +157,14 @@ def sound(cue):
 
 def wait(seconds):
     return ('wait', seconds)
+
+
+def roam(seconds, over=None):
+    """The trainers run about on this map, for so many seconds at most. over: (field, scene) -> bool, asked in every
+    step, ends it before (found, or caught); s['over'] says afterwards whether it did. Nobody has to stay near then,
+    nor for the rest of the scene. A battle, another map, a lost connection or a page that opens for the one who began
+    it ends the scene as always: it can be played again."""
+    return ('roam', seconds, over)
 
 
 def hide(who):
@@ -257,6 +266,7 @@ def check(egg, undrawn=refuse):
                                    set(TRAINERS) if kind == 'emote' else set())
                 need(args[0] in allowed, name, 'unknown', kind, args[0])
             need(kind != 'pose' or args[1] in POSES, name, step)
+            need(kind != 'roam' or step in (*take.steps, *take.short), name, 'roam stands by itself, not in together')
             person = egg.cast.get(args[0]) if args else None
             need(kind != 'pose' or args[1] != 'sleep' or args[0] == PARTNER
                  or person and person.look is None and (person.form or person.spot),

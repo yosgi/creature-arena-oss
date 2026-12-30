@@ -3,26 +3,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-#: server/stories/north.py server/stories/north_data.py server/stories/north_talks.py
-msgid "木伯"
-msgstr "Old Woody"
-
-#: server/stories/north.py server/stories/north_data.py server/stories/north_talks.py
-msgid "小棠"
-msgstr "Berry"
-
-#: server/stories/north.py server/stories/north_data.py server/stories/north_talks.py
-msgid "秋嫂"
-msgstr "Auntie Autumn"
-
-#: server/stories/north.py server/stories/north_data.py server/stories/north_talks.py
-msgid "铁叔"
-msgstr "Uncle Iron"
-
-#: server/stories/north.py server/stories/north_data.py server/stories/north_talks.py
-msgid "暖婆婆"
-msgstr "Granny Hearth"
-
 #: server/stories/north.py
 msgid "桥柱上的刻痕"
 msgstr "Marks on the bridge post"
@@ -59,7 +39,7 @@ msgstr "Something in the rocks"
 msgid "茶棚的毽子草"
 msgstr "Hoppip at the tea shed"
 
-#: server/stories/north.py server/stories/north_talks.py
+#: server/stories/north.py
 msgid "柱顶的窝"
 msgstr "The nest on the post"
 
@@ -70,6 +50,10 @@ msgstr "A row of snowmen"
 #: server/stories/north.py
 msgid "热汤"
 msgstr "Hot soup"
+
+#: server/stories/north.py
+msgid "木桩"
+msgstr "Tree stump"
 
 #: server/stories/north.py
 msgid "山脊石桥已连通。"
@@ -132,6 +116,14 @@ msgid "看看鸟窝"
 msgstr "Look at the nest"
 
 #: server/stories/north.py
+msgid "和阿绒说话"
+msgstr "Talk to Flossie"
+
+#: server/stories/north.py
+msgid "看看木桩"
+msgstr "Look at the stump"
+
+#: server/stories/north.py
 msgid "看看桥柱"
 msgstr "Look at the post"
 
@@ -192,8 +184,12 @@ msgid "扶一把"
 msgstr "Steady it"
 
 #: server/stories/north.py
-msgid "铁锅放好了。退远一点，等它自己过来。"
-msgstr "The pot is down. Step well back and let it come to you."
+msgid "等{name}敲"
+msgstr "Wait for {name}"
+
+#: server/stories/north.py
+msgid "铁锅放好了。大家都退开十步左右，它就会自己过来。"
+msgstr "The pot is down. Everybody back off about ten steps, and it will come by itself."
 
 #: server/stories/north.py
 msgid "它嗖的一下跑了！硬抓不行。它好像一直在闻你手里的铁锅。"
@@ -231,6 +227,22 @@ msgstr "An iron pot with a bite out of it. Still usable. Better take it along."
 msgid "铲子只剩个柄。岩石堆里，有什么打了个嗝。"
 msgstr "Only the handle is left of the shovel. Somewhere in the rocks, something burps."
 
+#: server/stories/north.py
+msgid "断桥的桥头"
+msgstr "The bridgehead"
+
+#: server/stories/north.py
+msgid "羊圈"
+msgstr "The sheep pen"
+
+#: server/stories/north.py
+msgid "把三只羊都赶进羊圈，再关上门。"
+msgstr "Drive all three sheep into the pen, then shut the gate."
+
+#: server/stories/north.py
+msgid "找到毽子草，带它回暖婆婆的茶棚。"
+msgstr "Find a Hoppip and bring it back to Granny Hearth's tea shed."
+
 #: server/stories/north_data.py
 msgid "铁钉"
 msgstr "nails"
@@ -239,20 +251,14 @@ msgstr "nails"
 msgid "横梁"
 msgstr "beam"
 
-#. said by 旁白
-#: server/stories/north_data.py
-msgid "怪力扛着一根木头往对岸伸。它一松手去抓绳子，木头就往下滑，只好又抱住。"
-msgstr "Machamp is holding a log out towards the far side. Each time it lets go to grab the rope, the log starts to slip, and it has to hug it tight again."
+#: server/stories/north_data.py server/stories/north_folk.py server/stories/north_talks.py
+msgid "木伯"
+msgstr "Old Woody"
 
 #. said by 木伯
 #: server/stories/north_data.py
 msgid "别逞强了，老伙计。一个人搭不了桥。"
 msgstr "Stop showing off, old friend. Nobody builds a bridge alone."
-
-#. said by 小棠
-#: server/stories/north_data.py
-msgid "爷爷——！我今天又堆了一个雪人——！"
-msgstr "Grandpaaa! I made another snowman todaaay!"
 
 #. said by 木伯
 #: server/stories/north_data.py
@@ -269,30 +275,66 @@ msgstr "Rope, nails, a beam. The three families up here have them all. But these
 msgid "我们去借。先去哪家都行。"
 msgstr "We'll go and ask. It doesn't matter who's first."
 
-#. said by 旁白
+#. said by 木伯
+#: server/stories/north_data.py server/stories/north_talks.py
+msgid "都借来啦？快，老伙计等不及了。"
+msgstr "You've got everything? Quick, then, my old friend can't wait."
+
 #: server/stories/north_data.py
-msgid "绳子刚绑好，一只盔甲鸟俯冲下来，叼住绳头就往回扯！"
-msgstr "The rope is barely tied when a Skarmory swoops down, grabs the end in its beak and starts to pull!"
+msgid "桥柱上刻着一座小灯塔"
+msgstr "A little lighthouse, carved into the bridge post"
+
+#. said by 桥柱上刻着一座小灯塔
+#. said by 桥柱上刻着一座小小的灯塔，下面有一行字
+#: server/stories/north_data.py
+msgid "过桥往北。风很大，灯还亮着吗？"
+msgstr "Over the bridge, then north. The wind is strong. Is the light still on?"
 
 #. said by 木伯
 #: server/stories/north_data.py
-msgid "哎！我的绳子！"
-msgstr "Hey! My rope!"
+msgid "大风之前过来过一个人，背着个旅行包。"
+msgstr "Someone came through here before the big storm, with a pack on his back."
 
-#. said by 旁白
+#. said by 木伯
 #: server/stories/north_data.py
-msgid "桥柱顶上有个没搭完的窝，三只小鸟缩成一团。"
-msgstr "On top of the bridge post there's a half-built nest, with three chicks huddled together inside."
+msgid "他说有个伙伴在海边等他。在桥柱上刻完字，站了很久。"
+msgstr "He said a partner of his was waiting by the sea. He carved those words on the post, then stood there for a long time."
 
-#. said by 小棠
 #: server/stories/north_data.py
-msgid "它也是在修自己的家呀。"
-msgstr "It's only trying to mend its home too."
+msgid "校舍黑板上那个往北走的人！灯塔下的电龙，等的就是他吧？"
+msgstr "The one walking north on the school blackboard! That must be who Ampharos is waiting for, under the lighthouse."
 
-#. said by 旁白
 #: server/stories/north_data.py
-msgid "怪力抓抓头，把剩下的绳子全捧了上去。"
-msgstr "Machamp scratches its head. Then it scoops up all the rope that's left and holds it out to the nest."
+msgid "是他！我们离他越来越近了。走走走！"
+msgstr "It's him! We're getting closer and closer. Come on, come on!"
+
+#: server/stories/north_data.py
+msgid "他说的海边，会是哪儿？"
+msgstr "By the sea, he says. Where could that be?"
+
+#: server/stories/north_data.py
+msgid "绳子接上了！可是盔甲鸟叼走了一头，落在桥头。"
+msgstr "The rope was across! Then Skarmory took one end in its beak and landed by the bridge."
+
+#: server/stories/north_data.py
+msgid "柱顶有个没搭完的窝。怪力把剩下的绳子全捧了上去。"
+msgstr "There's a half-built nest on top of the post. Machamp carries every last bit of rope up to it."
+
+#: server/stories/north_data.py
+msgid "桥通了。木伯自己走了过去，怪力撞开了垭口的雪墙。"
+msgstr "The bridge is up. Old Woody walked across by himself, and Machamp knocked down the wall of snow in the pass."
+
+#: server/stories/north_data.py
+msgid "站到桥头去，看准力道，按「抛绳」。"
+msgstr "Go to the end of the bridge, watch your strength and press Throw the rope."
+
+#: server/stories/north_data.py
+msgid "去桥头，歪了就「扶一把」。"
+msgstr "Go to the end of the bridge, and when it leans, press Steady it."
+
+#: server/stories/north_data.py
+msgid "站到桥头来，轮着「敲一下」。"
+msgstr "Come to the end of the bridge and take turns with Tap it."
 
 #. said by 旁白
 #: server/stories/north_data.py
@@ -353,13 +395,13 @@ msgstr "We got the rope across the gorge, but a Skarmory flew off with one end."
 msgid "盔甲鸟只是想修好自己的窝。怪力把剩下的绳子都给了它。"
 msgstr "Skarmory only wanted to mend its nest. Machamp gave it all the rope that was left."
 
-#: server/stories/north_data.py
+#: server/stories/north_data.py server/stories/north_talks.py
 msgid "桥搭好了。"
 msgstr "The bridge is finished."
 
 #: server/stories/north_data.py
-msgid "木伯自己走过了桥，陪小棠堆第十一个雪人去了。"
-msgstr "Old Woody crossed the bridge on his own two feet and went to build snowman number eleven with Berry."
+msgid "木伯自己走过了桥，陪小棠堆第十一个雪人去了。垭口的雪墙也开了。"
+msgstr "Old Woody crossed the bridge on his own two feet and went to build snowman number eleven with Berry. The snow in the pass is gone, too."
 
 #: server/stories/north_data.py
 msgid "怪力和我们同行，胳膊上系着木伯的旧头巾。"
@@ -372,15 +414,6 @@ msgstr "Machamp stayed by the bridge. Every day it carries Old Woody across to s
 #: server/stories/north_data.py
 msgid "桥柱上刻着一座小小的灯塔，下面有一行字"
 msgstr "A little lighthouse is carved into the bridge post, with a line of writing below it"
-
-#. said by 桥柱上刻着一座小小的灯塔，下面有一行字
-#: server/stories/north_data.py
-msgid "过桥往北。风很大，灯还亮着吗？"
-msgstr "Over the bridge, then north. The wind is strong. Is the light still on?"
-
-#: server/stories/north_data.py web/north.js
-msgid "我自己走。"
-msgstr "I'll walk by myself."
 
 #: server/stories/north_data.py
 msgid "桥断以后，每天都在桥边搓着手等。"
@@ -398,9 +431,9 @@ msgstr "Tied his old headscarf around Machamp's arm."
 msgid "怪力每天背着他过桥。"
 msgstr "Machamp carries him across the bridge every day."
 
-#: server/stories/north_data.py web/north.js
-msgid "爷爷！你看，十个了！"
-msgstr "Grandpa! Look, that's ten!"
+#: server/stories/north_data.py server/stories/north_eggs.py server/stories/north_folk.py server/stories/north_talks.py
+msgid "小棠"
+msgstr "Berry"
 
 #: server/stories/north_data.py
 msgid "桥断几天，她就堆了几个雪人。"
@@ -410,6 +443,10 @@ msgstr "Made a snowman for every day the bridge was broken."
 msgid "在桥中间接到了爷爷。"
 msgstr "Met her grandpa in the middle of the bridge."
 
+#: server/stories/north_data.py server/stories/north_folk.py server/stories/north_talks.py
+msgid "秋嫂"
+msgstr "Auntie Autumn"
+
 #: server/stories/north_data.py
 msgid "羊毛搓的，结实。"
 msgstr "Good wool rope. It'll hold."
@@ -417,6 +454,10 @@ msgstr "Good wool rope. It'll hold."
 #: server/stories/north_data.py
 msgid "三只咩利羊都回了圈，她给了一捆羊毛绳。"
 msgstr "Once all three Mareep were back in the pen, she gave us a coil of wool rope."
+
+#: server/stories/north_data.py server/stories/north_folk.py server/stories/north_talks.py
+msgid "铁叔"
+msgstr "Uncle Iron"
 
 #: server/stories/north_data.py
 msgid "正好帮我试铁。"
@@ -426,6 +467,10 @@ msgstr "Just what I need to test my iron."
 msgid "收留了吃掉他一冬天钉子的可可多拉。"
 msgstr "Took in the Aron that ate his whole winter supply of nails."
 
+#: server/stories/north_data.py server/stories/north_folk.py server/stories/north_talks.py
+msgid "暖婆婆"
+msgstr "Granny Hearth"
+
 #: server/stories/north_data.py
 msgid "桥又不会跑。"
 msgstr "The bridge isn't going anywhere."
@@ -433,6 +478,18 @@ msgstr "The bridge isn't going anywhere."
 #: server/stories/north_data.py
 msgid "拆下茶棚的旧横梁，送给了桥。"
 msgstr "Took the old beam out of her tea shed and gave it to the bridge."
+
+#: server/stories/north_data.py server/stories/north_folk.py
+msgid "阿绒"
+msgstr "Flossie"
+
+#: server/stories/north_data.py
+msgid "红的给雪人，蓝的给她爷爷。"
+msgstr "“Red for the snowmen, blue for her grandpa.”"
+
+#: server/stories/north_data.py
+msgid "以前送饭要绕一个钟头。现在汤到了还烫嘴。"
+msgstr "Bringing him lunch used to take an hour the long way. Now the soup is still hot when she gets there."
 
 #: server/stories/north_data.py
 msgid "高兴了秀肌肉，着急了四只手乱挥。"
@@ -458,6 +515,343 @@ msgstr "It's mending its home too."
 msgid "绳子搭完了窝，三只小鸟睡得很暖。"
 msgstr "The rope finished the nest, and the three chicks sleep nice and warm."
 
+#: server/stories/north_eggs.py
+msgid "没关系——！它本来就太胖了——！"
+msgstr "Never mind! It was much too fat anyway!"
+
+#: server/stories/north_eggs.py
+msgid "它又瘦了一点！"
+msgstr "It got thinner again!"
+
+#: server/stories/north_eggs.py
+msgid "它在发光——！爷爷你看见没有——！"
+msgstr "It's glowing! Grandpa, can you see it?"
+
+#: server/stories/north_eggs.py
+msgid "它在发光——！爷爷你快来看——！"
+msgstr "It's glowing! Grandpa, come quick and look!"
+
+#: server/stories/north_eggs.py
+msgid "它又推又蹦，使足了劲。怪力的手一动也不动。"
+msgstr "It pushes and hops with all its might. Machamp's hand does not move at all."
+
+#: server/stories/north_eggs.py
+msgid "怪力咳了一声，自己把手放倒了。"
+msgstr "Machamp coughs, and lays its own arm down."
+
+#: server/stories/north_eggs.py
+msgid "老伙计，你也有输的时候啊。"
+msgstr "Well, old friend. So you do lose now and then."
+
+#: server/stories/north_eggs.py
+msgid "木桩吱吱地响。倒过来，又倒过去。"
+msgstr "The stump creaks. Over to one side, and back to the other."
+
+#: server/stories/north_eggs.py
+msgid "怪力又咳了一声。这一次，咳得晚了一点。"
+msgstr "Machamp coughs again. A little later, this time."
+
+#: server/stories/north_eggs.py
+msgid "四只手对四只手。谁也没动。"
+msgstr "Four arms against four arms. Nobody moves."
+
+#: server/stories/north_eggs.py
+msgid "影子从左边，慢慢转到了右边。"
+msgstr "The shadows wander slowly from the left to the right."
+
+#: server/stories/north_eggs.py
+msgid "「咔」的一声。桩子先断了。"
+msgstr "Crack! The stump gives in first."
+
+#: server/stories/north_eggs.py
+msgid "行，行，算平手。剩下这截，正好给我当凳子。"
+msgstr "All right, all right, call it a draw. What's left will make me a fine stool."
+
+#: server/stories/north_eggs.py
+msgid "不会化的雪人"
+msgstr "A snowman that won't melt"
+
+#: server/stories/north_eggs.py
+msgid "凑近看看"
+msgstr "Look closer"
+
+#: server/stories/north_eggs.py
+msgid "嘘，看它要干什么。"
+msgstr "Shh. Let's see what it's up to."
+
+#. said by 小棠
+#: server/stories/north_eggs.py
+msgid "太阳一出来，它们就矮一点。"
+msgstr "They get a little shorter whenever the sun comes out."
+
+#: server/stories/north_eggs.py
+msgid "它只是凑近看了一眼。雪人矮了一截，它跑得比谁都快。"
+msgstr "It only wanted a closer look. The snowman shrank by a head, and nobody ever ran away faster."
+
+#: server/stories/north_eggs.py
+msgid "它轻轻吹了一口气。这一个，春天来了也不会化。"
+msgstr "It breathed out, very softly. Even in spring, this one won't melt."
+
+#: server/stories/north_eggs.py
+msgid "四只手对四只手"
+msgstr "Four arms against four arms"
+
+#: server/stories/north_eggs.py
+msgid "比一比"
+msgstr "Arm-wrestle"
+
+#: server/stories/north_eggs.py
+msgid "嘘，正比着呢。"
+msgstr "Shh. They're in the middle of it."
+
+#: server/stories/north_eggs.py
+msgid "它赢了。怪力咳嗽的时候，大家都装作没听见。"
+msgstr "It won. When Machamp coughed, everybody pretended not to hear."
+
+#: server/stories/north_eggs.py
+msgid "这一次，怪力咳得晚了一点。"
+msgstr "This time Machamp coughed a little later."
+
+#: server/stories/north_eggs.py
+msgid "从中午比到傍晚。先认输的是木桩。"
+msgstr "From noon till evening they wrestled. The first to give up was the stump."
+
+#: server/stories/north_folk.py
+msgid "每年给小棠刻一只。今年这只，腿上多留了点木头，结实。"
+msgstr "I carve one for Berry every year. I left a bit more wood on the legs this time. Makes it sturdy."
+
+#: server/stories/north_folk.py
+msgid "刀要顺着木头走。你一急，它就裂。"
+msgstr "Let the knife follow the wood. Rush it, and it splits."
+
+#: server/stories/north_folk.py
+msgid "坐这儿看桥，看一下午都不腻。"
+msgstr "I could sit here and watch the bridge all afternoon."
+
+#: server/stories/north_folk.py
+msgid "桥板响一声，是大人。响两声，是小棠，她用跑的。"
+msgstr "One creak of the boards, that's a grown-up. Two creaks, that's Berry. She runs."
+
+#: server/stories/north_folk.py
+msgid "雪大，桥上滑。我等它小一点再过去。"
+msgstr "It's snowing hard and the bridge is slippery. I'll go over when it eases off."
+
+#: server/stories/north_folk.py
+msgid "不急。桥在那儿呢，又不会跑。"
+msgstr "No hurry. The bridge isn't going to run away."
+
+#: server/stories/north_folk.py
+msgid "走着说，走着说。腿这东西，越走越听话。"
+msgstr "Walk with me and talk. The more these legs walk, the better they listen."
+
+#: server/stories/north_folk.py
+msgid "孩子，坐下喝一碗。今天的汤，是走着过来喝的。"
+msgstr "Sit down and have a bowl, child. I walked here for today's soup."
+
+#: server/stories/north_folk.py
+msgid "回屋暖暖。窗子对着北边，灯亮着，她就看得见。"
+msgstr "I'm off home to warm up. My window faces north. If the lamp's on, she can see it."
+
+#: server/stories/north_folk.py
+msgid "你们也过来看看这根老桥柱。"
+msgstr "Come and have a look at this old bridge post, you two."
+
+#: server/stories/north_folk.py
+msgid "你帮我看看，这个鼻子歪不歪？"
+msgstr "Look at this for me. Is the nose crooked?"
+
+#: server/stories/north_folk.py
+msgid "它们晚上会不会说话呀？我睡着了，听不见。"
+msgstr "Do they talk at night? I'm asleep by then, so I never hear."
+
+#: server/stories/north_folk.py
+msgid "爷爷在刻我！他叫我别动，可是我鼻子痒。"
+msgstr "Grandpa's carving me! He says to keep still, but my nose itches."
+
+#: server/stories/north_folk.py
+msgid "爷爷的手现在是热的！"
+msgstr "Grandpa's hands are warm now!"
+
+#: server/stories/north_folk.py
+msgid "我从那边跑到这边，一共一百零四步！"
+msgstr "I ran from that side to this side, and it's a hundred and four steps!"
+
+#: server/stories/north_folk.py
+msgid "爷爷屋里有一整架的小动物，都是我的！"
+msgstr "Grandpa has a whole shelf of little animals, and they're all mine!"
+
+#: server/stories/north_folk.py
+msgid "再跑一趟！桥会唱歌的，你听！"
+msgstr "One more run! The bridge sings, just listen!"
+
+#: server/stories/north_folk.py
+msgid "这头是我家，那头是爷爷家，中间也是我的！"
+msgstr "This end's my home, that end's Grandpa's, and the middle's mine, too!"
+
+#: server/stories/north_folk.py
+msgid "等会儿等会儿，我先跑完！"
+msgstr "Wait, wait, let me finish my run!"
+
+#: server/stories/north_folk.py
+msgid "爷爷坐我旁边！"
+msgstr "Grandpa's sitting next to me!"
+
+#. said by 爷爷坐我旁边！
+#: server/stories/north_folk.py
+msgid "第十一个最大！是爷爷滚的身子，我滚的头！"
+msgstr "Number eleven's the biggest! Grandpa rolled the body and I rolled the head!"
+
+#: server/stories/north_folk.py
+msgid "晚上我也堆，用被子堆。"
+msgstr "I build them at night, too. With my blanket."
+
+#: server/stories/north_folk.py
+msgid "那条路我走得，背着孩子走不得，更别说爹了。"
+msgstr "I can manage that path. Not with a child on my back, though, and Dad can't at all."
+
+#: server/stories/north_folk.py
+msgid "她一早就出来堆雪人。手都红了，叫也叫不回来。"
+msgstr "She's been out building snowmen since dawn. Her hands are all red, and she won't come in."
+
+#: server/stories/north_folk.py
+msgid "手套晾在风口，一会儿就干。就是总少一只。"
+msgstr "Gloves dry in no time in this wind. There's always one missing, though."
+
+#: server/stories/north_folk.py
+msgid "她爹在枫桥镇的车站上班，月底回来。这回能走桥了。"
+msgstr "Her dad works at the station in Maple Bridge. He'll be home at the end of the month, and he can take the bridge this time."
+
+#: server/stories/north_folk.py
+msgid "给爹送饭。以前绕一个钟头，现在汤到了还烫嘴。"
+msgstr "Lunch for Dad. It used to take an hour the long way. Now the soup's still hot when I get there."
+
+#: server/stories/north_folk.py
+msgid "趁热，趁热，边走边说。"
+msgstr "It's best hot. Let's talk while we walk."
+
+#: server/stories/north_folk.py
+msgid "九天没坐在一块儿吃饭了。"
+msgstr "Nine days since we last ate at one table."
+
+#: server/stories/north_folk.py
+msgid "雪人的围巾都是我织的。明天又得开一团新线。"
+msgstr "I knit all the snowmen's scarves. Tomorrow I'll have to start another ball of wool."
+
+#: server/stories/north_folk.py
+msgid "她睡觉都抱着爷爷刻的那只小狗。"
+msgstr "She even sleeps with that little dog Grandpa carved."
+
+#. said by 秋嫂
+#: server/stories/north_folk.py server/stories/north_talks.py
+msgid "桥上那根绳子还结实吧？它们仨现在一听见你的脚步声，就挤到栅栏边上来。"
+msgstr "Is that rope on the bridge holding up? These three squeeze up to the fence now as soon as they hear your footsteps."
+
+#: server/stories/north_folk.py
+msgid "剪下来的毛，一半搓绳子，一半给阿绒织围巾。"
+msgstr "Half the wool goes into rope. The other half goes to Flossie, for scarves."
+
+#: server/stories/north_folk.py
+msgid "羊都数过了，三只。……我再数一遍。"
+msgstr "I've counted the sheep. Three. ...I'll count them again."
+
+#: server/stories/north_folk.py
+msgid "下雪天它们最高兴。谁叫它们自己带着被子。"
+msgstr "They love it when it snows. Well, they do bring their own blankets."
+
+#: server/stories/north_folk.py
+msgid "走，回去看看羊。"
+msgstr "Come on, let's go and see to the sheep."
+
+#: server/stories/north_folk.py
+msgid "加把劲！那根绳子可是我搓的！"
+msgstr "Put your backs into it! I twisted that rope myself!"
+
+#: server/stories/north_folk.py
+msgid "羊都喂过了，今晚不急着回去。"
+msgstr "The sheep are fed. I'm in no hurry tonight."
+
+#. said by 铁叔
+#: server/stories/north_folk.py server/stories/north_talks.py
+msgid "它啃过的铁，都是好铁。没啃的，我得回炉。"
+msgstr "If it's had a nibble, it's good iron. If it hasn't, back in the fire it goes."
+
+#: server/stories/north_folk.py
+msgid "你听这声音，叮，不是当。叮就对了。"
+msgstr "Hear that? It goes ting, not clunk. Ting is what you want."
+
+#: server/stories/north_folk.py
+msgid "来一壶烫的。……别告诉可可多拉，我带了勺子。"
+msgstr "A hot pot of tea, please. ...Don't tell Aron I've got a spoon on me."
+
+#: server/stories/north_folk.py
+msgid "歇会儿去。炉子有它看着。"
+msgstr "I'm off for a break. Aron's minding the furnace."
+
+#: server/stories/north_folk.py
+msgid "钉子敲直喽！歪了我给你们重打！"
+msgstr "Hit those nails straight! If they're crooked, I'll do them all over again!"
+
+#: server/stories/north_folk.py
+msgid "这桥，五百斤压上去都不怕。"
+msgstr "Put five hundred pounds on this bridge and it won't mind a bit."
+
+#. said by 暖婆婆
+#: server/stories/north_folk.py server/stories/north_talks.py
+msgid "今天的汤里有你们爱吃的。坐，坐。"
+msgstr "There's something you like in the soup today. Sit down, sit down."
+
+#: server/stories/north_folk.py
+msgid "雪停了喝茶，下雪了更要喝茶。"
+msgstr "When it stops snowing, have tea. When it snows, have more tea."
+
+#: server/stories/north_folk.py
+msgid "慢点走，锅端着呢。"
+msgstr "Slowly, now. I'm carrying a hot pot."
+
+#: server/stories/north_folk.py
+msgid "慢慢来，锅里热着呢。"
+msgstr "Take your time. The pot's still warm."
+
+#: server/stories/north_folk.py
+msgid "坐，坐。碗不够，我让铁叔现打。"
+msgstr "Sit, sit. If we run out of bowls, I'll have Uncle Iron make one."
+
+#: server/stories/north_folk.py
+msgid "坐，坐。架子上都是给小棠刻的，一年一只，今年是第八只。"
+msgstr "Sit, sit. Everything on that shelf is for Berry, one a year. This year's is number eight."
+
+#: server/stories/north_folk.py
+msgid "那座小桥也是我做的。外头的断一次，我就在里头修一次。"
+msgstr "I made that little bridge, too. Whenever the one outside breaks, I mend the one in here."
+
+#: server/stories/north_folk.py
+msgid "窗子对着北边。她熄了灯，我才睡。"
+msgstr "The window faces north. I don't go to bed until her light's out."
+
+#: server/stories/north_folk.py
+msgid "窗台上的纸爷爷都是我剪的！现在不用剪了，真的爷爷会走过来。"
+msgstr "I cut out all those paper grandpas on the sill! I don't need to any more. The real one walks over now."
+
+#: server/stories/north_folk.py
+msgid "外面一共{n}个雪人。睡觉前我要跟每一个说晚安。"
+msgstr "There are {n} snowmen out there. I have to say good night to every one before bed."
+
+#: server/stories/north_folk.py
+msgid "坐炉子边上。这条织完，给最大的那个围。"
+msgstr "Sit by the stove. When this one's done, it goes to the biggest snowman."
+
+#: server/stories/north_folk.py
+msgid "她刚才还说不困，这会儿眼睛都睁不开了。"
+msgstr "A minute ago she wasn't sleepy at all. Now she can't keep her eyes open."
+
+#: server/stories/north_games.py
+msgid "横梁歪着呢，就等你了。按「扶一把」！"
+msgstr "The beam is leaning, it's waiting for you. Press Steady it!"
+
+#: server/stories/north_games.py
+msgid "轮到你了。按「敲一下」！"
+msgstr "Your turn. Press Tap it!"
+
 #: server/stories/north_games.py
 msgid "靠太近，又把它吓跑了。离铁锅远一点。"
 msgstr "Too close! You scared it off again. Keep away from the pot."
@@ -469,6 +863,10 @@ msgstr "We picked up every nail. Aron, full to the brim, came waddling after us.
 #: server/stories/north_games.py
 msgid "钉子齐了！可可多拉摇摇摆摆地跟了上来，带它去见铁叔吧。"
 msgstr "That's all the nails! Aron comes waddling after you. Take it to see Uncle Iron."
+
+#: server/stories/north_games.py
+msgid "一个嗝，一颗钉子！走过去，把钉子一颗颗捡起来吧。"
+msgstr "One burp, one nail! Walk over and pick them up, one by one."
 
 #: server/stories/north_games.py
 msgid "一只到家了，在暖婆婆头上转了一圈。"
@@ -483,29 +881,57 @@ msgid "三只都到家了！"
 msgstr "All three are home!"
 
 #: server/stories/north_games.py
+msgid "走进雪地上的圈里，再接。"
+msgstr "Step into the ring in the snow and try again."
+
+#: server/stories/north_games.py
+msgid "力气小了一点，绳子没够到对岸。等指针走到绿色那段再抛。"
+msgstr "A little too weak, the rope didn't reach the other side. Wait until the needle is in the green part."
+
+#: server/stories/north_games.py
+msgid "力气大了一点，绳子飞过了头。等指针走到绿色那段再抛。"
+msgstr "A little too strong, the rope flew too far. Wait until the needle is in the green part."
+
+#: server/stories/north_games.py
+msgid "绳子滑回去了。看它往哪边飘，站进雪地上的圈里再接。"
+msgstr "The rope slid back. See which way it drifts, and step into the ring in the snow to catch it."
+
+#: server/stories/north_games.py
+msgid "抛得正好，对岸没接住。再抛一次吧。"
+msgstr "A perfect throw, but nobody caught it over there. Throw once more."
+
+#: server/stories/north_games.py
 msgid "横梁架稳了！最后一步：你一锤，我一锤，轮着敲。"
 msgstr "The beam is in place! Last step: take turns with the hammer, one hit each."
 
-#: server/stories/north_games.py
-msgid "山脊石桥搭好了，往赤岩谷的路也通了。"
-msgstr "The Ridge Stone Bridge is finished, and the way to Red Rock Valley is open."
+#: server/stories/north_stage.py
+msgid "山脊石桥搭好了，北山垭口也通了。"
+msgstr "The Ridge Stone Bridge is finished, and North Mountain Pass is open."
 
-#: server/stories/north_games.py
-msgid "木伯自己走过来了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。"
-msgstr "Old Woody walked across all by himself. There's hot soup waiting in Granny Hearth's tea shed. Go and sit down for a bit."
+#: server/stories/north_stage.py
+msgid "木伯自己走过来了。小棠家门口煮好了热汤，过桥去坐坐吧。"
+msgstr "Old Woody walked across all by himself. There's hot soup waiting outside Berry's house. Cross the bridge and sit down for a bit."
 
 #: server/stories/north_talks.py
-msgid "暖婆婆的茶棚"
-msgstr "Granny Hearth's tea shed"
+msgid "我去借。先去哪家都行。"
+msgstr "I'll go and borrow them. We can start with any house."
+
+#: server/stories/north_talks.py
+msgid "桥柱上的灯塔"
+msgstr "The lighthouse on the post"
+
+#: server/stories/north_talks.py
+msgid "小棠家的院子"
+msgstr "The yard at Berry's house"
+
+#. said by 木伯
+#: server/stories/north_talks.py
+msgid "桥断了九天，她就堆了九个。这山上啊，少一座桥，就多一家人站在对岸。"
+msgstr "Nine days without a bridge, so she built nine. Take away one bridge on this mountain, and one more family is left standing on the other side."
 
 #: server/stories/north_talks.py
 msgid "还差{names}。羊圈在西边，打铁铺在东边，茶棚在南边。"
 msgstr "Still missing: {names}. The sheep pen's to the west, the smithy's to the east, and the tea shed's to the south."
-
-#. said by 木伯
-#: server/stories/north_talks.py
-msgid "都借来啦？快，老伙计等不及了。"
-msgstr "You've got everything? Quick, then, my old friend can't wait."
 
 #: server/stories/north_talks.py
 msgid "帮他搓搓手"
@@ -519,21 +945,6 @@ msgstr "There's my old friend, and still wearing the headscarf! Been behaving yo
 #: server/stories/north_talks.py
 msgid "怪力跟着你们，我放心。今天是第{n}个雪人。"
 msgstr "Machamp's with you two, so I'm not worried. Today's snowman is number {n}."
-
-#. said by 木伯
-#: server/stories/north_talks.py
-msgid "每天一早，怪力就在桥那头等我。你们来得正好，雪人缺个鼻子。"
-msgstr "Every morning, first thing, Machamp's waiting for me at the end of the bridge. You're just in time. The snowman needs a nose."
-
-#. said by 木伯
-#: server/stories/north_talks.py
-msgid "大风之前过来过一个人，背着个旅行包。"
-msgstr "Someone came through here before the big storm, with a pack on his back."
-
-#. said by 木伯
-#: server/stories/north_talks.py
-msgid "他说有个伙伴在海边等他。在桥柱上刻完字，站了很久。"
-msgstr "He said a partner of his was waiting by the sea. He carved those words on the post, then stood there for a long time."
 
 #. said by 木伯
 #: server/stories/north_talks.py
@@ -560,8 +971,8 @@ msgid "你们回来啦！我给你们俩也各堆了一个，头发一模一样�
 msgstr "You're back! I made one of each of you too, with exactly the same hair!"
 
 #: server/stories/north_talks.py
-msgid "第十一个最大，是爷爷滚的身子，我滚的头！"
-msgstr "Number eleven's the biggest! Grandpa rolled the body and I rolled the head!"
+msgid "你回来啦！我给你也堆了一个，头发一模一样！"
+msgstr "You're back! I built one of you, too, with the very same hair!"
 
 #: server/stories/north_talks.py
 msgid "一起堆雪人"
@@ -569,7 +980,7 @@ msgstr "Build a snowman together"
 
 #. said by 小棠
 #: server/stories/north_talks.py
-msgid "你们是从那边绕过来的？那条路好陡，爷爷走不了的。"
+msgid "你是从那边绕过来的？那条路好陡，爷爷走不了的。"
 msgstr "Did you come all the way round? That path's so steep. Grandpa could never manage it."
 
 #. said by 小棠
@@ -599,24 +1010,22 @@ msgstr "Grandpaaa! The bridge is nearly reaaady!"
 msgid "三只都回来啦？绳子拿去，这是羊毛搓的，结实。"
 msgstr "All three are back? Here, take the rope. It's spun from wool, it'll hold."
 
-#. said by 秋嫂
 #: server/stories/north_talks.py
-msgid "桥上那根绳子还结实吧？它们仨现在一听见你的脚步声，就挤到栅栏边上来。"
-msgstr "Is that rope on the bridge holding up? These three squeeze up to the fence now as soon as they hear your footsteps."
+msgid "绳子？桥头那个老头，天天念叨着要。"
+msgstr "Rope? That old fellow by the bridge goes on about it all day long."
+
+#: server/stories/north_talks.py
+msgid "绳子有，羊毛搓的。"
+msgstr "I've got rope. Twisted from wool."
 
 #. said by 秋嫂
 #: server/stories/north_talks.py
-msgid "风把栅栏吹倒了，三只羊都跑进了雪地里。"
-msgstr "The wind blew the fence down, and all three sheep ran off into the snow."
+msgid "可是风把栅栏吹倒了，三只羊都跑进了雪地里。"
+msgstr "But then the wind blew the fence down, and all three sheep ran off into the snow."
 
 #: server/stories/north_talks.py
-msgid "人一走近，它们就往反方向跑。你在后头赶，让{mate}守着圈门开关。"
-msgstr "Walk up to them and they run the other way. You drive them from behind, and let {mate} work the gate."
-
-#. said by 秋嫂
-#: server/stories/north_talks.py
-msgid "门别开太久，里头的会溜出来。"
-msgstr "Don't leave the gate open too long, or the ones inside will slip out."
+msgid "人一走近，它们就往反方向跑。你在后头赶，让{mate}守着圈门。门别开太久。"
+msgstr "Walk up to them and they run the other way. You drive them from behind, and let {mate} mind the gate. Don't leave it open too long."
 
 #. said by 铁叔
 #: server/stories/north_talks.py
@@ -627,11 +1036,6 @@ msgstr "Well, I'll be! My whole winter's nails, in your belly! ...Oh, all right,
 #: server/stories/north_talks.py
 msgid "钉子你们拿去，还热乎着呢。"
 msgstr "Take the nails. They're still warm."
-
-#. said by 铁叔
-#: server/stories/north_talks.py
-msgid "它啃过的铁，都是好铁。没啃的，我得回炉。"
-msgstr "If it's had a nibble, it's good iron. If it hasn't, back in the fire it goes."
 
 #. said by 旁白
 #: server/stories/north_talks.py
@@ -672,23 +1076,22 @@ msgstr "You must be frozen! Have something hot before you go. The bridge isn't g
 msgid "暖婆婆拆下茶棚的旧横梁。三只毽子草挤在茶壶旁边，打起了瞌睡。"
 msgstr "Granny Hearth takes down the old beam of her tea shed. The three Hoppip snuggle up to the teapot and nod off."
 
-#. said by 暖婆婆
-#: server/stories/north_talks.py
-msgid "今天的汤里有你们爱吃的。坐，坐。"
-msgstr "There's something you like in the soup today. Sit down, sit down."
-
 #: server/stories/north_talks.py
 msgid "横梁拆给你们没问题。可我那几只毽子草给风吹到西边坡上去了。"
 msgstr "You're welcome to the beam, dears. But my little Hoppip have been blown away to the western slope."
 
 #: server/stories/north_talks.py
-msgid "横梁拆给你们没问题。可我那{n}只毽子草给风吹到西边坡上去了。"
-msgstr "You're welcome to the beam, dears. But I've still got {n} little Hoppip out on the western slope, blown away by the wind."
+msgid "横梁拆给你们没问题。可我那两只毽子草还在西边坡上吹风呢。"
+msgstr "You're welcome to the beam, dears. But my two little Hoppip are still out on the western slope, blown about by the wind."
+
+#: server/stories/north_talks.py
+msgid "横梁拆给你们没问题。就剩最后一只毽子草，还在西边坡上吹风呢。"
+msgstr "You're welcome to the beam, dears. But there's one last little Hoppip still out on the western slope, blown about by the wind."
 
 #. said by 暖婆婆
 #: server/stories/north_talks.py
-msgid "雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。"
-msgstr "When the snow starts falling sideways, there's a gust on the way. Stand in front of them and keep the wind off."
+msgid "雪一斜着飘，就是要起风了。站到风吹来的那一边，替它挡一挡。"
+msgstr "When the snow starts falling sideways, there's a gust on the way. Stand on the side the wind comes from and keep it off them."
 
 #: server/stories/north_talks.py
 msgid "怪力抱着木头，冲你点点头。材料还差{names}。"
@@ -713,10 +1116,6 @@ msgid "开始搭桥"
 msgstr "Start building"
 
 #: server/stories/north_talks.py
-msgid "让伙伴去对岸"
-msgstr "Send your partner across"
-
-#: server/stories/north_talks.py
 msgid "怪力攥着绳子的另一头，朝对岸看。"
 msgstr "Machamp is gripping the other end of the rope and looking across the gorge."
 
@@ -732,15 +1131,10 @@ msgstr "Machamp has the beam on its shoulder and waits for someone on each side.
 msgid "怪力扶着木板，把手指小心地挪开了一点。"
 msgstr "Machamp holds the plank steady and carefully moves its fingers a little further away."
 
-#. said by 木伯
-#: server/stories/north_talks.py
-msgid "对岸还没有人。沿西边的小路绕过去，或者让伙伴跑一趟。"
-msgstr "There's nobody on the far side yet. Go round by the little path in the west, or send your partner."
-
 #. said by 旁白
 #: server/stories/north_talks.py
-msgid "怪力背着空椅子，正要去接木伯。看见你，四只手一起挥了起来。"
-msgstr "Machamp has an empty chair strapped to its back and is off to fetch Old Woody. It sees you and waves with all four arms at once."
+msgid "怪力背着空椅子，等着接木伯。看见你，它高兴得直晃。"
+msgstr "Machamp has the empty chair on its back, ready to fetch Old Woody. It sees you and wobbles with joy."
 
 #: server/stories/north_talks.py
 msgid "两个人一起上"
@@ -773,9 +1167,10 @@ msgstr "It's out of breath too. Its wings are drooping a little."
 msgid "三只小鸟张着嘴。盔甲鸟落下来，挨个喂了一口，朝你点了点头。"
 msgstr "Three chicks open their beaks wide. Skarmory lands, gives each of them a bite to eat, and nods to you."
 
+#. said by 旁白
 #: server/stories/north_talks.py
-msgid "桥柱上的灯塔"
-msgstr "The lighthouse on the post"
+msgid "老树桩，桌面大小，磨得滑溜溜的。两边各有一个手肘压出来的坑。"
+msgstr "An old stump, as big as a table and worn smooth. On either side there's a dent the size of an elbow."
 
 #: server/stories/north_talks.py
 msgid "一排雪人，一共{n}个。"
@@ -853,24 +1248,28 @@ msgid "咔嚓，咔嚓。嗝——掉出来一颗钉子。铁叔捡起来，放�
 msgstr "Crunch, crunch. Buuurp! Out drops a nail. Uncle Iron picks it up and puts it back in the box."
 
 #: server/stories/north_talks.py
-msgid "伙伴顺着小路跑去对岸了。站在桥头，看准力道抛绳！"
-msgstr "Your partner has run round to the far side. Stand at the end of the bridge, get a feel for it, and throw the rope!"
+msgid "站在桥头，看准力道抛绳！对岸有伙伴接着，想自己接，就从西边的小路绕过去。"
+msgstr "Stand by the bridge and throw the rope with just the right strength! Your partner catches it on the far side. If you'd rather catch it yourself, take the narrow path round the west."
 
 #: server/stories/north_talks.py
-msgid "一个人留在桥头，另一个人沿西边的小路绕去对岸。"
-msgstr "One of you stays at the end of the bridge, and the other takes the little path in the west round to the far side."
+msgid "{name}想带怪力一起走，去汤桌那儿商量一下吧。"
+msgstr "{name} wants to take Machamp along. Go and talk it over at the soup table."
 
 #: server/stories/north_talks.py
-msgid "{name}想带怪力一起走，去茶棚商量一下吧。"
-msgstr "{name} wants to take Machamp along. Go and talk it over in the tea shed."
-
-#: server/stories/north_talks.py
-msgid "{name}想让怪力留下来，去茶棚商量一下吧。"
-msgstr "{name} wants Machamp to stay. Go and talk it over in the tea shed."
+msgid "{name}想让怪力留下来，去汤桌那儿商量一下吧。"
+msgstr "{name} wants Machamp to stay. Go and talk it over at the soup table."
 
 #: server/stories/north_talks.py
 msgid "等同伴也选一样的才算数，之前都可以改主意。"
 msgstr "It only counts once your friend picks the same. Until then you can both change your minds."
+
+#: server/stories/north_talks.py
+msgid "带怪力一起走"
+msgstr "take Machamp along"
+
+#: server/stories/north_talks.py
+msgid "让怪力留下来陪木伯"
+msgstr "let Machamp stay with Old Woody"
 
 #: server/stories/north_talks.py
 msgid "木伯的旧头巾"
@@ -879,11 +1278,3 @@ msgstr "Old Woody's headscarf"
 #: server/stories/north_talks.py
 msgid "系在怪力胳膊上。洗得发白了，还带着一点木屑的味道。"
 msgstr "Tied around Machamp's arm. It's washed almost white and still smells a little of sawdust."
-
-#: web/north.js
-msgid "走，爷爷陪你堆第十一个。"
-msgstr "Come on, let's build number eleven together."
-
-#: web/north.js
-msgid "爷爷——！"
-msgstr "Grandpaaa!"

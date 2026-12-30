@@ -1,0 +1,273 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/maple_eggs.py
+msgid "这条街归我们管。……大概吧。"
+msgstr "This street is ours. ...Probably."
+
+#: server/stories/maple_eggs.py
+msgid "看什么看，没见过人买糖饼啊？"
+msgstr "What are you looking at? Never seen anyone buy sugar cakes?"
+
+#: server/stories/maple_eggs.py
+msgid "记账！都记账！"
+msgstr "Put it on our tab! All of it!"
+
+#. said by 记账！都记账！
+#: server/stories/maple_eggs.py
+msgid "……其实我们没有账本。"
+msgstr "...We don’t actually have a tab."
+
+#: server/stories/maple_eggs.py
+msgid "扛面粉？顺路。真的是顺路。"
+msgstr "The flour? It was on our way. Really, it was."
+
+#: server/stories/maple_eggs.py
+msgid "婆婆说，扛一袋，给一块。"
+msgstr "Granny says it’s one cake for every sack."
+
+#: server/stories/maple_eggs.py
+msgid "别告诉别人，我们现在归婆婆管。"
+msgstr "Don’t tell anyone, but Granny is our boss now."
+
+#: server/stories/maple_eggs.py
+msgid "糖饼两块五一个。我背得可熟了。"
+msgstr "A sugar cake is two and a half coins. I know it by heart."
+
+#: server/stories/maple_eggs.py
+msgid "老太太，这条街归我们管。懂不懂规矩？"
+msgstr "Listen, old lady, this street is ours. You know the rules, don’t you?"
+
+#: server/stories/maple_eggs.py
+msgid "它掰了掰手指头。咔，咔。"
+msgstr "It cracks its knuckles. Crack. Crack."
+
+#: server/stories/maple_eggs.py
+msgid "……我、我们就是想问问多少钱。"
+msgstr "...W-we only wanted to ask how much they are."
+
+#: server/stories/maple_eggs.py
+msgid "两块五。昨天的也没给，一共十块。"
+msgstr "Two and a half. You didn’t pay yesterday either, so that’s ten altogether."
+
+#: server/stories/maple_eggs.py
+msgid "两个人鞠了一躬，倒退着走了。"
+msgstr "The two of them bow and walk away backwards."
+
+#: server/stories/maple_eggs.py
+msgid "广播"
+msgstr "Announcement"
+
+#. said by 广播
+#: server/stories/maple_eggs.py
+msgid "电路故障，请稍等。"
+msgstr "Electrical fault. Please wait a moment."
+
+#: server/stories/maple_eggs.py
+msgid "它把脸贴在车头上，脸颊噼啪响。"
+msgstr "It presses its face against the engine. Its cheeks crackle."
+
+#: server/stories/maple_eggs.py
+msgid "灯没有全亮，只亮了车顶那一盏，很小，暖黄色的。"
+msgstr "Not all the lights come on, only the one on the roof. It is small and warm yellow."
+
+#: server/stories/maple_eggs.py
+msgid "外面的星星，一下子全看得见了。"
+msgstr "All at once you can see every star outside."
+
+#: server/stories/maple_eggs.py
+msgid "开了三十年车，头一回在桥上停下来。"
+msgstr "Thirty years of driving, and this is the first time I’ve stopped on the bridge."
+
+#: server/stories/maple_eggs.py
+msgid "……不急着修。"
+msgstr "...No hurry to fix it."
+
+#: server/stories/maple_eggs.py
+msgid "它在传送带的尽头站好，张开了嘴。"
+msgstr "It plants itself at the end of the conveyor and opens its mouth."
+
+#: server/stories/maple_eggs.py
+msgid "胡萝卜，进去了。"
+msgstr "The carrot goes in."
+
+#: server/stories/maple_eggs.py
+msgid "饭团，进去了。"
+msgstr "The rice ball goes in."
+
+#: server/stories/maple_eggs.py
+msgid "混进来一片落叶。它嚼了嚼，吐了出来。"
+msgstr "A fallen leaf comes along too. It chews, and spits it out."
+
+#: server/stories/maple_eggs.py
+msgid "它比我会挑！"
+msgstr "It picks better than I do!"
+
+#: server/stories/maple_eggs.py
+msgid "装盒！你们倒是装盒啊！"
+msgstr "Pack! You are supposed to pack!"
+
+#: server/stories/maple_eggs.py
+msgid "它肚子上多了一张纸：「试菜员，明天九点」。"
+msgstr "Now there is a note on its belly: “Food taster. Nine tomorrow.”"
+
+#: server/stories/maple_eggs.py
+msgid "九点。它准时站在传送带的尽头。"
+msgstr "Nine o'clock. It stands at the end of the conveyor, right on time."
+
+#: server/stories/maple_eggs.py
+msgid "今天也合格！"
+msgstr "Passed again today!"
+
+#: server/stories/maple_eggs.py
+msgid "它看着相框里那只菊草叶，看了好一会儿。"
+msgstr "It looks at the Chikorita in the frame for quite a while."
+
+#: server/stories/maple_eggs.py
+msgid "它伸长脖子，跟它碰了碰鼻子。"
+msgstr "It stretches its neck and touches noses with it."
+
+#. said by 前台
+#: server/stories/maple_eggs.py
+msgid "欢迎来到晨芽……"
+msgstr "Welcome to Sprout..."
+
+#: server/stories/maple_eggs.py
+msgid "她话说了一半，看着它，笑容忘了收，也忘了接着说。"
+msgstr "She stops halfway and looks at it. She forgets to put her smile away, and forgets to go on."
+
+#: server/stories/maple_eggs.py
+msgid "它低下头，下巴搁在相框边上，看了照片很久。"
+msgstr "It lowers its head, rests its chin on the frame and looks at the photo for a long time."
+
+#. said by 前台
+#: server/stories/maple_eggs.py
+msgid "……您这只，养了多久啦？"
+msgstr "...How long has yours been with you?"
+
+#: server/stories/maple_eggs.py
+msgid "没多久。就是一路走过来的。"
+msgstr "Not long. We just walked all this way together."
+
+#: server/stories/maple_eggs.py
+msgid "老花匠摘下手套，摸了摸它头上的叶子。"
+msgstr "The old gardener takes off a glove and strokes the leaf on its head."
+
+#: server/stories/maple_eggs.py
+msgid "好久没在这儿见过菊草叶喽。"
+msgstr "It has been a long time since I saw a Chikorita here."
+
+#. said by 旁白
+#: server/stories/maple_eggs.py
+msgid "它使劲瞪着那两个人。"
+msgstr "It glares at the two of them as hard as it can."
+
+#: server/stories/maple_eggs.py
+msgid "流氓"
+msgstr "Rowdy"
+
+#. said by 流氓
+#: server/stories/maple_eggs.py
+msgid "好可爱啊。"
+msgstr "Aww, it’s so cute."
+
+#. said by 旁白
+#: server/stories/maple_eggs.py
+msgid "两个人掏钱买了两块糖饼，都给了它。"
+msgstr "They take out their money, buy two sugar cakes and give it both."
+
+#. said by 旁白
+#: server/stories/maple_eggs.py
+msgid "它也瞪着那两个人。"
+msgstr "It glares at the two of them as well."
+
+#. said by 流氓
+#: server/stories/maple_eggs.py
+msgid "看、看什么看！我们……我们待会儿就给钱！"
+msgstr "W-what are you looking at! We... we’ll pay in a minute!"
+
+#: server/stories/maple_eggs.py
+msgid "赶走流氓"
+msgstr "The Rowdies Pay Up"
+
+#: server/stories/maple_eggs.py
+msgid "让它去说说"
+msgstr "Let it have a word"
+
+#: server/stories/maple_eggs.py
+msgid "它什么也没说，只掰了掰手指头。"
+msgstr "It didn’t say a word. It only cracked its knuckles."
+
+#: server/stories/maple_eggs.py
+msgid "桥上的五分钟"
+msgstr "Five Minutes on the Bridge"
+
+#: server/stories/maple_eggs.py
+msgid "灯灭了，它只点亮了最小的那一盏。"
+msgstr "The lights went out, and it lit only the smallest one."
+
+#: server/stories/maple_eggs.py
+msgid "试菜员"
+msgstr "Food Taster"
+
+#: server/stories/maple_eggs.py
+msgid "传送带的尽头"
+msgstr "End of the conveyor"
+
+#: server/stories/maple_eggs.py
+msgid "让它试试菜"
+msgstr "Let it taste"
+
+#: server/stories/maple_eggs.py
+msgid "落叶它自己吐出来了。"
+msgstr "It spat out the leaf all by itself."
+
+#: server/stories/maple_eggs.py
+msgid "照片里的那一只"
+msgstr "The One in the Photo"
+
+#: server/stories/maple_eggs.py
+msgid "让它看看"
+msgstr "Let it look"
+
+#: server/stories/maple_eggs.py
+msgid "它跟相框里的那一只，碰了碰鼻子。"
+msgstr "It touched noses with the one in the frame."
+
+#: server/stories/maple_eggs.py
+msgid "它把下巴搁在相框边上，看了很久。"
+msgstr "It rested its chin on the frame and looked for a long time."
+
+#: server/stories/maple_eggs.py
+msgid "花匠的手套"
+msgstr "The Gardener’s Glove"
+
+#: server/stories/maple_eggs.py
+msgid "带它过去"
+msgstr "Take it over"
+
+#: server/stories/maple_eggs.py
+msgid "他说，好久没在这儿见过菊草叶喽。"
+msgstr "He said it had been a long time since he saw a Chikorita here."
+
+#: server/stories/maple_eggs.py
+msgid "枫桥道馆在找试菜员。风车草原上有只小卡比兽，什么都想尝一口。"
+msgstr "The Maple Bridge gym is looking for a taster. A small Snorlax on Windmill Meadow wants a bite of everything."
+
+#: server/stories/maple_eggs.py
+msgid "「试菜员，明天九点」。下面多了一行小字，「饭团多做一份，它要打包。」"
+msgstr "“Taster: nine o'clock tomorrow.” Below it, in small letters: “One more rice ball. It wants some to go.”"
+
+#: server/stories/maple_eggs.py
+msgid "菜单牌背面钉着一张纸，写着「招试菜员一名，胃口要好。阿穗」"
+msgstr "A sheet is pinned to the back of the menu board: “Taster wanted. Good appetite required. Maisie”"
+
+#: server/stories/maple_eggs.py
+msgid "你们身边不是就有一只卡比兽吗？让它走在最前面，带来这儿试试。"
+msgstr "Don't you have a Snorlax with you? Let it take the lead and bring it here."
+
+#: server/stories/maple_eggs.py
+msgid "底下有人用铅笔添了一行，「风车草原上有只小卡比兽，见谁的饭都想尝一口。阿麦」"
+msgstr "Below, somebody added in pencil: “There's a small Snorlax on Windmill Meadow that wants a bite of everyone's lunch. Rye”"

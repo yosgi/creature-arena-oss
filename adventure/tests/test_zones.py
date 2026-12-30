@@ -13,7 +13,7 @@ import world
 from activities.life import GOODS, PEOPLE, PIERS
 from rooms import saves
 from stories.homes import ROOMS as HOMES
-from stories.lamplight import LAMP_KEY, LAMP_ROOMS
+from stories.lamplight import LAMP_KEY
 from world import regions
 from world.places import SPOTS, TRACKS
 from world.regions import (
@@ -77,9 +77,6 @@ class Ids(unittest.TestCase):
         self.assertEqual('tide_town', REGION_IDS[TOWN])
         self.assertEqual(['windmill_meadow', 'ranch', 'starfall_lake'],
                          [REGION_IDS[z] for z in STORM_ZONES])
-        self.assertEqual({'room.lighthouse', 'room.photo_studio', 'room.wreck_hold',
-                          'room.windmill', 'room.bakery', 'room.miner_shelter'},
-                         {REGION_IDS[z] for z in LAMP_ROOMS})
         self.assertEqual({'room.lighthouse', 'room.photo_studio', 'room.wreck_hold'},
                          {REGION_IDS[z] for z in LAMP_KEY})
         # Every resident lives in the house with the same number.
@@ -101,7 +98,7 @@ class Ids(unittest.TestCase):
                                'room.cheese_house', 'room.old_school', 'room.wreck_hold',
                                'room.maple_bakery', 'room.sprout_lobby', 'room.sprout_checkup',
                                'room.sprout_lab', 'room.sprout_canteen', 'room.windmill',
-                               'room.reed_hut')}
+                               'room.reed_hut', 'room.north_shed', 'room.north_home')}
         ch1_rooms |= HOMES
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))

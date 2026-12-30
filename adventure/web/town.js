@@ -4,9 +4,15 @@
 // Trains, people and fountains depend only on the server time (trip.town.t), so both halves of a
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
+import { lampOn, starsOut } from './maps/maple_bridge_eggs.js'
+import { hall } from './maps/maple_state.js'
+import { houses } from './maps/maple_bridge_life.js'
+import { freight } from './maps/maple_bridge_things.js'
+import { person, umbrella } from './maps/maple_bridge_people.js'
+import { deskLady } from './town_rooms.js'
 import { tr } from './i18n.js'
 import { above as aboveTail, mine } from './world/labels.js'
-import { onTop } from './world/on_top.js'
+import { onTop, SAYS } from './world/on_top.js'
 import { faceNear } from './world/watcher.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
@@ -35,12 +41,16 @@ let offset=null, lastStamp=null
 // (just entered or reconnected).
 export function sync(trip,t) {
   const now=trip?.town?.t
+  if(trip?.town?.drawings) { hall.drawings=trip.town.drawings; hall.paint=(art,g,x,y,d)=>doodle(art,g,x,y,d,.33) }
   if(now==null || now===lastStamp) return
   lastStamp=now
   const want=now-t
   offset=offset==null || Math.abs(want-offset)>.6 ? want : offset+(want-offset)*(want>offset?.25:.03)
 }
-export const clock=(trip,t)=>offset==null ? trip?.town?.t||0 : t+offset
+// How many seconds the little train is behind its timetable, and since when it stands without light, or null
+// (stories/maple_eggs.py). Every caller asks clock() first, which brings the newest numbers.
+let rail=[0,null]
+export const clock=(trip,t)=>{ if(trip?.town?.rail) rail=trip.town.rail; return offset==null ? trip?.town?.t||0 : t+offset }
 
 // ---- Loop train ----
 function travelled(t,gap) {
@@ -52,7 +62,7 @@ function travelled(t,gap) {
   return v*(t-e/2)
 }
 export function trainAt(now) {
-  const {lap,legs}=T.train, t=mod(now,lap)
+  const {lap,legs}=T.train, t=mod((rail[1]??now)-rail[0],lap)
   for(let n=0;n<legs.length;n++) {
     const [go,arrive,start,gap]=legs[n]
     if(t<go) return {d:start,stop:n,next:n,left:go-t}
@@ -225,7 +235,7 @@ function bubble(g,text,x,y,color='#5a2c26',size=9,key='') {
     g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
     g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
     g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
-  })
+  },SAYS)
 }
 // Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
 const CJK=/[\u3400-\u9fff]/
@@ -257,6 +267,7 @@ export {bubble}
 const PASSENGERS={2:[{look:0,outfit:'grandpa',u:-1,id:'grandpa'}],3:[{look:5,outfit:'rose_dress',u:0},{look:6,outfit:'trainer',u:-13}],1:[]}
 // Passengers look out (south), in the engine ahead.
 function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
+  if(rail[1]!=null) night=0  // the lamps are out
   const town=trip.town, at=n=>carAt(now,n), on=(x,y)=>x>view.x-70&&x<view.x+view.w+70&&y>view.y-40&&y<view.y+view.h+90
   const st=trainAt(now), roll=st.d/4
   const toot=now-town.toot<1.4, leaving=st.stop!=null && st.left<1.6
@@ -265,8 +276,9 @@ function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
     if(!on(x,y)) continue
     const who=[]
     for(const p of PASSENGERS[n]||[]) {
+      if(p.id==='grandpa' && town.away) continue
       if((town.rides||[]).some((r,i)=>r?.car===n && Math.abs((n?SEAT[i]:0)-p.u)<8)) continue
-      const awake=p.id==='grandpa' && town.says?.some(q=>q[0]==='grandpa')
+      const awake=p.id==='grandpa' && (town.awake || town.says?.some(q=>q[0]==='grandpa'))
       who.push({u:p.u,draw:(u,v)=>{
         art.hero(art.dressed(p.look,p.outfit),u,v,0,null,.82)
         if(p.id==='grandpa' && !awake) { g.fillStyle='#fff8cc'; g.font='bold 8px system-ui'; g.fillText('Z z',u+10,v-26-Math.sin(t*2)*2) }
@@ -365,7 +377,7 @@ function groundTile(art,R,gx,gy) {
     }
     const race=T.race, inRace=(x,y)=>{ const e=k=>((x-race.x)/(race.rx+k))**2+((y-race.y)/(race.ry+k))**2; return e(1.1)<=1 && e(-1.1)>=1 }
     each((x,y,k)=>{
-      if(k==='=' && !inRace(x,y) && y>5 || k==='#' && y>5) paveCell(art,x,y,rows)
+      if(k==='=' && !inRace(x,y) && y>5 || k==='#' && y>9) paveCell(art,x,y,rows)
       else if((k==='.'||k===',') && noise(x*3,y*5)>.62) {
         // Fallen red leaves and small flowers on the grass.
         for(let n=0;n<3;n++) { const u=x*TILE+noise(x,n)*20, v=y*TILE+noise(n,y+x)*20; oval(u,v,2.4,1.5,['#d9532f','#e88a35','#c23a34'][n]) }
@@ -396,15 +408,19 @@ function groundTile(art,R,gx,gy) {
     for(let n=0;n<bw/5;n++) rect(bx+n*5,23*TILE,4,3*TILE,['#c2553c','#cf6446','#b64a36'][n%3])
     rect(bx,24*TILE+8,bw,8,'#e9b36a40')
     // The loop. Tiles on bridges get a deck of sleepers first.
-    for(const y of [16,32]) { rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
+    for(const y of [8,16,32]) {
+      // Stone piers in the water under it, with a little foam.
+      for(const x of [14*TILE+1,15.5*TILE-6,17*TILE-13]) { rect(x-1,y*TILE+22,14,17,'#4a4650'); rect(x,y*TILE+24,12,13,'#8f8a90'); rect(x,y*TILE+24,4,13,'#b4aeb0'); rect(x,y*TILE+30,12,1,'#6a6670'); rect(x-3,y*TILE+37,18,2,'#d8f4f8aa') }
+      rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
     g.strokeStyle='#a58f74'; g.lineWidth=28; g.beginPath()
     for(let d=0;d<=T.train.length;d+=8) { const [x,y]=lapAt(d); g.lineTo(x,y) } g.closePath()
     g.globalAlpha=.55; g.stroke(); g.globalAlpha=1
     rails(art,g,{length:T.train.length,at:lapAt},seen)
     // The long-distance railway and its two platforms.
     const ly=8*TILE+12
-    g.globalAlpha=.55; rect(3*TILE,ly-14,58*TILE,28,'#a58f74'); g.globalAlpha=1
-    rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]},seen)
+    g.globalAlpha=.55; rect(2*TILE+6,ly-14,62*TILE,28,'#a58f74'); g.globalAlpha=1
+    rails(art,g,{length:62*TILE,at:d=>[2*TILE+d,ly,0]},seen)
+    freight(art,g,seen)
     for(const [x0,x1] of [[27,38],[48,54]]) { rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-2,'#8f7a6a'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-6,'#dccbb0'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,3,'#ffd36b') }
     // Platforms of the loop: yellow line and paw prints.
     for(const s of T.train.stops) { const u=s.x*TILE+12, v=s.y*TILE+12; oval(u,v,15,10,'#fff2cf'); oval(u,v,12.5,8,'#c8553a'); oval(u,v+1.5,3.6,2.8,'#fff2cf'); for(const k of [-4.5,0,4.5]) oval(u+k,v-3+Math.abs(k)*.25,1.5,1.7,'#fff2cf') }
@@ -449,10 +465,10 @@ export function ground(art,c,R,view) {
 // No route crosses the rails: [polyline in tiles, number of people, speed, with creature]. Position
 // depends only on time.
 const WALKS=[
-  [[[10,24],[54,24]],9,30],[[[54,23.2],[18,23.2]],5,26],[[[18,25],[43,25],[43,26.4],[54,26.4]],5,28],
-  [[[28,18.2],[36.5,18.2],[36.5,22.3],[28,22.3],[28,18.2]],6,22],[[[18,14.4],[59,14.4]],6,30],[[[59,15],[27,15]],3,24],
-  [[[3.5,14.6],[12.5,14.6]],2,20],[[[13,18],[13,31]],3,22],[[[9.6,18],[9.6,31]],2,20],[[[21,21.5],[21,30.5]],3,22],[[[17.4,22],[17.4,30.6]],2,18],
-  [[[18,33.6],[54,33.6]],6,28],[[[20,36],[20,44],[31,44.2],[32.6,41],[32.6,35]],4,24],[[[8,35],[19,35]],3,18],
+  [[[10,24],[54,24]],5,30],[[[54,23.2],[18,23.2]],3,26],[[[18,25],[43,25],[43,26.4],[54,26.4]],3,28],
+  [[[28,18.2],[36.5,18.2],[36.5,22.3],[28,22.3],[28,18.2]],3,22],[[[18,14],[59,14]],4,30],[[[59,14.6],[38,14.6]],2,24],
+  [[[3.5,14.6],[12.5,14.6]],1,20],[[[13,18],[13,31]],2,22],[[[9.6,18],[9.6,31]],1,20],[[[23.6,24],[23.6,30.5]],1,22],[[[17.4,22],[17.4,27]],1,18],
+  [[[21,33.8],[54,33.8]],4,28],[[[20,36],[20,44],[31,44.2],[32.6,41],[32.6,35]],3,24],[[[8,35],[19,35]],2,18],
   [[[46.5,21.6],[53,21.6]],2,20],[[[57.4,22],[60,22]],1,12],[[[5.6,22],[5.6,40]],2,20],[[[58,33.6],[58.6,37.2],[55.4,37.2]],2,16],
 ]
 const PETS=['sentret','eevee','marill','pichu','mapleling','vulpix','growlithe','togepi','psyduck','chikorita']
@@ -467,7 +483,7 @@ function people() {
     for(let n=1;n<path.length;n++) { const d=Math.hypot(path[n][0]-path[n-1][0],path[n][1]-path[n-1][1]); legs.push([length,d,path[n-1],path[n]]); length+=d }
     for(let k=0;k<many;k++) {
       const n=crowd.length, pace=speed*(.8+noise(n,3)*.5)
-      crowd.push({legs,length,pace,start:noise(n,7)*length*2,lane:(noise(n,11)-.5)*14,look:Math.floor(noise(n,13)*8),outfit:CLOTHES[n%CLOTHES.length],
+      crowd.push({legs,length,pace,start:noise(n,7)*length*2,lane:(noise(n,11)-.5)*14,look:(n*5+Math.floor(n/12)*3)%8,outfit:CLOTHES[n%CLOTHES.length],
         pet:noise(n,17)>.55?PETS[n%PETS.length]:null,rest:noise(n,19)*50,bag:noise(n,23)>.75})
     }
   }
@@ -481,23 +497,66 @@ function walkerAt(p,now) {
   const dx=(b[0]-a[0])/leg[1], dy=(b[1]-a[1])/leg[1], s=back?-1:1
   return {x:a[0]+(b[0]-a[0])*q-dy*p.lane,y:a[1]+(b[1]-a[1])*q+dx*p.lane,dx:dx*s,dy:dy*s,moving:r<beat-2.4}
 }
-function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
+// What somebody in the street says who stops beside a trainer, by day, in the evening and in the rain.
+const REMARKS=()=>[[tr('今天的糖饼又多放了糖。'),tr('车来了！……不是这班。'),tr('你们也是来坐小火车的？'),tr('买完糖饼，再去看一眼喷泉。'),tr('哎，你的伙伴真精神。'),tr('借过借过，面包要凉了。')],
+  [tr('灯一亮，就不想回家了。'),tr('再走一圈就回去。……再一圈。'),tr('晚上的风里有糖味。')],[tr('雨声真好听。'),tr('伞下面还有地方！')]]
+const BROLLIES=['#c9553f','#3f7f8f','#e0a83c','#7a5aa0','#6a9a58','#e58fa8']
+// People of the street who are near come to the stage of the contest, stand before it and then go on with their
+// way. PLACES: pixels from the middle of the stage; rows: the map, for they only set out where the way is free.
+const PLACES=[[-46,734],[46,734],[-72,728],[72,728],[-17,754],[17,754],[-60,756],[60,756]], COME=100, FROM=420
+const crowdAt=new Map() // number in the crowd -> {place, x, y, dx, dy, moving, off}
+let crowdSeen=0
+function audience(on,now,share,rows) {
+  const dt=clamp(now-crowdSeen,0,.1), u=37*TILE+12, free=(x,y)=>'.=+,'.includes(rows[Math.floor(y/TILE)]?.[Math.floor(x/TILE)]||'#')
+  const clearWay=(a,b,c,d)=>{ const n=Math.ceil(Math.hypot(c-a,d-b)/8)||1; for(let k=0;k<=n;k++) if(!free(a+(c-a)*k/n,b+(d-b)*k/n)) return false; return true }
+  if(Math.abs(now-crowdSeen)>5) crowdAt.clear()
+  if(!dt && crowdAt.size) return
+  crowdSeen=now
+  if(on) PLACES.forEach(([a,b],place)=>{
+    if([...crowdAt.values()].some(q=>q.place===place)) return
+    const near=people().map((p,n)=>({n,w:walkerAt(p,now)})).filter(q=>q.n%10/10<share && !crowdAt.has(q.n) && Math.hypot(q.w.x-u-a,q.w.y-b)<FROM)
+      .sort((p,q)=>Math.hypot(p.w.x-u-a,p.w.y-b)-Math.hypot(q.w.x-u-a,q.w.y-b)).find(q=>clearWay(q.w.x,q.w.y,u+a,b))
+    if(near) crowdAt.set(near.n,{place,x:near.w.x,y:near.w.y,dx:0,dy:-1,moving:true,off:false})
+  })
+  for(const [n,q] of crowdAt) {
+    const w=walkerAt(people()[n],now), [a,b]=PLACES[q.place]
+    if(!on && !q.off && clearWay(q.x,q.y,w.x,w.y)) q.off=true
+    if(on) q.off=false
+    const [x,y]=q.off?[w.x,w.y]:[u+a,b], d=Math.hypot(x-q.x,y-q.y), step=COME*dt
+    q.moving=d>step
+    if(q.moving) Object.assign(q,{x:q.x+(x-q.x)*step/d,y:q.y+(y-q.y)*step/d,dx:x-q.x,dy:y-q.y})
+    else if(q.off) crowdAt.delete(n)
+    else Object.assign(q,{x,y,dx:0,dy:-1})
+  }
+}
+function drawCrowd(art,g,objects,view,now,t,pos,posts,hour,ids,toot,wet,quiet,stage,rows) {
+  // quiet: somebody else speaks already.
   const [ex,ey]=carAt(now,0)
   // Fewer people late at night, most in the evening.
-  const share=hour>=22||hour<6 ? .3 : hour>=17 ? 1 : .8
+  const share=hour>=22||hour<6 ? .3 : wet ? .5 : hour>=17 ? 1 : .8
+  const show=stage && Object.values(stage.acts||{}).some(a=>a.step==='show' && a.votes<12)
+  audience(!!stage,now,share,rows)
   people().forEach((p,n)=>{
-    if(n%10/10>=share) return
-    const w=walkerAt(p,now)
+    const guest=crowdAt.get(n)
+    if(n%10/10>=share && !guest) return
+    const w=guest?{...guest}:walkerAt(p,now)
     if(w.x<view.x-30||w.x>view.x+view.w+30||w.y<view.y-6||w.y>view.y+view.h+44) return
-    // Step aside for a player who comes close.
+    // Step aside for a player who comes close, and walk behind those who can be spoken to.
     for(const [a,b] of pos) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<17) { w.x+=(d>1?dx/d:1)*(17-d); w.y+=(d>1?dy/d:0)*(17-d)*.6 } }
-    const face=w.moving?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
+    if(!guest) for(const [a,b] of posts) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<26) { w.x+=(d>1?dx/d:1)*(26-d)*.5; w.y-=(26-d)*.9 } }
+    const cheer=guest && show && !w.moving ? Math.abs(Math.sin(now*7+n))*4 : 0
+    const face=w.moving||guest?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
     objects.push([w.y,()=>{
-      art.hero(art.dressed(p.look,p.outfit),w.x,w.y,face,w.moving?now*p.pace/4.4:null,.95)
+      art.hero(art.dressed(p.look,p.outfit),w.x,w.y-cheer,face,w.moving?now*p.pace/4.4:null,.95)
+      if(wet) umbrella(art,w.x,w.y,BROLLIES[n%BROLLIES.length])
       if(p.bag) { art.rect(w.x+6,w.y-11,7,8,DARK); art.rect(w.x+7,w.y-10,5,6,n%2?'#e9b34f':'#7fb7a4') }
     }])
+    if(!w.moving && !guest && !quiet && pos.some(([a,b])=>Math.hypot(w.x-a,w.y-b)<44)) {
+      const list=REMARKS()[wet?2:hour>=17||hour<6?1:0], text=list[(n+Math.floor((now+p.rest)/9))%list.length]
+      quiet=true; bubble(g,wrap(text),w.x,w.y-38,undefined,undefined,'crowd'+n)
+    }
     if(p.pet && ids[p.pet]) {
-      const q=walkerAt(p,now-.7), x=q.x-(w.moving?0:12), y=q.y+3
+      const q=guest||walkerAt(p,now-.7), side=guest?(guest.place%2?14:-14):w.moving?0:-12, x=q.x+side, y=q.y+3
       // When the whistle blows, creatures nearby call too.
       const cry=now-toot<1.8 && Math.hypot(x-ex,y-ey)<230, hop=cry?Math.abs(Math.sin(now*9+n))*7:0
       if(cry) objects.push([y+30,()=>{ g.fillStyle='#fff6dc'; g.strokeStyle='#5a2c26'; g.lineWidth=2.5; g.font='bold 11px system-ui'; g.textAlign='center'; g.strokeText('♪',x+8,y-20-hop); g.fillText('♪',x+8,y-20-hop) }])
@@ -560,9 +619,10 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
     if(front) for(const k of [-60,0,60]) { oval(u+k,v-22-(k?0:5),5,6,'#5a2222'); oval(u+k,v-22-(k?0:5),4,5,night?'#ffd46a':'#f5a13c') }
   },120)
   // Signs of the loop stops.
-  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[38.9,33.1],[6.5,25.4]][n],(u,v)=>{
-    rect(u-1.5,v-34,3,35,DARK); rect(u-24,v-47,48,16,DARK); rect(u-23,v-46,46,14,'#b8322f'); rect(u-23,v-46,46,2,GOLD)
-    g.fillStyle='#fff6dc'; g.font='bold 8px system-ui'; g.textAlign='center'; g.fillText(s.name,u,v-36)
+  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[39.7,33.1],[6.5,25.4]][n],(u,v)=>{
+    g.font='bold 8px system-ui'; const half=Math.max(24,Math.ceil(g.measureText(s.name).width/2)+5)
+    rect(u-1.5,v-34,3,35,DARK); rect(u-half,v-47,half*2,16,DARK); rect(u-half+1,v-46,half*2-2,14,'#b8322f'); rect(u-half+1,v-46,half*2-2,2,GOLD)
+    g.fillStyle='#fff6dc'; g.textAlign='center'; g.fillText(s.name,u,v-36)
     const w=town.wait
     if(w && w[0]===n) bubble(g,tr('还有 {n} 秒', { n: Math.max(1,Math.ceil(w[1])) }),u,v-52,'#b8322f',8)
   }))
@@ -630,19 +690,20 @@ export function spot(art,g,objects,s,trip,me,t,ids) {
     if(d) doodle(art,g,u+20,v-10,d,.34)
     else { art.oval(u+17,v-15,2,2,'#e2563f'); art.oval(u+22,v-18,2,2,'#3f9a94'); art.line(u+15,v-12,u+25,v-13,'#f2b03c',1.4) }
   })
-  if(k==='game_koi') return put(()=>keeper(art,1,'fisher',u-26,v-2))
-  if(k==='game_ring') return put(()=>keeper(art,2,'festival',u+26,v-2))
-  if(k==='game_contest') return put(()=>keeper(art,3,'gold_armor',u-22,v+2))
-  if(k==='game_ferris') return put(()=>keeper(art,4,'conductor',u+26,v-2))
-  if(k==='game_race') return put(()=>{ keeper(art,6,'trainer',u-20,v); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
-  if(k==='game_drums') return put(()=>keeper(art,5,'green_dress',u+24,v))
-  if(k==='game_photo') return put(()=>{ keeper(art,0,'explorer',u+24,v+2); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
-  if(k==='game_delivery') return put(()=>{ keeper(art,2,'explorer',u-20,v-2); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
+  if(k==='game_koi') return put(()=>keeper(art,1,'maple_koi',u-26,v-2))
+  if(k==='game_ring') return put(()=>keeper(art,2,'maple_ring',u+26,v-2))
+  if(k==='game_contest') return put(()=>keeper(art,3,'maple_judge',u-22,v+2))
+  if(k==='game_ferris') return put(()=>keeper(art,4,'maple_wheel',u+26,v-2))
+  if(k==='game_race') return put(()=>{ keeper(art,6,'maple_starter',u-20,v); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
+  if(k==='game_drums') return put(()=>keeper(art,5,'maple_drummer',u+24,v))
+  if(k==='game_photo') return put(()=>{ keeper(art,0,'maple_photo',u+24,v+2); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
+  if(k==='game_delivery') return put(()=>{ keeper(art,2,'maple_parcels',u-20,v-2); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
   if(k==='event_lantern') return put(()=>{ for(let n=0;n<3;n++) lantern(art,g,u-14+n*14,v-2,.8,n,now) })
   if(k==='event_fireworks') return put(()=>{ for(let n=0;n<3;n++) { art.rect(u-12+n*9,v-14+n%2*3,6,14,DARK); art.rect(u-11+n*9,v-13+n%2*3,4,12,['#e2563f','#f2c14e','#3f9a94'][n]) } })
   if(k==='event_concert') return put(()=>band(art,g,u,v,now,ids))
   if(k==='long_train'||k.startsWith('stop_')) return
   if(k==='sprout_desk'||k.startsWith('sprout_lift')||k==='sprout_photo'||k==='town_drawings'||k==='town_shelf'||k==='sprout_exam'||k==='sprout_sort') return
+  if(s.px!=null) return person(art,objects,s,t,trip.sky?.includes('雨'))
   if(s.trainer!=null) return put(()=>{
     keeper(art,s.trainer,s.outfit,u,v)
     if(k==='sprout_lin') {
@@ -744,11 +805,11 @@ function raceScene(art,g,objects,play,s,now,t,ids) {
 }
 const smoothRace=new Map()
 function stageScene(art,g,objects,play,s,now,t,ids) {
-  const u=37*TILE+12, v=27*TILE+4
+  const u=37*TILE+12, v=28*TILE+11 // on the boards (stage in town_art.js)
   Object.entries(play.acts||{}).forEach(([seat,a],n,all)=>{
     if(a.step!=='show') return
     const x=u+(all.length>1?(n?26:-26):0), p=s.players[+seat], id=ids[a.form]
-    objects.push([v+60,()=>{ poser(art,g,a,p,id,x,v,t); for(let k=0;k<a.votes;k++) { const q=mod(t*.6+k*.37,1); g.globalAlpha=1-q; heart(g,x-22+k*4,v-34-q*22,2.6,'#ff7f94') } g.globalAlpha=1 }])
+    objects.push([v+12,()=>{ poser(art,g,a,p,id,x,v,t); for(let k=0;k<a.votes;k++) { const q=mod(t*.6+k*.37,1); g.globalAlpha=1-q; heart(g,x-22+k*4,v-34-q*22,2.6,'#ff7f94') } g.globalAlpha=1 }])
   })
 }
 // The creature is on the platform, track, stage or drum stage, so none follows its player.
@@ -799,7 +860,8 @@ export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
   furniture(art,c,objects,view,now,night,town,ids,t)
   const play=town.play, other=town.other, race=[play,other].find(q=>q?.kind==='race'), stage=[play,other].find(q=>q?.kind==='contest'), drum=[play,other].find(q=>q?.kind==='drums')
   drawSitters(art,c,objects,view,now,ids,!!race)
-  drawCrowd(art,c,objects,view,now,t,pos,hour,ids,town.toot)
+  const posts=(trip.spots||[]).filter(q=>q.trainer!=null).map(q=>[q.px??q.x*TILE+12,q.py??q.y*TILE+12])
+  drawCrowd(art,c,objects,view,now,t,pos,posts,hour,ids,town.toot,trip.sky?.includes('雨'),!!town.says?.length,[play,other].find(q=>q?.kind==='contest'),R.map.rows)
   drawTrain(art,c,objects,s,trip,view,now,t,ids,night)
   if(race) raceScene(art,c,objects,race,s,now,t,ids)
   if(stage) stageScene(art,c,objects,stage,s,now,t,ids)
@@ -852,9 +914,11 @@ export function above(art,g,R,s,trip,view,pos,t) {
     if(town.event==='fireworks') for(let n=0;n<2;n++) { const every=5.2, k=Math.floor(now/every+n*.5), age=mod(now+n*every*.5,every); firework(art,g,(9+noise(k,n)*14)*TILE,(41+noise(n,k)*3)*TILE,age,k,k+n) }
     if(town.event==='lantern') for(let n=0;n<14;n++) { const y=mod(now*7+n*88,48*TILE), x=15.5*TILE+Math.sin(now*.4+n*2)*22; if(near(view,x,y)&&!(y>22*TILE&&y<26.4*TILE)&&!(y>33.6*TILE&&y<36.4*TILE)) lantern(art,g,x,y,.7,n,now) }
   }
-  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
+  if(rail[1]!=null && lampOn(trip)) starsOut(art,g,...carAt(now,0),now)
+  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] },
+    sprout_desk:()=>{ const lady=trip.spots.some(p=>p.id==='sprout_desk') && deskLady(town.offer,now); return lady && [lady.x,lady.y-35] }}
   for(const [k,text] of town.says||[]) {
-    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.x*TILE+12,q.y*TILE+12-(k==='sprout_desk'?84:38)])
+    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.px??q.x*TILE+12,(q.py??q.y*TILE+12)-38])
     if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60 && mine('town'+k,at[0],at[1]+34)) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
   }
 }
@@ -885,8 +949,8 @@ export function lights(R,trip,view,t) {
     out.push({post:true,x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
     for(const s of T.train.stops) out.push({post:true,x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
     for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
-    for(const [i,j,k] of R.map.buildings) if(ours(k)) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
-    for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
+    for(const [i,j,k] of R.map.buildings) if(ours(k)&&!houses[k]) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
+    for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); if(rail[1]==null || !n&&lampOn(trip)) out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
   }
   for(const [id,kind,x,y,at] of trip.town.fx||[]) {
     const age=now-at

@@ -344,7 +344,7 @@ class ReachableTest(unittest.TestCase):
         """No place beside the friend can be reached, or only by a long way round."""
         for rid, thing, mine, theirs in (('moonview_cave', [33, 43], [804, 1020], [804, 1068]),
                                          ('ranch', [61, 22], [1476, 516], [1476, 564]),
-                                         ('mist_pines', [13, 27], [324, 708], [324, 636])):
+                                         ('mist_pines', [11, 9], [276, 276], [276, 204])):
             f, z = field(), Z(rid)
             f.players[0].update(region=z, pos=list(mine))
             f.players[1].update(region=z, pos=list(theirs))
@@ -981,8 +981,9 @@ console.log(JSON.stringify([!!p, A.cost([...p, 14], at, own, [[60, 100]], [], al
         rule = world[world.index('function partnerAside('):]
         rule = rule[:rule.index('\n}\n')+3]
         code = """
-const WIDE = 10, BESIDE = 56, placed = [[132, 132], null], companions = new Map(), gyms = {}, ground = () => ({}), outOfWay = {body() {}, step: (i, at) => at || null}
-""" + rule + """
+import { kept } from '%s'
+const WIDE = 10, BESIDE = 56, placed = [[132, 132], null], companions = new Map(), gyms = {}, ground = () => ({}), outOfWay = {body() {}, kept, step: (i, at) => at || null}
+""" % (WEB/'world/aside.js').as_uri() + rule + """
 const who = [{p: {region: 0}}, {}], beside = spot => !!partnerAside({}, {trip: {spots: [{x: 6, y: 5, ...spot}]}}, who, 0, .03)
 console.log(JSON.stringify([beside({form: 'weezing'}), beside({form: '', young: true}), beside({form: ''})]))
 """
@@ -1076,6 +1077,25 @@ console.log(JSON.stringify(out))
         covering = [c for c, (first, last, _) in zip(cases, rows) if last >= 60]
         # Only narrow places, such as a jetty or the end of a corridor, have no free ground at all.
         self.assertLess(len(covering), len(cases)*.05, covering[:8])
+
+
+class Front(unittest.TestCase):
+    """A partner of a story and a gravestone are seen whole while somebody uses them."""
+
+    def test_nobody_is_sent_right_before_them(self):
+        g, seen = Ground(), set()
+        for k, s in SPOTS.items():
+            z, x, y = s['z'], s['x'], s['y']
+            if not (s['kind'] == 'boss' or s.get('whole')) or not any(
+                    clear(center(x+d, y+1), z) for d in (-1, 1)):
+                continue  # on a jetty there is only the place before them
+            starts = [q for q in g.starts(z, x, y) if cell(q) != (x, y+1)]  # whoever is there already stays
+            for a, b in itertools.product(starts, starts):
+                for at in g.walk(z, a, b, lambda i, k=k: g.f.visit(i, k), 0):
+                    self.assertNotEqual((x, y+1), cell(at), (k, a, b))
+            if starts:
+                seen.add(k)
+        self.assertLessEqual({'village', 'valley_grave', 'bridge', 'north_bird', 'road'}, seen)
 
 
 if __name__ == '__main__':

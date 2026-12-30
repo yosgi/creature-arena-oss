@@ -288,24 +288,8 @@ msgid "再放就要倒了。让它就这样站着吧。"
 msgstr "One more and it'll fall. Let it stand just as it is."
 
 #: server/activities/map_play.py
-msgid "起身"
-msgstr "Get up"
-
-#: server/activities/map_play.py
-msgid "叮。"
-msgstr "Ting."
-
-#: server/activities/map_play.py
-msgid "咚。"
-msgstr "Dong."
-
-#: server/activities/map_play.py
 msgid "叮咚。"
 msgstr "Ting-dong."
-
-#: server/activities/map_play.py
-msgid "嗡……"
-msgstr "Hummm..."
 
 #: server/activities/map_play.py
 msgid "叮！整个山洞都跟着唱了一声。"

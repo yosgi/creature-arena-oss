@@ -14,6 +14,7 @@ const ICONS = {
   balls: '<circle cx="12" cy="12" r="10" fill="#fff3d6"/><path d="M2 12a10 10 0 0 1 20 0Z" fill="#fa6655"/><circle cx="12" cy="12" r="3" fill="#fff5cd"/>',
   bait: '<path d="M15 2v13a6 6 0 1 1-12 0l4 3" fill="none" stroke="#addde7"/><circle cx="15" cy="9" r="5" fill="#ec945e"/><path d="M12 6l6 6m-6 0 6-6" stroke="#ffdc86"/>',
   bread: '<path d="M2 14Q5 3 18 4Q26 7 20 15Q16 21 5 20Q1 19 2 14" fill="#e49140"/><path d="M6 9l3 4m1-7 3 4m1-5 3 3" stroke="#ffe698"/>',
+  lunch: '<path d="M2 9h20v12H2Z" fill="#a8452f" stroke="#ffcf96" stroke-width="1.3"/><path d="M4 11h7v8H4Z" fill="#fff4dc" stroke="none"/><path d="M13 11h7v8h-7Z" fill="#8fb45c" stroke="none"/><path d="M16.5 12l1 2 2-.4-1.2 1.7 1 1.7-2.1-.2-.7 1.6-.7-1.6-2.1.2 1-1.7-1.2-1.7 2 .4Z" fill="#ef8a3c" stroke="none"/><path d="M2 7.5V6Q12-.5 22 6v1.5Z" fill="#e8855a" stroke="#ffcf96" stroke-width="1.3"/>',
   skewer: '<path d="M4 21 20 4" fill="none" stroke="#e8c68c" stroke-width="2.4"/><path d="M4.5 13.5l4-4 5 5-4 4Z" fill="#9b4a22"/><path d="M9 9.5l3-3 5 5-3 3Z" fill="#7fae4e"/><path d="M12.5 6l3.5-3.5 5 5-3.5 3.5Z" fill="#c46c34"/><path d="M7 13.5l2 2m6-9.5 2 2" stroke="#ffd08a" stroke-width="1.4"/>',
   ball_feather: '<circle cx="12" cy="12" r="10" fill="#e9fbf4"/><path d="M2 12a10 10 0 0 1 20 0Z" fill="#2fb59a"/><path d="M7 7q5-5 10 0" fill="none" stroke="#bff7e4"/><circle cx="12" cy="12" r="3" fill="#effff8"/>',
   ball_night: '<circle cx="12" cy="12" r="10" fill="#dfe6ff"/><path d="M2 12a10 10 0 0 1 20 0Z" fill="#283e86"/><path d="M15 4a4 4 0 1 0 3 6a3 3 0 1 1-3-6Z" fill="#ffe680" stroke="none"/><circle cx="12" cy="12" r="3" fill="#f2f5ff"/>',
@@ -53,8 +54,8 @@ const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 const effectsOf = a => Object.fromEntries((a.effects || []).map(([k, s]) => [k, s]))
 
 // ---- Shop ----
-// A shop opens with the cursor on its first item. The presses that led through the talk must not buy it:
-// nothing is sold until no key was pressed for a moment.
+// A shop opens with the cursor on "back", so buying takes a step to the item first. The presses that led through
+// the talk do nothing at all, neither buy nor leave, until no key was pressed for a moment.
 export const BUY_REST = 600 // ms
 let buyFrom = -Infinity, freshTimer = 0
 export function shopOpens(box) {
@@ -67,6 +68,8 @@ export function shopOpens(box) {
     else box.classList.remove('freshShop')
   }, BUY_REST)
 }
+// For the confirm key: is this press left over from the talk?
+export const shopRests = () => !!$('fieldSheet')?.open && $('fieldSheet').classList.contains('freshShop') && buyRests()
 export function buyRests() {
   const now = performance.now()
   if (now >= buyFrom) return false
@@ -181,7 +184,7 @@ export function inventory(a, { send, index, art, look, names }) {
     if (key === 'bread') { off = !bag.bread || !!a.sprint; use = 'id="eatBread"'; left = 'sprint'; label = a.sprint ? tr('{sprint} 秒', { sprint: a.sprint }) : tr('吃一个') }
     if (BALLS.includes(key)) { on = a.ball === key; off = !bag[key] && key !== 'balls'; use = 'data-ball="' + key + '"'; label = on ? tr('使用中') : tr('选用') }
     if (TIMED.includes(key)) { off = !!fx[key]; use = 'data-use="' + key + '"'; left = key; label = fx[key] ? clock(fx[key]) : LABEL[key] }
-    if (key === 'skewer') { off = !!a.sprint; use = 'data-use="skewer"'; left = 'sprint'; label = a.sprint ? tr('{sprint} 秒', { sprint: a.sprint }) : tr('吃一个') }
+    if (['skewer', 'lunch'].includes(key)) { off = !!a.sprint; use = 'data-use="' + key + '"'; left = 'sprint'; label = a.sprint ? tr('{sprint} 秒', { sprint: a.sprint }) : tr('吃一个') }
     if (key === 'snack') { on = feeding; use = 'data-snack aria-expanded="' + feeding + '"'; label = tr('喂一只') }
     return '<button class="itemTile" data-item="' + key + '" aria-describedby="itemInfo-' + key + '" ' + use + (on ? ' aria-pressed="true"' : '') + (off ? ' aria-disabled="true"' : '') + '>' + itemIcon(key, index) +
       '<b>' + (bag[key] || 0) + '<i>/' + limit + '</i></b><strong>' + esc(name) + '</strong><em' + (left ? ' data-left="' + left + '"' : '') + '>' + label + '</em></button>'

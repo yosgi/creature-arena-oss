@@ -31,6 +31,9 @@ class Once:
     # (field, i) -> boxes in pixels of all who matter in this talk (field/staging.py): both trainers come to them, and one
     # picture shows everybody. None once they are gone.
     cast: Hook = None
+    # (field, i) -> Aside (world/boxes.py, field/beside.py): whom nobody may hide and where somebody will walk; trainers and partners
+    # step to the side when the talk opens. None: nothing now.
+    aside: Hook = None
     mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
 
 
@@ -100,6 +103,7 @@ class Episode:
     shuts: Hook = None  # (field, gate) -> True while this door is closed and not offered
     bars: Hook = None  # (field, i, gate) -> True to keep the trainer on this side
     crossed: Hook = None  # (field, i, origin, z): after a trainer changed zone
+    skip: Hook = None  # (field, i, action, value) -> True when this ends the scene that holds the trainer (holds)
     act: Hook = None  # (field, i, action, value) -> True when the story used up this input
     holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
     seated: Hook = None  # (field, i) -> True while the trainer can act but not walk
@@ -119,12 +123,17 @@ class Episode:
     hush: Hook = None
     # (field, z) -> True while something grave goes on in this zone: the two make no small talk.
     tense: Hook = None
+    # (field, i) -> True while nothing cheers on this trainer's page, also not a victory (Bond.quiet_day).
+    soft: Hook = None
     # (field, z) -> True while nobody can fish in this zone.
     dry: Hook = None
     # (field, z) -> boxes (x0, y0, x1, y1) in pixels in which no float may land now: something of the story is there.
     no_float: Hook = None
     # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
     hands: Hook = None
+    # (field, i) -> True while this trainer holds something down for the friend: a page of the friend that they read
+    # along asks nothing of them.
+    works: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or
     # None: their partner steps out of the way of it. Talks, eggs and things of map_detail.PLAY are known.
     attends: Hook = None
@@ -140,7 +149,8 @@ class Episode:
     # --- What the browser sees ---
     view: Hook = None  # (field, i, z) -> entries for the trip part of the view
     decorate: Hook = None  # (field, i, spots): labels and marks of the places in sight
-    escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None
+    escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None; a third number is its scale (.62), a fourth how far
+    # behind it walks in pixels (62)
 
     eggs: tuple = ()  # optional scenes for certain partners, see stories/eggs.py
 
@@ -152,6 +162,8 @@ class Episode:
     goals_over: dict = default(default_factory=dict)
     goal: Hook = None  # (field, i, home) -> next place, asked first; home is the outdoor zone
     later_goal: Hook = None  # (field, i) -> next place when nothing nearer is open
+    # (field, i, z) -> what to go to first on this map, {id, x, y, hint}, when the way to zone z is no gate; else None
+    way_on: Hook = None
     # (field, i, key) -> dict(id, name, z, x, y), or None. Add exact=True to point there even
     # while clues in STEPS are open.
     goal_location: Hook = None

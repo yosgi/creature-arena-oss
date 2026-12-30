@@ -189,23 +189,32 @@ export function share(on) {
   both=on; document.body.toggleAttribute('data-town-shared',on)
 }
 function raceLine() { const me=play.runners?.find(r=>r[2]===seat); return !me?'':me[7]!=null?tr('跑完啦！'):me[5]?{flower:tr('{name}停下来闻花了——喊它！', { name: me[1] }),butterfly:tr('{name}追蝴蝶去了——喊它！', { name: me[1] }),nap:tr('{name}趴下打盹了——喊它！', { name: me[1] }),dance:tr('{name}跳起舞来了——喊它！', { name: me[1] })}[me[5]]:tr('第 {lap} / {laps} 圈', { lap: Math.min(play.laps,Math.floor(me[4])+1), laps: play.laps }) }
+// The stop of the little train nearest to a place.
+export const stopFor=(stops,x,y)=>stops.reduce((a,b)=>Math.hypot(b.x-x,b.y-y)<Math.hypot(a.x-x,a.y-y)?b:a)
 function strip(town) {
   const bar=$('townBar'), stops=index?.town?.train.stops||[], text=bar.children[1], g=bar.firstChild.getContext('2d')
   let line='', list=[], point=null
+  const job=town.job?.mine&&!town.job.done?town.job:null, p=state.players[seat].pos
+  if(job&&(ride||!town.invite)) point=Math.atan2(job.y*24+12-p[1],job.x*24+12-p[0])
   if(!ride&&town.invite) { line=tr('{name}在玩「{title}」',{name:town.invite.name,title:town.invite.title}); list=[['a',tr('一起玩'),'joinTown'],['b',tr('先不了'),'passTown']] }
   else if(ride) {
     const st=trainAt(clock(state.scene.trip,now())), stop=st.stop!=null
     line=(stop?tr('{name} · 停站中', { name: stops[st.stop].name }):tr('下一站 {name} · {n} 秒', { name: stops[st.next].name, n: Math.max(1,Math.ceil(st.left)) }))+(ride.off&&!stop?' · '+tr('到站就下'):'')
-    list=[['a',ride.car?tr('挥手'):tr('拉汽笛')],['x',tr('换车厢')],...(ride.car===2?[['y',tr('叫醒爷爷')]]:[]),['b',stop?tr('下车'):ride.off?tr('再坐会儿'):tr('下站下车')]]
-  } else if(town.job?.mine && !town.job.done) {
-    const p=state.players[seat].pos, j=town.job; point=Math.atan2(j.y*24+12-p[1],j.x*24+12-p[0]); line=tr('把包裹送到{name}', { name: j.name })+(j.arrived?' · '+tr('小机器人已经到了'):'')
+    if(job&&stops.length) line+=' · '+tr('包裹给{name}，在{stop}下车最近',{name:job.name,stop:stopFor(stops,job.x,job.y).name})
+    list=[['a',ride.car?tr('挥手'):tr('拉汽笛')],['x',tr('换车厢')],...(ride.car===2&&!town.away?[['y',tr('叫醒爷爷')]]:[]),['b',stop?tr('下车'):ride.off?tr('再坐会儿'):tr('下站下车')]]
+  } else if(job) {
+    line=tr('把包裹送到{name}', { name: job.name })+(job.there?' · '+tr('小机器人已经到了'):'')
   } else { line=tr('{name} · 小火车还有 {n} 秒', { name: stops[town.wait[0]].name, n: Math.max(1,Math.ceil(town.wait[1])) }) }
   if(text.textContent!==line) text.textContent=line
   buttons(bar.lastChild,list)
-  g.clearRect(0,0,36,36); g.save(); g.translate(18,18)
+  // The arrow is the way to go: drawn larger than the other little pictures.
+  const size=point!=null?54:36
+  if(bar.firstChild.width!==size) bar.firstChild.width=bar.firstChild.height=size
+  bar.classList.toggle('way',point!=null)
+  g.clearRect(0,0,size,size); g.save(); g.translate(size/2,size/2)
   const friend=!ride&&town.invite&&state.players[1-seat]
   if(friend) art.drawOn(g,()=>art.hero(art.dressed(friend.look,friend.outfit,friend.accessories),0,15,0,null,1))
-  else if(point!=null) { g.imageSmoothingEnabled=false; g.rotate(point+PI/2); stamp(g,props.arrow(0),0,0,2) }
+  else if(point!=null) { g.imageSmoothingEnabled=false; g.rotate(point+PI/2); stamp(g,props.arrow(0),0,0,2.8) }
   else { g.imageSmoothingEnabled=false; stamp(g,scenes.wagon(0),0,10,2) }
   g.restore()
 }
@@ -392,6 +401,19 @@ const float=(g,s,x,y,k=1)=>g.drawImage(s.image,x-s.ox*k,y-s.oy*k,s.image.width*k
 const VIEW=138, HIGH={lighthouse:58,lake:20,mill:50,wreck:46,peak:50}
 const PLACE={lighthouse:tr('潮汐镇'),lake:tr('星落湖'),mill:tr('风车草原'),wreck:tr('沉船湾'),peak:tr('北风山')}
 const TOWN=Array.from({length:34},(_,n)=>[(noise(n,4)-.5)*560,noise(n,5)*56,n])
+// Words over the view, [text, x, y, size, seat, heart]: each one stays between the sides and moves
+// up until it is clear of those before it.
+const SIDE=8, HEART=10 // the frame of the window; half of what a heart before a name takes
+export function lifted(words,wide) {
+  const put=[]
+  return words.map(word=>{
+    const [s,,,size,,heart]=word, half=wide(s,size)/2+(heart?HEART:3), x=clamp(word[1],half+SIDE,W-half-SIDE), tall=size+2
+    let y=word[2]
+    for(let hit; (hit=put.find(p=>Math.abs(p.x-x)<p.half+half && y>p.y-p.tall && y-tall<p.y));) y=hit.y-hit.tall
+    put.push({x,y,half,tall})
+    return [s,x,y,size,word[4],heart]
+  })
+}
 function ferris(g,t) {
   const k=clamp(t/(play.length||34),0,1), up=Math.sin(k*PI), night=isNight(), mins=state.scene.minutes??720, dusk=mins>=990&&mins<1140
   // Each telescope glides to its latest place; the view leans a little towards the middle of both.
@@ -421,14 +443,17 @@ function ferris(g,t) {
   below.sort((a,b)=>a[0]-b[0]).forEach(([y,s,x])=>{ if(x>-24&&x<W+24) float(g,s,x,base+y,z) })
   // The window frame of the car, and everyone leaning at it.
   const sway=Math.sin(now()*.9)*2; back(g,scenes.cabin())
-  for(const [name,x,y,by] of names) { text(g,name,x,y,10,SEAT[by],'center',DARK); love(g,x,y-15,by) }
+  const hints=[]
   if(play.phase==='play') for(const [i,x] of eyes) {
     const age=play.point?.[i]!=null?t-play.point[i]:9, lx=W/2+x*VIEW+px*.4
     stamp(g,props.lens(i,age<.18),lx,h-14)
     // Pointed at nothing in particular, or still too low to see.
-    if(age<.9&&!Object.entries(play.found||{}).some(([k,by])=>Math.abs(play.places[k]-play.eye[i])<.16)) text(g,far<.5?tr('再高一点……'):tr('咦？'),lx,h-46-age*8,11,SEAT[i],'center',DARK)
+    if(age<.9&&!Object.entries(play.found||{}).some(([k,by])=>Math.abs(play.places[k]-play.eye[i])<.16)) hints.push([far<.5?tr('再高一点……'):tr('咦？'),lx,h+24-age*8,11,i]) // below the telescope: above it stand the names
   }
   const who=state.players.map((p,i)=>[p,i]).filter(([,i])=>play.seats.includes(i)||state.solo), gaze=i=>{ const x=eyes.find(q=>q[0]===i)?.[1]||0; return x<-.35?3:x>.35?5:4 }; who.forEach(([p,i],n)=>{ const x=W/2+(who.length>1?(n?66:-66):0); art.hero(art.dressed(p.look,p.outfit,p.accessories),x-16,H-6+sway*.4,gaze(i),null,2); mon(g,p.lead,x+24,H-24+sway*.4-Math.abs(Math.sin(now()*3))*(up>.8?4:0),30,gaze(i),'Idle',p.shiny) })
+  // Written last, and one above the other where two would meet; a heart stands before each name.
+  const wide=(s,size)=>{ g.font='bold '+size+'px system-ui'; return g.measureText(s).width }
+  for(const [s,x,y,size,by,heart] of [...lifted(names.map(([s,x,y,by])=>[s,x,y,10,by,true]),wide),...lifted(hints,wide)]) { text(g,s,heart?x+7:x,y,size,SEAT[by],'center',DARK); if(heart) love(g,x-wide(s,size)/2-1,y-4,by) }
   if(up>.965) text(g,tr('最高处！'),W/2,34,15,CREAM,'center',DARK)
 }
 const isNight=()=>{ const m=state?.scene.minutes??720; return m<330||m>=1140 }
@@ -460,7 +485,7 @@ function group(g,snap,wall) {
 function photo(g,t,wall) {
   const snap=play.snap
   if(play.phase==='end'&&snap) { back(g,scenes.parlour('art','#e6cf9f')); g.save(); g.translate(W/2,H/2); g.rotate(-.035); g.scale(.84,.84); g.fillStyle='#00000055'; g.fillRect(-W/2-5,-H/2-3,W+20,H+20); g.fillStyle='#fffaf0'; g.fillRect(-W/2-8,-H/2-8,W+16,H+16); g.translate(-W/2,-H/2); g.beginPath(); g.rect(0,0,W,H); g.clip(); bridge(g,snap.night); group(g,snap,0); g.restore(); return }
-  bridge(g,isNight()); const who=state.solo?[0,1]:play.seats; group(g,{seats:who.map(i=>{ const p=state.players[i]; return {look:p.look,outfit:p.outfit,accessories:p.accessories,form:p.lead,shiny:p.shiny,pose:(play.pose?.[i]||['peace'])[0]} })},wall)
+  bridge(g,isNight()); const who=play.shown||play.seats; group(g,{seats:who.map(i=>{ const p=state.players[i]; return {look:p.look,outfit:p.outfit,accessories:p.accessories,form:p.lead,shiny:p.shiny,pose:(play.pose?.[i]||['peace'])[0]} })},wall)
   g.strokeStyle='#ffffffcc'; g.lineWidth=2; for(const [x,y,a,b] of [[14,12,1,1],[W-14,12,-1,1],[14,H-12,1,-1],[W-14,H-12,-1,-1]]) { g.beginPath(); g.moveTo(x+a*18,y); g.lineTo(x,y); g.lineTo(x,y+b*14); g.stroke() }
   if(!snap) for(const i of both?play.seats:[seat]) if(play.pose?.[i]) text(g,(play.ready?.includes(i)?'✓ ':'◀ ')+play.pose[i][1]+(play.ready?.includes(i)?'':' ▶'),W/2+(both?(i?64:-64):0),24,13,SEAT[i],'center',DARK)
   if(play.count!=null) { const c=since(play.count); if(c<3) text(g,String(3-Math.floor(c)),W/2,60,40,CREAM,'center',DARK); else { g.globalAlpha=clamp(1-(c-3)/.5,0,1); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.globalAlpha=1 } }

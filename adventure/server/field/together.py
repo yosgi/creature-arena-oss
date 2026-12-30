@@ -12,6 +12,7 @@ NEAR = 6*TILE  # close enough to leave together
 WAITING = 8*TILE  # so far may one who waits for the friend walk about
 SAY_AGAIN = 5  # seconds between two remarks to a trainer who keeps pushing against an exit
 ASK_AGAIN = 10  # seconds without the question after the friend asked to wait
+TOLD = 8  # seconds that this may be asked again is on the screen
 SILENT = 12  # seconds a friend has the question on the screen before the next press takes both along
 AFRESH = 6  # of them, that many are left at least to a friend who was busy meanwhile
 WITNESS = 7*TILE  # close enough to see and hear the same thing
@@ -182,7 +183,9 @@ class Together:
         if 'refused' in asked:
             if self.now-asked['refused'] < ASK_AGAIN:
                 return dict(text=say('{name}说等一下。', name=name))
-            return dict(text=say('可以再喊{name}一次了。', name=name))
+            if self.now-asked['refused'] < ASK_AGAIN+TOLD:
+                return dict(text=say('可以再喊{name}一次了。', name=name))
+            return None
         if self.occupied(j) or scenes.cuts(self, i):
             return dict(text=say('{name}还在忙，忙完就能一起走。', name=name))
         if not self.unanswered(asked):
@@ -281,7 +284,11 @@ class Together:
             return False
         if self.results[j]:
             self.close_result(j)
-        if self.panel[j]:
+        if self.open_once(j):
+            self.talk_left(j)  # they have not read it: it comes back after the battle
+            self.reading[j] = self.panel[j] = self.listen[j] = self.mirror[j] = self.leftover[j] = None
+            self.changes[j] += 1
+        elif self.panel[j]:
             self.hush(j)
         return True
 

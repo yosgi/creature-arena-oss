@@ -1,0 +1,118 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/pines_folk.py
+msgid "杉姐"
+msgstr "Shan"
+
+#. said by 杉姐
+#: server/stories/pines_folk.py
+msgid "小心脚下，松针滑。……你们也听见有人数数了？"
+msgstr "Mind your step, the needles are slippery. ...Did you hear somebody counting, too?"
+
+#. said by B
+#: server/stories/pines_folk.py
+msgid "听见了！数到九就停。"
+msgstr "We did! It stops at nine."
+
+#. said by 杉姐
+#: server/stories/pines_folk.py
+msgid "我数树的时候，它也跟着数。回头一看，又没人。"
+msgstr "When I count my trees, it counts along. I turn round, and nobody is there."
+
+#: server/stories/pines_folk.py
+msgid "听见了，数到九就停。"
+msgstr "I did. It stops at nine."
+
+#. said by 杉姐
+#: server/stories/pines_folk.py
+msgid "小心脚下，松针滑。这片林子，我看了三年啦。"
+msgstr "Mind your step, the needles are slippery. I have looked after this wood for three years now."
+
+#. said by A
+#: server/stories/pines_folk.py
+msgid "这么多树，都是谁种的？"
+msgstr "So many trees! Who planted them all?"
+
+#. said by 杉姐
+#: server/stories/pines_folk.py
+msgid "以前学校里的孩子，一年级种一排，二年级种一排。"
+msgstr "The children of the old school. One row by the first years, one by the second years."
+
+#: server/stories/pines_folk.py
+msgid "一年级种的那排最矮，也最能喝水。"
+msgstr "The row of the first years is the smallest, and the thirstiest."
+
+#: server/stories/pines_folk.py
+msgid "别扶它。让它自己晃，根才站得稳。"
+msgstr "Do not hold it up. Let it sway, that makes the roots strong."
+
+#: server/stories/pines_folk.py
+msgid "一百零七，一百零八……你们一说话，我又得从头数。"
+msgstr "A hundred and seven, a hundred and eight... Now you spoke, and I have to start again."
+
+#: server/stories/pines_folk.py
+msgid "他们种得可齐了，隔着三步就是一棵。"
+msgstr "They planted them so neatly, one every three steps."
+
+#: server/stories/pines_folk.py
+msgid "坐吧。饭团分你一半，另一半是它的。"
+msgstr "Sit down. Half of my rice ball is for you, the other half is for this one."
+
+#: server/stories/pines_folk.py
+msgid "它不抢，就这么看着你。谁受得了？"
+msgstr "It never grabs. It just looks at you like that. Who could resist?"
+
+#: server/stories/pines_folk.py
+msgid "只捡倒下来的。站着的，一棵都不动。"
+msgstr "I only take what has fallen. I never touch one that stands."
+
+#: server/stories/pines_folk.py
+msgid "后窗里老有响动。大概是风。……大概。"
+msgstr "There is always some noise at the back window. The wind, probably. ...Probably."
+
+#: server/stories/pines_folk.py
+msgid "云往雪山那边走，明天是个好天。"
+msgstr "The clouds are moving to the snowy mountain. Tomorrow will be fine."
+
+#: server/stories/pines_folk.py
+msgid "箱子里那支笔又挪了地方。我明明放左边的。"
+msgstr "The pen in the box has moved again. I am sure I left it on the left."
+
+#: server/stories/pines_folk.py
+msgid "进来躲躲。这棚子不漏，就是挤。"
+msgstr "Come in out of the rain. This shed does not leak, it is only a squeeze."
+
+#: server/stories/pines_folk.py
+msgid "下雨天不用浇水，我最喜欢下雨天。"
+msgstr "No watering on a rainy day. I like rainy days best."
+
+#: server/stories/pines_folk.py
+msgid "昨天没人跟我数了。怪冷清的。"
+msgstr "Nobody counted along with me yesterday. It felt rather lonely."
+
+#: server/stories/pines_folk.py
+msgid "今天有人数到了十。是你们吧？"
+msgstr "Somebody counted to ten today. That was you, was it not?"
+
+#: server/stories/pines_folk.py
+msgid "窗口有人冲我挥手。我也挥了挥。"
+msgstr "Somebody waved to me from the window. So I waved back."
+
+#: server/stories/pines_folk.py
+msgid "前阵子有个背包的人问过路，往坡上去了。走得很慢，老回头看。"
+msgstr "Somebody with a pack asked me the way a while ago and went up the slope. Very slowly, and always looking back."
+
+#: server/stories/pines_folk.py
+msgid "一百零七，一百零八……别说话，要重数了。"
+msgstr "A hundred and seven, a hundred and eight... Hush, or I have to start again."
+
+#: server/stories/pines_folk.py
+msgid "在松林里，听她一棵一棵地数树。"
+msgstr "You heard her count the trees among the pines, one by one."
+
+#: server/stories/pines_folk.py
+msgid "和杉姐说话"
+msgstr "Talk to Shan"

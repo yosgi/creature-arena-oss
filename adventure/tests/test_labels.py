@@ -51,6 +51,37 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_a_hint_leaves_the_words_and_the_face_of_somebody_in_a_house_alone(self):
+        got = node("""
+          const H=await import(url+'rooms/homes.js'), view={x:0,y:0,w:400,h:260}, all=[]
+          const art={bake:()=>({}),dressed:()=>({}),hero(){},loadWild(){}}, g=new Proxy({},{get:(_,k)=>k==='measureText'?c.measureText:()=>{},set:()=>true})
+          const says=[['who','「一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？」']]
+          for(const x of [150,204,260]) {
+            L.begin(0,'both',view,performance.now(),[])
+            const s={players:[{region:0}],scene:{trip:{homes:{t:1,acts:{},says},spots:[{id:'who',home:1,outfit:'a',trainer:1,x:8,y:7}]}}}
+            H.drawHome(art,g,[],'none',0,s,[[x,130]],1,{},view)
+            const keep=L.taken().slice(); L.person(x,130,0,14).forEach(L.keepFree)
+            L.placeHints(c,[{text:'F 站上去\\n左边的脚印',x,y:130,up:0,tag:true,color:'#fff'},null],9)
+            all.push([keep.length,keep.some(k=>hit(k,L.taken().at(-1)))])
+          }
+          out(all)""")
+        self.assertEqual([[2, False]]*3, got)
+
+    def test_the_guide_of_the_showroom_speaks_from_below_while_somebody_stands_at_the_mirror(self):
+        """Her words leave both trainers, both partners and the mirror free, at every size of the view."""
+        got = node("""
+          const H=await import(url+'rooms/homes.js'), all=[]
+          const art={bake:()=>({}),dressed:()=>({}),hero(){},loadWild(){}}, g=new Proxy({},{get:(_,k)=>k==='measureText'?c.measureText:()=>{},set:()=>true})
+          const says=[['sprout_guide','「一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？」']]
+          for(const view of [{x:0,y:0,w:360,h:290},{x:40,y:60,w:220,h:230}]) for(const sprout of [{show:[1,[]],pads:[0,1]},{show:null,pads:[0,-1]},{show:null,pads:[-1,-1]}]) {
+            L.begin(0,'both',view,performance.now(),[])
+            const s={players:[{region:0}],scene:{trip:{sprout,homes:{t:1,acts:{},says},spots:[{id:'sprout_guide',home:1,outfit:'a',trainer:1,x:11,y:9}]}}}
+            H.drawHome(art,g,[],'none',0,s,[],1,{},view)
+            const box=L.taken().at(-1); all.push([box[1]>9*24+20,box[3]<=view.y+view.h])
+          }
+          out(all)""")
+        self.assertEqual([[True, True], [True, True], [False, True]]*2, got)
+
     def test_a_bubble_at_the_edge_of_a_view_lies_beside_or_below_but_never_over_the_face(self):
         got = node("""
           const view={x:0,y:0,w:400,h:260}, seen=[]
@@ -381,6 +412,20 @@ class ChapterCard(unittest.TestCase):
           const seen={x:600,y:0}, stick=[600,400,860,563]
           const top=run(700,220,seen,[stick]);out([top+250<=600||top,clear(top,seen,[[700,220]])])""")
         self.assertEqual([True, True], got)
+
+
+class PartnerCard(unittest.TestCase):
+    """The card of a new partner on a screen of 1280 x 720, showing 640 x 360 of the world."""
+    def test_it_lies_beside_people_and_what_they_say(self):
+        got = node("""
+          globalThis.document??={documentElement:{lang:'zh',classList:{contains:()=>false}}}
+          const {besidePeople:put}=await import(url+'field/card_place.js'), W=330, H=300, seen={x:100,y:50,w:640,h:360}
+          const words=[380,170,470,200], people=[...L.person(420,240),...L.person(450,240)]
+          const free=(at,rects,area)=>{ const x=area[0]+(area[2]-area[0]-W)/2+at[0], y=(720-H)/2+at[1]
+            return x>=area[0]&&x+W<=area[2]&&y>=0&&y+H<=720&&!rects.some(([a,b,c,d])=>x<(c-100)*2&&x+W>(a-100)*2&&y<(d-50)*2&&y+H>(b-50)*2) }
+          const all=[0,0,1280,720], left=[0,0,640,720], rects=[...people,words], near=[...L.person(180,240)]
+          out([put(W,H,all,2,seen,[]),free(put(W,H,all,2,seen,rects),rects,all),free(put(W,H,left,2,seen,near),near,left),put(W,H,all,2,seen,[[400,200,440,240,.4]])])""")
+        self.assertEqual([[0, 0], True, True, [0, 0]], got)
 
 
 class Behind(unittest.TestCase):

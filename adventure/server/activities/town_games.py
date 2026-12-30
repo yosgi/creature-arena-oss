@@ -153,6 +153,7 @@ class Play:
             self.press(i, k)
         elif self.f.now-self.end > AGAIN:
             if k == 'a':
+                self.f.town_shut[i] = (self.f.now, self.kind)
                 self.f.town_leave(i)
             elif k == 'x' and self.ending():
                 self.f.town_again(self)
@@ -329,7 +330,7 @@ class Koi(Play):
     def summary(self, i):
         n = sum(q['by'] is not None for q in self.fish)
         torn = sum(h['broken'] for h in self.hands.values())
-        text = say('一共捞起 {n} 条，看够了又一条条放回水里。', n=n) if n else '一条也没捞着，鲤鱼王倒是跳起来给你们鼓了鼓掌。'
+        text = '捞起一条，看够了又放回水里。' if n == 1 else say('一共捞起 {n} 条，看够了又一条条放回水里。', n=n) if n else '一条也没捞着，鲤鱼王倒是跳起来给你们鼓了鼓掌。'
         return text+(say('破了 {torn} 张网，老板笑得直拍腿。', torn=torn) if torn else '')
 
     def bar(self, i):
@@ -615,7 +616,7 @@ class Ferris(Play):
             self.joined(i)
 
     def joined(self, i):
-        self.eye[i] = .12 if i else -.12
+        self.eye[i] = .56 if i else -.44  # between two places, and far enough apart for what is written above each
 
     def late(self):
         return self.t < self.limit-8
@@ -771,6 +772,7 @@ class Photo(Play):
     how = '左右换姿势，按 A 就准备好了。数到三，看镜头！'
     limit, ready_time, HURRY = 45, 3, 15
     late_time = 35
+    BESIDE = 60  # pixels
 
     def setup(self):
         self.pose = {self.seats[0]: 0}
@@ -799,13 +801,20 @@ class Photo(Play):
             self.ready.add(i)
             self.ready_at = self.t
 
+    def shown(self):
+        """Who is in the picture: also a friend who stands beside them without a hand in it."""
+        f, i = self.f, self.seats[0]
+        p, q = f.players[i], f.players[1-i]
+        beside = q['region'] == p['region'] and dist(p['pos'], q['pos']) < self.BESIDE and not f.fights[1-i]
+        return [0, 1] if f.solo or len(self.seats) > 1 or beside else [i]
+
     def step(self, dt):
         if self.count is None and (self.ready >= set(self.seats) or self.t > self.limit-6
                                    or self.ready and self.t-self.ready_at > self.HURRY):
             self.count = self.t
         if self.count is not None and self.snap is None and self.t-self.count > 3:
             f = self.f
-            who = [0, 1] if f.solo else list(self.seats)
+            who = self.shown()
             self.snap = dict(place='bridge', night=f.life.night(f.now), day=f.life.day(f.now),
                              seats=[
                 dict(look=f.players[i]['look'], outfit=f.players[i].get('outfit', ''),
@@ -824,7 +833,7 @@ class Photo(Play):
         return [['left', '◀'], ['a', '拍！'], ['right', '▶']]
 
     def state(self):
-        return dict(pose={i: SNAPS[n] for i, n in self.pose.items()}, ready=sorted(self.ready),
+        return dict(pose={i: SNAPS[n] for i, n in self.pose.items()}, ready=sorted(self.ready), shown=self.shown(),
                     count=None if self.count is None else round(self.t-self.count, 2),
                     snap=self.snap)
 

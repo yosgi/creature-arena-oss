@@ -48,6 +48,12 @@ def regions(field, episode):
     return frozenset(own_regions(episode))
 
 
+def battles(field, i, key):
+    """Whether this trainer is in the battle at this place or reads its result. An Encounter in the wild has no site."""
+    trial, result = field.fights[i], field.results[i]
+    return bool(getattr(trial, 'site', {}).get('id') == key or result and result.get('site') == key)
+
+
 def playing(field, but=''):
     """Every region where a story shows something; but: the name of a story that does not count."""
     return frozenset().union(*(regions(field, e) for e in episodes() if e.playing and e.name != but))
@@ -210,7 +216,7 @@ def refuses(field, i, action, value):
     if kind is GOES_ON or action == 'challenge' and type(value) is not int or field.fights[i] or field.results[i]:
         return ''
     if kind is ANSWERS:
-        return HUSH if star(field, i) else BUSY if star(field, 1-i) and action == 'bond' else ''
+        return scene_of(field, i)[1] or HUSH if star(field, i) else BUSY if star(field, 1-i) and action == 'bond' else ''
     # An invitation is shown, and can be accepted, while a bell still rings.
     story, words = scene_of(field, i, but='map_play' if action == 'reply' else '')
     if kind is WAITS:

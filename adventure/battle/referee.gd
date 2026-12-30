@@ -9,6 +9,7 @@ const BattleConfig = preload("res://scripts/battle/battle_config.gd")
 const TacticsAI = preload("res://scripts/battle/tactics_ai.gd")
 const StoryStand = preload("res://scripts/battle/story_stand.gd")
 const Comeback = preload("res://scripts/battle/comeback.gd")
+const Tandem = preload("res://scripts/battle/tandem.gd")
 const TimedPress = preload("res://scripts/battle/timed_press.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
@@ -137,6 +138,8 @@ func _initialize():
 	var timed = TimedPress.new()
 	runner.sim.timed = timed
 	var waiting := []   # cards pressed while the field stands still
+	var tandem := Tandem.new()
+	var next_n := {}    # side -> number of the last word about who comes next
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
 	if auto_seats[1]:
@@ -156,10 +159,13 @@ func _initialize():
 			sides[1] = "a2"
 			joined = true
 			comeback.allow("a2", cmd.join)
+		var partners := []   # trainers who are there and want timed cards: two of them can use their ultimates together
 		for i in 2:
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)) and not wild)
 			if wild and not joined and i == 1:
 				ai = false
+			if ai:
+				runner.sim.next_up.erase(sides[i])   # the choice of a trainer who is away steers nobody
 			if ai != auto_seats[i]:
 				runner.sim.set_tactics(sides[i], ai)
 				auto_seats[i] = ai
@@ -168,15 +174,24 @@ func _initialize():
 				comeback.absent[sides[i]] = true
 			else:
 				comeback.absent.erase(sides[i])
-			# The same for timed presses; a wild partner has nobody to press either.
+			# The same for timed cards; a wild partner has nobody to press either.
 			var timing: Array = cmd.get("timing", [])
 			if ai or i >= timing.size() or not timing[i] is Dictionary or (wild and not joined and i == 1):
 				timed.leave(sides[i])
 			else:
 				timed.seat(sides[i], str(timing[i].get("mode", "on")), bool(timing[i].get("known", false)))
-		for press in cmd.get("presses", []):
-			if not (wild and not joined and int(press.seat) == 1):
-				timed.press(runner.sim, sides[int(press.seat)], press.get("prompt"), press.get("off"))
+				if str(timing[i].get("mode", "on")) != "off":
+					partners.append(sides[i])
+		# Whom a trainer wants next (shared-hand.js). Only somebody of the own team; whether they can come is asked when the
+		# active one has fainted.
+		for word in cmd.get("next_up", []):
+			var side: String = sides[int(word.seat)]
+			if not (wild and not joined and int(word.seat) == 1) and str(word.unit) in runner.sim.teams.get(side, []):
+				runner.sim.next_up[side] = str(word.unit)
+				next_n[side] = int(word.n)
+		# "No press this time", from the page of that seat (game/timing.js). Before the cards, as it was said before them.
+		for word in cmd.get("passes", []):
+			timed.let_go(runner.sim, sides[int(word.seat)], int(word.prompt))
 		if spec.has("phase") and not phase:
 			var boss = runner.sim.get_active_unit(enemy)
 			if boss != null and boss.is_alive() and boss.hp_ratio() <= 0.5:
@@ -184,13 +199,22 @@ func _initialize():
 				runner.apply_opening_terrain(spec.phase, enemy)
 				runner.sim.apply_shield(boss, 3.0, 0.35)
 				boss.signature_charge = 1.0
+		var still: bool = comeback.frozen() or timed.is_standing()
+		if not still:
+			tandem.tick(runner.sim, partners)
 		var rejections := [[],[]]
 		waiting.append_array(cmd.cards)
-		var actions := [] if comeback.frozen() else waiting
-		if not comeback.frozen():
+		var actions := waiting
+		if not still:
 			waiting = []
-		elif waiting.size() > 8:
-			waiting = waiting.slice(-8)
+		else:
+			# Only the answer to the hit that brought the evolution on, or that is about to beat a creature, is played at
+			# once (timed_press.gd).
+			var answer := func(action) -> bool:
+				var side: String = sides[int(action.seat)]
+				return timed.answers(side, str(runner.sim.rules.find_card(side, str(action.card.get("card_id", ""))).get("kind", "")))
+			actions = waiting.filter(answer)
+			waiting = waiting.filter(func(action): return not answer.call(action)).slice(-8)
 		for action in actions:
 			var idx := int(action.seat)
 			if wild and not joined and idx == 1:
@@ -202,6 +226,14 @@ func _initialize():
 				continue
 			if spec.has("parties") and str(card.card_id).contains("evolve"):
 				continue
+			# Too late for the creature it was meant for: nothing is spent, and whoever came in gets no shield.
+			if timed.missed(sides[idx], card.get("timed")):
+				rejections[idx].append({"type":"card_rejected","card_id":card.card_id,"side":sides[idx],"reason":"target_fainted"})
+				continue
+			# Both ultimates at once: the first press waits for the friend's.
+			var own_card: Dictionary = runner.sim.rules.find_card(sides[idx], str(card.card_id))
+			if own_card.get("kind") == "signature" and str(own_card.unit_id) == str(runner.sim.active.get(sides[idx], "")) and tandem.press(runner.sim, partners, sides[idx]):
+				continue
 			# Lightweight hand controls ask the referee to aim at the live state.
 			if card.target.get("auto_aim", false) == true:
 				var held: Dictionary = runner.sim.rules.find_card(sides[idx], card.card_id)
@@ -209,11 +241,16 @@ func _initialize():
 				if held.get("kind") == "signature" and caster != null:
 					var aim: Dictionary = runner.sim.best_signature_aim(caster, str(held.move_id))
 					card.target = {"point":aim.get("point", card.target.get("point", caster.position))}
+			var kind := str(runner.sim.rules.find_card(sides[idx], card.card_id).get("kind", ""))
+			var own := str(runner.sim.active.get(sides[idx], ""))
 			var result = runner.try_play(sides[idx],card.card_id,card.target)
-			if not result.ok:
+			if result.ok:
+				timed.played(runner.sim, sides[idx], kind, own if kind == "swap" else str(card.target.get("unit_id", own)), card.get("timed"))
+			else:
 				rejections[idx].append({"type":"card_rejected","card_id":card.card_id,"side":sides[idx],"reason":result.reason})
 		runner.advance(float(cmd.delta))
 		var events = runner.drain()
+		var together: Dictionary = tandem.state(runner.sim, partners)
 		var packets := []
 		for i in 2:
 			var stream = Runner.filter_events(events,sides[i])
@@ -229,6 +266,10 @@ func _initialize():
 				# Names in the language of this seat. The simulation itself never reads the locale.
 				Loc.set_locale(str(cmd.get("locales", ["zh_CN", "zh_CN"])[i]))
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
+				# Who has pressed waits; who has a lit card is asked for nothing else until that is over (busy).
+				var whose := "" if together.first == "" else "me" if together.first == sides[i] or together.answered else "friend"
+				packet.controls.tandem = {"on":together.on, "first":whose, "left":together.left, "busy":sides[i] in together.busy, "pair":partners.size() == 2}
+				packet.controls.next = {"unit":str(runner.sim.next_up.get(sides[i], "")), "n":int(next_n.get(sides[i], 0))}
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,
 			"evolved":comeback.done.map(func(uid): return [sides.find(runner.sim.units[uid].side), runner.sim.units[uid].slot]),
@@ -319,8 +360,8 @@ func _hand_controls(sim, side: String, hand: Array) -> Dictionary:
 				# swapping offers each living reserve independently.
 				if kind == "shield" and (active == null or entry.unit_id != active.id):
 					continue
-				if kind == "swap" and entry.reason == "fainted":
-					continue
+				if kind == "swap" and sim.units[entry.unit_id].state != "benched":
+					continue   # fainted, or out on the field as a partner
 				targets.append({"target":{"unit_id":entry.unit_id}, "name":Loc.t(entry.name_key),
 					"ok":entry.ok, "reason":entry.reason})
 		var control := {"id":id, "kind":kind, "title":title,

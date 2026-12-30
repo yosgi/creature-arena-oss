@@ -12,6 +12,7 @@ from world.gym_plans import GATED, PLANS, cells
 from world.regions import GYM_ROOMS, Z, cell, center
 
 HINT_AFTER = 3
+HEARD = 7*24  # pixels at which a student's own bubble is in the picture for sure
 IDLE_HINT = 75  # also give a hint after this long without progress
 REACH = 46  # as for other places: closer than this to act
 ENTRANCE = 2.6  # entrance of the leader
@@ -75,6 +76,9 @@ class Room:
     def near(self, i, spot, reach=REACH):
         return dist(self.f.players[i]['pos'], center(*spot)) <= reach
 
+    def tasting(self):
+        return False
+
     def step(self):
         """Progress: restart the timer before the next hint."""
         self.progress = self.f.now
@@ -93,8 +97,11 @@ class Room:
         self.step()
         key = 'gym_staff:%s:0' % self.leader
         self.said = dict(key=key, text=self.hint(), at=self.f.now)
-        name = self.f.gym_guide(self.leader)['name']
+        guide = self.f.gym_guide(self.leader)
+        name = guide['name']
         for i in self.seats():
+            if dist(self.f.players[i]['pos'], center(guide['x'], guide['y'])) < HEARD:
+                continue  # the words stand above the student's head in this picture
             self.f.notice(i, name+'：「'+self.hint()+'」')
 
     def hint(self):
@@ -162,7 +169,9 @@ class Room:
                 self.release(i)
         if not self.open:
             self.update()
-            if (self.f.now-self.progress > IDLE_HINT and seats
+            if self.tasting():
+                self.step()  # nobody can work now, and nobody is taught in the middle of it
+            elif (self.f.now-self.progress > IDLE_HINT and seats
                 and not any(self.f.fights[i] for i in seats)):
                 self.tip()
         s = self.stage
@@ -569,10 +578,19 @@ class Maple(Room):
         self.mate_at = f.now+1.5
         self.pause = 0  # a short pause between menus
         self.last = None  # latest packing result, for picture and sound
-        self.menu = self.pick(self.ROUNDS[0])
+        self.rounds = self.ROUNDS
+        self.menu = self.pick(self.rounds[0])
 
     def pick(self, n):
         return self.rng.sample(self.FOODS, n)
+
+    def taste(self):
+        """Somebody at the end of the conveyor eats as fast as they pack: twice as many boxes this time."""
+        if not self.open and not self.tasted():
+            self.rounds = self.ROUNDS*2
+
+    def tasted(self):
+        return len(self.rounds) > len(self.ROUNDS)
 
     def wanted(self):
         """Items still missing from the menu and not on the conveyor."""
@@ -585,13 +603,18 @@ class Maple(Room):
         self.serial += 1
         self.belt.append(dict(id=self.serial, kind=kind, x=x, at=self.f.now))
 
+    def tasting(self):
+        scene = self.f.egg_scene
+        return bool(scene and scene['egg'].z == self.z)
+
     def helper(self):
         """Which half the partner does now: 'pack', 'cut' or '' when no help is needed.
         For one trainer the partner cuts while they stand at the packing table and packs
-        otherwise. For two it steps in after two misses.
+        otherwise. For two it steps in after two misses. Nobody helps while the partner tastes at the
+        end of the belt in an easter egg.
         """
         seats = self.seats()
-        if not seats:
+        if not seats or self.tasting():
             return ''
         at_box = any(self.near(i, self.PACK, 40) for i in seats)
         if self.alone(seats[0]):
@@ -641,13 +664,15 @@ class Maple(Room):
             return
         self.round += 1
         self.mark('done', '')
-        if self.round >= len(self.ROUNDS):
-            return self.unlock('「两份便当，齐活！」饭厅的门推开了，香味一下子涌出来。')
+        if self.round >= len(self.rounds):
+            return self.unlock('「四份便当，齐活！」饭厅的门推开了，香味一下子涌出来。' if self.tasted()
+                               else '「两份便当，齐活！」饭厅的门推开了，香味一下子涌出来。')
         self.pause = self.f.now+2
         self.box, self.belt, self.cuts = [], [], {}
-        self.menu = self.pick(self.ROUNDS[self.round])
+        self.menu = self.pick(self.rounds[self.round])
         for i in self.seats():
-            self.f.notice(i, '第一份装好了！双胞胎又喊了一张新菜单。')
+            self.f.notice(i, say('装好 {n} 份了，一共要 {all} 份！双胞胎又喊了一张新菜单。',
+                                 n=self.round, all=len(self.rounds)))
 
     def update(self):
         now = self.f.now
@@ -673,11 +698,13 @@ class Maple(Room):
             elif x >= self.END:
                 self.belt.remove(item)
                 self.mark('eat', item['kind'])
+                if self.tasting():
+                    continue
                 if item['kind'] in self.wanted():
                     self.missed += 1
                     if self.missed == 2:
-                        for i in seats:
-                            self.f.notice(i, say('{mate}看不下去了，跑来帮忙装盒。', mate=self.f.gym_mate(i)))
+                        for i in seats:  # the partner who goes there (mates), not everybody's own
+                            self.f.notice(i, say('{mate}看不下去了，跑来帮忙装盒。', mate=self.f.gym_mate(seats[0])))
                 elif item['kind'] not in self.STRAYS and mate == 'pack':
                     self.fail(say('多切的{item}被伙伴一口吃掉了。看看菜单还缺什么？', item=self.NAMES[item['kind']]),
                               seats)
@@ -698,15 +725,15 @@ class Maple(Room):
                    else self.STATIONS[self.FOODS.index(busy[0]) if busy else 3])]]
 
     def hint(self):
-        return say('菜单还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。',
-                   names=listing(self.NAMES[k] for k in self.wanted()))
+        return say('一共要装 {all} 份，已经好了 {n} 份。这一份还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。',
+                   all=len(self.rounds), n=self.round, names=listing(self.NAMES[k] for k in self.wanted()))
 
     def state(self, i):
         now = self.f.now
         if self.open:
-            return dict(menu=[], box=[], belt=[], cuts=[], mate='', last=self.last)
+            return dict(menu=[], box=[], belt=[], cuts=[], mate='', last=self.last, tasting=self.tasting())
         return dict(menu=self.menu, box=self.box, round=self.round, mate=self.helper(),
-                    last=self.last,
+                    last=self.last, tasting=self.tasting(),
                     belt=[[m['id'], m['kind'], round(self.x(m), 2)] for m in self.belt],
                     cuts=[[who, self.FOODS.index(kind)] for who, (kind, _) in self.cuts.items()])
 

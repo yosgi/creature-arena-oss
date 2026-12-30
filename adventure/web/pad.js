@@ -40,10 +40,9 @@ export function choiceKey(slot) {
   const root = globalThis.document?.documentElement
   return !root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch ? keyName(slot === 'leave' ? 'X' : slot === 'start' ? 'Start' : slot.toUpperCase()) : { a: 'E', b: 'Q', x: 'F', y: 'Y', leave: 'Esc', start: 'Esc' }[slot]
 }
-// Solo battles on a keyboard: E, Q, F and R play the cards, space the ultimate, G answers a timed
-// press.
-export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb', g: 'rb' }
-const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: tr('空格'), RB: 'G', Start: '' }
+// Solo battles on a keyboard: E, Q, F and R play the cards, space the ultimate.
+export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb' }
+const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: tr('空格'), Start: '' }
 export function battleKey(key) {
   const root = globalThis.document?.documentElement
   if (!root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch) return keyName(key)
@@ -61,8 +60,13 @@ export function buttonFace(k, label, couch, onPad) {
   return /^[◀▶]$/.test(label) && /^[◀▶←→]$/.test(key) ? [key, ''] : [key, label]
 }
 // Replace A / B / X / Y in instructions from the server by this device's keys. No lookbehind: older
-// Safari fails to parse it, which breaks the whole client.
-export const sayKeys = (text, name) => text.replace(/(^|[^A-Za-z])([ABXY])(?![A-Za-z])/g, (_, before, k) => before + name(k.toLowerCase()))
+// Safari fails to parse it, which breaks the whole client. "A paper net tears." begins with a word, not with a key:
+// an instruction names its keys inside the sentence ("press A to aim").
+const ARTICLE = /^A [a-z]/
+export const sayKeys = (text, name) => text.replace(/(^|[^A-Za-z])([ABXY])(?![A-Za-z])/g, (all, before, k, at) => {
+  const from = at + before.length
+  return ARTICLE.test(text.slice(from)) && /(^|[.!?…:]["”’)]*\s+)["“‘(]*$/.test(text.slice(0, from)) ? all : before + name(k.toLowerCase())
+})
 // Fixed key labels in the interface: data-keycap holds the controller name and refreshKeycaps
 // rewrites the text when the device changes.
 export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'
@@ -142,9 +146,9 @@ export function preferred(list) {
   // The wardrobe starts on what is worn.
   const worn = list.find(el => el.matches('[data-outfit][aria-pressed=true]'))
   if (worn) return worn
-  // A shop starts on the first thing one can buy; presses left over from the talk buy nothing (buyRests).
-  const ware = list.find(el => el.matches('[data-buy], #purchase') && !minor(el))
-  if (ware) return ware
+  // A shop starts on "back": whoever goes on pressing A after the talk must not buy anything (shopRests).
+  const out = list.find(el => el.id === 'closeSheet')
+  if (out && list.some(el => el.matches('[data-buy], #purchase') && !minor(el))) return out
   const first = list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
   // Only "back" is left (journal): focus the current tab, or the first A would close the page at
   // once.

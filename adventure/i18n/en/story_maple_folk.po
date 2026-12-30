@@ -1,0 +1,248 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/maple_folk.py
+msgid "阿九"
+msgstr "Nine"
+
+#: server/stories/maple_folk.py
+msgid "芝芝"
+msgstr "Gigi"
+
+#: server/stories/maple_folk.py
+msgid "老靴"
+msgstr "Old Boots"
+
+#: server/stories/maple_folk.py
+msgid "阿哇"
+msgstr "Wow"
+
+#: server/stories/maple_folk.py
+msgid "阿律"
+msgstr "Nodding Lu"
+
+#: server/stories/maple_folk.py
+msgid "蛾嫂"
+msgstr "Mrs. Moth"
+
+#: server/stories/maple_folk.py
+msgid "小丰"
+msgstr "Fenn"
+
+#: server/stories/maple_folk.py
+msgid "棉姨"
+msgstr "Auntie Cotton"
+
+#: server/stories/maple_folk.py
+msgid "这辆就是我开的。那时候她是全镇最快的。"
+msgstr "This is the one I drove. She was the fastest thing in town back then."
+
+#: server/stories/maple_folk.py
+msgid "把手上那只手印，你把手放上去试试。……大一点吧？那是我的。"
+msgstr "Put your hand where the handle is worn. ...A bit big? That was mine."
+
+#: server/stories/maple_folk.py
+msgid "坐一会儿就走，小火车还等着我去打瞌睡。"
+msgstr "I will just sit a while. The little train is waiting for me to doze in it."
+
+#: server/stories/maple_folk.py
+msgid "听说你们赢了双胞胎。他们小时候也坐过这车，一人占一边窗。"
+msgstr "I hear you beat the twins. They rode in her too when they were small, one at each window."
+
+#: server/stories/maple_folk.py
+msgid "北边那条线，我年轻时替人开过一趟。冷得很，我把帽子拉到了鼻子上。"
+msgstr "I drove the northern line once when I was young, for a friend. So cold that I pulled my cap down to my nose."
+
+#: server/stories/maple_folk.py
+msgid "我数过了，镇上一共有九十九只猫。"
+msgstr "I've counted them. There are ninety-nine cats in this town."
+
+#: server/stories/maple_folk.py
+msgid "不对，刚才那只数过两遍。"
+msgstr "Wait, no. I counted that last one twice."
+
+#: server/stories/maple_folk.py
+msgid "晚上只数眼睛就行，两只算一只。"
+msgstr "At night I only count the eyes. Two make one cat."
+
+#: server/stories/maple_folk.py
+msgid "有一只只睁一只眼，我不知道该怎么算。"
+msgstr "One of them keeps an eye shut. I have no idea how to count that one."
+
+#: server/stories/maple_folk.py
+msgid "下雨天猫都不见了。今天先记零只。"
+msgstr "The cats all vanish when it rains. I am putting down zero for today."
+
+#: server/stories/maple_folk.py
+msgid "你们打赢了那对双胞胎？道馆后门那只也看见了，它点了头。"
+msgstr "You beat the twins? The cat at the back door of the gym saw it too. It nodded."
+
+#: server/stories/maple_folk.py
+msgid "屋顶上有猫吗？……没有啊。那就是九十八只。"
+msgstr "Any cats up on the roof? ...No? Then it is ninety-eight."
+
+#: server/stories/maple_folk.py
+msgid "我约了三个朋友，来了五个。"
+msgstr "I invited three friends, and five turned up."
+
+#: server/stories/maple_folk.py
+msgid "多出来的两位正在吃我的冰淇淋。"
+msgstr "The other two are eating my ice cream."
+
+#: server/stories/maple_folk.py
+msgid "五个人都说改天请我。没有一个说是哪天。"
+msgstr "All five said they will treat me some day. Nobody said which day."
+
+#: server/stories/maple_folk.py
+msgid "下雨他们也来了。来了六个。"
+msgstr "They came in the rain as well. Six of them."
+
+#: server/stories/maple_folk.py
+msgid "赢了要庆祝吧？去哪家？我就问问，没说我也去。"
+msgstr "You won, so you will celebrate, right? Where? I am only asking. I never said I was coming."
+
+#: server/stories/maple_folk.py
+msgid "那么高的楼上能看见冰淇淋摊吗？排队的人多不多？"
+msgstr "Can you see the ice cream stall from up there? Is the queue long?"
+
+#: server/stories/maple_folk.py
+msgid "刚钓上来的靴子，左脚的。"
+msgstr "I've just fished up a boot. A left one."
+
+#: server/stories/maple_folk.py
+msgid "右脚那只昨天钓到的，正好一双！"
+msgstr "And I caught the right one yesterday. That makes a pair!"
+
+#: server/stories/maple_folk.py
+msgid "傍晚钓上来的都是拖鞋。鞋也要下班。"
+msgstr "In the evening I only catch slippers. Shoes have to knock off some time too."
+
+#: server/stories/maple_folk.py
+msgid "雨天水涨，靴子浮得高。我这身雨衣也是钓的。"
+msgstr "The water rises in the rain and the boots float high. I fished out this raincoat too."
+
+#: server/stories/maple_folk.py
+msgid "听说双胞胎输给你们了。来，这只左脚的……算了，你们穿不下。"
+msgstr "I hear the twins lost to you. Here, take this left one... never mind, it would not fit you."
+
+#: server/stories/maple_folk.py
+msgid "铁轨那头冷。要去的话，先找我挑一双厚的。"
+msgstr "It is cold where those rails go. If you ever leave, come and pick a thick pair first."
+
+#: server/stories/maple_folk.py
+msgid "我家伙伴坐摩天轮，会一直喊「哇」。"
+msgstr "My partner shouts “Wow!” the whole way round on the Ferris Wheel."
+
+#: server/stories/maple_folk.py
+msgid "其实喊的是我。"
+msgstr "All right, it's me who shouts."
+
+#: server/stories/maple_folk.py
+msgid "晚上坐更好，看不见有多高。"
+msgstr "It is better at night. You cannot see how high you are."
+
+#: server/stories/maple_folk.py
+msgid "……其实看得见。"
+msgstr "...Actually, you can."
+
+#: server/stories/maple_folk.py
+msgid "下雨天轮子照转。我一点也不高兴。真的。"
+msgstr "The wheel keeps turning in the rain. I am not happy about it at all. Really."
+
+#: server/stories/maple_folk.py
+msgid "在双胞胎面前也没喊「哇」？你们真沉得住气。"
+msgstr "You never shouted “Whoa” in front of the twins? You really keep your cool."
+
+#: server/stories/maple_folk.py
+msgid "你们上过屋顶了？没有栏杆那种？……有啊。那我也不去。"
+msgstr "You went up on the roof? One without a railing? ...It has one? I am still not going."
+
+#: server/stories/maple_folk.py
+msgid "送货机器人见人就点头。"
+msgstr "The delivery robot nods at everyone it meets."
+
+#: server/stories/maple_folk.py
+msgid "所以我也见它就点头，已经点了一早上了。"
+msgstr "So I nod back every time. I've been nodding all morning."
+
+#: server/stories/maple_folk.py
+msgid "它收工前也点了一下。我想那是「明天见」。"
+msgstr "It nodded once more before it finished work. I think that means “See you tomorrow”."
+
+#: server/stories/maple_folk.py
+msgid "恭喜！……你看，它也朝你点头了。"
+msgstr "Congratulations! ...Look, it nodded at you too."
+
+#: server/stories/maple_folk.py
+msgid "那栋楼里的人也点头，可是没有机器人点得认真。"
+msgstr "The people in that tower nod too, but not as earnestly as the robot does."
+
+#: server/stories/maple_folk.py
+msgid "新路灯晚上特别亮，我家窗台上天天有蛾子开会。"
+msgstr "The new street lamps are so bright that the moths hold a meeting on my windowsill every night."
+
+#: server/stories/maple_folk.py
+msgid "它们比我们睡得还晚。"
+msgstr "They stay up later than we do."
+
+#: server/stories/maple_folk.py
+msgid "今晚来了十二只。最大的那只坐在主位上。"
+msgstr "Twelve came tonight. The biggest one took the head of the table."
+
+#: server/stories/maple_folk.py
+msgid "你们赢的那天晚上，蛾子绕着道馆的灯转了好久。"
+msgstr "The night you won, the moths circled the gym lamps for ages."
+
+#: server/stories/maple_folk.py
+msgid "你们从屋顶往下看，我家窗台是不是最热闹？"
+msgstr "When you looked down from the roof, was my windowsill the liveliest of all?"
+
+#: server/stories/maple_folk.py
+msgid "赛跑那天，我的伙伴拿了第三。"
+msgstr "On race day, my partner came third."
+
+#: server/stories/maple_folk.py
+msgid "一共三只。我们庆祝了一整晚！"
+msgstr "Out of three. We celebrated all night!"
+
+#: server/stories/maple_folk.py
+msgid "我们每天晚上还练一圈。它练，我喊。"
+msgstr "We still do a lap every evening. My partner runs, I cheer."
+
+#: server/stories/maple_folk.py
+msgid "雨天不练。它说的。我听它的。"
+msgstr "No training in the rain. My partner says so, and I do as I am told."
+
+#: server/stories/maple_folk.py
+msgid "第一名是什么感觉？……和第三名差不多吧？我们那天也特别高兴。"
+msgstr "What does first place feel like? ...Much like third, I suppose? We were so happy that day too."
+
+#: server/stories/maple_folk.py
+msgid "从屋顶跑下来要多久？别真跑，我就是问问。"
+msgstr "How long does it take to run down from the roof? Please do not try. I am only asking."
+
+#: server/stories/maple_folk.py
+msgid "在这儿晾被子，会多出一股红叶味。"
+msgstr "Hang your quilt out here, and it comes in smelling of autumn leaves."
+
+#: server/stories/maple_folk.py
+msgid "小火车一过，被子还会朝你招手。"
+msgstr "And when the little train goes by, the quilt waves at you."
+
+#: server/stories/maple_folk.py
+msgid "太阳下山了，再晒就晒进月亮了。凉的。"
+msgstr "The sun is down. Leave them out any longer and the moon gets in. That is chilly."
+
+#: server/stories/maple_folk.py
+msgid "快帮我看看，还有没有落下的？……没有？那就好。"
+msgstr "Quick, have a look, did I forget any? ...No? Good."
+
+#: server/stories/maple_folk.py
+msgid "赢了也要好好睡觉。被子晒过，做的梦都是干的。"
+msgstr "Winners need their sleep too. Under an aired quilt even your dreams stay dry."
+
+#: server/stories/maple_folk.py
+msgid "往北走？那边冷。被子可不能只带一条。"
+msgstr "Going north? It is cold there. One quilt will not do."

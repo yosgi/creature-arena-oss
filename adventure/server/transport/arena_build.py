@@ -13,7 +13,7 @@ PROJECT = Path(__file__).resolve().parents[3]
 SOURCES = ('project.godot', 'export_presets.cfg', 'scenes', 'scripts', 'data',
            *('assets/'+name for name in ('fonts', 'effects', 'props', 'ui', 'terrain', 'audio')),
            'adventure/battle/battle_client.gd', 'adventure/web/battle.html',
-           'adventure/server/transport/web_audio.py')
+           'adventure/server/transport/web_audio.py', 'adventure/server/transport/web_names.py')
 TEXT = {'.gd', '.tscn', '.json', '.godot', '.cfg', '.html', '.py', '.sh', '.gdshader', '.tres'}
 LEFT_OUT = {'.import', '.uid'}  # written by the Godot editor
 NEEDED = ('index.html', 'index.js', 'index.wasm', 'index.pck')

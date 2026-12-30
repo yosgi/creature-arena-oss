@@ -3,6 +3,8 @@
 // rooster and grass all follow it.
 import { floors, headOf, skyOf, moving } from './rooms.js'
 import { T, mid, clamp, seen, face, each, toward, turnTo, arrow, WAYS, sparkle, burst, badge, mon, l3, parts, put, turned, swung } from './gym_play.js'
+import { badgePicture } from '../town_props.js'
+import { stamp } from '../town_pixels.js'
 import { K, step, hash3, STRAW, ROPE, blades, bell, wheel, ropes, range } from './gym_kit.js'
 import { CLOTH } from './ranch_gym.js'
 import { WOOD, DARK, CREAM, RED, IRON, BRASS } from './pieces.js'
@@ -128,7 +130,7 @@ export const wind = {
       art.hero(9, u, v - air, spin, k < 1 ? 1.2 : null, .95)
       if (s.state === 'enter' && k === 1) { const q = clamp((s.age - 1.1) / .5, 0, 1); for (let i = 0; i < 12; i++) art.rect(Math.round(u + (i - 6) * 5 * (1 + q)), Math.round(v - Math.sin(q * 3) * (9 + i % 3 * 4)), 3, 2, i % 2 ? '#f6d679' : '#b98a36'); if (s.age > 1.3) l3(art, u + 4, v - 22, u + 8, v - 38) }
       if (s.state === 'idle' && t % 4 < 1) sparkle(art, u + 9, v - 30, 2 + t % 4 * 3, '#fff6c0')
-      if (s.state === 'lost') { burst(art, u, v - 34, s.age / 2, ['#f2d27c', '#fff0b0', '#ef6a4c'], 42); badge(art, mid(sx), y + 8, s.age, '#e2b35f') }
+      if (s.state === 'lost') { burst(art, u, v - 34, s.age / 2, ['#f2d27c', '#fff0b0', '#ef6a4c'], 42); badge(art, mid(sx), y + 8, s.age, '#e2b35f', (a, b) => stamp(c, badgePicture('风铃徽章', 18), a, b)) } // i18n: skip
       if (s.state === 'won') for (let i = 0; i < 4; i++) sparkle(art, u + Math.cos(t * 3 + i * 1.6) * 20, v - 18 + Math.sin(t * 3 + i * 1.6) * 8, 3, '#dffcff')
     }])
     return [u, v - 34 - air]

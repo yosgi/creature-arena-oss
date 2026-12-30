@@ -80,6 +80,9 @@ export function updateFieldWallet(a) {
     button.innerHTML=shopUi.itemIcon(ball.kind,index)+'<span><span class="ballName">'+ball.name+' </span>×'+ball.count+'</span>'
     button.setAttribute('aria-label',tr('{name}，剩余 {count} 个；切换球', { name: ball.name, count: ball.count }))
   }
+  // The key changes the kind of ball and throws none: without another kind it has nothing to do.
+  const other=shopUi.nextBall(a)
+  button.dataset.swap=other&&other!==ball.kind?' '+tr('换球'):''
   button.disabled=!!a.lines[seat]
 }
 export function cycleBall() {

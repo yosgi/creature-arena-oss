@@ -12,6 +12,7 @@ import { $, send, beep, portrait, state, seat, title, tags, esc } from './contex
 import { imageTag, fillIcons } from './creature_card.js'
 import { keepFocus, tabKeys } from './menu.js'
 import * as pad from '../pad.js'
+import { badgePicture } from '../town_props.js'
 
 // Badges by the id the server sends, with the name shown.
 const BADGES=[['浪花徽章',tr('浪花徽章')],['风铃徽章',tr('风铃徽章')],['枫叶徽章',tr('枫叶徽章')]] // i18n: skip
@@ -77,6 +78,9 @@ function drawGuide(tab){
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
       '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>'+(go?'<button class="gold" id="goGoal">'+tr('现在就去')+' ›</button>':''):
       '<p>' + tr('这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。') + '</p>')+'</section>'
+    // What waits besides the main road, such as the evening with Ampharos. It stays until that is over.
+    const aside=a.lamp?.aside
+    if(aside&&goal?.id!=='lamplight')body.insertAdjacentHTML('beforeend','<section class="journalHint aside"><h4>'+esc(aside.name)+'</h4><p>'+esc(aside.hint)+'</p></section>')
     if(go)$('goGoal').onclick=()=>{ $('fieldSheet').close();send('goal') }
     // What there is around here follows on the same page.
     const p=state.players[seat].pos
@@ -95,7 +99,7 @@ function drawGuide(tab){
       const b=document.createElement('button')
       b.dataset.site=s.id
       const d=Math.hypot(p[0]-s.x*24-12,p[1]-s.y*24-12)
-      b.innerHTML='<i class="'+s.kind+'">'+(s.done?'✓':s.kind==='elite'?'？':tags[s.kind])+'</i><span>'+(s.stranger?tr('还没说过话的人'):s.name)+
+      b.innerHTML='<i class="'+s.kind+'">'+(s.done&&s.been&&!s.stranger?'✓':s.kind==='elite'?'？':tags[s.kind])+'</i><span>'+(s.stranger?tr('还没说过话的人'):s.name)+
         (s.level && s.kind!=='elite'?'<small>Lv.'+s.level+'</small>':'')+'</span><b>'+(d<43?tr('查看'):tr('{d} 步', { d: Math.ceil(d/24) }))+' ›</b>'
       b.onclick=()=>{ $('fieldSheet').close();send('site',s.id) }
       $('discoveries').append(b)
@@ -149,13 +153,14 @@ function drawGuide(tab){
       '</div><p>' +
       tr('{seen} / {all} 区域　{battles} 场战斗　{coops} 次合作　{rescues} 次救援', { seen: a.visited.filter(z=>z<index.zones.length).length, all: index.zones.length, battles: stats.battles, coops: stats.coops, rescues: stats.rescues }) +
       '</p><div class="medals">' +
-      BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+(a.badges.includes(id)?'◆ ':'◇ ')+name+'</span>').join('') +
-      '</div><small>' + (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>' + (a.school?.page?school.PAGE:'') +
+      BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+'<i class="drawn" aria-hidden="true"></i>'+name+'</span>').join('') +
+      '</div><small>' + (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>' + (a.school?.page?school.page(a.school.four):'') +
       '<div class="keepsakes">' + (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') + '</div>' +
       '<div class="travelNotes">' +
       // The newest first. What the story keeps is often in the log as well and is told once, in its place there; the
       // rest is older than the log. A mark without words is no memory.
       [...new Set([...a.log.slice().reverse(),...Object.values(a.story).reverse(),a.evolution,a.first])].filter(line=>/\p{L}/u.test(line||'')).map(line=>'<p>'+line+'</p>').join('') + '</div>'
+    body.querySelectorAll('.medals .drawn').forEach((el,n)=>el.append(badgePicture(BADGES[n][0],20).image))
     // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))
@@ -171,5 +176,5 @@ export function toGoal(){
   if($('goGoal'))requestAnimationFrame(()=>{ if($('goGoal')&&$('fieldSheet').open){pad.clear();$('goGoal').focus({preventScroll:true})} })
 }
 export function guideKey(a){
-  return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.lamp?.aside?.hint,eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,!!a.school?.four,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }

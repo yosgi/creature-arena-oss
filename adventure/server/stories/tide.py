@@ -16,8 +16,8 @@ from field.together import WITNESS
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, DragonPhoto
 from stories import gym_practice, scenes, tide_folk, tide_people
+from stories.bay_data import GIVEN as PHOTO_GIVEN
 from stories.episode import COMMON, Episode, Once
-from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, TOWN, Z, center, counter_cell
@@ -416,8 +416,10 @@ class TideStory(TideScenes, DragonPhoto):
                     text = CLUE[1] + '\n' + text
                 buttons.append(['pet', '和它打个招呼'])
                 # Keep this clue about the rescue on its own; the harbour story continues from it.
-                if self.tide_badge_ready(i):
+                if self.lamp_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])
+                elif PHOTO_GIVEN in self.flags and self.seen[i].get('lamplight') != 'done':
+                    text += '\n' + self.tide_evening_hint(i)  # nobody guessed that there is an evening to come
             elif not story['accepted']:
                 text = ('电龙正在灯塔旁吃面包。乔叔还在附近。' if fed else
                         '一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。'
@@ -455,13 +457,11 @@ class TideStory(TideScenes, DragonPhoto):
         # Keep the full text for the journal and show it line by line in the dialogue bar.
         dialogue = []
         for line in segments(text) if text else ():
+            if not line.strip():
+                continue  # a blank line only sets the text apart in the journal: no page without words
             speaker, words = spoken(line) or ('旁白', line)
             dialogue.append(dict(speaker=speaker or title, text=words))
         return dict(point, dialogue=dialogue)
-
-    def tide_badge_ready(self, i):
-        return (self.seen[i].get('lamplight') != 'done' and LAMP_KEY <= self.finds[i]
-                and len(self.finds[i] & LAMP_ROOMS) >= 4 and 18 <= self.life.hour(self.now) < 21)
 
     def tide_valid_panel(self, i, key):
         if key in ('tide_opening', 'tide_reveal', 'tide_departure', 'tide_outcome', 'meadow_mill',
@@ -515,9 +515,9 @@ class TideStory(TideScenes, DragonPhoto):
                 self.tell(i, (('乔叔', '不急，不急。你先忙你的，得空了再来。我和它都在这儿。'),), '乔叔')
         elif key == DRAGON:
             if cmd == 'photo' and story['choice'][i]:
-                self.offer_photo(i)
+                self.photo_soon(i)
             elif cmd == 'pet' and story['choice'][i]:
-                self.pet_dragon(i)
+                self.pet_dragon(i if self.pressing is None else self.pressing)  # whoever chose it, also in the friend's talk
                 return
             elif cmd == 'meet_dragon' and story['accepted'] and not story['heard']:
                 story['met'] = True
@@ -744,7 +744,8 @@ class TideStory(TideScenes, DragonPhoto):
         if key == DRAGON:
             s = SPOTS[key]
             return dict(id=key, name='灯塔下的电龙', z=s['z'], x=s['x'], y=s['y'],
-                        next='它在等一个出海的人。把三份蜂蜜面包拿去给它。' if story['heard'] else
+                        next=self.tide_evening_hint(i) if story['choice'][i] else
+                        '它在等一个出海的人。把三份蜂蜜面包拿去给它。' if story['heard'] else
                         '三份面包买齐了。拿去灯塔下给电龙。')
         if key == 'tide_quest':
             z, x, y = self.life.post(4)
@@ -758,6 +759,12 @@ class TideStory(TideScenes, DragonPhoto):
                         say('去镇子东边的面包房。蜂蜜面包：{n} / 3。', n=self.team_has(0, 'bread')),
                         **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
+
+    def tide_evening_hint(self, i):
+        """What is still open with Ampharos after the bread: the old photo, then the evening beside it."""
+        if PHOTO_GIVEN not in self.flags:
+            return '把沉船里找到的旧照拿给它看看。它也许认得照片上的人。'
+        return self.lamp_hint()
 
     def tide_goal(self, i):
         story = self.tide_story

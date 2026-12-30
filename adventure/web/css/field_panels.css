@@ -4,11 +4,12 @@
 .indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
 /* Cutscenes hide the buttons on the map (Shipwreck Bay). */
 #ui.in-scene #fieldNav, #ui.in-scene #stick, #ui.in-scene #actionDock { visibility:hidden }
+#ui.in-scene.may-rise #actionDock { visibility:visible }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }
 #foundNotes { display:block; margin-bottom:10px; color:#ffdf96 }
-#ui[data-kind=field] ~ #toast { width:max-content; max-width:min(84*var(--vw),365px); white-space:pre-line; padding:10px 16px }
+#ui[data-kind=field] ~ #toast { width:max-content; max-width:min(84*var(--vw),365px); white-space:pre-line; text-wrap:balance; padding:10px 16px } /* no last line of a single character */
 @media(max-width:450px) {
   #exits { grid-template-columns:repeat(3,1fr) }
   #exits button { font-size:13px }
@@ -172,6 +173,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint, #fieldSheet #acceptTr
 .tripPhoto canvas { display:block; width:min(100%,440px); margin:0 auto 6px }
 .medals { display:flex; justify-content:center; gap:12px; color:#99b0af }
 .medals .won { color:#ffdb88 }
+.medals .drawn canvas { width:20px; height:20px; margin-right:4px; vertical-align:-4px; image-rendering:pixelated }
+.medals span:not(.won) .drawn canvas { filter:grayscale(1); opacity:.45 }
 .keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
 .keepsake p { margin:2px 0 0 }
 /* People cards in the journal: two columns when wide, one on half a screen. */

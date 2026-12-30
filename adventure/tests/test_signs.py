@@ -201,6 +201,10 @@ class SignTest(unittest.TestCase):
                 order.append('photo')  # found in the bay, brought to Ampharos
                 f.flags['bay_photo_given'] = '1'
                 continue
+            if g['id'] == 'stamp_desk':
+                order.append('master')  # the station master of Maple Town, who saw the man go north
+                f.has_read = lambda i, key, read=f.has_read: key == 'maple_lost' or read(i, key)
+                continue
             k = next(k for k in GOALS if not f.goal_done(0, k))
             order.append(k)
             f.seen[0][k] = '胜利'
@@ -208,9 +212,9 @@ class SignTest(unittest.TestCase):
             if k == 'bay': f.flags['bay_photo'] = '1'
             f.flags['school_end'] = 'stay' if k == 'school' else f.flags.get('school_end')
             if f.flags['school_end'] is None: f.flags.pop('school_end')
-        self.assertEqual(['wind', 'bay', 'photo', 'village', 'school', 'bridge'], order)
+        self.assertEqual(['wind', 'bay', 'photo', 'village', 'school', 'bridge', 'master'], order)
         self.assertEqual('maple', f.goal(0)['id'])
-        levels = [SPOTS[k]['level'] for k in order+['maple'] if k != 'photo']
+        levels = [SPOTS[k]['level'] for k in order+['maple'] if k not in ('photo', 'master')]
         self.assertEqual(sorted(levels), levels)
 
     def test_next_gate_reaches(self):
@@ -300,6 +304,20 @@ class RegionMapNames(unittest.TestCase):
         goalHere({z:9999,x:1,y:1},0,gates),goalHere(null,0,gates)],house}))
     """
 
+    def test_the_great_wheel_has_its_name_on_the_map(self):
+        """A parcel is sent there, and it has no door to be named by."""
+        from field.catalog import WORLD
+        town = WORLD['town']
+        self.assertIn('摩天轮', [str(q['name']) for q in town['sights']])
+        script = """
+          const said=[], g=new Proxy({},{get:(t,k)=>k==='measureText'?s=>({width:s.length*16}):k==='fillText'?s=>said.push(s):()=>{},set:()=>true})
+          const {minimap}=await import(%s), o=JSON.parse(process.argv[1])
+          minimap({width:o.rows[0].length*9,height:o.rows.length*9,getContext:()=>g},{...o,gates:[],tile:24,region:1,indoor:false,players:[{pos:[60,60],region:1}],seat:0,solo:true,names:()=>''})
+          console.log(JSON.stringify(said))""" % json.dumps((Path(__file__).parents[1]/'web/signs.js').as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', script, json.dumps(dict(rows=MAPS[town['zone']]['rows'], sights=town['sights']), default=str)],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(['摩天轮'], json.loads(out.stdout or 'null'), out.stderr[-900:])
+
     def test_names_cover_neither_the_trainer_nor_each_other(self):
         rows = MAPS[TOWN]['rows']
         gates = [dict(kind='door', to=g['to'], x=g['x'], y=g['y']) for g in GATES[TOWN] if g['kind'] == 'door']
@@ -339,7 +357,7 @@ class RegionTiles(unittest.TestCase):
         """ % json.dumps((Path(__file__).resolve().parents[1]/'web/signs.js').as_uri())
         run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
         self.assertEqual('', run.stderr)
-        self.assertEqual([['div', False, '◆ 当前位置'], ['button', True, '要到石碑前'], ['button', True, '石碑没点亮']],
+        self.assertEqual([['div', False, '◆ 当前位置'], ['button', True, '要到石碑前'], ['button', True, '先去点亮石碑']],
                          json.loads(run.stdout))
 
 

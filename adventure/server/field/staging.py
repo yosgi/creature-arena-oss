@@ -22,32 +22,33 @@ from field.both import WAIT
 from field.dialogue import asked, once_talks
 from i18n import say
 from stories.registry import hooks
+from world.boxes import union
 from world.regions import GATES, TILE, cell, center, clear, neighbours
 
 WIDE, HIGH = 400, 150  # pixels: what one picture holds above a dialogue
+OPEN = 240  # how high it may be while nobody reads anything: a scene that runs by itself
 HERO = (14, 44, 14, 8)  # left, up, right, down of the feet, with the name (web/world/free_room.js: BODY)
 BESIDE = 26  # pixels between two trainers who are set down
 NEAR = 3  # steps: whoever comes from further away does not stop at the edge of the picture
 FACE = 34  # pixels from its top that hold the head of a large creature
 
 
-def union(boxes):
-    return [f(b[n] for b in boxes) for n, f in enumerate((min, min, max, max))]
-
-
-def fits(boxes):
+def fits(boxes, high=HIGH):
     a, b, c, d = union(boxes)
-    return c-a <= WIDE and d-b <= HIGH
+    return c-a <= WIDE and d-b <= high
 
 
 def meets(p, q):
     return p[0] < q[2] and p[2] > q[0] and p[1] < q[3] and p[3] > q[1]
 
 
-def main_part(box):
+def main_part(box, high=HIGH):
     """Of something larger than the picture its head has to be seen."""
     a, b, c, d = box
-    return (a, b, c, min(d, b+FACE)) if d-b > HIGH-60 else box
+    return (a, b, c, min(d, b+FACE)) if d-b > high-60 else box
+
+
+ROUND = 8  # steps: a way of more than twice the straight one and these leads round to another side
 
 
 def walkable(todo, z, walls=()):
@@ -110,30 +111,31 @@ class Staging:
             for old in sorted(self.placed_for)[:-7]:
                 del self.placed_for[old]
 
-    def bring_all(self, seats, boxes, there=()):
+    def bring_all(self, seats, boxes, there=(), high=HIGH):
         """The nearest one first: the others come to them, over ground on which one can walk on."""
         a, b, c, d = union(boxes)
         done, near = list(there), list(there)  # near: who had been there before, and called
         for i in sorted(seats, key=lambda i: dist(self.players[i]['pos'], ((a+c)/2, (b+d)/2))):
             found = dist(self.players[i]['pos'], ((a+c)/2, (b+d)/2)) <= WIDE
-            self.bring(i, boxes, done, any(j in near for j in done), len(seats) > 1)
+            self.bring(i, boxes, done, any(j in near for j in done), len(seats) > 1, high)
             if found:
                 near.append(i)
             done.append(i)
         if self.solo and 0 in seats:
-            self.bring_companion(boxes)
+            self.bring_companion(boxes, high)
 
-    def bring_companion(self, boxes):
+    def bring_companion(self, boxes, high=HIGH):
         """She reads nothing by herself, but she speaks in these scenes: she stands in the picture as well."""
         p, q = self.players
         if (q['region'] == p['region'] and not (self.fights[1] or q.get('battling') or self.held(1)
                                                 or self.ch3_rival_away())):
-            self.bring(1, boxes, [0])
+            self.bring(1, boxes, [0], high=high)
 
-    def gather_scene(self, name, region, boxes):
+    def gather_scene(self, name, region, boxes, high=HIGH):
         """For a scene that runs by itself: the seats it may start with now, or () while it waits for the friend's
         free hands. Whoever is on another map is neither waited for nor fetched. All who watch it stand beside it from
-        then on. Call it in every step until it answers."""
+        then on. Call it in every step until it answers. high=OPEN: no dialogue opens in it, so that the picture has
+        room for two banks of a gorge."""
         here = [i for i in (0, 1) if not (self.solo and i) and not self.offline[i]
                 and self.players[i]['region'] == region]
         free = [i for i in here if self.is_ready(i)]
@@ -145,7 +147,7 @@ class Staging:
         if any(self.waits_long(i, since) for i in here if i not in free):
             return ()
         self.scene_waits.pop(name, None)
-        self.bring_all(free, boxes)
+        self.bring_all(free, boxes, high=high)
         return tuple(free)
 
     def is_ready(self, i):
@@ -158,14 +160,14 @@ class Staging:
         from field.awake import waits_for
         return waits_for(self, i) and self.now-since < WAIT
 
-    def bring(self, i, boxes, others=(), called=True, both=False):
+    def bring(self, i, boxes, others=(), called=True, both=False, high=HIGH):
         """Trainer i stands where one picture holds the cast, the others who watch, and them. called: whether one of the
         others was there already. both: whether the friend comes along with them."""
-        p, cast = self.players[i], [main_part(b) for b in boxes]
+        p, cast = self.players[i], [main_part(b, high) for b in boxes]
         rest = cast+[self.hero_box(j) for j in others]
-        if fits([*rest, self.hero_box(i)]) or not fits(cast):
+        if fits([*rest, self.hero_box(i)], high) or not fits(cast, high):
             return False
-        spot = self.place_beside(i, boxes, rest, others)
+        spot = self.place_beside(i, boxes, rest, others, high)
         if not spot:
             return False
         far = dist(p['pos'], spot) > 6*TILE
@@ -188,11 +190,11 @@ class Staging:
         a, b = self.players[i]['pos']
         self.players[i]['face'] = direction(x-a, y-b)
 
-    def place_beside(self, i, boxes, rest, others):
+    def place_beside(self, i, boxes, rest, others, high=HIGH):
         """The nearest free place, beside whoever is there already, else the fewest steps from where they stand."""
         z = self.players[i]['region']
         walls, exits = self.walls(i, z), {(g['x'], g['y']) for g in GATES[z]}
-        starts = [cell(self.players[j]['pos']) for j in others if fits([self.hero_box(j), *rest])]
+        starts = [cell(self.players[j]['pos']) for j in others if fits([self.hero_box(j), *rest], high)]
         # Only ground from which one can walk on: to the friend who is there, or back to where they stand now.
         here = cell(self.players[i]['pos'])
         own = starts[0] if starts else here
@@ -205,7 +207,7 @@ class Staging:
         def free(q):
             at = center(*q)
             box = self.hero_box(i, at)
-            return (q not in exits and fits([*rest, box]) and not any(meets(box, b) for b in boxes)
+            return (q not in exits and fits([*rest, box], high) and not any(meets(box, b) for b in boxes)
                     and all(dist(at, self.players[j]['pos']) >= BESIDE for j in people)
                     and not self.hides(at, z, walking=True))
         # What is in the picture at all, however far that is. From the back of a swimmer, or an island, one cannot walk
@@ -227,10 +229,15 @@ class Staging:
 
     def with_a_way_back(self, i, spot, z):
         """Where trainer i is set down beside a friend at `spot`: there, or on the nearest ground from which one can
-        walk out of the map, when the friend got off a mount on an island."""
-        home, walls = from_exits(z), self.walls(i, z)
+        walk out of the map, when the friend got off a mount on an island. Across a gorge nobody is fetched at all:
+        whoever stands on the other side of it (ROUND), with a way out as well, stays there."""
+        home, walls, p = from_exits(z), self.walls(i, z), self.players[i]
         if not home or cell(spot) in home:
-            return spot
+            here = p['region'] == z and cell(p['pos'])
+            if here not in home:
+                return spot
+            straight = abs(here[0]-cell(spot)[0])+abs(here[1]-cell(spot)[1])
+            return p['pos'] if walkable([here], z, walls).get(cell(spot), 9e9) > 2*straight+ROUND else spot
         exits = {(g['x'], g['y']) for g in GATES[z]}
         fine = [center(*q) for q in home if q not in exits and clear(center(*q), z, walls)
                 and not self.hides(center(*q), z, walking=True)]

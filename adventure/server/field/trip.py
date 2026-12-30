@@ -10,8 +10,8 @@ from i18n import say
 from stories import people, scenes
 from stories.fog import FAR
 from stories.registry import hooks
-from world.places import SPOTS, STEPS, TRACKS, heading
-from world.regions import OUTDOORS, cell, center, route
+from world.places import SPOTS, STEPS, TRACK_ENDS, TRACKS, heading
+from world.regions import OUTDOORS, REGION_IDS, cell, center, route
 
 # What a look around finds: right here, not far away, further away.
 NEW_TRACE = ('隐约有新的痕迹，就在附近。', '隐约有新的痕迹，在{direction}边不远处。',
@@ -119,7 +119,7 @@ class Trip:
         self.next_search[i] = self.now+5
         p = self.players[i]
         if p['region'] >= OUTDOORS:
-            return
+            return self.notice(i, '屋里没有特别的痕迹。摆着的东西倒可以看看，说不定有故事。')
         spots = self.spots_for(i, p['region'])
         targets = [s for s in spots if not s.get('quiet')
                    and (s['id'] not in self.seen[i] or s.get('stage') in (1, 2, 3))]
@@ -154,7 +154,8 @@ class Trip:
         z = self.players[i]['region']
         if not self.open_track(key) or z not in (a, b):
             return
-        self.cross(i, dict(to=b if z == a else a, landing=(32, 24)))
+        to = b if z == a else a
+        self.cross(i, dict(to=to, landing=TRACK_ENDS.get((key, REGION_IDS[to]), (32, 24))))
 
     def last_clue(self, i):
         # Only the evidence: entries in `seen` (chapter two). Chapter five keeps its two trails in
@@ -171,6 +172,8 @@ class Trip:
             s['done'] = k in self.flags or self.seen[i].get(k) in ('胜利', 'done')
             if s['kind'] == 'elite':
                 self.decorate_trail(s)
+            # Whether this trainer has been there. A story marks as done whatever is not its goal, so that alone is no tick.
+            s['been'] = s['done'] or k in self.seen[i] or 'spoke:'+k in self.seen[i]
         for decorate in hooks('decorate'):
             decorate(self, i, spots)
         for s in spots:
@@ -199,10 +202,14 @@ class Trip:
             point = {k: v for k, v in point.items() if k != 'news'}
         if point and joint:
             point['joint'] = joint
+        if point and (away := self.own_choice(i, point['buttons'])):
+            point['own'] = away
+        if point and self.listen[i] is not None and any(works(self, i) for works in hooks('works')):
+            point['works'] = True
         if point and self.reads_along(i):
             point['along'] = True
         return dict(dict(
-            pledges=self.pledge_view() if joint else None, stage=self.stage_view(i),
+            pledges=self.pledge_view() if joint else None, stage=self.stage_view(i), clear=self.clear_view(z),
             hush=hush, hands=bool(scenes.hands(self, i)),
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)

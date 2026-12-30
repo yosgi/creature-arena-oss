@@ -10,6 +10,8 @@ import { tr } from './i18n.js'
 import { above, person, partner, keepFree, mine } from './world/labels.js'
 import { watcher } from './world/watcher.js'
 import { rowsOf } from './world/bond.js'
+import { badgePicture } from './town_props.js'
+import { stamp } from './town_pixels.js'
 import { T, INK, CREAM, mid, clamp, smooth, seen, face, each, toward, sparkle, burst, badge, mon } from './rooms/gym_play.js'
 import { tide } from './rooms/gym_tide.js'
 import { wind } from './rooms/gym_wind.js'
@@ -142,6 +144,11 @@ function frame({ rect: r }, rows, door, wall, light) {
   r(0, end, W, 2 * T, wall); r(0, end, W, 4, INK); r(0, end + 4, W, 3, light)
   r(door * T - 4, end, T + 8, 2 * T, INK); r(door * T, end, T, T + 6, '#e8d3a0'); r(door * T, end, T, 3, '#fff3cf')
 }
+// The notice for a taster (maple_eggs.py): pinned to the back of the menu board, it looks over its edge.
+function wanted(r, x, y) {
+  r(x, y, 16, 17, INK); r(x + 1, y + 1, 14, 15, '#fffaf0'); r(x + 1, y + 13, 14, 3, '#e4d8bd'); r(x + 7, y + 12, 3, 3, '#e2563f')
+  r(x + 3, y + 3, 10, 2, '#c9523f'); r(x + 3, y + 7, 8, 1, '#7a6a68'); r(x + 3, y + 9, 10, 1, '#7a6a68')
+}
 function board({ rect: r }, [x, y], paper, ink) {
   const u = x * T, v = y * T
   r(u + 3, v + 4, 3, 18, INK); r(u + 18, v + 4, 3, 18, INK); r(u - 4, v - 12, 32, 22, INK); r(u - 2, v - 10, 28, 18, WOOD); r(u, v - 8, 24, 14, paper)
@@ -187,7 +194,7 @@ const maple = {
       const u = x * T, v = y * T
       if (name === '保温柜') { r(u + 1, v - 14, w * T - 2, h * T + 12, INK); r(u + 3, v - 12, w * T - 6, h * T + 7, '#b4aca6'); r(u + 6, v - 8, w * T - 12, 30, '#ffdf94'); for (let i = 0; i < 2; i++) { r(u + 8 + i * 17, v + 8, 14, 10, '#4a2420'); r(u + 9 + i * 17, v + 9, 6, 7, '#fff'); r(u + 16 + i * 17, v + 9, 5, 3, '#ffd451'); r(u + 16 + i * 17, v + 13, 5, 3, '#d2523f') } }
       else if (name === '长凳') { r(u + 2, v + 6, w * T - 4, 13, INK); r(u + 3, v + 6, w * T - 6, 8, '#c08a55'); r(u + 8, v + 14, 4, 8, INK); r(u + w * T - 12, v + 14, 4, 8, INK); r(u + 18, v + 4, 15, 7, '#d8403a'); r(u + 38, v + 4, 15, 7, '#2f4f7a'); r(u + 35, v + 5, 1, 8, CREAM) }
-      else { r(u + 4, v - 16, w * T - 8, 34, INK); r(u + 6, v - 14, w * T - 12, 28, '#2f4a42'); for (let i = 0; i < 4; i++) r(u + 9, v - 10 + i * 6, 14 + i * 5 % 12, 2, i ? '#fff4cf' : '#ffce7a') }
+      else { r(u + 4, v - 16, w * T - 8, 34, INK); r(u + 6, v - 14, w * T - 12, 28, '#2f4a42'); for (let i = 0; i < 4; i++) r(u + 9, v - 10 + i * 6, 14 + i * 5 % 12, 2, i ? '#fff4cf' : '#ffce7a'); if (name === '菜单牌') wanted(r, u + 30, v - 27) }
     }
     board(art, map.inspect, '#fff4cf', '#c9523f')
   },
@@ -216,7 +223,7 @@ const maple = {
     const ago = since('box' + R.z, g.last?.[0], t), shout = g.last?.[1] === 'spill' && ago < 1.4
     objects.push([top + 2, () => {
       c.save(); c.beginPath(); c.rect(15 * T, top - 24, 48, 36); c.clip()
-      art.hero(17, 15 * T + 14, top + 22 + Math.sin(t * 3) * 1.5, 0, null, .95); art.hero(11, 15 * T + 34, top + 22 + Math.sin(t * 3 + 2) * 1.5, 0, null, .95); c.restore()
+      if (!g.tasting) { art.hero(17, 15 * T + 14, top + 22 + Math.sin(t * 3) * 1.5, 0, null, .95); art.hero(11, 15 * T + 34, top + 22 + Math.sin(t * 3 + 2) * 1.5, 0, null, .95) } c.restore()
       r(15 * T - 4, top + 12, 56, 4, '#c08a55')
       if (shout) { c.fillStyle = '#ffe07a'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.fillText('！', 15 * T + 24, top - 14) }
       g.menu.forEach((kind, i) => {
@@ -267,7 +274,7 @@ const maple = {
     const meet = s.state === 'enter' ? clamp((s.age - 1.2) / .3, 0, 1) - clamp((s.age - 2) / .4, 0, 1) : 0
     objects.push([y - 6, () => {
       c.save(); c.beginPath(); c.rect(x - 90, y - 70, 180, 66); c.clip()
-      for (const [look, side, late] of [[7, -1, .15], [11, 1, .55]]) {
+      for (const [look, side, late] of [[17, -1, .15], [11, 1, .55]]) {
         const k = up(late), hop = joy ? Math.abs(Math.sin(joy * 6 + side)) * 6 : 0
         art.hero(look, x + side * (18 - meet * 8), y + 4 + (1 - k) * 34 - hop, meet > .2 ? (side < 0 ? 6 : 2) : 0, null, .98)
       }
@@ -276,10 +283,10 @@ const maple = {
     }])
     objects.push([y + 12, () => {
       if (s.state !== 'enter') {
-        const k = s.state === 'won' ? 0 : Math.sin(t * 1.4), u = x + clamp(k * 1.6, -1, 1) * 17, v = s.state === 'won' ? y + 4 : y - 4 - Math.max(0, 1 - Math.abs(k * 1.6)) * 5
+        const k = s.state === 'won' ? 0 : Math.sin(t * 1.4), u = x + clamp(k * 1.6, -1, 1) * 17, v = y + 9 - (s.state === 'won' ? 0 : Math.max(0, 1 - Math.abs(k * 1.6)) * 3)
         r2(art, u, v); if (s.state === 'won') steam(art, c, u, v - 6, t, 4, .8)
       }
-      if (s.state === 'lost') { burst(art, x, y - 26, s.age / 1.8, ['#e8622c', '#ffce7a', '#d8403a'], 44); badge(art, x, y + 26, s.age, '#e8622c') }
+      if (s.state === 'lost') { burst(art, x, y - 26, s.age / 1.8, ['#e8622c', '#ffce7a', '#d8403a'], 44); badge(art, x, y + 26, s.age, '#e8622c', (u, v) => stamp(c, badgePicture('枫叶徽章', 18), u, v)) } // i18n: skip
     }])
     for (const [key, side] of [[spot?.form || 'emberstag', -1], ['mapleling', 1]]) { const u = x + side * 104, v = mid(sy) - 2; if (g.stage.state !== 'enter' || s.age > .8) objects.push([v, () => mon(art, ids, key, u, v - (joy ? Math.abs(Math.sin(joy * 5)) * 5 : 0), face(u, v, ...me), key === 'mapleling' ? 30 : 44, t, 'Idle', 1.5)]) }
     return [x, y - 34]
@@ -382,7 +389,7 @@ export function offers(scene, pos) {
   const g = scene.gym
   if (!g) return []
   const cell = pos.map(n => Math.floor(n / T)), away = g.held === 'sled' || g.held === 'vane'
-  const out = g.devices.map(([n, x, y, verb]) => [...(away ? cell : [x, y]), { gym: { use: n } }, 'gym', '', false, 34, verb])
+  const out = g.devices.map(([n, x, y, verb]) => [...(away ? cell : [x, y]), { gym: { use: n } }, 'gym', '', false, 40, verb])
   if (!away) for (const npc of scene.gymStaff || []) out.push([...npc.pos.map(n => Math.floor(n / T)), { gym: { talk: npc.id } }, 'apprentice', npc.name, true, undefined, tr('对话')])
   return out
 }

@@ -38,9 +38,12 @@ const careful=()=>CAREFUL.includes(actionNow.primary) ||
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
 let coveredAt=-Infinity, resting=false
+let resultAt=-Infinity // the same for the result of a battle
+const AFTER_RESULT=2000 // ms in which one press more on "continue" opens no menu over the talk that follows
 globalThis.requestAnimationFrame?.(function look(){
   requestAnimationFrame(look) // first: an error further down must not end this for good
   if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
+  if(document.querySelector('.battle-result')) resultAt=performance.now()
   pressKept()
   reportMenu()
   // The keys that rest are pale meanwhile (css/field_hud.css). Those of --fresh rest only while they are new.
@@ -78,6 +81,9 @@ const facingTo=(p,q)=>{
   return Math.hypot(dx,dy)<FACE_TO_FACE || facingTarget(p.face,dx,dy)
 }
 // joining: the friend's battle that this trainer may join now, or nothing.
+// The thing at the end of a counter, and the shop on the same spot: the shop has the key, unless the journal sends them
+// to look at that thing (stories/lamplight.py).
+export const deskFirst=a=>!!a.counter && deskNear && interactPick?.kind==='inspect' && !a.trip?.lamp?.at
 export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const a=s.scene, peer=s.players[1-me]
   const fishing=!!a.lines[me], watches=!!a.trip?.mead?.crowd?.includes(me), full=!!a.trip?.hands||busyHands(a.play,me)||watches
@@ -89,7 +95,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
     riding:s.players[me].ride ? mounts.onLand(s.players[me]) ? 'land' : 'water' : false,
-    counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
+    counter:deskFirst(a) ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary
   const rides=fishing||full?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target),performance.now(),crowded)
@@ -158,6 +164,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
 export function pressNow(slot,id,now=performance.now()) {
   const since=slot==='extra'?extraAt:id==='joinWild'?joinAt:id==='throwBall'?(fell?Math.max(fell.at,fell.calm):-Infinity):slot==='primary'&&id==='challenge'?-Infinity:null
   if(since!==null && now-Math.max(coveredAt,since)<actions.JOIN_AFTER) return 'rests'
+  if(id==='mateButton' && !mateNow?.offer && now-resultAt<AFTER_RESULT) return 'rests'
   if(slot==='primary' && large && now-large.since<actions.UNREAD) return careful() ? 'rests' : 'waits'
   return 'works'
 }

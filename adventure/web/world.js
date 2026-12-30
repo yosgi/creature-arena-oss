@@ -45,6 +45,7 @@ import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
+import { pawOf, roomAbove } from './rooms/sprout.js'
 import * as rooms from './rooms/rooms.js'
 import {
   drawsBoulder, hash3, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES, FOAM_COLUMNS
@@ -76,7 +77,7 @@ import {
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
 import { floatAt, rodOf } from './rod.js'
-import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
+import { begin as beginTop, NAMES, onTop, paint as paintTop } from './world/on_top.js'
 import { draws, shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
 import { watch, watcher, faceTo } from './world/watcher.js'
@@ -195,13 +196,16 @@ const partnerSize=bounds=>bounds ? clamp(34/Math.max(bounds.width,bounds.height)
 function partnerAside(R,scene,who,i,dt) {
   const p=who[i].p, j=1-i, other=who[j]?.p
   const creatures=(scene.trip?.spots||[]).filter(q=>(q.form||q.young) && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12,WIDE])
-  const busy=scene.attend?.[i], at=busy ? creatures.find(q=>Math.hypot(q[0]-busy[0],q[1]-busy[1])<6)||busy
+  // Whom nobody may hide just now and where somebody is about to walk (server/field/beside.py).
+  const keep=!p.moving && outOfWay.kept(scene.trip?.clear,placed[i])
+  const busy=scene.attend?.[i], at=keep ? keep.at : busy ? creatures.find(q=>Math.hypot(q[0]-busy[0],q[1]-busy[1])<6)||busy
     : !p.moving && creatures.find(q=>Math.hypot(q[0]-placed[i][0],q[1]-placed[i][1])<BESIDE)
   if(!at) return outOfWay.step(i)
   const friend=other?.region===p.region && placed[j] && !scene.trip?.apart
   const look=friend && !other.moving ? [outOfWay.body(j,placed[j])] : []
   const near=[...(scene.people||[]).map(q=>[q[3]*24+12,q[4]*24+12]),
     ...creatures,
+    ...keep ? keep.near : [],
     ...R.gym && gyms.besideLeader(R,scene) || [],
     ...[friend && companions.get('f'+j)].filter(f=>f && !f.moving).map(f=>f.pos)]
     .filter(q=>Math.abs(q[0]-placed[i][0])<90 && Math.abs(q[1]-placed[i][1])<90 && Math.hypot(q[0]-at[0],q[1]-at[1])>6)
@@ -390,7 +394,7 @@ export function frame(t,list) {
     const [a,b]=placed[i]
     // While riding, the follower is put away and escorts wait on the shore.
     if(mounts.leftBehind(i,p,companions)) return
-    const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
+    const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i) || pawOf(scene,i,p.lead), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
     // The one that played left on an errand: the next in line comes out at its trainer, not over there.
     if(!led && egg.replaced(companions.get('f'+i),p.lead)) companions.delete('f'+i)
     const own=companions.get('f'+i), wild=art.imgs[ids[p.lead]+'Idle']?.bounds
@@ -408,7 +412,7 @@ export function frame(t,list) {
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     const calls=ranchHerder(trip,companions.get('escort'+i),placed[i],dt)
     if(calls) companions.set('escort'+i,calls)
-    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
+    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene,escort[3])
     else companions.delete('escort'+i)
     // No dust while separated: both cameras share the particles, which would give the partner's
     // steps away.
@@ -454,6 +458,11 @@ const seam={shown:0,ux:1,uy:0,off:0}
 // Whether the two stand too far apart for one picture; and whether both cameras showed the same in the last frame.
 let parting=false
 export const partedHalves=()=>parting
+// Whether one sees it: the pictures begin to part long before the line between them shows, and somebody who stops there
+// has one picture before them (couch_sides.js).
+const SEEN=20 // world pixels between the two pictures
+let gapOfHalves=0
+export const seenApart=()=>parting && gapOfHalves>=SEEN
 const alike={t:-1,now:false,before:false}
 export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown,seam.off)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
@@ -554,9 +563,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.fixed||[])]
-  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there,
+  // A gym has a high wall above its plan (rooms/shell.js: head), the roof of the tower the sky; the camera may look up there,
   // and does so the nearer somebody is to the stage below it.
-  const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)
+  const head=!indoor ? 0 : R.room ? rooms.headOf(R.room) : roomAbove(index.regionIds?.[region]), raise=v=>v-head*.95*clamp((250-v)/170,0,1)
   const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(raise(v)-h/2,-head,Math.max(-head,height-h))]
   // The upper left corner of a camera kept on the map; low: how far it may go beyond the lower edge.
   const corner=(u,v,low=0)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
@@ -570,11 +579,11 @@ export function drawView(c,s,me,w,h,t,cam) {
     const chair=fresh[i] && !indoor && seatOf(s,i,...p,t), work=!chair && fresh[i] && !indoor && workOf(s,i,...p,t), on=chair||work
     return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i)+meadow.jumpRoom(s,i,t),wide:chair?.pose==='swing'?16:0}
   })
-  if(!split) parting=true // in different places or in a battle: coming back is no parting (couch_sides.js)
+  if(!split) { parting=true; gapOfHalves=SEEN } // in different places or in a battle: coming back is no parting (couch_sides.js)
   draws(split?'split':indoor?'room'+me:String(me),region,t)
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
-    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P
+    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall||R.gym?gather(P,w,h):P
     const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h))
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
     const usual=halves(points,w,h,inside)
@@ -583,7 +592,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const one=index.regionIds?.[region]==='windmill_meadow' && cam?.split ? meadow.onePicture() : null
     whole||=one?.k===1; led||=!!one?.led
     if(cams[me].apart>0 && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
-    parting=!whole
+    parting=!whole; gapOfHalves=Math.hypot(usual[0].at[0]-usual[1].at[0],usual[0].at[1]-usual[1].at[1])
     const centres=cams.map((k,i)=>{ const c=lead(i,k.cx,k.cy); return one?meadow.lookFrom(c,i,pos,w,h):c })
     // One picture has one camera: whatever a story wants of each of them, it stays whole until they part.
     if(alike.t!==t) { alike.before=alike.now && t-alike.t<1; alike.t=t }
@@ -708,7 +717,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const [u,v]=npc.pos
     const face=faceTo(u,v)
     objects.push([v,()=>{
-      hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
+      hero(art.dressed(...[npc.look].flat()),u,v,face,npc.approach?t*8:null,.95)
       if(npc.approach) onTop(c,()=>{
         c.save()
         c.fillStyle='#ffe99c'
@@ -756,7 +765,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const trip=s.scene.trip
   // In Red Rock Valley's old village it is always evening: the nearer the camera, the more the sky
   // turns to evening and the weaker rain and fog.
-  const dusk=valley.mood(map,trip,[x+w/2,y+h/2])
+  const dusk=!indoor&&MAPS[index.regionIds?.[region]]?.sky?.(trip,[x+w/2,y+h/2],t)||valley.mood(map,trip,[x+w/2,y+h/2])
   const env=weather.sense(joined?0:me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
     near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   const clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
@@ -797,7 +806,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   fx.lighting.water(c,view,light)
   if(!indoor) groundShadows(c,R,view,sun)
   const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
-  art.sunlight(sun.shade,sun.morning?-1:1)
+  art.sunlight(sun.shade,sun.morning?-1:1,dusk.long)
   if (indoor) {
     const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),pets:[0,1].map(i=>s.players[i]?.region===region && companions.get('f'+i)?.pos).filter(Boolean),others:[...s.scene.people||[],...[s.scene.keeper,s.scene.leaving].filter(Boolean)].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
@@ -968,7 +977,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
         const look=escortLook(escort[0])
         if(look!==null)hero(look,ex,ey-(look===12?talkHop(o=>o.who==='阿牧'):0),companion.face,companion.moving?t*8:null,.95)
-        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
+        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',escort[2]||.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
         c.restore()
       }])
     }
@@ -997,8 +1006,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
       if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
-      // While hands are at work, or something above the head shows the result, there is no hint.
-      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.home?.length || q.door && q.ago<ANSWERED) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64)
+      // While hands are at work, or something above the head shows the result, there is no hint, nor for a footprint one stands on.
+      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.home?.length || q.door && q.ago<ANSWERED) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64) || s.scene.trip?.sprout?.pads?.includes(i)
       // Where a story leads the view away from a trainer, their hint goes with them and does not stick to the edge.
       if(act && !busy && (i===me ? !turned || labels.sees(a,b) : !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
@@ -1045,7 +1054,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       if(!chair && !p.ride && !aboard && !meadow.dozing(s,i,t))meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),held?.face??face,t)
       const full=c.globalAlpha
       c.globalAlpha=full*egg.tagAlpha(i)
-      if (tag) onTop(c,()=>{
+      if (reading.includes(i)) {} // whoever reads puts the own tag away: it would lie on the face of the one who speaks
+      else if (tag) onTop(c,()=>{
         // A tag belongs to somebody in the picture; without them it would lie on the bar of a scene.
         if(bay.barred(bayNow,view,me,joined,b-24-up))return
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
@@ -1062,7 +1072,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
-      },true)
+      },NAMES)
       else if (i!==me && !s.solo) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
@@ -1073,7 +1083,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,a,y)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,y)
-      },true)
+      },NAMES)
       c.globalAlpha=full
     }])
   })
@@ -1143,7 +1153,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   tide.above(art,c,view,s.scene.people,{haiyin:s.scene.trip?.spots?.filter(q=>q.id==='tide'||q.id==='tide_rematch').map(q=>[q.x*24+12,q.y*24+12])[0]},t)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
-  north.overlay(art,c,s.scene.trip,view,t,ids)
+  north.overlay(art,c,s.scene.trip,view,t,ids,[0,1].filter(i=>s.players[i].region===region).flatMap(i=>[pos[i],fresh[i]&&companions.get('f'+i)?.pos]).filter(Boolean),pos.map((p,i)=>s.players[i].region===region ? p : null))
   // Action targets come after the night tint, to be just as clear at night; then the names and signs,
   // over everything that stands in the picture (world/on_top.js), and then what is said.
   if(!mute&&!alone)drawFocus(c,s,me,pos,t,R,co,target)

@@ -1,0 +1,341 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/north_wind.py
+msgid "塌下来的雪"
+msgstr "Fallen snow"
+
+#: server/world/maps/north_wind.py
+msgid "木牌上写着「雪塌了，要个力气大的来铲」。底下添了一行小字：「小棠试过了，不行」。"
+msgstr "The board says: “Snow's come down. Somebody strong needed.” Underneath, in small letters: “Berry had a go. No good.”"
+
+#: server/world/maps/north_wind.py
+msgid "雪墙比人还高，月光照得它发青。木牌上写着「雪塌了，要个力气大的来铲」。"
+msgstr "The wall of snow is taller than you, and blue in the moonlight. The board says: “Snow's come down. Somebody strong needed.”"
+
+#: server/world/maps/north_wind.py
+msgid "坐雪橇"
+msgstr "Ride a sled"
+
+#: server/world/maps/north_wind.py
+msgid "雪橇道"
+msgstr "Sled run"
+
+#: server/world/maps/north_wind.py
+msgid "会回话的石头"
+msgstr "Stone that answers"
+
+#: server/world/maps/north_wind.py
+msgid "拉锯"
+msgstr "Saw"
+
+#: server/world/maps/north_wind.py
+msgid "锯木架"
+msgstr "Sawhorse"
+
+#: server/world/maps/north_wind.py
+msgid "嘶啦，嘶啦。锯末落在雪上，闻着是甜的。"
+msgstr "Scritch, scritch. The sawdust falls on the snow. It smells sweet."
+
+#: server/world/maps/north_wind.py
+msgid "锯到一半，木头「咔」地自己断了。"
+msgstr "Halfway through, the log goes crack and breaks by itself."
+
+#: server/world/maps/north_wind.py
+msgid "滚下来一片圆木片，年轮数到十三圈。"
+msgstr "A round slice rolls away. You count thirteen rings."
+
+#: server/world/maps/north_wind.py
+msgid "你拉过来，我拉过去。木头一下就断成了两截。"
+msgstr "You pull, I pull, and in no time the log is in two."
+
+#: server/world/maps/north_wind.py
+msgid "拉风箱"
+msgstr "Work the bellows"
+
+#: server/world/maps/north_wind.py
+msgid "炉子的风箱"
+msgstr "Forge bellows"
+
+#: server/world/maps/north_wind.py
+msgid "呼——炉火一下亮了，半边雪地都红了。"
+msgstr "Whoosh! The fire leaps up and half the snowfield turns red."
+
+#: server/world/maps/north_wind.py
+msgid "呼哧，呼哧。火苗蹿得比人还高。"
+msgstr "Huff, puff. The flames shoot up higher than your head."
+
+#: server/world/maps/north_wind.py
+msgid "铁叔在里头喊"
+msgstr "Uncle Iron shouts from inside"
+
+#. said by 铁叔在里头喊
+#: server/world/maps/north_wind.py
+msgid "行啦行啦，再吹房子要飞了！"
+msgstr "That'll do, that'll do! One more and the house takes off!"
+
+#: server/world/maps/north_wind.py
+msgid "一个推，一个拉，炉膛里轰的一声。铁叔吓得把锤子都掉了。"
+msgstr "One pushes, one pulls, and the furnace roars. Uncle Iron is so startled he drops his hammer."
+
+#: server/world/maps/north_wind.py
+msgid "推一把"
+msgstr "Give it a push"
+
+#: server/world/maps/north_wind.py
+msgid "茶棚的长凳"
+msgstr "Tea stall bench"
+
+#: server/world/maps/north_wind.py
+msgid "茶杯捧在手里，半天才不烫。山谷那头有人在喊什么，听不清，好像是高兴的事。"
+msgstr "You hold the cup until it stops burning your fingers. Somebody is shouting across the gorge. You can't make it out, but it sounds like good news."
+
+#: server/world/maps/north_wind.py
+msgid "灯笼照着一小块雪地。茶一凉，暖婆婆就悄悄换一杯热的。"
+msgstr "The lantern lights a small patch of snow. When your tea goes cold, Granny Hearth quietly swaps it for a hot one."
+
+#: server/world/maps/north_wind.py
+msgid "雪一落到茶棚顶上就没声音了。只剩水壶在咕嘟咕嘟。"
+msgstr "Snow makes no sound once it lands on the stall roof. There's only the kettle, bubbling away."
+
+#: server/world/maps/north_wind.py
+msgid "抬圆木"
+msgstr "Lift the log"
+
+#: server/world/maps/north_wind.py
+msgid "腕力们的圆木"
+msgstr "The Machop's log"
+
+#: server/world/maps/north_wind.py
+msgid "你抬起一头，另一头还赖在雪里。旁边的脚印又小又深，有谁天天在这儿练。"
+msgstr "You lift one end, and the other stays in the snow. The footprints beside it are small and deep. Somebody practises here every day."
+
+#: server/world/maps/north_wind.py
+msgid "嘿——哟——还是只抬起来一头。一个人不行。"
+msgstr "Heave... ho... still just the one end. It takes two."
+
+#: server/world/maps/north_wind.py
+msgid "你歇了口气，拍拍圆木。它不算重，它就是长。"
+msgstr "You catch your breath and pat the log. It is not that heavy. It is just long."
+
+#: server/world/maps/north_wind.py
+msgid "你抬起一头，另一头还赖在雪里。旁边的脚印又小又深，不知道是谁练到这么晚。"
+msgstr "You lift one end, and the other stays in the snow. The footprints beside it are small and deep. Somebody practises here until late."
+
+#: server/world/maps/north_wind.py
+msgid "一人一头，嘿——哟！圆木稳稳地离了地，雪从上面哗啦啦地滑下来。"
+msgstr "One at each end, heave-ho! The log rises, steady, and the snow slides off it with a whoosh."
+
+#: server/world/maps/north_wind.py
+msgid "看冰底下"
+msgstr "Look under the ice"
+
+#: server/world/maps/north_wind.py
+msgid "镜子冰湖"
+msgstr "Mirror Pond"
+
+#: server/world/maps/north_wind.py
+msgid "冰底下，一条大鱼慢慢游过来，停住了。它也在看你。"
+msgstr "Under the ice a big fish drifts up and stops. It is looking at you, too."
+
+#: server/world/maps/north_wind.py
+msgid "冰底下黑黑的。过了一会儿，两只圆眼睛亮了一下。"
+msgstr "It's dark under the ice. After a while, two round eyes light up."
+
+#: server/world/maps/north_wind.py
+msgid "雪在冰面上铺了薄薄一层。你擦出一个圆圈，底下正好有条鱼路过。"
+msgstr "A thin layer of snow lies on the ice. You rub a circle clear, just as a fish swims by."
+
+#: server/world/maps/north_wind.py
+msgid "敲冰柱"
+msgstr "Tap an icicle"
+
+#: server/world/maps/north_wind.py
+msgid "冰琴"
+msgstr "Ice chimes"
+
+#: server/world/maps/north_wind.py
+msgid "叮。最短的那根，声音最高。"
+msgstr "Ting. The shortest one has the highest voice."
+
+#: server/world/maps/north_wind.py
+msgid "咚——最长的那根，尾音在山谷里转了一圈。"
+msgstr "Dong. The longest one hums all the way round the valley."
+
+#: server/world/maps/north_wind.py
+msgid "叮、咚、叮。对岸有谁跟着哼了半句。"
+msgstr "Ting, dong, ting. Somebody across the gorge hums half a line along."
+
+#: server/world/maps/north_wind.py
+msgid "这根裂了一道，声音哑哑的，也好听。"
+msgstr "This one has a crack. Its voice is husky, and lovely all the same."
+
+#: server/world/maps/north_wind.py
+msgid "一人一根轮着敲，居然敲成了一首歌。"
+msgstr "You take turns, one icicle each, and somehow it turns into a song."
+
+#: server/world/maps/north_wind.py
+msgid "风口的长椅"
+msgstr "Bench in the wind"
+
+#: server/world/maps/north_wind.py
+msgid "风从谷底往上吹，雪花是往天上飞的。"
+msgstr "The wind blows up out of the gorge, and the snowflakes fall into the sky."
+
+#: server/world/maps/north_wind.py
+msgid "对岸的窗子亮了一扇，又亮了一扇。"
+msgstr "A window lights up on the far side, and then another."
+
+#: server/world/maps/north_wind.py
+msgid "雪一片一片，都往对岸飘。喊一声，声音也跟着飘过去了。"
+msgstr "The snowflakes all drift towards the other side. Call out, and your voice drifts along with them."
+
+#: server/world/maps/north_wind.py
+msgid "避避风"
+msgstr "Get out of the wind"
+
+#: server/world/maps/north_wind.py
+msgid "避风亭"
+msgstr "Wind shelter"
+
+#: server/world/maps/north_wind.py
+msgid "一站进来，风声就小了。柱子上刻着一道一道的身高，最矮的一道写着「小棠，五岁」。"
+msgstr "Step inside and the wind goes quiet. Somebody's height is cut into the post, year by year. The lowest mark says: “Berry, age five.”"
+
+#: server/world/maps/north_wind.py
+msgid "亭子里挂着一盏小灯，油刚添过。有人每天都从这儿走。"
+msgstr "A small lamp hangs in the shelter, freshly filled. Somebody comes this way every day."
+
+#: server/world/maps/north_wind.py
+msgid "雪从亭子两边斜着过去，正好漏掉你。"
+msgstr "The snow slants past on both sides and misses you completely."
+
+#: server/world/maps/north_wind.py
+msgid "看冰瀑"
+msgstr "Look at the frozen falls"
+
+#: server/world/maps/north_wind.py
+msgid "冻住的小瀑布"
+msgstr "Little frozen waterfall"
+
+#: server/world/maps/north_wind.py
+msgid "整条瀑布跳到一半，冻住了。冰里头夹着一片红叶，是从山那边漂来的。"
+msgstr "The whole waterfall froze in mid-jump. There's a red leaf in the ice, washed down from over the mountain."
+
+#: server/world/maps/north_wind.py
+msgid "冰瀑青幽幽的，里面像点着灯。"
+msgstr "The frozen falls glow a soft blue, as if there were a lamp inside."
+
+#: server/world/maps/north_wind.py
+msgid "新雪盖在冰瀑上，毛茸茸的。红叶还在里头。"
+msgstr "Fresh snow makes the frozen falls look furry. The red leaf is still in there."
+
+#: server/world/maps/north_wind.py
+msgid "堆雪人"
+msgstr "Build a snowman"
+
+#: server/world/maps/north_wind.py
+msgid "谷边的雪堆"
+msgstr "Pile of snow by the gorge"
+
+#: server/world/maps/north_wind.py
+msgid "先滚一个大雪球。越滚越大，差点推不动。"
+msgstr "First, one big snowball. It grows and grows until you can hardly push it."
+
+#: server/world/maps/north_wind.py
+msgid "再滚一个小的，摞上去，拍拍紧。"
+msgstr "Now a smaller one. Up it goes. Pat it down firmly."
+
+#: server/world/maps/north_wind.py
+msgid "两颗小石子当眼睛。它看见你了。"
+msgstr "Two pebbles for eyes. It can see you now."
+
+#: server/world/maps/north_wind.py
+msgid "一根胡萝卜！鼻子歪一点，更像样。"
+msgstr "A carrot! It looks better with the nose a bit crooked."
+
+#: server/world/maps/north_wind.py
+msgid "围上旧围巾，堆好啦！它朝着对岸，站得笔直。"
+msgstr "An old scarf, and it's done! It faces the far side, standing very straight."
+
+#: server/world/maps/north_wind.py
+msgid "它站得好好的，朝着对岸。明早太阳一晒，就没有了。"
+msgstr "It stands there nicely, facing the far side. When the sun gets to it tomorrow, it'll be gone."
+
+#: server/world/maps/north_wind.py
+msgid "堆雪灯"
+msgstr "Build a snow lamp"
+
+#: server/world/maps/north_wind.py
+msgid "毽子草的雪灯"
+msgstr "Hoppip’s snow lamp"
+
+#: server/world/maps/north_wind.py
+msgid "滚几个雪球，围成一个圈。"
+msgstr "You roll a few snowballs and set them in a ring."
+
+#: server/world/maps/north_wind.py
+msgid "再摞一圈，中间留个洞。"
+msgstr "Another ring on top, with a hollow in the middle."
+
+#: server/world/maps/north_wind.py
+msgid "最上面盖一个。手套全湿了。"
+msgstr "One more to close it. Your gloves are soaked through."
+
+#: server/world/maps/north_wind.py
+msgid "暖婆婆给的蜡烛头，小心放进去。"
+msgstr "A candle end from Granny Hearth. In it goes, very carefully."
+
+#: server/world/maps/north_wind.py
+msgid "点着啦！雪球一个个亮起来，像一窝小月亮。"
+msgstr "It’s lit! One snowball after another begins to glow, like a nest of little moons."
+
+#: server/world/maps/north_wind.py
+msgid "雪灯亮着。飘远的毽子草看见光，就认得回来的路了。"
+msgstr "The snow lamp is burning. A Hoppip that has drifted too far sees the light and knows the way home."
+
+#: server/world/maps/north_wind.py
+msgid "圆滚滚的石头"
+msgstr "A very round stone"
+
+#: server/world/maps/north_wind.py
+msgid "咚。石头没事，手麻了。"
+msgstr "Thud. The stone is fine. Your hand is numb."
+
+#: server/world/maps/north_wind.py
+msgid "咔。裂开一条缝，里面闪了一下。"
+msgstr "Crack. A split opens, and something glints inside."
+
+#: server/world/maps/north_wind.py
+msgid "啪！里面是空的，长满了蓝水晶，像一间小房子。"
+msgstr "Pop! It is hollow and full of blue crystals, like a tiny house."
+
+#: server/world/maps/north_wind.py
+msgid "蓝水晶一闪一闪。旁边的大石头后面，有谁咽了一下口水。"
+msgstr "The blue crystals twinkle. Behind the big rock beside you, somebody gulps."
+
+#: server/world/maps/north_wind.py
+msgid "敲敲门"
+msgstr "Knock"
+
+#: server/world/maps/north_wind.py
+msgid "秋嫂的羊舍"
+msgstr "Auntie Autumn's sheep barn"
+
+#: server/world/maps/north_wind.py
+msgid "掀开看看"
+msgstr "Take a peek"
+
+#: server/world/maps/north_wind.py
+msgid "雪窖"
+msgstr "Snow cellar"
+
+#: server/world/maps/north_wind.py
+msgid "白菜一颗挨一颗，盖着稻草，像在睡觉。你把门轻轻关上了。"
+msgstr "Cabbages, side by side under the straw, as if they were asleep. You close the door gently."
+
+#: server/world/maps/north_wind.py
+msgid "里头黑漆漆的，一股萝卜味。你把门轻轻关上了。"
+msgstr "It's pitch dark and smells of radish. You close the door gently."

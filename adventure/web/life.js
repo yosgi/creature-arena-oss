@@ -66,6 +66,12 @@ export function details(art,c,scene,z,positions,t,skins=[],riding=[]) {
     glow(u,v,15,'#adfff9cc')
     rect(u-1,v-5,2,10,'#f9ffd6');rect(u-4,v-1,8,2,'#f9ffd6')
   }
+  // A trace of the owner of Ampharos nobody has seen yet, in a room (stories/lamplight.py).
+  for(const [i,j] of scene.trip?.lamp?.at||[]) {
+    const u=i*24+12,v=j*24-22+Math.sin(t*3)*2
+    glow(u,v+8,17,'#ffe9a0cc')
+    rect(u-1,v-5,2,10,'#fff6cf');rect(u-4,v-1,8,2,'#fff6cf')
+  }
   // Tracking compass: hidden paths and tracks in the region glow golden from afar with a small paw
   // print (view_extra in shop.py).
   for(const [i,j] of scene.compass||[]) {

@@ -44,16 +44,24 @@ msgid "爪印"
 msgstr "Paw"
 
 #: server/stories/sprout.py
+msgid "「不用回信。我只是想告诉你们，它叫小圆。"
+msgstr "“No need to answer. I only wanted to tell you that its name is Dumpling."
+
+#: server/stories/sprout.py
+msgid "表格上没有写名字的地方，我就写在这儿了。」"
+msgstr "There was no box for a name on the form, so I'm writing it here.”"
+
+#: server/stories/sprout.py
+msgid "右上角盖着章：已归档。"
+msgstr "Stamped in the corner: Filed."
+
+#: server/stories/sprout.py
 msgid "「谢谢你们的营养膏！才一个星期，它就长到我肩膀那么高了。"
 msgstr "“Thank you for your growth paste! In just one week it has grown up to my shoulder."
 
 #: server/stories/sprout.py
 msgid "就是……它不太认得自己的玩具了。这是正常的吗？」"
 msgstr "Only... it doesn't really know its own toys any more. Is that normal?”"
-
-#: server/stories/sprout.py
-msgid "右上角盖着章：已归档。"
-msgstr "Stamped in the corner: Filed."
 
 #: server/stories/sprout.py
 msgid "「它现在跑得好快，我追不上了。"
@@ -64,12 +72,8 @@ msgid "有没有让它等等我的那一种？」"
 msgstr "Do you have one that makes it wait for me?”"
 
 #: server/stories/sprout.py
-msgid "「不用回信。我只是想告诉你们，它叫小圆。"
-msgstr "“No need to answer. I only wanted to tell you that its name is Dumpling."
-
-#: server/stories/sprout.py
-msgid "表格上没有写名字的地方，我就写在这儿了。」"
-msgstr "There was no box for a name on the form, so I'm writing it here.”"
+msgid "你的伙伴跑过去，把爪子按在那一页上，图案就在这儿。"
+msgstr "Your partner runs over and holds the page down with its paw. The signs are right here."
 
 #: server/stories/sprout.py
 msgid "一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？"
@@ -80,8 +84,16 @@ msgid "按住这一页，图案就在这儿。一松手，它又换一页。"
 msgstr "Hold this page down and the signs stay. Let go, and it turns to another page."
 
 #: server/stories/sprout.py
+msgid "脚印亮了。你的伙伴看看你，踩到了旁边那一对上。"
+msgstr "The footprints light up. Your partner looks at you and steps onto the pair beside them."
+
+#: server/stories/sprout.py
 msgid "脚印亮了。旁边还有一对，等着另一个人。"
 msgstr "The footprints light up. There's another pair, waiting for someone else."
+
+#: server/stories/sprout.py
+msgid "看看信"
+msgstr "Read the letters"
 
 #: server/stories/sprout.py
 msgid "收好的信"

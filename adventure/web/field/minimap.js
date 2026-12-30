@@ -23,7 +23,7 @@ export function drawMap(canvas) {
 function localMap(canvas) {
   const gates=map.gates.filter((g,i)=>gateShown(i)&&(g.kind==='door'||g.kind==='gate'))
   minimap(canvas,{terrain:coarse(cur),rows:map.rows,gates,tile,region,indoor,players:state.players,seat,pos:couchPos,view:null,signs:index.signs,
-    unlocked:state.scene.signs,solo:state.solo,light:null,goal:goalHere(state.scene.goal,region,gates),names:g=>g.kind==='door'?g.name:title(g.to)})
+    unlocked:state.scene.signs,solo:state.solo,light:null,goal:goalHere(state.scene.goal,region,gates),sights:region===index.town?.zone?index.town.sights:[],names:g=>g.kind==='door'?g.name:title(g.to)})
 }
 export function regionMapKey(a) {
   return JSON.stringify([a.revealedRegions,a.revealedLinks,a.signs,a.trip?.visited,region,a.canFly])

@@ -19,6 +19,7 @@ from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
 from creatures.roster import PARTNERS
 from field.both import Both
+from field.beside import Beside
 from field.staging import Staging
 from field.capture import Capture, Captures
 from field.catalog import WORLD  # noqa: F401  (the transport reads it from here)
@@ -33,6 +34,7 @@ from field.roads import Roads
 from field.signs import Signposts
 from field.story_partners import StoryPartners
 from field.dialogue import Dialogue
+from field.cast import Cast
 from field.placing import Placing
 from field.settle import Settling
 from field.somebody import Somebody
@@ -48,7 +50,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Staging, Way, Settling, Together, Placing, Somebody, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Cast, Staging, Beside, Way, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -80,6 +82,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.init_dialogue()
         self.init_both()
         self.init_staging()
+        self.init_beside()
         self.init_way()
         self.init_story_partners()
         self.init_settle()
@@ -143,6 +146,10 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         """
         self.notices[i] = [self.now, text, cue or cue_for(text)]
 
+    def unsay(self, i):
+        """What the last message said is no longer so: the pages take it away, without a sound."""
+        self.notices[i] = [self.now, '', 'unsaid']
+
     def act(self, i, action, value):
         was = self.by_hand, self.hand_page
         self.by_hand, self.hand_page = action != 'ok', self.panel[i]  # what follows a result begins by itself
@@ -162,6 +169,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        if action == 'pass' and not self.fights[i]:
+            return  # said by the page about a lit card (web/game/timing.js), and the battle is over: nobody did anything
         goal = action == 'goal'
         if goal:  # "go now" in the journal: from here on the same as pressing it on the map
             way = self.goal_way(i)
@@ -175,7 +184,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 and type(value[1]) is bool)
         # The client sends its settings and an idle stick by itself.
         if action not in ('run', 'timingMode') and not menu and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
-            if action not in ('load', 'mount'):  # the page sends these by itself when a battle begins
+            if action not in ('load', 'mount', 'pass'):  # the page sends these by itself in a battle
                 self.pressed_at[i] = self.now
             if not goal and action not in READING:
                 self.end_way(i)
@@ -189,6 +198,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 self.menus[i] = self.now if value[1] else None
             return  # reading or in a menu
         if self.held(i):
+            any(skip(self, i, action, value) for skip in hooks('skip'))
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)
@@ -312,7 +322,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                     self.talk_read(seat, panel)
             self.count_heard()
 
-    def busy(self, i, include_walk=True):
+    def busy(self, i, include_walk=True, asked=True):
+        """asked: an invitation that nobody has answered counts as well."""
         p = self.players[i]
         # An open search panel, holding breath at a den and waiting for an answer count as busy,
         # so nothing attacks then.
@@ -323,7 +334,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                     or self.fights[i] or self.results[i] or p.get('battling')
                     or (include_walk and self.walk_to[i]) or self.life.talk[i]
                     or self.life.lines[i] or self.offline[i] or self.panel[i] or self.lurk[i]
-                    or self.invite or self.mate_fights(i) or any(busy(self, i) for busy in hooks('busy')))
+                    or asked and self.invite or self.mate_fights(i) or any(busy(self, i) for busy in hooks('busy')))
 
     def tick(self, dt):
         self.now += dt
@@ -335,6 +346,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_placing()
         self.tick_dialogue()
         self.tick_staging()
+        self.tick_beside()
         self.tick_cards()
         self.tick_caught()
         # At rest avoid streaming the whole landscape at LAN movement rates.

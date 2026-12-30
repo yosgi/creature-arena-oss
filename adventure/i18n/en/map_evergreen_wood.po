@@ -4,10 +4,6 @@ msgstr ""
 "Language: en\n"
 
 #: server/world/maps/evergreen_wood.py
-msgid "撒一把"
-msgstr "Scatter some"
-
-#: server/world/maps/evergreen_wood.py
 msgid "鸟食台"
 msgstr "Bird table"
 

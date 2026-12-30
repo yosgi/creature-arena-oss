@@ -150,6 +150,18 @@ msgstr "Sunny"
 msgid "月瑶"
 msgstr "Celeste"
 
+#: server/field/awake.py
+msgid "{name}这会儿不在。你还想这么定，就再选一次。"
+msgstr "{name} isn't here right now. If you still want it this way, choose it once more."
+
+#: server/field/awake.py
+msgid "你不在的时候，{name}定下来了：{wish}。"
+msgstr "While you were away, {name} settled it: {wish}."
+
+#: server/field/both.py
+msgid "先投球吧，{name}等着你，忙完就一起往下看。"
+msgstr "Throw your ball first. {name} is waiting, and you’ll go on together after that."
+
 #: server/field/both.py
 msgid "{name}在等你。合上菜单，就一起往下看。"
 msgstr "{name} is waiting. Close the menu and the story goes on for you both."
@@ -209,6 +221,10 @@ msgstr "You can bring three. Catch {n} more in the tall grass and come back."
 #: server/field/challenges.py
 msgid "先去草丛里练一练，三只都到 {level} 级再来。"
 msgstr "Train in the tall grass first. Come back when all three are level {level}."
+
+#: server/field/challenges.py
+msgid "三只都练得够了。歇一口气，再来一次！"
+msgstr "All three are strong enough. Catch your breath and try again!"
 
 #: server/field/challenges.py
 msgid "换几只不怕它的伙伴，再来试试。"
@@ -351,12 +367,20 @@ msgid "和{mate}一起在{name}拿到。"
 msgstr "Earned with {mate} at {name}."
 
 #: server/field/dialogue.py
+msgid "{name}先选好了，你选的「{choice}」这次没算上。"
+msgstr "{name} chose first, so your “{choice}” didn’t count this time."
+
+#: server/field/dialogue.py
+msgid "{name}已经走开了，走近一点再选吧。"
+msgstr "{name} has walked away. Step closer and choose again."
+
+#: server/field/dialogue.py
 msgid "{name}，一起来玩「{title}」吧！"
 msgstr "{name}, let's play {title}!"
 
 #: server/field/dialogue.py
-msgid "一个人玩"
-msgstr "Play alone"
+msgid "让{name}自己玩"
+msgstr "Let {name} play alone"
 
 #: server/field/dialogue.py
 msgid "有点困了。一起睡到早上八点吗？"
@@ -451,6 +475,14 @@ msgid "在潮汐镇领到了{mon}。"
 msgstr "Received {mon} in Tide Town."
 
 #: server/field/panels.py
+msgid "下雪了，等雪停了再来吧。"
+msgstr "It’s snowing. Come back when it stops."
+
+#: server/field/panels.py
+msgid "雪停了，下次下雪再来吧。"
+msgstr "The snow has stopped. Come back when it snows again."
+
+#: server/field/panels.py
 msgid "下雨了，等雨停了再来吧。"
 msgstr "It has started to rain. Come back when it stops."
 
@@ -519,6 +551,10 @@ msgid "这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来
 msgstr "This needs a partner good at {tag}. Put {mon} in front and try again."
 
 #: server/field/panels.py
+msgid "这儿得擅长「{tag}」的伙伴来。{name}队里的{mon}就擅长，让它走在最前面来试试。"
+msgstr "This needs a partner that's good at {tag}. {mon} on {name}'s team is: let it walk in front and try here."
+
+#: server/field/panels.py
 msgid "这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。"
 msgstr "This needs a partner good at {tag}. Nobody on the team is yet, so remember this place for later."
 
@@ -529,10 +565,6 @@ msgstr "Take a closer look"
 #: server/field/panels.py
 msgid "已找到 {found} / {count}"
 msgstr "Found {found} / {count}"
-
-#: server/field/panels.py
-msgid "已战胜"
-msgstr "Beaten"
 
 #: server/field/panels.py
 msgid "已经加入了队伍。"
@@ -569,6 +601,14 @@ msgstr "You need one more Poké Ball."
 #: server/field/panels.py
 msgid "{mon}愿意同行了。"
 msgstr "{mon} wants to come with you."
+
+#: server/field/panels.py
+msgid "用的是你的精灵球。"
+msgstr "It took one of your Poké Balls."
+
+#: server/field/panels.py
+msgid "用的是{name}的精灵球。"
+msgstr "It took one of {name}'s Poké Balls."
 
 #: server/field/party.py
 msgid "好奇"
@@ -727,8 +767,8 @@ msgid "平手，这场不加经验。"
 msgstr "A draw. No EXP this time."
 
 #: server/field/rewards.py
-msgid "连接中断，这场不算。"
-msgstr "The connection was lost, so this one doesn't count."
+msgid "连接中断，这场不算，金币没扣。"
+msgstr "The connection was lost, so this one doesn't count and no coins were taken."
 
 #: server/field/rewards.py
 msgid "水君自己退走了，没有分出胜负，这场不加经验。"
@@ -767,8 +807,8 @@ msgid "一决胜负"
 msgstr "Settle it"
 
 #: server/field/settle.py
-msgid "咱俩又想不到一块儿去了。"
-msgstr "We can't agree again."
+msgid "咱俩想的还是不一样。"
+msgstr "We still don't agree."
 
 #: server/field/settle.py
 msgid "那我们来决胜负吧，赢的人说了算！"
@@ -841,6 +881,10 @@ msgstr "You need to wear the White Wings to fly from the map."
 #: server/field/signs.py
 msgid "靠近已解锁的石碑才能快速旅行。"
 msgstr "Stand by an unlocked stone to travel fast."
+
+#: server/field/signs.py
+msgid "坐远途列车来到了{place}。想回去，就找旁边的石碑。"
+msgstr "You took the long-distance train to {place}. To go back, use the stone right here."
 
 #: server/field/signs.py
 msgid "来到了{sign}"
@@ -1049,6 +1093,10 @@ msgstr "From your friend"
 #: server/field/trip.py
 msgid "线索已分享。"
 msgstr "Clue shared."
+
+#: server/field/trip.py
+msgid "屋里没有特别的痕迹。摆着的东西倒可以看看，说不定有故事。"
+msgstr "Nothing unusual to track in here. But do have a look at the things around, one of them may have a story."
 
 #: server/field/trip.py
 msgid "附近有动静"

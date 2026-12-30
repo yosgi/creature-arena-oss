@@ -71,15 +71,17 @@ class Signposts:
         if z not in self.signs[i]:
             # Unlocking a signpost is a key moment: the room saves as soon as it sees want_save.
             self.want_save = True
-            # The client shows the unlock card when `signs` changes; here it only goes into the
-            # journal.
-            for seat in self.team(i):
-                if z not in self.signs[seat]:
-                    self.signs[seat].add(z)
-                    self.record(seat, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
-                    self.changes[seat] += 1
-            return
+            return self.light_sign(i, z)
         self.notice(i, self.sign_report(i, z))
+
+    def light_sign(self, i, z):
+        """The client shows the unlock card when `signs` changes; here it only goes into the journal."""
+        for seat in self.team(i):
+            if z not in self.signs[seat]:
+                self.want_save = True
+                self.signs[seat].add(z)
+                self.record(seat, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
+                self.changes[seat] += 1
 
     def sign_report(self, i, z):
         # Story places that only appear for a while (circling, footprints, a talk in the woods) do
@@ -169,6 +171,11 @@ class Signposts:
         seats = self.leaving(i, z, ('warp', i, z, flying), far=True)
         if seats is None:
             return
+        by_train = not flying and self.town_platform(i)
+        if not flying:
+            # By train or from a stone: both ends are lit for both, so there is a way back from either.
+            self.light_sign(i, self.players[i]['region'])
+            self.light_sign(i, z)
         for seat in seats:
             if seat != i and (self.fights[seat] or self.players[seat].get('battling')):
                 continue
@@ -187,7 +194,7 @@ class Signposts:
             self.changes[seat] += 1
         self.set_out(i, seats)
         for seat in seats:
-            self.notice(seat, say('来到了{sign}', sign=SIGNS[z][3]))
+            self.notice(seat, say('坐远途列车来到了{place}。想回去，就找旁边的石碑。', place=place_name(z)) if by_train else say('来到了{sign}', sign=SIGNS[z][3]))
 
     def sign_act(self, i, action, value):
         if action == 'sign':
@@ -246,6 +253,10 @@ class Signposts:
             out['talk'] = s['talk']  # a resident, who may be anywhere on their round
         z = self.players[i]['region']
         if z != s['z']:
+            home = s['z'] if s['z'] < OUTDOORS else ROOMS[s['z']-OUTDOORS][0]
+            first = next((w for w in (way(self, i, home) for way in hooks('way_on')) if w), None)
+            if first:
+                return dict({k: v for k, v in out.items() if k not in ('note', 'talk')}, z=z, **first)
             out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
         return out
 

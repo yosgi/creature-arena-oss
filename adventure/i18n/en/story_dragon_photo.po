@@ -190,5 +190,9 @@ msgid "放回原处"
 msgstr "Put it back"
 
 #: server/stories/dragon_photo.py
+msgid "现在拍不了合照，过一会儿再和电龙拍吧。"
+msgstr "You can’t take the photo just now. Try again with Ampharos in a little while."
+
+#: server/stories/dragon_photo.py
 msgid "乔叔拍了一张灯塔下的合照"
 msgstr "Uncle Joe took a photo under the lighthouse"

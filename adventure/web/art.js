@@ -112,8 +112,9 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
 }
 // The long soft shadow of everyone while the sun is low (world.js sets it for each picture): k its
 // strength, to 1 for a shadow to the right, -1 to the left.
-let sunShade = 0, sunSide = 1
-const sunlight = (k, to = 1) => { sunShade = k; sunSide = to }
+let sunShade = 0, sunSide = 1, sunLong = 1
+// long: how much longer the shadows of people and creatures are than on other evenings (`sky` in maps/index.js).
+const sunlight = (k, to = 1, long = 1) => { sunShade = k; sunSide = to; sunLong = long }
 const streaks = {}
 function longShadow(x, y, wide, high) {
   if (!streaks[sunSide]) {
@@ -129,7 +130,7 @@ function longShadow(x, y, wide, high) {
       g.fillStyle = e; g.fillRect(u - q, v - q, q * 2, q * 2)
     }
   }
-  const w = high * 1.5, h = wide * 1.35, before = c.globalAlpha
+  const w = high * 1.5 * sunLong, h = wide * 1.35, before = c.globalAlpha
   c.globalAlpha = before * Math.min(1, sunShade * 2.6)
   c.drawImage(streaks[sunSide], sunSide > 0 ? x - w * .1 : x - w * .9, y - h * .32, w, h)
   c.globalAlpha = before

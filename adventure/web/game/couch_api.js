@@ -13,7 +13,7 @@ import { fieldWorld, pictured, sharedHand, shapeChanges, engine, warmEngine } fr
 import { recheckMenu, padInput } from './controller.js'
 import { inTheDark } from './walking.js'
 import { reset, connect } from './connection.js'
-import { photoPage } from './photo.js'
+import { photoPage, inBattle } from './photo.js'
 import { talkBox } from '../field/talk_box.js'
 import { boxPlace } from '../world/box_place.js'
 
@@ -31,7 +31,6 @@ window.couchApi = {
       refused: !!refused,
       kind: state?.scene.kind || '',
       fight: !!state?.fight,
-      shape: document.body.dataset.battle || '',
       fightId: state?.fight?.id || '',
       rendererActive: !!engine.frame?.classList.contains('active'),
       rendererLoaded: engine.loaded,
@@ -83,7 +82,7 @@ window.couchApi = {
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
-  holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames() }),
+  holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames(), own: field.holdsAlone(), stuck: field.pressStuck() }),
   holdChoice: cmd => field.holdChoice(cmd),
   leaveTalk: () => field.leaveChoices(),
   // The current Maple Bridge minigame; if both play the same round, the host shows one panel
@@ -93,6 +92,7 @@ window.couchApi = {
   townPress: k => field.townPress(k),
   // What the couch page's camera needs from this seat; null outside the game.
   photo: photoPage,
+  inBattle,
   prewarmBattle: () => engine.preload(),
   warmEngine,
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
@@ -153,12 +153,12 @@ window.couchApi = {
     hudOf = page
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #walkHint, #episodeCard .epPaper, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #walkHint, #episodeCard .epPaper, .catchCard.show:not([open]) .cr-card, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // disabled buttons are visible too
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
       const r = el.getBoundingClientRect()
-      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' || el.closest('#episodeCard') ? [1] : [])])
+      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' || el.closest('#episodeCard, .catchCard') ? [1] : [])])
     }
     return out
   },

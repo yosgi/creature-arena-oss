@@ -3,7 +3,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-#: web/actions.js web/field/guide.js web/skills.js
+#: web/actions.js web/field/guide.js web/field/nearby.js web/skills.js
 msgid "查看"
 msgstr "Look"
 
@@ -120,12 +120,40 @@ msgid "恭喜！{oldName} 进化成了 {newName}！"
 msgstr "Congratulations! {oldName} evolved into {newName}!"
 
 #: web/choices.js
-msgid "{name}想一个人玩"
-msgstr "{name} wants to play alone"
+msgid "{name}这会儿不在，这次你来定"
+msgstr "{name} is away just now, so this one is up to you"
+
+#: web/choices.js
+msgid "这次让{name}自己玩"
+msgstr "{name} plays alone this time"
 
 #: web/choices.js
 msgid "{name}在等{mate}，长按加入"
 msgstr "{name} is waiting for {mate}: hold to join"
+
+#: web/choices.js
+msgid "这次听{name}的"
+msgstr "{name} decides this time"
+
+#: web/choices.js
+msgid "{name}也长按「决胜负」才开打"
+msgstr "The duel starts once {name} holds it too"
+
+#: web/choices.js
+msgid "两个人都长按「决胜负」才开打"
+msgstr "It starts only when both hold “Settle it”"
+
+#: web/choices.js
+msgid "{mate}赢了，可是这会儿不在，这次{name}来定"
+msgstr "{mate} won, but is away right now, so {name} decides this time"
+
+#: web/choices.js
+msgid "{mate}这会儿不在，这次{name}来定"
+msgstr "{mate} is away right now, so {name} decides this time"
+
+#: web/choices.js
+msgid "这次{name}说了算"
+msgstr "It's up to {name} this time"
 
 #: web/choices.js
 msgid "{name}赢了，这次{name}说了算"
@@ -286,6 +314,10 @@ msgstr "Wait for night"
 #: web/field/bag.js
 msgid "{name}，剩余 {count} 个；切换球"
 msgstr "{name}, {count} left. Switch ball"
+
+#: web/field/bag.js
+msgid "换球"
+msgstr "Swap ball"
 
 #: web/field/battle_bar.js
 msgid "再按一次：两个人都不打了"
@@ -499,7 +531,7 @@ msgstr "Yes, release"
 msgid "放生"
 msgstr "Release"
 
-#: web/field.js web/field/crew.js web/game/settings.js web/shared-hand.js
+#: web/field.js web/field/crew.js web/game/settings.js
 msgid "取消"
 msgstr "Cancel"
 
@@ -618,6 +650,14 @@ msgstr "Talk it over first"
 #: web/field.js web/field/dialogue.js web/field/mate.js web/game/album.js web/game/lobby.js web/game/panels.js web/talk.js
 msgid "返回"
 msgstr "Back"
+
+#: web/field/dialogue.js
+msgid "先松开，再按住来选"
+msgstr "Let go first, then hold to choose"
+
+#: web/field/dialogue.js
+msgid "{name}先松开，再按住来选"
+msgstr "{name}: let go first, then hold to choose"
 
 #: web/field/dialogue.js
 msgid "按住不放，等圆圈转满"
@@ -1364,6 +1404,10 @@ msgid "还没有照片"
 msgstr "No photos yet"
 
 #: web/game/album.js
+msgid "冒险时点左边的相机，就能拍一张。"
+msgstr "Tap the camera on the left during the adventure to take one."
+
+#: web/game/album.js
 msgid "冒险时点左边的相机，或按相机上标的键、手柄中间靠左的小键，就能拍一张。"
 msgstr "While playing, click the camera on the left, press the key shown on it, or press the small button left of centre on your controller."
 
@@ -1434,6 +1478,10 @@ msgstr "E / Q / F / R Play cards"
 #: web/game/arena.js
 msgid "空格 绝招"
 msgstr "Space Ultimate"
+
+#: web/game/arena.js
+msgid "A / D 选下一只"
+msgstr "A / D choose who is next"
 
 #: web/game/battle_start.js
 msgid "比平时慢一些，再等等就好。"
@@ -1800,6 +1848,10 @@ msgid "击退！"
 msgstr "Driven off!"
 
 #: web/game/result_screen.js
+msgid "打赢了"
+msgstr "You won"
+
+#: web/game/result_screen.js
 msgid "补给 +1 球"
 msgstr "+1 ball"
 
@@ -1884,12 +1936,12 @@ msgid "界面大小"
 msgstr "Interface size"
 
 #: web/game/settings.js
-msgid "战斗按键时机"
-msgstr "Timed press in battle"
+msgid "看准时机出牌"
+msgstr "Play cards at the right moment"
 
 #: web/game/settings.js
-msgid "光圈合拢时按一下：绝招或能量攒得更快，挡下的那一击也轻一些。"
-msgstr "Press as the ring closes: your ultimate or energy fills faster, and a blocked hit hurts less."
+msgid "牌亮起来时，等牌边走满一圈再按：挡得更多，还退回一些能量。关掉后，双人对战里两边也不能一起放大招。"
+msgstr "When a card lights up, wait until its rim is full: it blocks more and gives some energy back. Off also means that two players cannot use their ultimates together."
 
 #: web/game/settings.js
 msgid "返回标题画面"
@@ -1918,10 +1970,6 @@ msgstr "Music on"
 #: web/game/sound.js web/index.html
 msgid "音乐 关"
 msgstr "Music off"
-
-#: web/game/timing.js
-msgid "点这里"
-msgstr "Tap here"
 
 #: web/game/timing.js
 msgid "更宽松"
@@ -2292,6 +2340,18 @@ msgid "员工专用"
 msgstr "Staff only"
 
 #: web/shared-hand.js
+msgid "{foe}的大范围绝招，快换人"
+msgstr "{foe}'s huge ultimate. Switch!"
+
+#: web/shared-hand.js
+msgid "{foe}要放绝招了"
+msgstr "{foe} is about to use its ultimate"
+
+#: web/shared-hand.js
+msgid "{foe}的强力攻击要来了"
+msgstr "A strong attack from {foe} is coming"
+
+#: web/shared-hand.js
 msgid "能量不足"
 msgstr "Not enough energy"
 
@@ -2344,6 +2404,14 @@ msgid "{name} 体力"
 msgstr "{name}'s HP"
 
 #: web/shared-hand.js
+msgid "牌边走满一圈时点这张牌"
+msgstr "Tap this card when its rim is full"
+
+#: web/shared-hand.js
+msgid "牌边走满一圈时按 {key}"
+msgstr "Press {key} when its rim is full"
+
+#: web/shared-hand.js
 msgid "手牌"
 msgstr "Hand"
 
@@ -2360,16 +2428,12 @@ msgid "后备"
 msgstr "Reserve"
 
 #: web/shared-hand.js
+msgid "换上{name}"
+msgstr "Switch to {name}"
+
+#: web/shared-hand.js
 msgid "暂不可用"
 msgstr "Not available"
-
-#: web/shared-hand.js
-msgid "选择换上谁"
-msgstr "Who goes in?"
-
-#: web/shared-hand.js
-msgid "{key} 取消"
-msgstr "{key} Cancel"
 
 #: web/shared-hand.js
 msgid "‹ › 换一组 {page}/{pages}"
@@ -2378,6 +2442,26 @@ msgstr "‹ › More {page}/{pages}"
 #: web/shared-hand.js
 msgid "{title}蓄力"
 msgstr "{title} charging"
+
+#: web/shared-hand.js
+msgid "两边一起点，一起放！"
+msgstr "Both tap now and go together!"
+
+#: web/shared-hand.js
+msgid "两边一起按，一起放！你按 {key}"
+msgstr "Both press now and go together! You: {key}"
+
+#: web/shared-hand.js
+msgid "等队友一起…"
+msgstr "Waiting for your friend…"
+
+#: web/shared-hand.js
+msgid "队友在等你，快点这里！"
+msgstr "Your friend is waiting. Tap here!"
+
+#: web/shared-hand.js
+msgid "队友在等你，快按 {key}！"
+msgstr "Your friend is waiting. Press {key}!"
 
 #: web/shared-hand.js
 msgid "可释放"
@@ -2616,32 +2700,28 @@ msgid "石碑已解锁"
 msgstr "Stone unlocked"
 
 #: web/signs.js
-msgid "已探索，石碑未解锁"
-msgstr "Explored, stone still locked"
+msgid "去过，石碑还没点亮，不能快速旅行"
+msgstr "Visited, but its stone is not lit yet: no fast travel"
 
 #: web/signs.js
-msgid "可前往，石碑未解锁"
-msgstr "Within reach, stone still locked"
-
-#: web/signs.js
-msgid "石碑未解锁"
-msgstr "Stone still locked"
+msgid "还没去过，不能快速旅行"
+msgstr "Not visited yet: no fast travel"
 
 #: web/signs.js
 msgid "◆ 当前位置"
 msgstr "◆ You are here"
 
 #: web/signs.js
-msgid "已探索"
-msgstr "Explored"
-
-#: web/signs.js
 msgid "石碑没点亮"
 msgstr "Stone not lit"
 
 #: web/signs.js
-msgid "未解锁"
-msgstr "Locked"
+msgid "还没去过"
+msgstr "Not visited yet"
+
+#: web/signs.js
+msgid "先去点亮石碑"
+msgstr "Light its stone first"
 
 #: web/signs.js
 msgid "要到石碑前"
@@ -2700,6 +2780,50 @@ msgid "《{title}》"
 msgstr "“{title}”"
 
 #: web/town.js
+msgid "今天的糖饼又多放了糖。"
+msgstr "They put extra sugar in the cakes again today."
+
+#: web/town.js
+msgid "车来了！……不是这班。"
+msgstr "Here it comes! ...No, not this one."
+
+#: web/town.js
+msgid "你们也是来坐小火车的？"
+msgstr "Here for the little train as well?"
+
+#: web/town.js
+msgid "买完糖饼，再去看一眼喷泉。"
+msgstr "First a sugar cake, then one more look at the fountain."
+
+#: web/town.js
+msgid "哎，你的伙伴真精神。"
+msgstr "My, your partner looks lively."
+
+#: web/town.js
+msgid "借过借过，面包要凉了。"
+msgstr "Excuse me, the bread is getting cold."
+
+#: web/town.js
+msgid "灯一亮，就不想回家了。"
+msgstr "Once the lamps are lit, nobody wants to go home."
+
+#: web/town.js
+msgid "再走一圈就回去。……再一圈。"
+msgstr "One more round, then home. ...And one more."
+
+#: web/town.js
+msgid "晚上的风里有糖味。"
+msgstr "The evening air smells of sugar."
+
+#: web/town.js
+msgid "雨声真好听。"
+msgstr "What a lovely sound the rain makes."
+
+#: web/town.js
+msgid "伞下面还有地方！"
+msgstr "There is room under my umbrella!"
+
+#: web/town.js
 msgid "还有 {n} 秒"
 msgstr "{n}s to go"
 
@@ -2718,18 +2842,6 @@ msgstr "Fruit"
 #: web/town.js
 msgid "冰淇淋"
 msgstr "Ices"
-
-#: web/town_art.js
-msgid "茶"
-msgstr "Tea"
-
-#: web/town_art.js
-msgid "枫桥"
-msgstr "MAPLE"
-
-#: web/town_art.js
-msgid "晨 芽 生 物"
-msgstr "DAWNBUD"
 
 #: web/town_games.js
 msgid "同伴邀请你：{name}。离开小活动就能接受。"
@@ -2814,6 +2926,10 @@ msgstr "{n}s"
 #: web/town_games.js
 msgid "到站就下"
 msgstr "getting off there"
+
+#: web/town_games.js
+msgid "包裹给{name}，在{stop}下车最近"
+msgstr "parcel for {name}, get off at {stop}"
 
 #: web/town_games.js
 msgid "挥手"

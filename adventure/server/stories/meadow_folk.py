@@ -359,7 +359,7 @@ class MeadowFolk:
             who = {name for name, _ in rows} & {'A', 'B'}
             if not self.solo and who == {'AB'[1-i]}:
                 rows = swapped(rows)
-            return self.mead_cast(i, rows)
+            return self.cast_lines(i, rows)
         if part == 'news':
             self.folk_flag(f'mead_news:{key}:{now}')
             if now == 'found' and f'mead_news:{key}:his' in self.flags:

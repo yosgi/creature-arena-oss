@@ -26,6 +26,18 @@ class DaylightTests(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr[-1500:])
         return json.loads(run.stdout)
 
+    def test_snow_is_pale_at_night(self):
+        """A white mountain was as blue as the sea: now its ground, #e4eef1 by day, is about #a9b7ce."""
+        land, moon = self.node("const m=D.moodAt(1380,D.blank(),{look:{particles:'snow'}});console.log(JSON.stringify([m.land,m.moon]))")
+        for day, k, haze, want in zip((228, 238, 241), land, moon, (0xa9, 0xb7, 0xce)):
+            self.assertAlmostEqual(want, day*k+haze, delta=6)
+
+    def test_an_evening_of_the_map_has_its_sun_in_the_west(self):
+        early, usual = self.node("const m=o=>D.moodAt(500,D.blank(),o);console.log(JSON.stringify([m({sky:{k:1,twilight:1,night:.24}}),m({})]))")
+        self.assertFalse(early['morning'])
+        self.assertTrue(usual['morning'])
+        self.assertGreater(early['shade'], .2)
+
     def test_the_day_has_four_moods(self):
         dawn, noon, gold, rose, night = self.node('''
 console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);return {...m,plain:D.plain(m)}})))''')
@@ -54,7 +66,7 @@ console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);retu
         worst = self.node('''
 const flat=m=>[...m.moon.map(v=>v/255),...m.land,...m.water,...['shine','band','sun'].flatMap(k=>[m[k][3],...m[k].slice(0,3).map(v=>v/255*m[k][3])]),m.shade]
 let worst=0
-for(const o of [{}, {clear:0}, {rain:1,clear:0}, {look:{lava:true}}, {look:{particles:'snow'}}, {look:{fog:true}}, {look:{roof:true}}, {indoor:true}, {sky:{k:.5,twilight:1,night:.24}}]) {
+for(const o of [{}, {clear:0}, {rain:1,clear:0}, {look:{lava:true}}, {look:{lava:true,night:[.38,.51,.87]}}, {look:{particles:'snow'}}, {look:{fog:true}}, {look:{roof:true}}, {indoor:true}, {sky:{k:.5,twilight:1,night:.24}}]) {
   let last=null
   // Past midnight too; one step is one minute of the game, a third of a second.
   for(let t=0;t<=1441;t++){const now=flat(D.moodAt(t%1440,D.blank(),o)); if(last)now.forEach((v,i)=>{worst=Math.max(worst,Math.abs(v-last[i]))}); last=now}
@@ -71,7 +83,7 @@ console.log(worst)''')
 const lin=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4, lum=c=>.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2])
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
 let light=9,skin=9,name=9
-for(const o of [{}, {clear:0,rain:1}, {look:{lava:true}}, {look:{particles:'snow'}}, {look:{fog:true},clear:.4}, {look:{roof:true}}, {indoor:true}])
+for(const o of [{}, {clear:0,rain:1}, {look:{lava:true}}, {look:{lava:true,night:[.38,.51,.87]}}, {look:{particles:'snow'}}, {look:{fog:true},clear:.4}, {look:{roof:true}}, {indoor:true}])
   for(let t=0;t<1440;t+=5){const {land:m,moon}=D.moodAt(t,D.blank(),o), seen=c=>c.map((v,i)=>255-(255-v*m[i])*(1-moon[i]/255))
     light=Math.min(light,m[0]*.3+m[1]*.59+m[2]*.11); skin=Math.min(skin,ratio(seen([236,188,150]),seen([38,28,40]))); name=Math.min(name,ratio(seen([255,229,138]),seen([19,45,55])))}
 console.log(JSON.stringify({light,skin,name}))''')

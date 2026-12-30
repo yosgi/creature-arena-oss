@@ -23,6 +23,14 @@ GOALS = {
     # 96; of level 8, 85 of 96; of level 9, 44 of 48. At 9, 8 and Hoppip 4 only 5 of 48. Without one 15 of
     # 32 at level 9, and 24 of 32 at level 10, the cap at that time.
     'wind': Goal(8, 'hoppip', 10),
+    # The twins, always two against two (the cap is 13 then). Four starters with three plain pairs, eight seeds, the
+    # companion a level lower or a friend at the same: 117 of 192 at level 10, 130 at 11, 145 at 12, 145 at 13 (76 %,
+    # give or take 6). With a Fire type among the three 187 of 192 at 11 already
+    # (Crimsonhart, Ponyta and Houndour did alike), so that no single helper is named here.
+    'maple': Goal(12),
+    # Ninetales, level 11, stands alone. The same teams, two seeds, 72 battles at each level (alone, with the companion
+    # a level lower, with a friend): 63 won at level 5 (17 of 24 with the companion), all 72 at 6, 71 at 7, all at 8.
+    'village': Goal(6),
 }
 
 # What a team still lacks. what: 'few' (another one has to be caught), 'bring' (one waits at home),

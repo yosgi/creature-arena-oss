@@ -77,12 +77,12 @@ export const STORY_TRIGGERS = [
   { id: 'bay_fire', chapter: 0, when: { point: ['bay', 'bay_intro', 'bay_ask', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_west', 'bay_mast', 'bay_east'] }, mood: 'tense' },
   // North Wind mountain, "The broken bridge": the minigames of the three households are in the zone
   // rows at the end.
-  { id: 'north_snatch', chapter: 0, when: { point: ['north_snatch', 'north_bird'] }, mood: 'tense' }, // Skarmory snatches the end of the rope
-  { id: 'north_carve', chapter: 0, when: { point: ['north_carve'] }, mood: 'mystery' }, // the lighthouse carved into the old bridge post
+  { id: 'north_snatch', chapter: 0, when: { point: ['north_bird'] }, mood: 'tense' }, // Skarmory has snatched the end of the rope
+  { id: 'north_carve', chapter: 0, when: { point: ['north_carve', 'north_told'] }, mood: 'mystery' }, // the lighthouse carved into the old bridge post
   { id: 'north_match', chapter: 0, when: { point: ['bridge'], button: 'fight' }, mood: 'heroic' }, // a match with Machamp once the bridge is repaired
   { id: 'north_meet', chapter: 0, when: { point: ['north_meet'] }, mood: 'warm' }, // Machamp carrying beams alone, and stooped old Mubo
-  { id: 'north_gift', chapter: 0, when: { point: ['north_gift'] }, mood: 'warm' }, // the headscarf tied to Machamp's arm
-  { id: 'north_ending', chapter: 0, when: { point: ['north_ending'] }, mood: 'warm' }, // hot soup at the tea shed
+  { id: 'north_gift', chapter: 0, zone: true, when: { flag: ['north.gives', true] }, mood: 'warm' }, // the rest of the rope for the nest
+  { id: 'north_ending', chapter: 0, when: { point: ['north_ending'] }, mood: 'warm' }, // hot soup in front of Tang's house
   { id: 'north_walk', chapter: 0, zone: true, when: { flag: ['north.step', 'walk'] }, mood: 'warm' }, // Mubo crosses the bridge by himself
   { id: 'north_play', chapter: 0, zone: true, when: { flag: ['north.play', true] }, mood: 'playful' }, // herding, playing with Larvitar, receiving the feather grass
   // Red Rock Valley, the village without shadows: its own warm tune (villageSound) all along; only
@@ -135,7 +135,7 @@ export const STORY_TRIGGERS = [
   // region's music
   // afterwards. Story points and fallbacks by kind take precedence. Keep these rare: the rarer, the
   // more they frighten. ----
-  { id: 'pines_night', chapter: 0, when: { region: ['mist_pines'], night: true, flag: ['school.mood', 'eerie'] }, mood: 'uncanny' }, // Misty Pines at night until A-Ying is found; afterwards nights are warm too
+  { id: 'pines_night', chapter: 0, when: { region: ['mist_pines'], night: true, flag: ['school.mood', 'eerie'] }, mood: 'mystery' }, // Misty Pines at night until Shade is found: curious, on tiptoe; the uncanny one is for the school itself
   { id: 'fog_apart', chapter: 4, when: { region: ['fog_woods'], flag: ['fog', 2] }, mood: 'uncanny' }, // the woods outside the city while the two are separated (fog_story.fog_level)
   // ---- Quest states (zone): conditions that hold for a whole quest. Last, so that story points
   // and fallbacks

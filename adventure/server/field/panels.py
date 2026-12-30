@@ -18,10 +18,14 @@ from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
 from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_ASKED, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
+from world.looks import LOOKS
+from world.regions import OUTDOORS, REGION_IDS, ROOMS
 from world.sky import RAIN
 
 
-def sky_turned(old, new):
+def sky_turned(old, new, snow=False):
+    if snow and (new in RAIN) != (old in RAIN):  # where it snows instead (weather.js: skyName)
+        return '下雪了，等雪停了再来吧。' if new in RAIN else '雪停了，下次下雪再来吧。'
     if new in RAIN and old not in RAIN:
         return '下雨了，等雨停了再来吧。' if new != '雷雨' else '打雷了，等雷走了再来吧。'
     if new == '雷雨':
@@ -108,10 +112,15 @@ class Panels:
         if offered(clock, new):
             return ''
         if sky != new and not offered(then, new):
-            return sky_turned(sky, new)
+            return sky_turned(sky, new, self.snows(i))
         night = self.life.night(self.now)
         return ('时间过了，下次早一点来吧。' if self.life.night(then-self.life.offset) == night else
                 '天黑了，等天亮了再来吧。' if night else '天亮了，等天黑了再来吧。')
+
+    def snows(self, i):
+        z = self.players[i]['region']
+        z = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+        return LOOKS[REGION_IDS[z]].get('particles') == 'snow'
 
     def panel_now(self, i):
         key, ticket = self.panel[i]
@@ -205,7 +214,11 @@ class Panels:
                 return listing([*([CLUES[key]] if key in CLUES else []),
                                 say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag)], '\n'), [['help', tag]]
             other = next((self.books[i][n] for n in self.party[i] if ability(self.books[i][n]['form']) == tag), None)
+            theirs = None if self.solo else next(
+                (self.books[1-i][n] for n in self.party[1-i] if ability(self.books[1-i][n]['form']) == tag), None)
             need = (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
+                    say('这儿得擅长「{tag}」的伙伴来。{name}队里的{mon}就擅长，让它走在最前面来试试。', tag=tag,
+                        name=self.partner_name(i), mon=FORMS[theirs['form']]) if theirs else
                     say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag))
             return listing([CLUES[key], need], '\n') if key in CLUES else need, []
         if key in self.flags and key in SETTLED:
@@ -229,7 +242,7 @@ class Panels:
             elif clues:
                 text = clues(self, i, key, text, buttons, found)
             elif found:
-                text += say('\u3000已找到 {found} / {count}', found=found, count=len(STEPS[key]))
+                text += say('\n已找到 {found} / {count}', found=found, count=len(STEPS[key]))
         if s['form']:
             fights = self.battle_buttons(i, s)
             buttons += fights
@@ -240,10 +253,8 @@ class Panels:
                          GYM_ASKED.get(key) if self.refused and self.refused[0] == key else None)
                 text = self.tide_lines((again,) if again else GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
-        if won:
-            text += '　已战胜'
         if kind in ('legend', 'boss') and claimed:
-            text += '　已经加入了队伍。'
+            text += '\n已经加入了队伍。'
         if (kind in ('legend', 'boss') and won and not claimed and key not in self.busy_sites
             and not s.get('no_catch') and not self.ch4_holding(i)):
             buttons.append(['befriend', '邀请同行 · 1 球'])
@@ -269,9 +280,6 @@ class Panels:
             buttons += ways
         if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
-        # Last, for it is not always there: the other answers keep their keys (web/choices.js).
-        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
-            buttons.append(['recommend', '推荐编队'])
         return buttons
 
     def resolve(self, i, value):
@@ -307,12 +315,6 @@ class Panels:
             return self.trail_wait(i, key)
         if cmd in ('fight', 'coop'):
             return self.story_fight(i, key, cmd == 'coop')
-        if cmd == 'recommend':
-            team = self.suggested(i, key)
-            self.party[i][:] = team
-            self.manage(i, ['lead', team[0]])
-            self.notice(i, say('已调整编队，首发{mon}。', mon=FORMS[self.players[i]['lead']]))
-            return self.inspect(i, key)
         if cmd == 'befriend':
             return self.befriend(i, key, s)
         if key in self.flags or key in self.busy_sites:
@@ -328,20 +330,27 @@ class Panels:
 
     def befriend(self, i, key, s):
         """A beaten boss or legend is asked to come along with the team. The ball is spent once, by
-        the trainer who asks.
+        the trainer who asks: whoever pressed it, or the one who began the talk when they have none.
         """
+        asks = i if self.pressing is None else self.pressing
+        if self.life.bags[asks]['balls']:
+            i = asks
         if self.shared_story_claimed(key):
             return
         # The ball-free gym and the starter's own battle cannot be answered with a befriend
         # offer; on a held day the balls are not at hand.
         if s.get('no_catch'):
-            return self.notice(i, NO_CATCH)
+            return self.notice(asks, NO_CATCH)
         if self.ch4_holding(i):
-            return self.notice(i, HOLDING)
+            return self.notice(asks, HOLDING)
         bag = self.life.bags[i]
         if not bag['balls']:
-            return self.notice(i, '还差一个精灵球。')
+            return self.notice(asks, '还差一个精灵球。')
         bag['balls'] -= 1
         self.join_team(i, key, 'befriend')
         for seat in self.team(i):
-            self.notice(seat, say('{mon}愿意同行了。', mon=FORMS[s['form']]))
+            line = say('{mon}愿意同行了。', mon=FORMS[s['form']])
+            if i != asks:  # not the one who asked: both read whose ball it was
+                line = listing([line, '用的是你的精灵球。' if seat == i else
+                                say('用的是{name}的精灵球。', name=self.partner_name(seat))], '\n')
+            self.notice(seat, line)

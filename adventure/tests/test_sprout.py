@@ -65,6 +65,8 @@ class Tower(Town):
 
     def test_mirror_needs_both(self):
         f = self.f
+        f.players[1].update(region=sprout.SHOWROOM, pos=center(6, 10))
+        f.pressed_at = [f.now]*2
         self.stand(0, sprout.PADS[0])
         self.run_for(3)
         self.assertIsNone(f.sprout_show)
@@ -72,10 +74,29 @@ class Tower(Town):
         self.run_for(2)
         self.assertEqual([p['lead'] for p in f.players], f.sprout_show[1])
         self.assertEqual([0, 1], f.trip_view(0)['sprout']['pads'])
+        self.assertTrue(f.bond_watching(), 'nobody chats while the mirror is on')
+        f.sprout_show = None
+        for i in (0, 1):
+            f.players[i]['pos'] = center(6+i, 10)
+        self.assertFalse(f.bond_watching())
+
+    def test_whoever_stands_on_a_footprint_is_not_asked_to_step_on_it(self):
+        f, pad = self.f, sprout.PADS[0]
+        f.players[1].update(region=sprout.SHOWROOM, pos=center(6, 10))
+        here = lambda i: {s['id'] for s in f.trip_view(i)['spots']} & {*sprout.PADS}
+        self.stand(0, sprout.PADS[0])
+        self.assertEqual({sprout.PADS[1]}, here(0))
+        self.assertEqual({*sprout.PADS}, here(1))
+        f.notices[0] = None
+        f.act(0, 'site', pad)  # pressed just before the button went
+        self.assertIsNone(f.notices[0])
+        f.players[0]['pos'][1] += sprout.ON_PAD+1
+        self.assertEqual({*sprout.PADS}, here(0))
 
     def test_one_reads_and_the_other_turns_the_dial(self):
         f = self.f
         bags = [dict(b) for b in f.life.bags]
+        f.players[0].update(region=sprout.ARCHIVE, pos=center(9, 9))
         self.go(1, sprout.BOX)
         self.assertIn('值班册', f.actions(1)['text'])
         f.act(1, 'resolve', [f.actions(1)['ticket'], 'sign0'])
@@ -95,6 +116,7 @@ class Tower(Town):
         for n in list(f.sprout_code):
             f.act(1, 'resolve', [f.actions(1)['ticket'], 'sign%d' % n])
         self.assertIn(sprout.BOX, f.flags)
+        self.assertEqual(['看看信'], [s['verb'] for s in f.trip_view(1)['spots'] if s['id'] == sprout.BOX])
         for i in (0, 1):
             self.assertEqual(sprout.LETTER, f.actions(i)['id'])
             self.assertEqual(bags[i].get('tonic', 0)+1, f.life.bags[i]['tonic'])
@@ -103,6 +125,35 @@ class Tower(Town):
         self.go(0, sprout.BOX)
         self.assertEqual(sprout.LETTER, f.actions(0)['id'])
         self.assertEqual(bags[0].get('tonic', 0)+1, f.life.bags[0]['tonic'])
+
+    def test_a_friend_asleep_or_away_is_replaced_by_the_own_partner(self):
+        f = self.f
+        for away in ('offline', 'asleep', 'elsewhere'):
+            with self.subTest(away):
+                f.flags.pop(sprout.BOX, None)
+                f.panel = [None, None]
+                self.stand(1, sprout.PADS[1] if away != 'elsewhere' else sprout.LEDGER)
+                f.players[1]['pos'] = center(6, 10) if away != 'elsewhere' else f.players[1]['pos']
+                f.offline[1] = away == 'offline'
+                self.stand(0, sprout.PADS[0])
+                f.sprout_show = None
+                f.pressed_at = [f.now, f.now-(500 if away == 'asleep' else 0)]
+                self.until(lambda: f.sprout_show, 6)
+                self.assertEqual([[0, *center(13, 6), 4, 0]], f.trip_view(0)['sprout']['paws'])
+                self.assertEqual(f.players[0]['lead'], f.sprout_show[1][0])
+                f.players[1].update(region=sprout.ARCHIVE if away != 'elsewhere' else mt.TOWN, pos=center(6, 10))
+                f.pressed_at = [f.now, f.now-(500 if away == 'asleep' else 0)]
+                self.go(0, sprout.BOX)
+                self.assertEqual([], f.sprout_code, 'the partner is on its way')
+                self.until(lambda: f.sprout_code, 6)
+                self.assertEqual([[0, *center(9, 7), 4, 0]], f.trip_view(0)['sprout']['paws'])
+                self.run_for(3)
+                self.assertEqual(4, len(f.sprout_code), 'and stays there')
+                for n in list(f.sprout_code):
+                    f.act(0, 'resolve', [f.actions(0)['ticket'], 'sign%d' % n])
+                self.assertIn('小圆', str(f.actions(0)['text']))
+                self.run_for(.1)
+                self.assertEqual([], f.trip_view(0)['sprout']['paws'])
 
 
 class Alone(Town):

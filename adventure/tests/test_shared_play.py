@@ -82,6 +82,8 @@ class Calling(unittest.TestCase):
         run(f, ASK_AGAIN)
         f.pressed_at[1] = f.now
         self.assertIn('可以再喊', self.says(f)['text'])
+        run(f, 9)
+        self.assertIsNone(self.says(f))  # read, and no longer in the way
         self.assertIsNone(f.leaving(0, LAKE, ('cross', 0, door)))
         run(f, SILENT-1)
         self.assertNotIn('ready', self.says(f))  # asked anew, with the whole time to answer

@@ -17,6 +17,7 @@ const ARROWS = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrow
 // In menus, panels and the title page the keyboard works like a controller: arrows or WASD move the
 // cursor, E, Enter or space confirm, Q / E change menu pages, Esc goes back. Returns true if the
 // key was used. Not in the field without a panel, where the arrows walk.
+const wentDown = {} // direction key: the panel in which it was pressed
 function menuKey(e, k, root) {
   const dialog = root.tagName === 'DIALOG'
   if (!dialog && ($('stick') || state?.fight)) return false
@@ -31,6 +32,9 @@ function menuKey(e, k, root) {
   const at = pad.marked() || document.activeElement
   const cur = root.contains(at) && list.includes(at) ? at : null
   if (ARROWS[k]) {
+    // Still held from walking or from the page before: it moves nothing here until it is pressed anew.
+    if (!e.repeat) wentDown[k] = root
+    else if (wentDown[k] !== root) return true
     const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
     if (dialog && field.scrollGuide(ARROWS[k], next)) return true
     if (next) pad.mark(next)
@@ -38,9 +42,9 @@ function menuKey(e, k, root) {
     return true
   }
   if (k !== 'e' && k !== 'enter' && k !== ' ') return false
+  if (e.repeat || field.shopRests()) return true
   // The cursor is on a button: let the browser click it for Enter and space.
   if (k !== 'e' && cur) return false
-  if (e.repeat) return true
   const next = field.talkNext()
   if (next) next.click()
   else if (cur) cur.click()
@@ -75,6 +79,7 @@ for (const kind of ['keydown', 'pointerdown']) {
 // Keys let go while another window has the focus are never reported.
 addEventListener('blur', () => {
   for (const key in talkHeld) talkHeld[key] = false
+  for (const key in wentDown) delete wentDown[key]
   if (!couchHost()) field.holdChoice(null)
 })
 window.onkeydown = (e) => {
@@ -82,7 +87,7 @@ window.onkeydown = (e) => {
   // evolution screen takes the focus into this page; handling evolution before this would swallow
   // both players' keys for good.
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
-  // The camera works everywhere in the game, also while reading or fighting.
+  // The camera works everywhere on the map, also while reading, but not in a battle (game/photo.js).
   if (e.code === 'KeyP' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (!e.repeat) takePhoto()
     return
@@ -116,8 +121,7 @@ window.onkeydown = (e) => {
   if (field.choosing()) return e.preventDefault()
   if (field.storyActive()){
     e.preventDefault()
-    // Holding the key reads on.
-    if (!e.repeat || ['e',' ','enter'].includes(k) && field.readsOn() && field.talkNext()) field.storyKey(k)
+    if (!e.repeat) field.storyKey(k)
     return
   }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
@@ -227,6 +231,7 @@ window.onkeydown = (e) => {
   }
 }
 window.onkeyup = (e) => {
+  delete wentDown[e.key.toLowerCase()]
   if (!couchHost()) talkHold(e.key.toLowerCase(), false)
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()

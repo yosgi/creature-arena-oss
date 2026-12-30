@@ -1,10 +1,12 @@
 """When the two trainers cannot agree: after the second disagreement a duel settles who chooses.
 The joint decisions themselves are in dialogue.py.
 """
+from field.awake import dozes
 from i18n import say
 
 REST = 'rest_together'  # both go to sleep until the same hour
 SETTLE = 'settle'  # both read it: let a duel decide
+HOLD = 1.1  # seconds an answer is held (web/choices.js)
 QUARRELS = 2  # disagreements before that
 
 
@@ -16,7 +18,8 @@ class Settling:
         self.let_go = [True, True]  # each disagreement needs a fresh press
         self.pressed = [-99, -99]  # last report of a held choice
         self.settling = None  # dict(key, host, hour, duel): the decision a duel is about
-        self.decider = None  # (panel key, seat): the winner chooses alone
+        self.decider = None  # this one chooses alone: (panel key, seat, whether the friend gave way,
+        # why the friend is not asked: 'away', 'won' and away since, or '')
 
     def disagree(self):
         """Both bars are full, on different choices."""
@@ -39,7 +42,7 @@ class Settling:
         a, b = self.partner_name(1), self.partner_name(0)
         return self.story_panel(dict(
             ticket=ticket, id=SETTLE, title='一决胜负', form='', level=0,
-            text=self.tide_lines(((a, '咱俩又想不到一块儿去了。'), (b, '那我们来决胜负吧，赢的人说了算！'))),
+            text=self.tide_lines(((a, '咱俩想的还是不一样。'), (b, '那我们来决胜负吧，赢的人说了算！'))),
             buttons=[['go', '来，决胜负！'], ['yield', '听你的']]))
 
     def settle_act(self, i, value):
@@ -48,9 +51,23 @@ class Settling:
             or value[0] != self.panel[i][1]):
             return
         if value[1] == 'yield':
-            return self.choose_alone(1-i)
-        if value[1] != 'go' or any(self.fights) or any(self.results) or any(self.offline):
+            return self.choose_alone(1-i, True)
+        # The duel needs both of them: "go" is held by both (tick_answers).
+
+    def tick_answers(self):
+        """Both hold "let us fight", or one gives way. With one of them away there is no duel (tick_settle)."""
+        held = [p and p[1] if p and self.now-p[2] >= HOLD else None for p in self.pledges]
+        for i, cmd in enumerate(held):
+            if cmd == 'yield':
+                return self.choose_alone(1-i, True)
+        for i, cmd in enumerate(held):
+            if cmd == 'go' and held[1-i] == 'go':
+                return self.settle_duel(i)
+
+    def settle_duel(self, i):
+        if any(self.fights) or any(self.results) or any(self.offline):
             return
+        self.pledges = [None, None]
         self.panel[0] = self.panel[1] = None
         self.begin_trial(i, 'duel', True)
         self.settling['duel'] = self.fights[i]
@@ -62,10 +79,8 @@ class Settling:
         if not self.settling or self.settling['duel'] is not trial:
             return
         self.settling['duel'] = None
-        if outcome in ('A', 'B'):
-            self.settling['winner'] = trial.host if outcome == 'A' else 1-trial.host
-        else:
-            self.settling, self.split = None, [None, 0]
+        # None for every other end, whatever it is called: then it only lasts until both pages are closed (tick_settle).
+        self.settling['winner'] = {'A': trial.host, 'B': 1-trial.host}.get(outcome)
 
     def tick_settle(self):
         if not self.settling:
@@ -73,10 +88,24 @@ class Settling:
         if any(self.offline):
             self.drop_settle()
         elif 'winner' in self.settling:
-            if not any(self.results) and not any(self.fights) and not any(self.panel):
-                self.choose_alone(self.settling['winner'])
-        elif not self.settling['duel'] and not all(p and p[0] == SETTLE for p in self.panel):
-            self.drop_settle()  # one of them walked away from it
+            for i in range(2):  # nobody reads the result of who is not there
+                if self.results[i] and not self.results[1-i] and dozes(self, i):
+                    self.close_result(i)
+            winner = self.settling['winner']
+            if winner is None:
+                if not any(self.results):
+                    self.settling, self.split = None, [None, 0]
+            elif not any(self.results) and not any(self.fights) and not any(self.panel):
+                if dozes(self, winner):  # they won, and are not there to choose
+                    self.choose_alone(1-winner, True, 'won')
+                else:
+                    self.choose_alone(winner)
+        elif not self.settling['duel']:
+            if not all(p and p[0] == SETTLE for p in self.panel):
+                return self.drop_settle()  # one of them walked away from it
+            for i in range(2):
+                if dozes(self, 1-i):  # nobody fights a friend who is not there: the question itself is back
+                    return self.choose_alone(i, True, 'away')
 
     def drop_settle(self):
         for i, panel in enumerate(self.panel):
@@ -85,15 +114,19 @@ class Settling:
                 self.changes[i] += 1
         self.settling, self.split = None, [None, 0]
 
-    def choose_alone(self, seat):
+    def choose_alone(self, seat, gave=False, gone=''):
         """Open the decision again; only this trainer's hold counts now. Whoever stands at the place
         asks again, for the story measures from there; a winner who only listened listens again.
         """
         what, self.settling = self.settling, None
         self.split, self.let_go = [None, 0], [True, True]
         self.panel[0] = self.panel[1] = None
-        self.decider = (what['key'], seat)
-        self.notice(1-seat, say('这次听{name}的。', name=self.partner_name(1-seat)))
+        # The coins of a friend who is away stay theirs: nobody chooses alone there.
+        alone = not gone or not self.costs(what['key'])
+        self.decider = (what['key'], seat, gave, gone) if alone else None
+        self.pledges = [None, None]
+        if alone:
+            self.notice(1-seat, say('这次听{name}的。', name=self.partner_name(1-seat)))
         if what['hour'] is not None:
             if not self.ask_rest(seat, what['hour']):
                 self.decider = None

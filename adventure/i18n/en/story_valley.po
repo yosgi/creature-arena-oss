@@ -4,375 +4,16 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/valley.py
-msgid "散去幻境"
-msgstr "End the illusion"
+msgid "让它停下来"
+msgstr "Let it stop"
 
-#. said by 散去幻境
 #: server/stories/valley.py
-msgid "保留幻境"
-msgstr "Keep the illusion"
+msgid "让它留在这一天"
+msgstr "Let it stay in this day"
 
 #: server/stories/valley.py
-msgid "哎，有客人！正好赶上晚饭，快进来坐！"
-msgstr "Ooh, visitors! And just in time for supper. Come in, come in, sit down!"
-
-#. said by A
-#: server/stories/valley.py
-msgid "这种地方居然有个村子？"
-msgstr "A village? Out here?"
-
-#. said by B
-#: server/stories/valley.py
-msgid "好香，好像有人在烤饼。"
-msgstr "Mm, that smells good. I think someone's baking flatbread."
-
-#: server/stories/valley.py
-msgid "阿禄"
-msgstr "Lou"
-
-#: server/stories/valley.py
-msgid "绯婆婆"
-msgstr "Granny Fei"
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "路上累了吧？来，拿一枝。今天的花开得特别好。"
-msgstr "You must be tired from the road. Here, take one. The flowers are so lovely today."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "九尾抬头看了你们一眼，又贴回她的脚边。它有九条尾巴，只有一条的尾尖还亮着火。"
-msgstr "Ninetales glances up at you, then snuggles against her feet again. It has nine tails, but only one still has a flame at its tip."
-
-#: server/stories/valley.py
-msgid "孩子"
-msgstr "Child"
-
-#. said by 孩子
-#: server/stories/valley.py
-msgid "哎哟！又是这块石头！"
-msgstr "Ow! That stone again!"
-
-#: server/stories/valley.py
-msgid "阿谷"
-msgstr "Gus"
-
-#. said by 阿谷
-#: server/stories/valley.py
-msgid "趁太阳还没下山，把这一架草翻完。"
-msgstr "I want to turn all this hay before the sun goes down."
-
-#: server/stories/valley.py
-msgid "村尾人家"
-msgstr "The house at the end of the village"
-
-#: server/stories/valley.py
-msgid "石匠家"
-msgstr "The stonemason's house"
-
-#: server/stories/valley.py
-msgid "染布的人家"
-msgstr "The dyer's house"
-
-#: server/stories/valley.py
-msgid "窗边亮灯的人家"
-msgstr "The house with the lit window"
-
-#: server/stories/valley.py
-msgid "阿禄家"
-msgstr "Lou's house"
-
-#: server/stories/valley.py
-msgid "绯婆婆家"
-msgstr "Granny Fei's house"
-
-#: server/stories/valley.py
-msgid "门没锁，自己进来吧！哎，手上全是面，走不开。"
-msgstr "It's open, let yourselves in! I'd come to the door, but I'm up to my elbows in dough."
-
-#: server/stories/valley.py
-msgid "等一等，这块石头马上就敲好了。"
-msgstr "Just a moment, I've almost finished with this stone."
-
-#: server/stories/valley.py
-msgid "别碰外面那几匹布，还没干呢。"
-msgstr "Don't touch the cloth out there. It isn't dry yet."
-
-#: server/stories/valley.py
-msgid "嘘，小的刚睡着。"
-msgstr "Shh, the little one's only just gone to sleep."
-
-#: server/stories/valley.py
-msgid "阿禄在街上烤饼呢，闻着味就能找到他。"
-msgstr "Lou's out in the street baking flatbread. Just follow the smell."
-
-#: server/stories/valley.py
-msgid "绯姨出门卖花了，天黑前准回来。"
-msgstr "Auntie Fei's out selling flowers. She's always home before dark."
-
-#: server/stories/valley.py
-msgid "阿禄举着饼，一动不动。九尾的火一晃，他也跟着闪了一下。"
-msgstr "Lou holds up his flatbread and doesn't move at all. When Ninetales's flame flickers, he flickers too."
-
-#: server/stories/valley.py
-msgid "两个孩子停在石头边上，一个还保持着要摔倒的样子。"
-msgstr "The two children have stopped beside the stone. One of them is still about to fall."
-
-#: server/stories/valley.py
-msgid "草叉停在半空，一根草也没有落下来。"
-msgstr "The pitchfork hangs in mid-air. Not a single straw falls from it."
-
-#. said by B
-#: server/stories/valley.py
-msgid "他们踩过去的地方，一点土都没扬起来。"
-msgstr "When they walk, they don't kick up any dust. None at all."
-
-#. said by A
-#: server/stories/valley.py
-msgid "先别声张。我们到处看看。"
-msgstr "Don't say anything yet. Let's take a look around."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "井里映着一片荒地。墙只剩下半截，井边的木桶早就散了架。"
-msgstr "The well reflects a wasteland. The walls have crumbled to half their height, and the bucket beside the well fell to pieces long ago."
-
-#. said by A
-#: server/stories/valley.py
-msgid "这里早就没有人了。"
-msgstr "Nobody has lived here for a long, long time."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」"
-msgstr "Words are carved into the rim of the well. “The water is gone, so we are heading south. Auntie Fei won't leave. We left her three sacks of rice.”"
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "奇怪，我怎么走到这儿来了？每次走到这儿，它都不肯走。"
-msgstr "How odd, what brought me here? Every time I come this way, this one never wants to leave."
-
-#. said by B
-#: server/stories/valley.py
-msgid "这是谁的墓？"
-msgstr "Whose grave is this?"
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "九尾趴在墓前，把脸埋进爪子里。石头上刻着一个「绯」字。"
-msgstr "Ninetales lies down in front of the grave and buries its face in its paws. A single name is carved into the stone: “Fei”."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "一块小石碑，上面刻着一个「绯」字。"
-msgstr "A small headstone. A single name is carved into it: “Fei”."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "九尾没有出声。可你们都看见了那一天。搬家的车走远了，绯婆婆坐在门口，把最后半块饼掰给它。"
-msgstr "Ninetales doesn't make a sound. Yet somehow you both see that day. The carts roll away into the distance. Granny Fei sits in her doorway and gives Ninetales the last half of her flatbread."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "后来她睡着了，没有再醒。九尾守了一夜，天快亮的时候，它的尾巴一条一条亮了起来。"
-msgstr "Later she fell asleep, and didn't wake again. Ninetales watched over her all night. Just before dawn, its tails began to glow, one after another."
-
-#. said by A
-#: server/stories/valley.py
-msgid "整个村子，都是它拿自己的火撑着的……就剩这一条了。再烧下去，它会死的。"
-msgstr "The whole village... It's been keeping it all alive with its own fire. And this is the last flame. If it goes on burning, Ninetales will die."
-
-#. said by B
-#: server/stories/valley.py
-msgid "可火一停，它就再也见不到她了。"
-msgstr "But when the fire stops, it'll never see her again."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "尾尖的火晃了一下，暗了一点。街尾的一间房子跟着闪了闪，又回来了。"
-msgstr "The flame at the tip of its tail wavers and grows a little dimmer. A house at the end of the street flickers, then comes back."
-
-#. said by A
-#: server/stories/valley.py
-msgid "我想让它活下去。"
-msgstr "I want it to live."
-
-#. said by B
-#: server/stories/valley.py
-msgid "这种事……该我们替它决定吗？"
-msgstr "Something like this... is it really for us to decide?"
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "是你啊。你陪我走了这么远。"
-msgstr "Oh, it's you. You've walked such a long way with me."
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "我想起来了。我那天很暖和，一点也不怕。"
-msgstr "I remember now. I was so warm that day. I wasn't afraid at all."
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "别守着我了，去看看别的花。"
-msgstr "Don't stay here watching over me. Go and see some other flowers."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "太阳升起来了。这座山谷很久没有过早晨了。"
-msgstr "The sun comes up. It has been a long time since this valley had a morning."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "九尾把花放在墓前，走回来，在你们身边坐下。"
-msgstr "Ninetales lays the flower on the grave, walks back and sits down beside you."
-
-#. said by B
-#: server/stories/valley.py
-msgid "我们不打扰你们了。"
-msgstr "We won't disturb you any longer."
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "这就走啦？路上当心。我送你们一程。"
-msgstr "Leaving already? Mind how you go. Let me walk with you a little way."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "绯婆婆把你们送到古道口。九尾跟在她旁边，走得很慢。"
-msgstr "Granny Fei walks with you as far as the old road. Ninetales stays at her side, walking very slowly."
-
-#. said by 绯婆婆
-#: server/stories/valley.py
-msgid "下次来，花还开着呢。"
-msgstr "Come again. The flowers will still be in bloom."
-
-#. said by 旁白
-#: server/stories/valley.py
-msgid "山谷里只剩下墙基。九尾卧在墓边，下巴搁在一枝干了的花上，像是睡着了。"
-msgstr "Only the foundations are left in the valley. Ninetales lies beside the grave, its chin on a dried flower, as if it were asleep."
-
-#. said by A
-#: server/stories/valley.py
-msgid "……它等到她了吗？"
-msgstr "...Did it get to be with her again?"
-
-#. said by B
-#: server/stories/valley.py
-msgid "我想，等到了。"
-msgstr "I think so. Yes."
-
-#: server/stories/valley.py
-msgid "你们见过一座灯塔吗？有只电龙在下面等我。"
-msgstr "Have you seen a lighthouse on your way? There's an Ampharos waiting for me below it."
-
-#: server/stories/valley.py
-msgid "九尾眯起眼睛，把头往你手心里顶了顶。尾尖的火又亮了一点。"
-msgstr "Ninetales half closes its eyes and pushes its head into your hand. The flame at the tip of its tail glows a little brighter."
-
-#: server/stories/valley.py
-msgid "毛还是软的，上面落了一层细细的灰。你一点一点替它拂干净。"
-msgstr "Its fur is still soft, under a layer of fine ash. Bit by bit, you brush it clean."
-
-#: server/stories/valley.py
-msgid "红石头的山谷里有个亮着灯的村子，路口的老婆婆送了每人一枝花。"
-msgstr "In the valley of red stone there's a village with its lights on. An old lady by the road gave each of us a flower."
-
-#: server/stories/valley.py
-msgid "村里的人会把同一句话再说一遍，脚下也没有影子。"
-msgstr "The people in the village say the same words over and over, and they have no shadows."
-
-#: server/stories/valley.py
-msgid "村里的井照出了山谷真正的样子，这里早就没有人了。"
-msgstr "The village well showed us what the valley really looks like. Nobody has lived here for a long time."
-
-#: server/stories/valley.py
-msgid "房子后面有一座墓，石头上刻着「绯」。"
-msgstr "There's a grave behind the houses. The name on the stone is “Fei”."
-
-#: server/stories/valley.py
-msgid "决定让九尾停下来。它挡在绯婆婆身前。"
-msgstr "We decided that Ninetales should stop. It stood in front of Granny Fei to protect her."
-
-#: server/stories/valley.py
-msgid "九尾的火停了。绯婆婆想起了那一天。"
-msgstr "Ninetales let its fire go out. Granny Fei remembered that day."
-
-#: server/stories/valley.py
-msgid "决定不去打扰。绯婆婆把你们送到了古道口。"
-msgstr "We decided not to disturb them. Granny Fei walked with us as far as the old road."
-
-#: server/stories/valley.py
-msgid "再回山谷时，那里只剩下墙基。九尾卧在墓边。"
-msgstr "When we came back to the valley, only the foundations were left. Ninetales lay beside the grave."
-
-#: server/stories/valley.py
-msgid "在绯婆婆的墓前放了一枝花。"
-msgstr "We laid a flower on Granny Fei's grave."
-
-#: server/stories/valley.py
-msgid "今天的花开得特别好。"
-msgstr "The flowers are so lovely today."
-
-#: server/stories/valley.py
-msgid "她踮起脚，把一枝花别在你头上。"
-msgstr "She stood on tiptoe and tucked a flower into your hair."
-
-#: server/stories/valley.py
-msgid "她总会走到屋后的那座墓前，却不记得那是谁。"
-msgstr "She always ends up at the grave behind the houses, but can't remember whose it is."
-
-#: server/stories/valley.py
-msgid "她想起了那一天，说自己很暖和，一点也不怕。"
-msgstr "She remembered that day, and said she had been so warm, and not afraid at all."
-
-#: server/stories/valley.py
-msgid "她把你们送到古道口，说下次来花还开着。"
-msgstr "She walked with you to the old road and said the flowers would still be in bloom next time."
-
-#: server/stories/valley.py
-msgid "它总靠在绯婆婆的腿边。"
-msgstr "It always leans against Granny Fei's legs."
-
-#: server/stories/valley.py
-msgid "九条尾巴，只有一条的尾尖还亮着火。"
-msgstr "Nine tails, and only one still has a flame at its tip."
-
-#: server/stories/valley.py
-msgid "整个村子都是它用自己的火撑着的。"
-msgstr "It was keeping the whole village alive with its own fire."
-
-#: server/stories/valley.py
-msgid "它把最后一枝花放在墓前，等到了山谷的早晨。"
-msgstr "It laid the last flower on the grave, and lived to see morning come to the valley."
-
-#: server/stories/valley.py
-msgid "它卧在墓边，像是睡着了。"
-msgstr "It lay beside the grave, as if it were asleep."
-
-#: server/stories/valley.py
-msgid "它的下巴边上，多了一枝新的花。"
-msgstr "There was a fresh flower beside its chin."
-
-#: server/stories/valley.py
-msgid "每次有人进村，他都举起一张刚出炉的饼。"
-msgstr "Whenever someone comes into the village, he holds up a freshly baked flatbread."
-
-#: server/stories/valley.py
-msgid "他挥饼的样子，每一次都分毫不差。"
-msgstr "He waves that flatbread in exactly the same way, every single time."
-
-#: server/stories/valley.py
-msgid "借住的旅人"
-msgstr "Overnight traveller"
-
-#: server/stories/valley.py
-msgid "他问起一座灯塔，说有只电龙在下面等他。"
-msgstr "He asked about a lighthouse, and said an Ampharos was waiting for him below it."
-
-#: server/stories/valley.py
-msgid "他留下一张纸条，说自己往北走了。"
-msgstr "He left a note saying that he'd gone north."
+msgid "九尾点了点头。等{name}也和它说完话，就一起走。"
+msgstr "Ninetales nods. As soon as {name} is done with it as well, you all set off together."
 
 #: server/stories/valley.py
 msgid "村里的水井"
@@ -382,9 +23,33 @@ msgstr "The village well"
 msgid "屋后的小石碑"
 msgstr "The little stone behind the houses"
 
+#: server/stories/valley.py server/stories/valley_words.py
+msgid "绯婆婆"
+msgstr "Granny Fei"
+
+#: server/stories/valley.py server/stories/valley_guest.py server/stories/valley_words.py
+msgid "阿禄"
+msgstr "Lou"
+
 #: server/stories/valley.py
 msgid "跑来跑去的孩子"
 msgstr "The running children"
+
+#: server/stories/valley.py server/stories/valley_words.py
+msgid "阿谷"
+msgstr "Gus"
+
+#: server/stories/valley.py server/stories/valley_words.py
+msgid "借住的旅人"
+msgstr "Overnight traveller"
+
+#: server/stories/valley.py server/stories/valley_folk.py
+msgid "石榴婶"
+msgstr "Auntie Pomegranate"
+
+#: server/stories/valley.py server/stories/valley_folk.py
+msgid "小灶"
+msgstr "Ember"
 
 #: server/stories/valley.py
 msgid "长凳底下的纸条"
@@ -419,6 +84,10 @@ msgid "和孩子说话"
 msgstr "Talk to the children"
 
 #: server/stories/valley.py
+msgid "在雾松林。沿着村子西边的「褪色的古道」走，就到了。"
+msgstr "In the Misty Pines. Follow the Faded Old Road west of the village and you are there."
+
+#: server/stories/valley.py
 msgid "卖花的婆婆"
 msgstr "The old lady with the flowers"
 
@@ -427,8 +96,8 @@ msgid "烤饼的阿禄"
 msgstr "Lou and his flatbread"
 
 #: server/stories/valley.py
-msgid "绯婆婆走去的地方"
-msgstr "The place where Granny Fei goes"
+msgid "石碑前的绯婆婆"
+msgstr "Granny Fei at the gravestone"
 
 #: server/stories/valley.py
 msgid "村口的九尾"
@@ -437,6 +106,10 @@ msgstr "Ninetales at the village entrance"
 #: server/stories/valley.py
 msgid "红石头山谷里的村子"
 msgstr "A village in the valley of red stone"
+
+#: server/stories/valley.py
+msgid "跟着绯婆婆走"
+msgstr "Follow Granny Fei"
 
 #: server/stories/valley.py
 msgid "旅人"
@@ -468,6 +141,11 @@ msgid "红石头的村子"
 msgstr "The red stone village"
 
 #. said by 绯婆婆
+#: server/stories/valley.py server/stories/valley_words.py
+msgid "下次来，花还开着呢。"
+msgstr "Come again. The flowers will still be in bloom."
+
+#. said by 绯婆婆
 #: server/stories/valley.py
 msgid "咦，篮子里的花怎么又满了？"
 msgstr "Oh? How did my basket get full again?"
@@ -482,6 +160,10 @@ msgstr "A flower slips over the edge of the basket. Before it can touch the grou
 msgid "戴着真好看。今天的花开得特别好。"
 msgstr "It looks so pretty on you. The flowers are so lovely today."
 
+#: server/stories/valley.py server/stories/valley_words.py
+msgid "孩子"
+msgstr "Child"
+
 #: server/stories/valley.py
 msgid "门里没有人应声。窗上的人影停在那里，一动不动。"
 msgstr "Nobody answers. The figure in the window stands there without moving."
@@ -489,19 +171,6 @@ msgstr "Nobody answers. The figure in the window stands there without moving."
 #: server/stories/valley.py
 msgid "屋里的人"
 msgstr "Voice inside"
-
-#: server/stories/valley.py
-msgid "……他刚才是不是说过一遍了？"
-msgstr "...Didn't he just say that?"
-
-#: server/stories/valley.py
-msgid "……这句话刚才是不是说过一遍了？"
-msgstr "...Didn't we just hear that?"
-
-#. said by A
-#: server/stories/valley.py
-msgid "你看地上。只有我们两个有影子。"
-msgstr "Look at the ground. Only the two of us have shadows."
 
 #: server/stories/valley.py
 msgid "水井"
@@ -516,6 +185,10 @@ msgstr "You draw up a bucket of water. It's nice and cool, and the evening sky i
 #: server/stories/valley.py
 msgid "井早就干了。井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」"
 msgstr "The well dried up long ago. Words are carved into the rim. “The water is gone, so we are heading south. Auntie Fei won't leave. We left her three sacks of rice.”"
+
+#: server/stories/valley.py
+msgid "脚下的影子"
+msgstr "Shadows"
 
 #: server/stories/valley.py
 msgid "山谷的早晨"
@@ -639,20 +312,16 @@ msgid "再想想"
 msgstr "Think again"
 
 #: server/stories/valley.py
-msgid "让它停下来"
-msgstr "Let it stop"
-
-#: server/stories/valley.py
-msgid "让它留在这一天"
-msgstr "Let it stay in this day"
-
-#: server/stories/valley.py
 msgid "{name}想{wish}。"
 msgstr "“{wish},” says {name}."
 
 #: server/stories/valley.py
 msgid "你想{wish}。等同伴也选好，就这么定了。"
 msgstr "You said: “{wish}.” Once your friend has chosen too, it's settled."
+
+#: server/stories/valley.py
+msgid "{name}这会儿不在。你来定，等回来再讲给{name}听。"
+msgstr "{name} isn't here right now. You decide, and tell {name} about it later."
 
 #: server/stories/valley.py
 msgid "绯婆婆的花"
@@ -679,8 +348,24 @@ msgid "等同伴也做出相同的决定。"
 msgstr "Waiting for your friend to decide the same."
 
 #: server/stories/valley.py
+msgid "让九尾停下来"
+msgstr "stop Ninetales"
+
+#: server/stories/valley.py
+msgid "让九尾留在这一天"
+msgstr "let Ninetales stay in this day"
+
+#: server/stories/valley.py
 msgid "九尾愿意跟着你们，去看看别的花。"
 msgstr "Ninetales wants to go with you both and see some other flowers."
+
+#: server/stories/valley.py
+msgid "九尾也累了，趴在绯婆婆脚边喘气。村子东边的草地上正好练，练好了再来。"
+msgstr "Ninetales is worn out too, and lies panting at Granny Fei's feet. The grass east of the village is a good place to train. Come back when you are ready."
+
+#: server/stories/valley.py
+msgid "九尾也累了，趴在绯婆婆脚边喘气。歇一口气，再来。"
+msgstr "Ninetales is worn out too, and lies panting at Granny Fei's feet. Catch your breath, then try again."
 
 #. said by 旁白
 #: server/stories/valley.py
@@ -690,3 +375,584 @@ msgstr "It raises its head and looks at you. It doesn't walk away."
 #: server/stories/valley.py
 msgid "赤岩谷的太阳升起来了。"
 msgstr "The sun is rising over Red Rock Valley."
+
+#: server/stories/valley_folk.py
+msgid "这石板省柴。辣椒摊一上午，下午就能收。"
+msgstr "This slab saves firewood. Spread the chilies in the morning, and they're dry by the afternoon."
+
+#: server/stories/valley_folk.py
+msgid "你要是背疼，躺一会儿，不收钱。"
+msgstr "If your back aches, lie down a while. No charge."
+
+#: server/stories/valley_folk.py
+msgid "热石头，揣怀里能暖半天！往北走的都要买一块。"
+msgstr "Hot stones! One in your coat keeps you warm half the day. Everyone heading north buys one."
+
+#: server/stories/valley_folk.py
+msgid "挑石头有讲究。敲一敲，声音脆的凉得慢。"
+msgstr "There's a trick to picking stones. Tap them. The ones that ring clear stay warm longer."
+
+#: server/stories/valley_folk.py
+msgid "西头那边，天一黑就有饼香。我奶奶说，闻见了就点个头，别进去吵人家。"
+msgstr "Over in the west, you can smell flatbread once it gets dark. My grandma said to nod when you smell it, and not go in and bother them."
+
+#: server/stories/valley_folk.py
+msgid "锅里是辣椒炖豆子。坐，多一双筷子的事。"
+msgstr "It's chili and beans in the pot. Sit, it's only one more pair of chopsticks."
+
+#: server/stories/valley_folk.py
+msgid "进来躲躲！雨落在石头上全是白汽，路都看不清。"
+msgstr "Come in out of the rain! It turns to steam on the stones, and you can't even see the road."
+
+#: server/stories/valley_folk.py
+msgid "我奶奶小时候，就住在西头那个村子里。后来水干了，他们一车一车往南边搬。"
+msgstr "When my grandma was little, she lived in that village over in the west. Then the water dried up, and they moved south, one cartload after another."
+
+#: server/stories/valley_folk.py
+msgid "她说村里有个卖花的绯姨，谁家孩子哭，就给谁一枝花。"
+msgstr "She said there was an Aunt Fei who sold flowers there. Whenever a child cried, she gave them one."
+
+#: server/stories/valley_folk.py
+msgid "奶奶临走还念叨，说给绯姨留了三袋米，不知道够不够吃。"
+msgstr "Even at the very end, Grandma kept wondering if the three sacks of rice she'd left for Aunt Fei were enough."
+
+#: server/stories/valley_folk.py
+msgid "……我给她补上。"
+msgstr "...So I'm bringing her some more."
+
+#: server/stories/valley_folk.py
+msgid "嘘，蛋在下面睡觉呢。数到十才能叫它。"
+msgstr "Shh, the eggs are asleep down there. You can't wake them till you've counted to ten."
+
+#: server/stories/valley_folk.py
+msgid "这水是从湖那边渗过来的。我妈小时候，这儿还是干的！"
+msgstr "This water seeps in from the lake. When my mom was little, it was all dry here!"
+
+#: server/stories/valley_folk.py
+msgid "太早提上来是稀的！我妈能喝，我不行。"
+msgstr "Pull them up too early and they're runny! Mom can drink them like that. I can't."
+
+#: server/stories/valley_folk.py
+msgid "别站那么近，它会「噗」！"
+msgstr "Don't stand so close. It goes “pop”!"
+
+#: server/stories/valley_folk.py
+msgid "这一个是我的，那一个也是我的。……好吧，那一个给你。"
+msgstr "This one's mine, and that one's mine too. ...Okay, you can have that one."
+
+#: server/stories/valley_folk.py
+msgid "妈，好了没？妈，现在呢？"
+msgstr "Mom, is it ready? Mom, how about now?"
+
+#: server/stories/valley_folk.py
+msgid "火炭比我先吃！它是马，它要长个子。"
+msgstr "Cinder eats before me! He's a horse. He has to grow."
+
+#: server/stories/valley_folk.py
+msgid "你看火炭，雨一淋，它头上就冒烟。"
+msgstr "Look at Cinder. When the rain hits him, his head steams."
+
+#: server/stories/valley_folk.py
+msgid "妈，那边的花是真的！我摸过了！"
+msgstr "Mom, the flowers over there are real! I touched them!"
+
+#: server/stories/valley_folk.py
+msgid "我种的花籽要一天浇一回水。我都记着呢。"
+msgstr "The seeds I planted need water once a day. I never forget."
+
+#: server/stories/valley_folk.py
+msgid "一个坑，三颗籽。一颗给鸟，一颗给风，一颗给绯婆婆。"
+msgstr "One hole, three seeds. One for the birds, one for the wind, one for Granny Fei."
+
+#: server/stories/valley_folk.py
+msgid "你别踩！……好了，这边可以踩。"
+msgstr "Don't step there! ...Okay, you can step over here."
+
+#: server/stories/valley_guest.py
+msgid "这位小客人，也是我们村的吧？来，坐下吃饭。"
+msgstr "This little guest must be from our village too. Come, sit down and eat."
+
+#: server/stories/valley_guest.py
+msgid "绯婆婆又摆上一副碗筷，小小的一副。"
+msgstr "Granny Fei lays one more place, a very small one."
+
+#: server/stories/valley_guest.py
+msgid "它看得好认真。"
+msgstr "It's looking at everything so carefully."
+
+#: server/stories/valley_guest.py
+msgid "没有影子的客人"
+msgstr "The Guest Without a Shadow"
+
+#: server/stories/valley_guest.py
+msgid "请它入座"
+msgstr "Offer it a seat"
+
+#: server/stories/valley_guest.py
+msgid "桌上今天多摆了一副碗筷，也不知道是给谁的。"
+msgstr "There's one more place at the table today. I wonder who it's for."
+
+#: server/stories/valley_guest.py
+msgid "绯姨说，来的都是客，坐下就是自家人。"
+msgstr "Aunt Fei says anyone who comes is a guest, and anyone who sits down is family."
+
+#: server/stories/valley_guest.py
+msgid "它端端正正地飘在凳子上，一口也没舍得穿过去。"
+msgstr "It floated above the stool, very properly, and couldn't bring itself to pass through a single bite."
+
+#: server/stories/valley_guest.py
+msgid "坐在凳子上老是飘起来。它往下按了三回。"
+msgstr "It kept floating up off the stool. It pushed itself down three times."
+
+#: server/stories/valley_guest.py
+msgid "两只手规规矩矩地放在碗边，一口也没舍得动。"
+msgstr "It kept both hands neatly beside the bowl, and couldn't bring itself to touch a bite."
+
+#: server/stories/valley_guest.py
+msgid "两只手规规矩矩地放在碗边。"
+msgstr "Both hands rest neatly beside the bowl."
+
+#: server/stories/valley_guest.py
+msgid "凳子太小，它就坐在地上。碗是桌上最小的那一只，它捧了很久。"
+msgstr "The stool was too small, so it sat on the ground. Its bowl was the smallest on the table, and it held it for a long time."
+
+#: server/stories/valley_guest.py
+msgid "它坐在地上，还是比桌子高。"
+msgstr "Even sitting on the ground, it's taller than the table."
+
+#: server/stories/valley_guest.py
+msgid "它坐得端端正正，点了一下头。从来没有谁请它上过桌。"
+msgstr "It sat up very straight and nodded once. Nobody had ever asked it to the table before."
+
+#: server/stories/valley_guest.py
+msgid "从来没有谁请它上过桌。"
+msgstr "Nobody has ever asked it to the table before."
+
+#: server/stories/valley_walk.py
+msgid "绯婆婆提着花篮，慢慢往屋后的石阶走去了。"
+msgstr "Granny Fei picks up her basket and walks slowly toward the steps behind the houses."
+
+#: server/stories/valley_words.py
+msgid "散去幻境"
+msgstr "End the illusion"
+
+#. said by 散去幻境
+#: server/stories/valley_words.py
+msgid "保留幻境"
+msgstr "Keep the illusion"
+
+#: server/stories/valley_words.py
+msgid "哎，有客人！正好赶上晚饭，快进来坐！"
+msgstr "Ooh, visitors! And just in time for supper. Come in, come in, sit down!"
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "这种地方居然有个村子？"
+msgstr "A village? Out here?"
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "好香，好像有人在烤饼。"
+msgstr "Mm, that smells good. I think someone's baking flatbread."
+
+#. said by 绯婆婆
+#: server/stories/valley_words.py
+msgid "路上累了吧？来，拿一枝。今天的花开得特别好。"
+msgstr "You must be tired from the road. Here, take one. The flowers are so lovely today."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "九尾抬头看了你们一眼，又贴回她的脚边。它有九条尾巴，只有一条的尾尖还亮着火。"
+msgstr "Ninetales glances up at you, then snuggles against her feet again. It has nine tails, but only one still has a flame at its tip."
+
+#. said by 孩子
+#: server/stories/valley_words.py
+msgid "哎哟！又是这块石头！"
+msgstr "Ow! That stone again!"
+
+#. said by 阿谷
+#: server/stories/valley_words.py
+msgid "趁太阳还没下山，把这一架草翻完。"
+msgstr "I want to turn all this hay before the sun goes down."
+
+#: server/stories/valley_words.py
+msgid "村尾人家"
+msgstr "The house at the end of the village"
+
+#: server/stories/valley_words.py
+msgid "石匠家"
+msgstr "The stonemason's house"
+
+#: server/stories/valley_words.py
+msgid "染布的人家"
+msgstr "The dyer's house"
+
+#: server/stories/valley_words.py
+msgid "窗边亮灯的人家"
+msgstr "The house with the lit window"
+
+#: server/stories/valley_words.py
+msgid "阿禄家"
+msgstr "Lou's house"
+
+#: server/stories/valley_words.py
+msgid "绯婆婆家"
+msgstr "Granny Fei's house"
+
+#: server/stories/valley_words.py
+msgid "门没锁，自己进来吧！哎，手上全是面，走不开。"
+msgstr "It's open, let yourselves in! I'd come to the door, but I'm up to my elbows in dough."
+
+#: server/stories/valley_words.py
+msgid "等一等，这块石头马上就敲好了。"
+msgstr "Just a moment, I've almost finished with this stone."
+
+#: server/stories/valley_words.py
+msgid "别碰外面那几匹布，还没干呢。"
+msgstr "Don't touch the cloth out there. It isn't dry yet."
+
+#: server/stories/valley_words.py
+msgid "嘘，小的刚睡着。"
+msgstr "Shh, the little one's only just gone to sleep."
+
+#: server/stories/valley_words.py
+msgid "阿禄在街上烤饼呢，闻着味就能找到他。"
+msgstr "Lou's out in the street baking flatbread. Just follow the smell."
+
+#: server/stories/valley_words.py
+msgid "绯姨出门卖花了，天黑前准回来。"
+msgstr "Auntie Fei's out selling flowers. She's always home before dark."
+
+#: server/stories/valley_words.py
+msgid "饼停在半空，没有落下来。九尾的火一晃，阿禄也跟着闪了一下。"
+msgstr "The flatbread hangs in the air and doesn't come down. When Ninetales's flame flickers, Lou flickers too."
+
+#: server/stories/valley_words.py
+msgid "两个孩子停在石头边上，一个还保持着要摔倒的样子。"
+msgstr "The two children have stopped beside the stone. One of them is still about to fall."
+
+#: server/stories/valley_words.py
+msgid "草叉停在半空，一根草也没有落下来。"
+msgstr "The pitchfork hangs in mid-air. Not a single straw falls from it."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "他们踩过去的地方，一点土都没扬起来。"
+msgstr "When they walk, they don't kick up any dust. None at all."
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "先别声张。我们到处看看。"
+msgstr "Don't say anything yet. Let's take a look around."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "井里映着一片荒地。墙只剩下半截，井边的木桶早就散了架。"
+msgstr "The well reflects a wasteland. The walls have crumbled to half their height, and the bucket beside the well fell to pieces long ago."
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "这里早就没有人了。"
+msgstr "Nobody has lived here for a long, long time."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」"
+msgstr "Words are carved into the rim of the well. “The water is gone, so we are heading south. Auntie Fei won't leave. We left her three sacks of rice.”"
+
+#. said by 绯婆婆
+#: server/stories/valley_words.py
+msgid "奇怪，我怎么走到这儿来了？每次走到这儿，它都不肯走。"
+msgstr "How odd, what brought me here? Every time I come this way, this one never wants to leave."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "这是谁的墓？"
+msgstr "Whose grave is this?"
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "九尾趴在墓前，把脸埋进爪子里。石头上刻着一个「绯」字。"
+msgstr "Ninetales lies down in front of the grave and buries its face in its paws. A single name is carved into the stone: “Fei”."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "小石碑被青苔盖住了一半，旁边的土被趴出了一个浅窝。"
+msgstr "Moss covers half of the small stone. Beside it, something has worn a shallow hollow in the earth."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "一块小石碑，上面刻着一个「绯」字。"
+msgstr "A small headstone. A single name is carved into it: “Fei”."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "九尾没有出声。可你们都看见了那一天。搬家的车走远了，绯婆婆坐在门口，把最后半块饼掰给它。"
+msgstr "Ninetales doesn't make a sound. Yet somehow you both see that day. The carts roll away into the distance. Granny Fei sits in her doorway and gives Ninetales the last half of her flatbread."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "后来她睡着了，没有再醒。九尾守了一夜，天快亮的时候，它的尾巴一条一条亮了起来。"
+msgstr "Later she fell asleep, and didn't wake again. Ninetales watched over her all night. Just before dawn, its tails began to glow, one after another."
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "整个村子，都是它拿自己的火撑着的……就剩这一条了。再烧下去，它会死的。"
+msgstr "The whole village... It's been keeping it all alive with its own fire. And this is the last flame. If it goes on burning, Ninetales will die."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "可火一停，它就再也见不到她了。"
+msgstr "But when the fire stops, it'll never see her again."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "尾尖的火晃了一下，暗了一点。街尾的一间房子跟着闪了闪，又回来了。"
+msgstr "The flame at the tip of its tail wavers and grows a little dimmer. A house at the end of the street flickers, then comes back."
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "我想让它活下去。"
+msgstr "I want it to live."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "这种事……该我们替它决定吗？"
+msgstr "Something like this... is it really for us to decide?"
+
+#. said by 绯婆婆
+#: server/stories/valley_words.py
+msgid "是你啊。你陪我走了这么远。"
+msgstr "Oh, it's you. You've walked such a long way with me."
+
+#. said by 绯婆婆
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "我想起来了。我那天很暖和，一点也不怕。"
+msgstr "I remember now. I was so warm that day. I wasn't afraid at all."
+
+#. said by 绯婆婆
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "别守着我了，去看看别的花。"
+msgstr "Don't stay here watching over me. Go and see some other flowers."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "太阳升起来了。这座山谷很久没有过早晨了。"
+msgstr "The sun comes up. It has been a long time since this valley had a morning."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "九尾把花放在墓前，走回来，在你们身边坐下。"
+msgstr "Ninetales lays the flower on the grave, walks back and sits down beside you."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "我们不打扰你们了。"
+msgstr "We won't disturb you any longer."
+
+#. said by 绯婆婆
+#: server/stories/valley_words.py
+msgid "这就走啦？路上当心。我送你们一程。"
+msgstr "Leaving already? Mind how you go. Let me walk with you a little way."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "绯婆婆把你们送到古道口。九尾跟在她旁边，走得很慢。"
+msgstr "Granny Fei walks with you as far as the old road. Ninetales stays at her side, walking very slowly."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "山谷里只剩下墙基。九尾卧在墓边，下巴搁在一枝干了的花上，像是睡着了。"
+msgstr "Only the foundations are left in the valley. Ninetales lies beside the grave, its chin on a dried flower, as if it were asleep."
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "……它等到她了吗？"
+msgstr "...Did it get to be with her again?"
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "我想，等到了。"
+msgstr "I think so. Yes."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "饼热乎乎的。嚼了半天，肚子还是空的。"
+msgstr "The flatbread is nice and warm. You chew and chew, and your stomach is still empty."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "盘子怎么又满了？"
+msgstr "Why is the plate full again?"
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "……这句话刚才是不是说过一遍了？"
+msgstr "...Didn't we just hear that?"
+
+#. said by A
+#: server/stories/valley_words.py
+msgid "你看地上。只有我们两个有影子。"
+msgstr "Look at the ground. Only the two of us have shadows."
+
+#. said by B
+#: server/stories/valley_words.py
+msgid "那两个孩子脚下……什么都没有。"
+msgstr "Under those two children... there's nothing."
+
+#: server/stories/valley_words.py
+msgid "你们见过一座灯塔吗？有只电龙在下面等我。"
+msgstr "Have you seen a lighthouse on your way? There's an Ampharos waiting for me below it."
+
+#: server/stories/valley_words.py
+msgid "九尾眯起眼睛，把头往你手心里顶了顶。尾尖的火又亮了一点。"
+msgstr "Ninetales half closes its eyes and pushes its head into your hand. The flame at the tip of its tail glows a little brighter."
+
+#: server/stories/valley_words.py
+msgid "两只手一起落在它头上。九尾看看这个，又看看那个，尾尖的火全亮了。"
+msgstr "Two hands come down on its head together. Ninetales looks at one of you, then at the other, and every flame on its tails lights up."
+
+#: server/stories/valley_words.py
+msgid "毛还是软的，上面落了一层细细的灰。你一点一点替它拂干净。"
+msgstr "Its fur is still soft, under a layer of fine ash. Bit by bit, you brush it clean."
+
+#: server/stories/valley_words.py
+msgid "红石头的山谷里有个亮着灯的村子，路口的老婆婆送了每人一枝花。"
+msgstr "In the valley of red stone there's a village with its lights on. An old lady by the road gave each of us a flower."
+
+#: server/stories/valley_words.py
+msgid "村里的人会把同一句话再说一遍，脚下也没有影子。"
+msgstr "The people in the village say the same words over and over, and they have no shadows."
+
+#: server/stories/valley_words.py
+msgid "村里的井照出了山谷真正的样子，这里早就没有人了。"
+msgstr "The village well showed us what the valley really looks like. Nobody has lived here for a long time."
+
+#: server/stories/valley_words.py
+msgid "房子后面有一座墓，石头上刻着「绯」。"
+msgstr "There's a grave behind the houses. The name on the stone is “Fei”."
+
+#: server/stories/valley_words.py
+msgid "决定让九尾停下来。它挡在绯婆婆身前。"
+msgstr "We decided that Ninetales should stop. It stood in front of Granny Fei to protect her."
+
+#: server/stories/valley_words.py
+msgid "九尾的火停了。绯婆婆想起了那一天。"
+msgstr "Ninetales let its fire go out. Granny Fei remembered that day."
+
+#: server/stories/valley_words.py
+msgid "决定不去打扰。绯婆婆把你们送到了古道口。"
+msgstr "We decided not to disturb them. Granny Fei walked with us as far as the old road."
+
+#: server/stories/valley_words.py
+msgid "再回山谷时，那里只剩下墙基。九尾卧在墓边。"
+msgstr "When we came back to the valley, only the foundations were left. Ninetales lay beside the grave."
+
+#: server/stories/valley_words.py
+msgid "在绯婆婆的墓前放了一枝花。"
+msgstr "We laid a flower on Granny Fei's grave."
+
+#: server/stories/valley_words.py
+msgid "今天的花开得特别好。"
+msgstr "The flowers are so lovely today."
+
+#: server/stories/valley_words.py
+msgid "她踮起脚，把一枝花别在你头上。"
+msgstr "She stood on tiptoe and tucked a flower into your hair."
+
+#: server/stories/valley_words.py
+msgid "她总会走到屋后的那座墓前，却不记得那是谁。"
+msgstr "She always ends up at the grave behind the houses, but can't remember whose it is."
+
+#: server/stories/valley_words.py
+msgid "她想起了那一天，说自己很暖和，一点也不怕。"
+msgstr "She remembered that day, and said she had been so warm, and not afraid at all."
+
+#: server/stories/valley_words.py
+msgid "她把你们送到古道口，说下次来花还开着。"
+msgstr "She walked with you to the old road and said the flowers would still be in bloom next time."
+
+#: server/stories/valley_words.py
+msgid "它总靠在绯婆婆的腿边。"
+msgstr "It always leans against Granny Fei's legs."
+
+#: server/stories/valley_words.py
+msgid "九条尾巴，只有一条的尾尖还亮着火。"
+msgstr "Nine tails, and only one still has a flame at its tip."
+
+#: server/stories/valley_words.py
+msgid "整个村子都是它用自己的火撑着的。"
+msgstr "It was keeping the whole village alive with its own fire."
+
+#: server/stories/valley_words.py
+msgid "它把最后一枝花放在墓前，等到了山谷的早晨。"
+msgstr "It laid the last flower on the grave, and lived to see morning come to the valley."
+
+#: server/stories/valley_words.py
+msgid "它卧在墓边，像是睡着了。"
+msgstr "It lay beside the grave, as if it were asleep."
+
+#: server/stories/valley_words.py
+msgid "它的下巴边上，多了一枝新的花。"
+msgstr "There was a fresh flower beside its chin."
+
+#: server/stories/valley_words.py
+msgid "每次有人进村，他都把刚出炉的饼往上一抛。"
+msgstr "Whenever someone comes into the village, he tosses a freshly baked flatbread into the air."
+
+#: server/stories/valley_words.py
+msgid "他抛饼的样子，每一次都分毫不差。"
+msgstr "He tosses that flatbread in exactly the same way, every single time."
+
+#: server/stories/valley_words.py
+msgid "他问起一座灯塔，说有只电龙在下面等他。"
+msgstr "He asked about a lighthouse, and said an Ampharos was waiting for him below it."
+
+#: server/stories/valley_words.py
+msgid "他留下一张纸条，说自己往北走了。"
+msgstr "He left a note saying that he'd gone north."
+
+#: server/stories/valley_words.py
+msgid "这种地方居然有个村子？……好香，有人在烤饼。"
+msgstr "A village, out here? ...That smells good. Someone's baking flatbread."
+
+#: server/stories/valley_words.py
+msgid "……盘子怎么又满了？"
+msgstr "...Why is the plate full again?"
+
+#: server/stories/valley_words.py
+msgid "地上只有我的影子。那两个孩子脚下……什么都没有。"
+msgstr "Mine is the only shadow on the ground. Under those two children... there's nothing."
+
+#: server/stories/valley_words.py
+msgid "先别声张。我到处看看。"
+msgstr "I'd better keep quiet about it and have a look around."
+
+#: server/stories/valley_words.py
+msgid "我想让它活下去。可是……这种事，该我替它决定吗？"
+msgstr "I want it to live. But... is that really for me to decide?"
+
+#: server/stories/valley_words.py
+msgid "我不打扰你们了。"
+msgstr "I'll leave you two in peace."
+
+#: server/stories/valley_words.py
+msgid "……它等到她了吧。"
+msgstr "...I think it finally found her."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "你错过了那个傍晚。{mate}把它从头讲给你听。"
+msgstr "You missed that evening. {mate} tells you about it from the beginning."
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "绯婆婆蹲下来，摸了摸九尾的头。「你陪我走了这么远。」"
+msgstr "Granny Fei crouched down and stroked Ninetales's head. “You've come such a long way with me.”"
+
+#. said by 旁白
+#: server/stories/valley_words.py
+msgid "后来灯一盏一盏地灭了。九尾叼着最后一枝花，走上了石阶。"
+msgstr "Then the lights went out, one by one. Ninetales took the last flower in its mouth and climbed the stone steps."

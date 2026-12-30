@@ -14,6 +14,7 @@ from activities.map_play import SPOTS as THINGS
 from battle.encounter import member
 from field.wild import Field
 from sample_egg import SAMPLE
+from test_meadow_story import clock
 from stories import bay, eggs, registry, scenes
 from stories.bay_data import DOWN
 from stories.registry import EPISODES
@@ -181,13 +182,19 @@ class Hush(Case):
                     f.books[0][0].update(member(form, 5, egg.z), form=form)
                     f.party[0] = [0]
                     f.sync_lead(0)
+                    if not f.egg_here(egg, 0, 0):  # some are only there for a part of the day
+                        next(hour for hour in range(24) if clock(f, hour) or f.egg_here(egg, 0, 0))
                     self.stand(0, egg.z, *egg.at)
                     if egg.z < OUTDOORS:
                         self.far(1, egg.z, *egg.at)
                     f.panel, f.title_until = [None, None], [0, 0]
                     f.egg_begin(egg, take, 0, 0)
                     self.assertTrue(f.egg_scene)
-                    self.refused(0, egg.hush or scenes.HUSH)
+                    if egg.z < OUTDOORS:
+                        self.refused(0, egg.hush or scenes.HUSH)
+                    else:  # nothing wild in a house
+                        self.assertEqual(egg.hush or scenes.HUSH, str(f.hushed(0)))
+                        self.assertTrue(f.trip_view(0)['hush'][0])
                     if egg.z < OUTDOORS:
                         self.free(1)
                     self.assertTrue(f.egg_scene)  # it went on through all of this
@@ -264,7 +271,8 @@ class Actions(Case):
     def test_every_action_has_been_decided_on(self):
         # Before the journey and in battles nothing of the map can be going on.
         # 'goal' becomes the action it stands for before anything is asked (Field.act), see below.
-        elsewhere = {'cancel', 'solo', 'card', 'timing', 'load', 'mount', 'retreat', 'goal'}
+        # 'pass' is heard in a battle only; test_timing.py NoPress has it in scenes, talks and on the way.
+        elsewhere = {'cancel', 'solo', 'card', 'next', 'pass', 'timing', 'load', 'mount', 'retreat', 'goal'}
         known = self.known()
         self.assertLessEqual({'throw', 'duel', 'reply', 'fish', 'town', 'bond', 'pledge'}, known)
         self.assertEqual(set(), known-elsewhere-set().union(*self.SETS))
@@ -659,7 +667,7 @@ class Buttons(unittest.TestCase):
         page = (WEB/'field.js').read_text(encoding='utf-8')
         self.assertIn('aimNear(x,y)', page)
         near = (WEB/'field/nearby.js').read_text(encoding='utf-8')
-        self.assertIn('aim(aimWild(a.trip?.hush?.[seat] || onCourse(state.players[seat]),', near)
+        self.assertIn('aim(aimWild(a.trip?.hush?.[seat] || a.rest?.[seat] || onCourse(state.players[seat]),', near)
         self.assertIn('nearbyBattle=!hush && a.joinWild', page)
         self.assertIn('hush=a.trip?.hush?.[me] ||', page)
 

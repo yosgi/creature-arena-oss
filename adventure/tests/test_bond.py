@@ -5,17 +5,18 @@ import itertools
 import re
 import unittest
 from dataclasses import replace
+from math import dist
 from types import SimpleNamespace
 from unittest import mock
 
-from activities import bond, elbow_room
+from activities import bond, elbow_room, map_play
 from activities.bond_lines import EXCHANGES
 from activities.life import HOUR, ITEMS
 from field.wild import Field
 from rooms import rewind
 from rooms.session import Adventure
 from stories import registry
-from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center, route
+from world.regions import OUTDOORS, REGION_IDS, TILE, Z, cell, center, route
 from world.sky import RAIN_TURN, SKY
 
 OPEN = Z('white_sand')
@@ -173,6 +174,60 @@ class Banter(unittest.TestCase):
             if any(f.speech):
                 break
         self.assertTrue(any(f.speech))
+
+    def test_nobody_chats_into_a_scene(self):
+        """Small talk came up in the middle of a scene that runs by itself, and over what the story said."""
+        on = [False]
+        rows = tuple(replace(e, playing=lambda f: on[0] and (OPEN,), hush=None) if e.name == 'school' else e
+                     for e in registry.EPISODES)
+        with mock.patch.object(registry, 'EPISODES', rows):
+            f = field()
+            while not any(f.speech):
+                f.tick(.1)
+            seat = next(i for i in (0, 1) if f.speech[i])
+            f.speak_up(1-seat, '故事里的话。')
+            on[0] = True
+            f.tick(.05)
+            self.assertEqual([None, '故事里的话。'], [f.speech[i] and f.speech[i][0] for i in (seat, 1-seat)])
+            f.banter_from = f.now
+            for _ in range(200):
+                f.tick(.1)
+                self.assertFalse(f.banter or any(f.speech[i] and f.speech[i][0] != '故事里的话。' for i in (0, 1)))
+            on[0] = False
+            f.banter_from = f.now
+            for _ in range(200):
+                f.tick(.1)
+                if any(f.speech):
+                    break
+            self.assertTrue(any(f.speech), 'they chat again afterwards')
+
+    def test_nobody_chats_over_the_doves_or_the_old_driver(self):
+        for started in ('doves', 'train'):
+            with self.subTest(started):
+                f = field()
+                while not any(f.speech):
+                    f.tick(.1)
+                f.banter = []  # the last line of a chat is still in the air
+                seat = next(i for i in (0, 1) if f.speech[i])
+                f.speak_up(1-seat, '车上的话。')
+                if started == 'train':
+                    for p in f.players:
+                        p.update(region=Z('maple_bridge'), pos=center(27, 18))
+                    f.town_ride[0] = dict(car=2, since=f.now)
+                else:
+                    f.play_at[next(k for k, s in map_play.SPOTS.items() if s['z'] == f.players[0]['region'])] = f.now
+                f.banter_from = f.now
+                for _ in range(48):
+                    f.tick(.1)
+                    self.assertFalse(f.banter or any(q and q[0] != '车上的话。' for q in f.speech), f.speech)
+                f.town_ride[0] = None
+                side_by_side(f)
+                f.banter_from = f.now
+                for _ in range(200):
+                    f.tick(.1)
+                    if any(f.speech):
+                        break
+                self.assertTrue(any(f.speech), 'they chat again afterwards')
 
     def test_it_ends_when_one_of_them_falls_asleep_over_it(self):
         for seat in (0, 1):
@@ -643,6 +698,76 @@ class Playful(unittest.TestCase):
             self.assertIn('先到终点', str(note))
         self.assertIsNone(f.race)
         self.assertEqual([30, 30], f.life.coins)
+
+    def test_running_by_the_flag_counts_like_standing_on_it(self):
+        for aside, counts in ((1.8*TILE, True), (5*TILE, False)):
+            with self.subTest(aside=aside):
+                f = self.race()
+                self.to_the_word(f)
+                run(f, .2)
+                (gx, gy), (a, b) = f.race['goal'], f.race['starts']
+                sx, sy = (a[0]+b[0])/2, (a[1]+b[1])/2
+                far = dist((gx, gy), (sx, sy))
+                ux, uy = (gx-sx)/far, (gy-sy)/far
+                spot = [gx+ux*8-uy*aside, gy+uy*8+ux*aside]
+                f.players[1]['pos'] = [spot[0]-ux*20, spot[1]-uy*20]
+                run(f, .05)
+                self.assertIsNotNone(f.race)  # beside it, but not across the line yet
+                f.players[1]['pos'] = spot
+                run(f, .05)
+                self.assertEqual(counts, f.race is None)
+
+    def solo_race(self):
+        """She has just stepped aside for the player, and he asks for a race."""
+        f = field(True)
+        f.players[1]['pos'] = [f.players[0]['pos'][0]+20, f.players[0]['pos'][1]]
+        f.yielded[1] = list(f.players[0]['pos'])
+        act(f, 0, 'race')
+        while not f.race:
+            run(f, .05)
+        self.to_the_word(f)
+        f.yielded[1] = list(f.players[0]['pos'])  # as after a step aside on the line itself
+        return f
+
+    def test_the_companion_runs_even_when_she_has_just_stepped_aside(self):
+        """Every step of her way was cleared, as for somebody who stands aside, until the time was up."""
+        f = self.solo_race()
+        run(f, 10)
+        self.assertIsNone(f.race)
+        self.assertIn('先到终点', str(f.notices[0]))
+        self.assertGreater(dist(f.players[1]['pos'], f.players[0]['pos']), 5*TILE)
+
+    def test_somebody_on_the_finish_does_not_stop_the_race(self):
+        """The way ends one step before whoever stands there; that is there, too."""
+        for when in ('before', 'on the way'):
+            with self.subTest(when):
+                f = self.solo_race()
+                f.yielded[1] = None
+                run(f, .1 if when == 'before' else 1.2)
+                goal, z = f.race['goal'], f.race['z']
+                if when == 'before':
+                    f.paths[1] = []
+                there = cell(goal)
+                real = f.walls
+                with mock.patch.object(f, 'walls', lambda i, r: real(i, r) | ({there} if r == z else set())):
+                    run(f, 12)
+                self.assertIsNone(f.race)
+                self.assertIn('先到终点', str(f.notices[0]))
+
+    def test_a_race_that_breaks_off_says_so(self):
+        for how in ('battle', 'map', 'offline'):
+            with self.subTest(how):
+                f = self.race()
+                run(f, 1)
+                if how == 'battle':
+                    f.fights[1] = mock.Mock()
+                elif how == 'map':
+                    f.players[1]['region'] = Z('tide_town')
+                else:
+                    f.offline[1] = True
+                f.tick_race()
+                self.assertIsNone(f.race)
+                self.assertIn('赛跑先停', str(f.notices[0]))
 
     def test_wherever_they_stand_both_run_equally_far(self):
         for z in (OPEN, Z('tide_town'), Z('ranch')):

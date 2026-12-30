@@ -177,7 +177,7 @@ export function between([a,b], x, y, u, v) {
   return along>4 && along<n && Math.abs((a-x)*(v-y)-(b-y)*(u-x))/n<12
 }
 // The wild one that battle and throw are meant for, or null. hush: a scene is going on for this
-// trainer (server/stories/scenes.py), so nothing wild is aimed at and there are no buttons for it.
+// trainer (server/stories/scenes.py), or they sit and the key is for getting up, so nothing wild is aimed at and there are no buttons for it.
 export const aimWild=(hush, preferred, locked, prev, dist)=>hush ? null : preferred.includes(locked) ? locked : pickWild(preferred,prev,dist)
 // The wild creature the keys are for, from where the trainer stands now.
 export function aimNear(x,y) {
@@ -187,7 +187,7 @@ export function aimNear(x,y) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(aimWild(a.trip?.hush?.[seat] || onCourse(state.players[seat]),preferred,locked,target?.[0],dist))
+  aim(aimWild(a.trip?.hush?.[seat] || a.rest?.[seat] || onCourse(state.players[seat]),preferred,locked,target?.[0],dist))
 }
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in
@@ -195,6 +195,7 @@ export function aimNear(x,y) {
 // crowded: something to use or somebody is close by, or ahead within two or three steps, although perhaps
 // not in reach; trees, rocks and water do not count. Then the button is not for the friend.
 export const NEAR_SOMEBODY=60
+export const USE_REACH=[46,46] // what the server allows (beside), from any side of a thing one uses
 export let interactPick=null, deskNear=false, somebodyNear=false, crowded=false
 // Whoever has just come through a door stands in it: a second press would lead straight back. The
 // key rests, for everything, until they take a step or a moment has passed.
@@ -259,7 +260,12 @@ export function promptNear(x,y) {
     if(own) { offer(own.x,own.y,{site:own.id},'spot',own.label||own.name,true,74,{verb:own.verb}); interactPick=offers.find(o=>o.id.site===own.id)||null; interact=interactPick?.id??null }
     return
   }
-  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!s.wonNow&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:gyms.leaderReach(state.scene,s.id)||near,
+  // A thing to use may have furniture painted around it: right before that the key uses it, and only further off
+  // it is something to look at. (sites: the places to use, with what they send)
+  const sites=indoor ? [...(state.scene.trip?.spots||[]).filter(s=>!livingSpot(s) && ![undefined,tr('查看')].includes(s.verb||actions.spotPrompt(s.label||'').verb)).map(s=>[s.id,s.x,s.y]),...(state.scene.trip?.eggs?.here||[]).map(([key,a,b])=>[key,a,b])] : []
+  const usedAs=([,a,b,w,h])=>sites.find(([,i,j])=>i>=a && i<a+w && j>=b && j<=b+h)?.[0]
+  const things=new Set(indoor ? map.furniture.map(usedAs).filter(Boolean) : [])
+  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!s.wonNow&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:gyms.leaderReach(state.scene,s.id)||(things.has(s.id)?USE_REACH:near),
     {home:s.home,mark:s.mark,body:s.body,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer,
     ...(s.strokes?{detail:actions.withStrokes(actions.spotPrompt(s.label||s.name).detail,s.strokes)}:{})})
   // Whoever watches Snorlax wake up (stories/meadow.py: road_gather) has only their part in that to do.
@@ -269,7 +275,7 @@ export function promptNear(x,y) {
   if(held) { interactPick={...held,d:0,front:true}; interact=held.id; return }
   const post=!indoor && index.signs?.[region]
   // Easter eggs with a button of their own (stories/eggs.py). The server walks up to it.
-  for(const [key,a,b,label,verb,on] of state.scene.trip?.eggs?.here||[]) offer(a,b,{site:key},'spot',label,!!on,on?74:near,{verb})
+  for(const [key,a,b,label,verb,on] of state.scene.trip?.eggs?.here||[]) offer(a,b,{site:key},'spot',label,!!on,on?74:things.has(key)?USE_REACH:near,{verb})
   if(post) offer(post[1],post[2],{sign:region},'sign',tr('石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
   // Whoever stands behind a counter is spoken to across it.
   const across=(a,b)=>map.room?.keeper?.[0]===a && map.room.keeper[1]===b ? [58,50] : near
@@ -278,7 +284,7 @@ export function promptNear(x,y) {
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   // Nobody buys from behind the counter.
   const behind=map.room?.keeper && map.inspect && y<map.inspect[1]*tile
-  if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
+  if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',state.scene.trip?.lamp?.item||map.item)
   gates()
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
@@ -293,6 +299,7 @@ export function promptNear(x,y) {
   if(indoor) {
     map.furniture.forEach((f,prop)=>{
       const [name,a,b,w,h]=f
+      if(offers.some(o=>o.id.site && o.id.site===usedAs(f))) return
       if(!name) return // it only stands there; a thing of the story speaks for it
       const col=clamp(Math.floor(x/tile),a,a+w-1)
       const row=clamp(Math.floor(y/tile),b,b+h-1)
@@ -313,7 +320,7 @@ export function promptNear(x,y) {
     // Nobody casts at somebody of the story who swims there (swims) and is within reach.
     const swimmer=(state.scene.trip?.spots||[]).some(s=>s.swims && offers.some(o=>o.id?.site===s.id) && facingTarget(face,s.x*tile+tile/2-x,s.y*tile+tile/2-y))
     const ashore=(state.scene.wild||[]).some(m=>m[17]===1 && Math.hypot(m[2]-x,m[3]-y)<72)
-    const things=offers.length>0, otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
+    const any=offers.length>0, otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
     // In front of a bench, bird table or the like, trees and rocks beside it do not take the
     // button.
     const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
@@ -323,12 +330,15 @@ export function promptNear(x,y) {
         const fishing=kind==='~' && !look(region).lava
         // The host says whether one can fish from here and where the float lands (activities/casting.py).
         if(kind==='~' && (somebodyNear || ashore || swimmer || boat()) || fishing && !state.scene.cast) continue
-        if(!fishing && (things || state.scene.spent?.some(([a,b])=>a===i && b===j))) continue
+        if(!fishing && (any || state.scene.spent?.some(([a,b])=>a===i && b===j))) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,fishing?'cast':[i,j],kind==='T'?'tree':kind==='R'?'rock':fishing?'fish':'lava',
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
   if(enter()) return
+  // The work at a table comes before a chat with whoever stands behind one's back.
+  const work=offers.filter(o=>o.id?.gym?.use!==undefined)
+  if(work.length) for(const o of offers) if(o.id?.gym?.talk!==undefined && !(o.front && !work.some(w=>w.front))) o.front=false, o.d+=99
   // The boat comes before the water around it and a ride on it, not before somebody or something nearer.
   const ferry=boat()
   if(ferry && !offers.some(o=>o!==ferry && !actions.PLAIN.includes(o.kind) && o.d<ferry.d)) ferry.front=true

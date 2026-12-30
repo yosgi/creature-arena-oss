@@ -67,8 +67,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIsNone(res['cues']['questComplete'])
         for cue in ('timingGood', 'timingPerfect', 'timingBoth'):  # soft, and no higher with a streak
             self.assertEqual([cue, {'delay': .2, 'volume': .4, 'pitch': 0}], res['cues'][cue])
-        for cue in ('timingLead', 'timingPress'):  # they help to press in time
-            self.assertEqual([cue, {'delay': .2}], res['cues'][cue])
+        self.assertEqual(['timingLead', {'delay': .2}], res['cues']['timingLead'])  # it helps to press in time
         self.assertTrue(all(row is None or row[0] in self.data['cues'] for row in res['cues'].values()))
         self.assertEqual('talk', res['cues']['talk'][0])
         self.assertTrue(res['usual'])
@@ -121,9 +120,10 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual({('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
                           ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm'),
                           ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
-                          ('north.step', 'walk'), ('north.play', True), ('valley.mirror', True)}, flags)
+                          ('north.step', 'walk'), ('north.play', True), ('north.gives', True), ('valley.mirror', True)}, flags)
         north = (HERE / 'stories/north.py').read_text()
-        self.assertIn("out = dict(step=at", north)       # trip.north.step
+        self.assertIn("out = dict(step='soup' if self.north_evening() else at", north)  # trip.north.step
+        self.assertIn("out['gives'] = True", north)
         self.assertIn("self.north_go('walk')", (HERE / 'stories/north_games.py').read_text())
         self.assertIn("out['mirror'] = 1", (HERE / 'stories/valley.py').read_text())
         ch4, ch5 = (HERE / 'stories/chapter4.py').read_text(), (HERE / 'stories/chapter5.py').read_text()
@@ -459,8 +459,8 @@ class StoryAudio(unittest.TestCase):
           out({seq:[M(0,1380,{school:{mood:'eerie'}}),M(0,1380,{school:{mood:'eerie'}},200000),M(0,1380,{school:{mood:''}}),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720,{point:{id:'well'},valley:{mirror:true}}),M(2,720)],
                rows:s.STORY_TRIGGERS.filter(r=>r.mood==='uncanny').map(r=>r.id), warm:s.STORY_TRIGGERS.filter(r=>r.mood==='warm').length})
         """)
-        self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', 'uncanny', None], r['seq'])
-        self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
+        self.assertEqual(['mystery', 'mystery', None, None, 'uncanny', None, None, 'sad', 'uncanny', None], r['seq'])
+        self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'school_eerie', 'fog_apart'}, set(r['rows']))
         self.assertGreater(r['warm'], len(r['rows']))
 
     # ---- sound effects ----

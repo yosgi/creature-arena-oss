@@ -48,6 +48,10 @@ msgid "这附近没有地方跑，换个宽敞点的地方吧。"
 msgstr "There's no room to run here. Try somewhere more open."
 
 #: server/activities/bond.py
+msgid "赛跑先停在这儿，这次不算。"
+msgstr "The race stops here. This one doesn’t count."
+
+#: server/activities/bond.py
 msgid "赛跑结束：时间到了，谁也没跑到终点。平手！"
 msgstr "Race over: time’s up and nobody reached the finish. It’s a draw!"
 

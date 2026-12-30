@@ -21,6 +21,7 @@ SHOP_ITEMS = {
     'ball_dream': ('安眠球', 15, '投向自己打趴下的伙伴时成功率 +20%。'),
     'ball_crown': ('金冠球', 15, '投球成功率 +25%。'),
     'skewer': ('海风烤串', 3, '外焦里嫩，还烫手。步速 +50%，持续 150 秒。'),
+    'lunch': ('双人便当', 3, '两份一模一样的枫叶便当，身边的好友也有一份。步速 +50%，持续 240 秒。'),
     'snack': ('成长果干', 5, '给队伍里一只伙伴吃：经验像打赢一场同级对战，最多升 1 级，不超过徽章等级上限。'),
     'charm': ('驱兽香囊', 5, '180 秒内好斗的野生伙伴不会扑过来。'),
     'lure': ('月光香', 3, '在野外点燃：附近引来一只较少见的伙伴。用完要等 120 秒才能再点。'),
@@ -29,6 +30,9 @@ SHOP_ITEMS = {
     'salve': ('晨芽伤药', 5, '10 分钟内的下一场野外对战，出场伙伴生命 +20%。'),
 }
 SKEWER = 150  # seconds of quick steps, as the honey bread of life.py gives for 90
+# Food for both that is given and not sold: seconds of quick steps, what the one who has it says, what the friend reads.
+MEALS = {'skewer': (SKEWER, '吃得嘴角都是酱，跑起来都带着香。', '{name}把海风烤串分你一半，烫得你直蹦。'),
+         'lunch': (240, '打开盒盖，胡萝卜切成了枫叶。吃得一粒不剩。', '{name}递来另一份便当，和自己那份一模一样。')}
 # Balls to choose from (the normal one is in life.ITEMS), in the order shown in the bag.
 BALL_KINDS = ('balls', 'ball_feather', 'ball_night', 'ball_dream', 'ball_crown')
 BALL_BONUS = {'ball_feather': 12, 'ball_crown': 25}
@@ -491,16 +495,16 @@ def use(life, f, i, value):
         if text:
             f.notice(i, text)
         return True
-    if key == 'skewer' and len(value) == 2:
+    if key in MEALS and len(value) == 2:
         seats = sharing(f, i)
         if all(life.sprint[seat] > f.now for seat in seats):
             f.notice(i, '还不饿，脚步正快着呢。')
             return True
         bag[key] -= 1
+        quick, own, shared = MEALS[key]
         for seat in seats:
-            life.sprint[seat] = max(life.sprint[seat], f.now+SKEWER)
-            f.notice(seat, '吃得嘴角都是酱，跑起来都带着香。' if seat == i else
-                     say('{name}把海风烤串分你一半，烫得你直蹦。', name=f.partner_name(seat)))
+            life.sprint[seat] = max(life.sprint[seat], f.now+quick)
+            f.notice(seat, own if seat == i else say(shared, name=f.partner_name(seat)))
         return True
     if len(value) != 2 or key not in DURATION:
         return True

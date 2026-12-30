@@ -13,6 +13,7 @@ from activities import gym_puzzles
 from field.wild import Field
 from rooms import saves
 from world.gym_plans import PLANS, cells
+from creatures.field_data import FORMS
 from world.places import GYM_STAFF, SPOTS
 from world.regions import (
     FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route,
@@ -317,6 +318,71 @@ class MapleGym(unittest.TestCase):
         go(f,1,16,16)
         self.assertEqual('pack',room.helper())
 
+    def test_each_badge_has_its_picture(self):
+        web = Path(__file__).resolve().parents[1]/'web'
+        got = subprocess.run(['node', '--input-type=module', '-e', """
+          const {badgePicture}=await import(%s), look=(id,x,y)=>{const {data,width}=badgePicture(id).image; return [...data.slice((y*width+x)*4,(y*width+x)*4+4)]}
+          console.log(JSON.stringify([...['枫叶徽章','浪花徽章','风铃徽章'].flatMap(id=>[look(id,0,0),look(id,10,14)]),badgePicture('沙岩徽章')]))""" % json.dumps((web/'town_props.js').as_uri())],
+                             capture_output=True, text=True, timeout=60)
+        *seen, none = json.loads(got.stdout or got.stderr)
+        self.assertIsNone(none)
+        for corner, middle in zip(seen[::2], seen[1::2]):
+            self.assertEqual([0, 255], [corner[3], middle[3]])
+        leaf, wave, bell = seen[1::2]
+        self.assertGreater(leaf[0], 2*leaf[2])  # red
+        self.assertGreater(wave[2], wave[0])  # blue
+        self.assertGreater(bell[0], bell[2])  # gold
+        # The same picture wherever a badge is shown: the result, the journal, and when the leader hands it over.
+        for name, gym in (('gyms.js', 'maple'), ('rooms/gym_tide.js', 'tide'), ('rooms/gym_wind.js', 'wind')):
+            self.assertIn("badgePicture('%s', 18)" % SPOTS[gym]['badge'], (web/name).read_text(encoding='utf-8'))
+        for name, use in (('game/result_screen.js', 'badgePicture(id)'), ('field/guide.js', 'badgePicture(BADGES[n][0],20)')):
+            source = (web/name).read_text(encoding='utf-8')
+            self.assertIn(use, source)
+            for gym in ('maple', 'tide', 'wind'):
+                self.assertIn(SPOTS[gym]['badge'], source)
+
+    def test_everybody_hears_how_many_boxes_there_are(self):
+        f, room = field('maple', solo=False)
+        self.assertIn('一共要装 2 份', str(room.hint()))
+        room.taste()
+        self.assertIn('一共要装 4 份', str(room.hint()))
+        for n in range(1, 4):
+            room.pause, room.box = 0, room.menu[:-1]
+            room.put(room.menu[-1], 19)
+            room.pack(room.belt[-1], [0])
+            for i in (0, 1):
+                self.assertIn('装好 %d 份了，一共要 4 份' % n, str(f.notices[i][1]))
+        room.pause, room.box = 0, room.menu[:-1]
+        room.put(room.menu[-1], 19)
+        room.pack(room.belt[-1], [0])
+        self.assertTrue(room.open)
+
+    def test_the_partner_that_comes_to_help_is_the_one_that_is_named(self):
+        f, room = field('maple', solo=False)
+        f.players[0]['lead'], f.players[1]['lead'] = 'snorlax', 'gengar'
+        room.missed = 1
+        room.put(room.wanted()[0], room.END+1)
+        run(f, .1)
+        self.assertEqual(0, room.mates()[0][0])
+        for i in (0, 1):
+            self.assertIn(str(FORMS['snorlax']), str(f.notices[i][1]))
+
+    def test_nobody_is_taught_while_the_partner_tastes(self):
+        f, room = field('maple')
+        room.tasting = lambda: True
+        room.progress = f.now-gym_puzzles.IDLE_HINT-5
+        run(f, .5)
+        self.assertEqual(0, room.hints)
+
+    def test_who_sees_the_bubble_reads_the_hint_only_there(self):
+        f, room = field('maple', solo=False)
+        guide = f.gym_guide('maple')
+        f.players[0]['pos'], f.players[1]['pos'] = center(guide['x']+1, guide['y']+1), center(19, 14)
+        f.notices[:] = [None, None]
+        room.tip()
+        self.assertIsNone(f.notices[0])
+        self.assertIn('一共要装', str(f.notices[1][1]))
+
     def test_idle_players_get_a_hint(self):
         f, room = field('maple')
         room.progress = f.now-gym_puzzles.IDLE_HINT
@@ -336,7 +402,7 @@ class Staff(unittest.TestCase):
                 self.assertIsNone(f.staff_approach[0])
                 f.act(0,'gym',dict(talk=key))
                 point = f.view(0)['trip']['point']
-                self.assertEqual(['hint','coop','fight'],[b[0] for b in point['buttons']])
+                self.assertEqual(['hint','fight','coop'],[b[0] for b in point['buttons']])
                 # Everything is said by the apprentice, nothing by the narrator.
                 for line in point['text'].split('\n'):
                     self.assertRegex(line,'^「.+」$')

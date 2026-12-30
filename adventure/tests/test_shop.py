@@ -141,13 +141,13 @@ class Catalogue(unittest.TestCase):
         sold = {row[0] for rows in shop.EXTRA.values() for row in rows}
         sold |= {row[0] for rows in shop.SPECIALS.values() for row in rows}
         # Only given, never sold: the potions of the Sprout Biotech check-up and the headwear of
-        # the stamp card. The skewer comes from the stall of Tide Town.
-        self.assertFalse({'salve', 'maple_crown', 'skewer'} & sold)
-        sold |= {'salve', 'maple_crown', 'skewer'}
+        # the stamp card. The skewer comes from the stall of Tide Town, the lunch from the gym of Maple Bridge.
+        self.assertFalse({'salve', 'maple_crown', 'skewer', 'lunch'} & sold)
+        sold |= {'salve', 'maple_crown', 'skewer', 'lunch'}
         for key in shop.SHOP_ITEMS:
             self.assertIn(key, ITEMS)
             self.assertIn(key, sold)
-            self.assertIn(key, set(shop.BALL_KINDS) | set(shop.DURATION) | {'snack', 'skewer'})
+            self.assertIn(key, set(shop.BALL_KINDS) | set(shop.DURATION) | {'snack', 'skewer', 'lunch'})
         for key in shop.OUTFITS:
             self.assertIn(key, sold)
         self.assertEqual(shop.OUTFITS, WORLD['outfits'])
@@ -511,6 +511,14 @@ class Effects(unittest.TestCase):
         self.assertEqual([shop.SKEWER+f.now]*2, f.life.sprint)
         f.act(0, 'use', ['use', 'skewer'])  # not while it still works
         self.assertEqual(1, f.life.bags[0]['skewer'])
+
+    def test_a_lunch_for_two(self):
+        f = field()
+        f.life.bags[0]['lunch'] = 1
+        f.act(0, 'use', ['use', 'lunch'])
+        self.assertEqual([240+f.now]*2, f.life.sprint)
+        self.assertEqual(0, f.life.bags[0]['lunch'])
+        self.assertIn('另一份便当', str(f.notices[1]))
 
     def test_snack_gives_xp_up_to_one_level_and_respects_the_cap(self):
         f = field()

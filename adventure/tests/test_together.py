@@ -229,7 +229,7 @@ class Together(unittest.TestCase):
         needs = [k for k, s in SPOTS.items() if s.get('duo') or s.get('coop_only')]
         self.assertIn('maple', needs)
         for key in needs:
-            for state in ('stands', 'reads', 'result', 'awake'):
+            for state in ('stands', 'reads', 'result', 'elsewhere', 'rides', 'offline', 'awake'):
                 with self.subTest(key, state=state):
                     f = self.start()
                     f.now = 1000
@@ -238,6 +238,12 @@ class Together(unittest.TestCase):
                     f.ch4_request_ok = f.ch4_team_ok = lambda *a: True
                     self.stand(f, 0, key)
                     f.players[1].update(region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+                    if state in ('elsewhere', 'awake'):
+                        f.players[1].update(region=0, pos=center(32, 24))
+                    if state == 'rides':
+                        f.players[1]['ride'] = dict(ph='on')
+                    f.offline[1] = state == 'offline'
+                    where = f.players[1]['region'], list(f.players[1]['pos'])
                     if state == 'reads':
                         f.panel[1] = ('somebody', 99)
                     if state == 'result':
@@ -250,6 +256,7 @@ class Together(unittest.TestCase):
                         self.assertIsNotNone(f.fights[0])
                         self.assertIs(f.fights[0], f.fights[1])
                         self.assertIsNone(f.panel[1] or f.results[1] or f.invite)
+                        self.assertEqual(where, (f.players[1]['region'], list(f.players[1]['pos'])))
                         # Nobody is asked to press for the one who is not there, until they touch anything.
                         for touched, asked in ((False, [True, False]), (True, [True, True])):
                             for action in ('load', 'mount') + ('here',) * touched:

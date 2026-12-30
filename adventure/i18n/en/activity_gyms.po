@@ -16,6 +16,10 @@ msgid "路都开着，馆主就在里头。别让人家等急了。"
 msgstr "Every door is open, and the gym leader is inside. Don't keep them waiting."
 
 #: server/activities/gyms.py
+msgid "现在还打不了，等这边忙完再来吧。"
+msgstr "You can’t battle just now. Come back when things are settled here."
+
+#: server/activities/gyms.py
 msgid "好友不在这间道馆里，或者正忙着。"
 msgstr "Your friend isn't in this Gym, or is busy right now."
 
@@ -74,8 +78,8 @@ msgid "吃过你们装的便当，说「明天可以来上班」。"
 msgstr "Tried the lunch you packed and said “You can start work tomorrow”."
 
 #: server/activities/gyms.py
-msgid "和弟弟一人一边，把枫叶徽章放进你们手心。"
-msgstr "Stood on one side with her brother on the other, and put the Maple Badge in your hands."
+msgid "和妹妹一人一边，把枫叶徽章放进你们手心。"
+msgstr "Stood on one side with her sister on the other, and put the Maple Badge in your hands."
 
 #: server/activities/gyms.py
 msgid "最好吃的那口，给姐姐。"

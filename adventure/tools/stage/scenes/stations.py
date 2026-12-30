@@ -11,7 +11,16 @@ def station(n, zone, x, y, hour=10):
     return play
 
 
+def lamp(s):
+    """Below the lighthouse in the evening, with the old photo and everything read for Ampharos."""
+    from stories.lamplight import LAMP_KEY
+    station(3, 'tide_town', 21, 38, 18.5)(s)
+    for finds in s.f.finds:
+        finds.update(LAMP_KEY)
+
+
 SCENES = {
+    'lamp': lamp,
     'start': lambda s: s.new(s.solo),
     'lake': station(0, 'starfall_lake', 32, 35),
     'fog': station(1, 'fog_woods', 10, 24),

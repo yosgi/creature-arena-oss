@@ -1,0 +1,113 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/pines_play.py
+msgid "一。"
+msgstr "One."
+
+#: server/activities/pines_play.py
+msgid "二。"
+msgstr "Two."
+
+#: server/activities/pines_play.py
+msgid "三。"
+msgstr "Three."
+
+#: server/activities/pines_play.py
+msgid "四。"
+msgstr "Four."
+
+#: server/activities/pines_play.py
+msgid "五。"
+msgstr "Five."
+
+#: server/activities/pines_play.py
+msgid "六。"
+msgstr "Six."
+
+#: server/activities/pines_play.py
+msgid "七。"
+msgstr "Seven."
+
+#: server/activities/pines_play.py
+msgid "八。"
+msgstr "Eight."
+
+#: server/activities/pines_play.py
+msgid "九。"
+msgstr "Nine."
+
+#: server/activities/pines_play.py
+msgid "哗，哗。松针跟着耙子跑。"
+msgstr "Swish, swish. The needles run after the rake."
+
+#: server/activities/pines_play.py
+msgid "有小腿那么高了。"
+msgstr "It is knee-high by now."
+
+#: server/activities/pines_play.py
+msgid "好大一堆！……好想跳进去。"
+msgstr "What a heap! ...I so want to jump in."
+
+#: server/activities/pines_play.py
+msgid "一个往左耙，一个往右耙，堆在中间碰上了。"
+msgstr "One rakes left, one rakes right, and the heaps meet in the middle."
+
+#: server/activities/pines_play.py
+msgid "今天晴，风很小。"
+msgstr "Fine today, hardly any wind."
+
+#: server/activities/pines_play.py
+msgid "今天有一点薄雾，走路看脚底下。"
+msgstr "A little mist today. Watch your step."
+
+#: server/activities/pines_play.py
+msgid "今天小雨。有人在旁边画了一把伞。"
+msgstr "Light rain today. Somebody drew an umbrella beside it."
+
+#: server/activities/pines_play.py
+msgid "今天阵雨，一会儿就停。"
+msgstr "A shower today. It will soon be over."
+
+#: server/activities/pines_play.py
+msgid "今天打雷。旁边写着「不许站在树底下」。"
+msgstr "Thunder today. Beside it: “No standing under trees.”"
+
+#: server/activities/pines_play.py
+msgid "「九！」远处有谁跟着喊了一声：「十！」"
+msgstr "“Nine!” Far away somebody calls back: “Ten!”"
+
+#: server/activities/pines_play.py
+msgid "「九……」远处也有谁数到九。然后，停住了。"
+msgstr "“Nine...” Far away somebody counts to nine as well. Then it stops."
+
+#: server/activities/pines_play.py
+msgid "雨已经在浇了。小松树张着叶子，喝得正高兴。"
+msgstr "The rain is doing it already. The little pine is drinking happily."
+
+#: server/activities/pines_play.py
+msgid "今天喝饱啦。再浇，它要打嗝了。"
+msgstr "It has had enough for today. Any more and it will burp."
+
+#: server/activities/pines_play.py
+msgid "水渗下去了。小松树抖了抖，好像站直了一点。"
+msgstr "The water sinks in. The little pine shakes itself and seems to stand a bit straighter."
+
+#: server/activities/pines_play.py
+msgid "比上回多了一圈新针叶，嫩嫩的，不扎手。"
+msgstr "There is a new ring of needles since last time, soft ones that do not prick."
+
+#: server/activities/pines_play.py
+msgid "本子上写着"
+msgstr "The notebook says"
+
+#. said by 本子上写着
+#: server/activities/pines_play.py
+msgid "天黑了，明天再记。"
+msgstr "It is dark. More tomorrow."
+
+#: server/activities/pines_play.py
+msgid "草上的雾，太阳一高就散。"
+msgstr "The mist on the grass goes when the sun is up."

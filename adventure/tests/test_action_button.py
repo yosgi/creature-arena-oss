@@ -2,6 +2,7 @@
 that does not jump, and the colour and shape of outlines (web/actions.js, web/field.js).
 """
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -572,6 +573,28 @@ class ActionButton(unittest.TestCase):
         self.assertIn("setLabel($('joinWild'),'duel',tr('一起打')", dock)
         self.assertNotIn('wildJoinBar', ''.join(p.read_text(encoding='utf-8') for p in [WEB / 'field.js', *WEB.glob('css/*.css')]))
 
+    def test_the_negatives_have_the_key_while_the_journal_sends_them_there(self):
+        """In the photo studio the shop had the key on that spot, and nobody found what Ampharos waits for."""
+        source = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
+        line = next(row for row in source.splitlines() if row.startswith('export const deskFirst'))
+        run = subprocess.run(['node', '-e', 'const deskNear=true, interactPick={kind:"inspect"};'+line.replace('export ', '')
+                              + ';console.log(JSON.stringify([{counter:1},{counter:1,trip:{lamp:{at:[[4,7]]}}},{counter:1,trip:{lamp:{item:"x"}}}].map(deskFirst)))'],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual('[true,false,true]', run.stdout.strip(), run.stderr)
+
+    def test_the_last_press_on_a_result_opens_no_menu(self):
+        """One press more on "continue" opened "together with the friend" over the talk after the gym."""
+        source = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
+        code = source[source.index('export function pressNow'):source.index('// Before any click in the dock')].replace('export ', '')
+        run = subprocess.run(['node', '-e', """
+          const actions={JOIN_AFTER:500,UNREAD:350}, AFTER_RESULT=%s, careful=()=>false
+          let extraAt=0, joinAt=0, fell=null, coveredAt=1000, resultAt=1000, large={since:0}, mateNow={}
+          %s
+          const got=[pressNow('primary','mateButton',2500),pressNow('primary','mateButton',3100),pressNow('primary','inspectPlace',2500)]
+          mateNow={offer:3}; got.push(pressNow('primary','mateButton',2500))
+          console.log(JSON.stringify(got))""" % (re.search(r'AFTER_RESULT=(\d+)', source)[1], code)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(['rests', 'works', 'works', 'works'], json.loads(run.stdout or 'null'), run.stderr[-500:])
+
     def test_what_is_too_hard_is_said_in_a_word(self):
         r = subprocess.run(['node', '--input-type=module', '-e', '''
           globalThis.document={documentElement:{lang:'zh'}}
@@ -631,8 +654,8 @@ class ActionButton(unittest.TestCase):
           const back=el('closeSheet',200), open=el('nextPage',0,{tab:1,gold:1}), other=el('localPage',0,{tab:1})
           console.log(JSON.stringify([p.preferred([other,open,back]).id,p.preferred([open,el('row',50),back]).id,
             p.preferred([el('buy',50,{buy:1,gold:1}),back]).id]))""")
-        # the shop starts on what can be bought: "back" would close it with one press too many
-        self.assertEqual(['nextPage', 'row', 'buy'], r)
+        # the shop starts on "back": presses left over from the talk must not pay for anything
+        self.assertEqual(['nextPage', 'row', 'closeSheet'], r)
 
     def test_down_from_the_way_out_wraps_to_the_first_item(self):
         r = self.run_node(self.PAGE + """

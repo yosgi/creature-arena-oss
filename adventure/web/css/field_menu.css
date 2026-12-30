@@ -113,11 +113,13 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 .verdict[data-result=loss] { --ink:#ffd9d0; --edge:#a8574b; --band:#5b2a2a }
 .verdict[data-result=repelled] { --ink:#e2f6ff; --edge:#7fc4dd; --band:#245a73 }
 .verdict[data-result=draw] { --ink:#dbe8f2; --edge:#6f8ca0; --band:#2f4a5c }
+.verdict.plain { --ink:#d3dde0; --edge:#52666e; --band:#2b3d47; padding:4px 12px }
 .battle-result .verdict strong { color:inherit; font-size:clamp(28px,5cqw,40px); line-height:1.15; letter-spacing:.12em; text-indent:.12em; text-shadow:0 2px 0 #0007 }
+.battle-result .verdict.plain strong { font-size:20px; letter-spacing:.06em; text-indent:.06em }
 .verdict i { font:normal 24px/1 sans-serif; opacity:.9 }
 @media (prefers-reduced-motion:no-preference) {
-  .verdict:not(.still):is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
-  .verdict:not(.still):is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
+  .verdict:not(.still,.plain):is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
+  .verdict:not(.still,.plain):is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
   @keyframes verdictPop { from { transform:scale(1.7); opacity:0 } }
   @keyframes verdictStar { from { transform:scale(0) rotate(-180deg) } }
 }
@@ -188,6 +190,9 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
 }
 
 .journalHint { padding:16px; border:1px solid #688583; border-radius:10px; background:#102b32 }
+.journalHint.aside { margin-top:8px; padding:11px 16px; background:#0d262c }
+.journalHint.aside h4 { font-size:17px }
+.journalHint.aside p { margin-bottom:0 }
 .journalHint h4 { margin:0; color:#ffdf96; font-size:20px }
 
 #fieldMenu:not([hidden]),#journalQuick:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:6px }
@@ -235,6 +240,8 @@ html[data-side=left] body[data-talk=shared] #storyPhoto { left:46%; width:min(80
 }
 #storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
 #storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
+/* Something small that is offered. */
+html[data-side] body[data-talk] #storyPhoto.band, html:not([data-couch]) #storyPhoto.band, #storyPhoto.band { width:min(38%,168px,30*var(--vh)); padding:6px; transform:translateX(-50%) }
 #storyPhoto.new { animation:photoIn .5s ease-out }
 #storyPhoto.new::after { content:''; position:absolute; inset:0; background:#fff; border-radius:3px; opacity:0; animation:photoDevelop 1.5s ease-out }
 @keyframes photoIn { from { opacity:0; margin-top:-24px } }
@@ -328,6 +335,14 @@ html[data-side=left] body[data-talk=shared] #storyPhoto { left:46%; width:min(80
 #sharedControls .shared-card[data-ready="true"] .shared-charge-track i { background:#ffe58a }
 #sharedControls .shared-cancel { flex-basis:100%; min-height:36px }
 #sharedControls .shared-card strong { text-align:center; overflow-wrap:anywhere }
+#sharedControls .shared-icon { width:30px; height:30px; background:#9fe3f2 }
+#sharedControls [data-kind="shield"] .shared-icon { clip-path:polygon(50% 0,94% 14%,94% 54%,82% 76%,50% 100%,18% 76%,6% 54%,6% 14%) }
+#sharedControls [data-kind="shield"] .shared-icon::before { content:""; display:block; width:50%; height:100%; background:#d9f6fb }
+#sharedControls [data-kind="partner"] .shared-icon {
+  background:radial-gradient(circle at 32% 28%,#d9f6fb 0 19%,#0000 20%),radial-gradient(circle at 72% 40%,#9fe3f2 0 16%,#0000 17%),
+    radial-gradient(ellipse 34% 42% at 32% 96%,#d9f6fb 0 99%,#0000),radial-gradient(ellipse 28% 34% at 74% 98%,#9fe3f2 0 99%,#0000);
+}
+#sharedControls .shared-for { max-width:100%; font-size:12px; line-height:1.2; color:#d8e4dd; text-align:center; overflow-wrap:anywhere }
 #sharedControls .shared-card:disabled { opacity:.55 }
 #sharedControls .shared-card small { font-size:11px; color:#a2e8cf }
 #sharedControls .shared-key { align-self:flex-start; color:#10272c; background:var(--seat-ink); padding:2px 5px; border-radius:4px; font-weight:700 }

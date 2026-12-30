@@ -4,6 +4,15 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/lamplight.py
+msgid "电龙的旧照片"
+msgstr "Ampharos's old photo"
+
+#. said by 电龙的旧照片
+#: server/stories/lamplight.py
+msgid "电龙的旧底片"
+msgstr "Ampharos's old negatives"
+
+#: server/stories/lamplight.py
 msgid "年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴尖的灯一下一下地亮着。"
 msgstr "The old Ampharos sits on the lighthouse steps, looking towards Shipwreck Bay. The light at the tip of its tail blinks slowly."
 
@@ -32,8 +41,36 @@ msgid "小桌上的旧照片"
 msgstr "The old photo on the little table"
 
 #: server/stories/lamplight.py
-msgid "（灯塔、照相馆和沉船里的旧物，也许能说明它在等谁。）"
-msgstr "(The old things in the lighthouse, the photo studio and the wreck may tell you who it's waiting for.)"
+msgid "灯塔墙上的「救援日志」"
+msgstr "“Rescue log” on the lighthouse wall"
+
+#: server/stories/lamplight.py
+msgid "灯塔里小桌上的「电龙的旧照片」"
+msgstr "“Ampharos's old photo” on the little table in the lighthouse"
+
+#: server/stories/lamplight.py
+msgid "照相馆柜台右端的「电龙的旧底片」"
+msgstr "“Ampharos's old negatives” at the right end of the photo studio counter"
+
+#: server/stories/lamplight.py
+msgid "沉船底舱墙上的「黄铜铭牌」"
+msgstr "“Brass plate” on the wall of the wreck's hold"
+
+#: server/stories/lamplight.py
+msgid "它在等的那个人，到底是谁呢？{things}，还没去看过。"
+msgstr "Who is it waiting for? Still to look at: {things}."
+
+#: server/stories/lamplight.py
+msgid "，还有"
+msgstr ", and "
+
+#: server/stories/lamplight.py
+msgid "太阳正在落山。去灯塔下和电龙说句话，陪它坐一会儿吧。"
+msgstr "The sun is going down. Talk to Ampharos below the lighthouse and sit with it for a while."
+
+#: server/stories/lamplight.py
+msgid "该看的都看过了。等太阳落山前后，傍晚六点到九点，来灯塔下陪它坐一会儿。"
+msgstr "You have seen all there is to see. Around sunset, between six and nine in the evening, come and sit with it below the lighthouse for a while."
 
 #: server/stories/lamplight.py
 msgid "陪它坐一会儿"

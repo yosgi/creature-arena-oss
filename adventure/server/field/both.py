@@ -12,10 +12,14 @@ One rule for every talk said only once (`once` in stories/episode.py), whichever
 
 A talk that waits is one that is still unread (dialogue.py), so it is in the save as well.
 """
+from math import dist
+
+from creatures.field_data import DOWN_SECONDS
 from field.dialogue import asked, once_talks
 from field.together import AWAY
 from i18n import say
 
+THROW_NEAR = 160  # pixels from a beaten partner in which its ball comes first
 WAIT = 60  # seconds a talk waits for a friend who is busy
 MENU_SAID = 8  # seconds an open menu counts without being said again; the page does so every 3 (menu_open.js)
 STAY_SAID = 4  # seconds that line also asks them not to go far
@@ -120,10 +124,19 @@ class Both:
         j = self.company(i)
         return j if j is not None and self.is_near(j, key) else None
 
-    def hands_free(self, i):
-        """Nothing goes on with this trainer that a talk would cut short."""
-        return not (self.life.talk[i] or self.life.lines[i] or self.lurk[i] or self.in_menu(i)
+    def hands_free(self, i, throw=True):
+        """Nothing goes on with this trainer that a talk would cut short. throw: also not the few seconds to throw a ball."""
+        return not (throw and self.may_throw(i) or self.life.talk[i] or self.life.lines[i] or self.lurk[i] or self.in_menu(i)
                     or self.staff_approach[i])
+
+    def may_throw(self, i):
+        """Whether a partner just beaten lies near this trainer, and its seconds are running (close_result): the page of the
+        victory promised them, so no talk opens over it and no scene fetches them away. It is over when it is caught or gets
+        up, or when they walk away."""
+        p = self.players[i]
+        return bool(self.downed and not self.results[i] and self.life.bags[i]['balls'] > 0 and any(
+            m and m['region'] == p['region'] and 0 < m['down']-self.now <= DOWN_SECONDS
+            and dist(m['pos'], p['pos']) <= THROW_NEAR for m in map(self.wild.get, self.downed)))
 
     def in_menu(self, i):
         return self.menus[i] is not None and self.now-self.menus[i] < MENU_SAID
@@ -162,6 +175,8 @@ class Both:
         if not key:
             return None
         name = self.partner_name(i)
+        if self.may_throw(i):
+            return dict(text=say('先投球吧，{name}等着你，忙完就一起往下看。', name=name))
         if self.in_menu(i):
             return dict(text=say('{name}在等你。合上菜单，就一起往下看。', name=name))
         if self.life.lines[i]:

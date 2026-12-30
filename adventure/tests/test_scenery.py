@@ -2,7 +2,9 @@
 import asyncio
 import copy
 import json
+import re
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 from battle import scenery
@@ -11,7 +13,10 @@ from field.wild import Field
 from world.places import SPOTS
 from world.regions import MAPS, OUTDOORS, REGION_IDS, TOWN, Z, center
 
-RENDERED = {'neutral', 'grass', 'water', 'electric', 'sand', 'ice', 'lava'}
+RULED = {'neutral', 'grass', 'water', 'electric', 'sand', 'ice', 'lava'}
+LOOKS = {'snow', 'wood', 'stone', 'cave'}  # drawn, but known to no rule
+RENDERED = RULED | LOOKS
+ARENA = Path(__file__).resolve().parents[2]
 
 
 class Pipe:
@@ -105,6 +110,24 @@ class Scenery(unittest.TestCase):
             self.assertEqual({'grass'}, set(drawn))
             self.assertEqual([], sum(news, []))
 
+    def test_what_a_gym_begins_with_lies_on_its_own_floor(self):
+        """The floor stays; what counts for the first seconds is told beside it, and to nobody else."""
+        for region, first in (('room.wind_gym', 'electric'), ('room.maple_gym', 'grass')):
+            z = Z(region)
+            staff = dict(kind='gym', terrain=first)
+            look = scenery.of(z, staff)
+            self.assertEqual(('wood', True), (look['ground'], look['lays']))
+            frames = [dict(packet(t), side='a1', events=[]) for t in (first, first, 'neutral')]
+            for frame in frames:
+                scenery.paint(frame, look)
+            self.assertEqual([first, first, None], [f['state'].get('laid') for f in frames])
+            self.assertEqual({'wood'}, {f['state']['terrain'] for f in frames})
+            made = dict(packet(first), side='a1', events=self.made(first, 'a10'))
+            scenery.paint(made, look)
+            self.assertEqual((first, None), (made['state']['terrain'], made['state'].get('laid')), 'a move paints the floor itself')
+        self.assertFalse(scenery.of(Z('windmill_meadow'), dict(kind='boss', terrain='grass'))['lays'])
+        self.assertFalse(scenery.of(Z('room.tide_gym'), dict(kind='gym', terrain='water'))['lays'], 'that floor is water itself')
+
     def test_a_move_makes_a_ground_and_it_goes_back(self):
         rows = [('water', self.made('water'), False), ('ice', self.made('ice', 'a10'), False), ('ice', [], False),
                 ('neutral', self.OVER, False), ('neutral', [], False)]
@@ -118,11 +141,64 @@ class Scenery(unittest.TestCase):
         self.assertEqual({'water'}, set(self.grounds(rows, 'water')[0]))
         self.assertEqual(['grass']*3+['water']*41+['grass']*3, self.grounds(rows, 'grass')[0])
 
+    def test_the_second_stage_in_a_room_leaves_its_floor(self):
+        """Frost lies on the boards of the classroom; they do not turn into a frozen lake."""
+        look = scenery.of(Z('room.old_school'), SPOTS['school'])
+        self.assertEqual(('wood', True, False), (look['ground'], look['room'], look['lays']))
+        rows = [('ice', self.made('ice'), False), ('neutral', self.OVER, False), ('ice', self.made('ice'), True), *[('ice', [], True)]*9,
+                ('neutral', self.OVER, True), ('water', self.made('water', 'a10'), True)]
+        seen = []
+        for terrain, events, phase in rows:
+            scenery.step(look, phase)
+            frame = dict(packet(terrain), side='a1', events=copy.deepcopy(events))
+            scenery.paint(frame, look)
+            seen.append((frame['state']['terrain'], frame['state'].get('laid'), len(frame['events'])))
+        self.assertEqual([('wood', None, 0)]*2+[('wood', 'ice', 0)]*10+[('wood', None, 0), ('water', None, 1)], seen)
+
     def test_every_place_has_a_ground_that_can_be_drawn(self):
-        self.assertLessEqual(set(scenery.GROUND), set(REGION_IDS))
-        self.assertLessEqual({*scenery.GROUND.values(), *scenery.AT.values()}, RENDERED)
+        """A new map or room without one fails here: say in scenery.py what lies there."""
+        self.assertEqual(set(REGION_IDS[:OUTDOORS]), set(scenery.GROUND))
+        self.assertEqual({m['style'] for m in MAPS[OUTDOORS:]}, set(scenery.ROOMS))
+        self.assertLessEqual({*scenery.GROUND.values(), *scenery.AT.values()} | set(scenery.ROOMS.values())-{None}, RENDERED)
         self.assertLessEqual(set(scenery.AT), set(SPOTS))
-        self.assertEqual('neutral', scenery.ground(OUTDOORS))
+        self.assertLessEqual(scenery.GREEN | scenery.SEASIDE, set(scenery.GROUND))
+        drawn = (ARENA/'scripts/view/terrain_renderer.gd').read_text(encoding='utf-8')
+        palettes = drawn[drawn.index('const SURFACE_PALETTES'):]
+        self.assertEqual(RENDERED, set(re.findall(r'^\t"(\w+)"', palettes[:palettes.index('\n}')], re.M)))
+        self.assertEqual(LOOKS, set(re.findall(r'"(\w+)"', re.search(r'const LOOKS := (.*)', drawn)[1])))
+
+    def test_every_ground_has_a_name_in_both_languages(self):
+        """The arena writes 「场地：…」 below the field; a ground without a name was written as its English key, 「场地：Snow」."""
+        words = json.loads((Path(__file__).parents[2]/'data/i18n/content.json').read_text())
+        for ground in sorted(RENDERED):
+            for key in (f'terrain.{ground}', f'terrain.{ground}.desc'):
+                self.assertTrue(words['en'].get(key), key)
+                self.assertRegex(words['zh_CN'].get(key, ''), r'^[\u4e00-\u9fff。，、]+$', key)
+
+    def test_the_ground_is_that_of_the_place(self):
+        for key, ground in (('school', 'wood'), ('maple', 'wood'), ('wind', 'wood'), ('tide', 'water'), ('north_bird', 'snow'),
+                            ('bridge', 'snow'), ('village', 'neutral'), ('road', 'grass')):
+            spot = SPOTS[key]
+            self.assertEqual(ground, scenery.ground(spot['z'], spot, pos=center(spot['x'], spot['y'])), key)
+        town, rows = Z('maple_bridge'), MAPS[Z('maple_bridge')]['rows']
+        for sign, ground in (('=', 'stone'), ('.', 'grass')):
+            y = next(y for y, row in enumerate(rows) if sign in row)
+            self.assertEqual(ground, scenery.ground(town, pos=center(rows[y].index(sign), y)))
+
+    def test_no_rule_hears_of_a_ground_that_is_only_a_look(self):
+        """What a boss begins with stays the rule of its place, whatever is drawn under it."""
+        f = Field([dict(partner=0, name='a'), dict(partner=1, name='b')], False, seed=1)
+        for key in ('school', 'bridge', 'north_bird', 'village'):
+            spot = SPOTS[key]
+            for p in f.players:
+                p.update(region=spot['z'], pos=center(spot['x'], spot['y']))
+            f.fights = [None, None]
+            f.begin_trial(0, key, True)
+            spec = f.fights[0].game.spec
+            self.assertEqual((spot['terrain'], spot['terrain']), (spec['terrain'], spec['phase']), key)
+            self.assertFalse(LOOKS & {v for v in spec.values() if isinstance(v, str)}, key)
+        rules = json.loads((ARENA/'data/battle_config.json').read_text(encoding='utf-8'))['terrains']
+        self.assertFalse(LOOKS & set(rules))
 
     def test_the_opening_picture_shows_the_ground_of_the_battle(self):
         f = SimpleNamespace(players=[dict(region=TOWN, pos=center(24, 24))], bay_burning=lambda: True)

@@ -13,8 +13,9 @@ from stories.bay_scenes import STANDS
 from stories.fog import FADE_CAST, HOME_CAST
 from stories.lake import HER_BANK, HER_SHORE, LARGE, NETTED, TALL
 from stories.lake_data import DRAGON_SPOT, DRAGON_SPOTS, MEN, NET_CELL
+from world import north_map as nm
 from world.boxes import creature, person
-from world.regions import GATES, LAKE_ISLAND_CELLS, MAPS, TILE, cell, center, clear, neighbours
+from world.regions import GATES, LAKE_ISLAND_CELLS, MAPS, TILE, cell, center, clear, neighbours, Z
 
 SERVER = Path(__file__).resolve().parents[1]/'tools/stage/server.py'
 STEP = .05
@@ -127,6 +128,20 @@ class FarAway(unittest.TestCase):
             f.players[0]['pos'], f.players[1]['pos'] = center(*at), center(34, 7)
             f.come_over(0)
             self.assertTrue(cell(f.players[1]['pos']) in home, at)
+
+    def test_after_a_battle_everybody_is_on_their_own_side_of_the_gorge(self):
+        """The friend appeared on this side out of thin air. The way round is long, but there is one."""
+        f = stage('lake_men')
+        f.panel, z = [None, None], Z('north_wind')
+        for i in (0, 1):
+            for a, b in ((nm.SOUTH, nm.NORTH), (nm.NORTH, nm.SOUTH)):
+                f.players[i].update(region=z, pos=center(*a))
+                f.players[1-i].update(region=z, pos=center(*b))
+                f.come_over(i)
+                self.assertEqual(center(*b), list(f.players[1-i]['pos']))
+        f.players[0]['pos'], f.players[1]['pos'] = center(*nm.SOUTH), center(32, 30)
+        f.come_over(0)  # on the same side one comes, however far it is
+        self.assertLess(dist(*(p['pos'] for p in f.players)), 4*TILE)
 
     def test_whoever_comes_does_not_stand_on_the_one_who_stays(self):
         f = stage('lake_men')

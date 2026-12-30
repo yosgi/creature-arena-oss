@@ -228,5 +228,18 @@ class Saves(MapleFixture):
             self.assertEqual([[{'id': 'x', 'title': 't', 'text': 'ok'}], []], back.keepsakes)
 
 
+class Students(unittest.TestCase):
+    def test_each_may_wear_clothes_of_their_own(self):
+        from field.wild import Field
+        from world import places
+        from world.regions import Z
+        with patch.dict(places.GYM_STAFF):
+            places.gym_staff('maple', 'room.maple_gym', 'grass',
+                             [('一', 'hoppip', 8, '来'), ('二', 'hoppip', 8, '来')], ((1, 'tide_shelly'), 9))
+            f = Field([dict(partner=0, name='小林'), dict(partner=1, name='小岚')], False, seed=1)
+            f.players[0]['region'] = Z('room.maple_gym')
+            self.assertEqual([(1, 'tide_shelly'), 9], [q['look'] for q in f.gym_staff(0)])
+
+
 if __name__ == '__main__':
     unittest.main()

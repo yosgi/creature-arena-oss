@@ -688,6 +688,10 @@ msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3。"
 msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3."
 
 #: server/stories/tide.py
+msgid "把沉船里找到的旧照拿给它看看。它也许认得照片上的人。"
+msgstr "Show it the old photo from the shipwreck. It may know the person in it."
+
+#: server/stories/tide.py
 msgid "灯塔亮着，船就找得到家。"
 msgstr "As long as the light is on, boats can find their way home."
 

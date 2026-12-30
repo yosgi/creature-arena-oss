@@ -1,6 +1,5 @@
 """The partners of each trainer: the book, the team of up to six, story partners and the journal."""
 from battle.encounter import capped
-from battle.formation import suggest
 from creatures.field_data import CATALOG, FORMS, partner_rarity
 from creatures.growth import legend_level, level_cap
 from field.release import Release
@@ -227,7 +226,3 @@ class Party(Release):
             if (self.players[i].get('slot') != self.party[i][0]
                 or self.players[i].get('lead') != book[self.party[i][0]]['form']):
                 self.sync_lead(i)
-
-    def suggested(self, i, key):
-        s = SPOTS[key]
-        return suggest(self.books[i], [s['form']]+s.get('bench', []), pool=self.kept(i))

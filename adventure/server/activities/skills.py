@@ -248,31 +248,38 @@ class FieldSkills:
         return any(c in ((o['x'], o['y']), tuple(o.get('to') or ()), tuple(o.get('inside') or ()))
                    for o in BY_ZONE[z])
 
+    def way_out(self, i, z):
+        """Cells from which this trainer can walk out: outdoors to the signpost, in rooms to a door."""
+        from activities.mount_rules import flood
+        from world.regions import GATES, LAKE_ISLAND, OUTDOORS, Z, clear, sign_landing
+        walls = self.walls(i, z)
+        exits = [sign_landing(z)] if z < OUTDOORS else [(g['x'], g['y']) for g in GATES[z]]
+        if z == Z('starfall_lake') and 'lake_lapras' in self.flags:
+            exits.append(LAKE_ISLAND)  # deliberately not connected with the roads
+        return set().union(*(flood(z, at, walls) for at in exits if clear(center(*at), z, walls)))
+
     def unstick(self):
-        """On loading, move players to the signpost when an obstacle now stands on their cell or
-        encloses them.
+        """On loading, outdoors and in rooms: whoever is where something stands now, or cannot walk out any more, goes
+        to the nearest free cell that has a way out. Never both into one cell, and nobody into a doorway.
         """
-        from world.regions import clear, route, sign_landing, LAKE_ISLAND, Z
+        from world.regions import GATES
         for i, p in enumerate(self.players):
-            z = p['region']
-            if not 0 <= z < OUTDOORS or not BY_ZONE[z]:
+            z, ride = p['region'], p.get('ride')
+            on_land = ride and self.steed_kind(ride)
+            if not on_land and self.sea_safe(i):
                 continue
-            if self.sea_safe(i):
+            free = self.way_out(i, z)-self.people_cells(z)  # walls let one out of a cell somebody came into
+            if not free or cell(p['pos']) in free:
                 continue
-            walls = self.walls(i, z)
-            dest = center(*sign_landing(z))
-            if z == Z('starfall_lake') and 'lake_lapras' in self.flags:
-                island = center(*LAKE_ISLAND)
-                if (cell(p['pos']) not in walls
-                    and route(p['pos'], island, z, travel=True, blocked=walls)):
-                    # The island is deliberately disconnected from the road network.
-                    continue
-            stuck = (not clear(p['pos'], z, walls)
-                     or (math.dist(p['pos'], dest) > 24
-                         and not route(p['pos'], dest, z, travel=True, blocked=walls)))
-            if stuck:
-                p['pos'] = list(dest)
-                self.paths[i] = []
+            friend = self.players[1-i]
+            taken = {(g['x'], g['y']) for g in GATES[z]}
+            if friend['region'] == z:
+                taken.add(cell(friend['pos']))
+            p['pos'] = list(min((center(*q) for q in sorted(free-taken) or sorted(free)), key=lambda q: math.dist(q, p['pos'])))
+            p['moving'] = False
+            self.paths[i] = []
+            if on_land:
+                p.pop('ride')
 
     def zone_name(self, z):
         from world.regions import NAMES

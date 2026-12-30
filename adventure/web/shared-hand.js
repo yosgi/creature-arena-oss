@@ -23,7 +23,45 @@ export function faceKeys(cards, page = 0) {
   })
   return {keys, pages, page}
 }
-const swapKeys = ['a', 'x', 'y']
+const SETTLE = 200, AGAIN = 1500 // ms
+// Tells the referee whom the player wants next, in case the active one faints. Only what the player chose, quick
+// choices once, and again when the word was lost with the connection. The hand and the arena of a phone share it.
+export class NextUp {
+  constructor(send) {
+    this.send = send
+    this.match = ''
+    this.unit = ''
+    this.n = 0
+    this.at = 0
+  }
+  // With every state of the battle: what the referee knows.
+  read(frame, now = performance.now()) {
+    const { unit = '', n = 0 } = frame.controls?.next || {}
+    if (this.match !== frame.id) {
+      // A new battle, or this page was loaded again in the middle of one.
+      clearTimeout(this.wait)
+      this.match = frame.id
+      this.unit = unit
+      this.n = n
+      this.at = now
+    }
+    this.n = Math.max(this.n, n)
+    if (this.unit && this.unit !== unit && now - this.at > AGAIN) this.tell(now)
+  }
+  say(unit) {
+    this.unit = unit
+    this.at = performance.now()
+    clearTimeout(this.wait)
+    if (unit) this.wait = setTimeout(() => this.tell(), SETTLE)
+  }
+  tell(now = performance.now()) {
+    clearTimeout(this.wait)
+    this.at = now
+    this.send('next', { fight: this.match, unit: this.unit, n: ++this.n })
+  }
+}
+// What the foe of a lit card is about to do (game/timing.js).
+export const threat = ({ foe, ultimate, card }) => card === 'swap' ? tr('{foe}的大范围绝招，快换人', { foe }) : ultimate ? tr('{foe}要放绝招了', { foe }) : tr('{foe}的强力攻击要来了', { foe })
 const reasonText = {
   insufficient_pokeballs: tr('能量不足'), swap_cooldown: tr('换人冷却'),
   partner_cooldown: tr('伙伴冷却'), signature_cooldown: tr('绝招蓄力中'),
@@ -55,6 +93,13 @@ export function trainerMarks(trainers, me, seat) {
 // phones and the shared battle (placed by couch.js) return ''.
 export function battleShape(w, h) {
   return w >= h * 1.2 ? 'side' : w >= h * .72 ? 'stack' : ''
+}
+function timedRim() {
+  const rim = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  rim.setAttribute('class', 'timed-rim')
+  rim.setAttribute('aria-hidden', 'true')
+  rim.innerHTML = '<rect pathLength="1"/><rect class="run" pathLength="1"/>'
+  return rim
 }
 // Whoever is on the field for each side, opponents first, without yourself (shown above the hand).
 export function battleSides(frame) {
@@ -106,7 +151,10 @@ export class SharedHand {
     this.portraitCache = new Map()
     this.data = null
     this.match = ''
-    this.selection = null
+    this.framed = '' // the reserve that comes in next
+    this.chosen = false // whether the player has picked one: then nobody else changes it
+    this.next = new NextUp(send)
+    this.pressedFor = '' // whose ultimate the player pressed last
     this.page = 0
     this.key = ''
     this.root = document.createElement('section')
@@ -142,15 +190,22 @@ export class SharedHand {
     this.infoKey = ''
     this.trainer = null
     this.live = []
+    // The rim of the lit card fills until the moment; the words above the hand say what is coming.
+    this.lit = null
+    this.rim = null
+    this.word = make('p', 'timed-word')
+    this.word.setAttribute('role', 'status')
   }
   clear() {
     this.match = ''
-    this.selection = null
+    this.framed = ''
+    this.chosen = false
     this.key = ''
     this.data = null
     this.infoKey = ''
     this.held = false
     this.live = []
+    this.light(null)
     this.root.remove()
     this.info.remove()
   }
@@ -159,26 +214,59 @@ export class SharedHand {
   }
   update(frame, playable, parent) {
     if (!frame?.controls) return
-    if (this.match !== frame.id || this.data?.active !== frame.controls.active) {
-      this.selection = null
+    this.next.read(frame)
+    if (this.match !== frame.id) {
+      // A new battle, a page loaded again in the middle of one, or a phone turned on its side.
+      this.framed = this.next.unit
+      this.chosen = !!this.framed
       this.page = 0
       this.match = frame.id
-    }
+    } else if (this.data?.active !== frame.controls.active) this.page = 0
     this.data = frame.controls
+    this.follow()
     this.trainer = frame.trainers?.[frame.side] || null
     this.playable = playable
     // When cards run out and this group is gone, really go back, so that drawing cards later does
     // not jump ahead.
     this.page = faceKeys(this.cards, this.page).page
-    if (!this.cards.some(card => card.id === this.selection)) this.selection = null
     if (this.root.parentNode !== parent) {
       parent.appendChild(this.root)
       this.key = ''
     }
     this.root.hidden = false
     this.render()
+    for (const event of frame.events || []) if (event.type === 'card_rejected' && event.side === frame.side && event.reason === 'target_fainted') this.refuse(event.card_id)
     if (this.info.parentNode !== parent) parent.appendChild(this.info)
     this.renderInfo(frame)
+  }
+  // Who can be framed, in the order of the team: fainted ones and a partner that is out on the field cannot.
+  get reserves() {
+    const can = (this.cards.find(card => card.kind === 'swap')?.targets || []).map(t => t.target.unit_id)
+    return (this.data?.roster || []).map(mon => mon.id).filter(id => can.includes(id))
+  }
+  // Keeps the frame on somebody who can come in. It only moves when the framed one has fainted or is out, to
+  // the next in the team, which is also whom the rules would send.
+  follow() {
+    const able = this.reserves, team = (this.data.roster || []).map(mon => mon.id)
+    if (able.includes(this.framed)) return
+    const from = team.indexOf(this.framed || this.data.active)
+    const next = team.map((_, i) => team[(from + 1 + i) % team.length]).find(id => able.includes(id)) || ''
+    if (next === this.framed) return
+    this.framed = next
+    if (this.chosen) this.next.say(next)
+  }
+  // The player frames a reserve: with left and right, or by touching its picture.
+  choose(id) {
+    if (!this.reserves.includes(id) || id === this.framed && this.chosen) return
+    this.framed = id
+    this.chosen = true
+    this.portraits.tick?.()
+    this.next.say(id)
+    this.render()
+  }
+  step(by) {
+    const able = this.reserves
+    if (able.length > 1) this.choose(able[(able.indexOf(this.framed) + by + able.length) % able.length])
   }
   renderInfo(frame) {
     const sides = battleSides(frame), left = clock(frame.state)
@@ -282,7 +370,7 @@ export class SharedHand {
   // health, charge) are written into the existing elements by the functions in this.live.
   render() {
     const layout = faceKeys(this.cards, this.page)
-    const key = JSON.stringify([keyName('A'), fingers(), this.selection, layout.page, this.trainer, this.data.maxEnergy,
+    const key = JSON.stringify([keyName('A'), fingers(), this.framed, this.reserves, layout.page, this.trainer, this.data.maxEnergy,
       (this.data.roster || []).map(mon => [mon.id, mon.name, mon.form]),
       this.cards.map(card => [card.id, card.title, card.cost, !!card.charge, card.targets.map(t => [t.target.unit_id, t.name])])])
     if (key !== this.key && !this.held) {
@@ -290,10 +378,66 @@ export class SharedHand {
       this.build(layout)
     }
     for (const write of this.live) write()
+    this.shine()
+  }
+  // The card came too late for the creature it was meant for, or too early (press): it shakes its head, and nothing was spent.
+  refuse(id) {
+    const card = this.cards.find(c => c.id === id), el = card && this.root.querySelector('.shared-card[data-kind="' + card.kind + '"]')
+    if (!el) return
+    el.classList.remove('refused')
+    void el.offsetWidth
+    el.classList.add('refused')
+  }
+  // The card to light (timing.lit()), or null. Asked with every state of the battle.
+  light(lit) {
+    if (lit && this.lit && lit.prompt === this.lit.prompt && lit.moment === this.lit.moment) return
+    const fresh = lit && lit.prompt !== this.lit?.prompt
+    this.lit = lit && { ...lit }
+    clearTimeout(this.dark)
+    // No state may come for a while: the light goes out by itself.
+    if (lit) this.dark = setTimeout(() => this.light(null), Math.max(0, lit.moment + lit.good - performance.now() / 1000) * 1000)
+    if (!lit || fresh) this.run = null
+    this.shine()
+    if (fresh) this.say()
+  }
+  shine() {
+    const lit = this.lit, el = lit && this.root.isConnected && !this.root.hidden ? this.root.querySelector('.shared-card[data-kind="' + lit.card + '"]') : null
+    if (el !== this.litCard) {
+      this.litCard?.classList.remove('lit')
+      el?.classList.add('lit')
+      this.litCard = el
+      this.run = null
+      if (el) el.append(this.rim ||= timedRim())
+      else this.rim?.remove()
+    }
+    document.body.toggleAttribute('data-timed', !!el)
+    if (!el) return this.word.remove()
+    if (this.run === lit.moment) return
+    // The rim runs on the browser's own clock; a moment that moves only changes how much is left.
+    this.run = lit.moment
+    const now = performance.now() / 1000, whole = Math.max(.1, lit.moment - lit.from), done = Math.max(0, now - lit.from) / whole
+    this.anim?.cancel()
+    this.anim = this.rim.lastChild.animate([{ strokeDashoffset: 1 - done }, { strokeDashoffset: 0 }], { duration: Math.max(50, (lit.moment - now) * 1000), fill: 'forwards' })
+    el.classList.remove('hot')
+    clearTimeout(this.heat)
+    this.heat = setTimeout(() => el.classList.add('hot'), Math.max(0, lit.moment - .16 - now) * 1000)
+  }
+  // Above the hand, or beside it where the cards stand in a column.
+  say() {
+    const lit = this.lit, ui = this.root.parentNode
+    if (!lit || !this.litCard || !ui) return
+    this.word.replaceChildren(make('strong', '', threat(lit)))
+    if (lit.first) this.word.append(make('span', '', fingers() ? tr('牌边走满一圈时点这张牌') : tr('牌边走满一圈时按 {key}', { key: keyName(lit.card === 'shield' ? 'B' : 'A') })))
+    const area = ui.getBoundingClientRect(), hand = this.root.getBoundingClientRect(), column = document.body.dataset.battle === 'stack'
+    const cards = this.litCard.parentNode.getBoundingClientRect()
+    this.word.style.right = area.right - (column ? cards.left - 8 : hand.right) + 'px'
+    this.word.style.left = column ? '' : hand.left - area.left + 'px'
+    this.word.style.top = column ? cards.top - area.top + 'px' : Math.max(4, hand.top - area.top - 8) + 'px'
+    this.word.dataset.at = column ? 'beside' : hand.top - area.top > 90 ? 'above' : 'over'
+    ui.append(this.word)
   }
   build(layout) {
     const live = this.live = []
-    const chosen = this.cards.find(card => card.id === this.selection)
     const header = make('header', 'shared-hand-header'), name = make('strong')
     const mark = this.trainer?.mark ?? (this.seat || 1)
     name.append(seatMark(mark), make('span', '', this.trainer?.name || (this.seat ? this.seat + 'P' : tr('手牌'))))
@@ -309,6 +453,14 @@ export class SharedHand {
     for (const { id } of this.data.roster || []) {
       const item = make('div', 'shared-mon'), role = make('small'), first = memberOf(id), health = this.health(first)
       item.append(this.avatar(first), make('strong', '', first.name), role, health.box)
+      item.dataset.id = id
+      if (this.reserves.includes(id)) {
+        item.dataset.framed = id === this.framed
+        item.dataset.more = this.reserves.length > 1
+        item.setAttribute('role', 'button')
+        item.setAttribute('aria-pressed', String(id === this.framed))
+        item.onclick = () => this.choose(id)
+      }
       roster.append(item)
       live.push(() => {
         const mon = memberOf(id)
@@ -321,20 +473,24 @@ export class SharedHand {
       })
     }
     const list = make('div', 'shared-cards')
-    const button = (first, label, index = -1) => {
+    const button = (first, label) => {
       const el = make('button', 'shared-card')
       el.dataset.kind = first.kind
       el.append(make('span', 'shared-key', keyName(label.toUpperCase())))
       const cardNow = () => this.cards.find(card => card.id === first.id) || first
-      const targetsNow = () => (index < 0 ? cardNow().targets : cardNow().targets.slice(index, index + 1))
-      const mon = index >= 0 && memberOf(first.targets[index].target.unit_id)
+      const targetsNow = () => this.targets(cardNow())
+      // The card of a switch always shows who comes in.
+      const mon = first.kind === 'swap' && memberOf(this.framed)
       if (mon) {
-        const health = this.health(mon)
-        el.className = 'shared-card shared-swap-target'
-        el.append(this.avatar(mon), make('strong', '', mon.name), health.box)
-        live.push(() => { const now = memberOf(mon.id); if (now) health.set(now) })
+        el.classList.add('shared-swap-target')
+        el.append(this.avatar(mon), make('strong', '', tr('换上{name}', { name: mon.name })))
       } else {
-        el.append(make('strong', '', first.targets[index]?.name || first.title))
+        // What the card does comes first; whom it is for is the smaller word.
+        const icon = make('span', 'shared-icon')
+        icon.setAttribute('aria-hidden', 'true')
+        if (first.kind === 'shield' || first.kind === 'partner') el.append(icon)
+        el.append(make('strong', '', first.title))
+        if (first.kind !== 'swap' && first.kind !== 'signature' && first.targets[0]?.name) el.append(make('span', 'shared-for', first.targets[0].name))
       }
       if (first.kind === 'signature' && first.charge) this.chargeRow(el, cardNow)
       else {
@@ -351,31 +507,21 @@ export class SharedHand {
         })
       }
       live.push(() => {
-        const off = !this.playable || !targetsNow().some(t => t.ok)
+        const off = !this.playable || !(targetsNow().some(t => t.ok) || first.kind === 'signature' && this.data.tandem?.on)
         if (el.disabled !== off) el.disabled = off
       })
-      el.onclick = () => this.press(first.id, index)
+      el.onclick = () => this.press(first.id)
       return el
     }
-    const title = chosen ? make('div', 'shared-hand-hint', fingers() ? tr('选择换上谁') : tr('选择换上谁 · {key} 取消', { key: keyName('B') })) : null
-    if (chosen) {
-      chosen.targets.forEach((target, i) => {
-        if (i < swapKeys.length) list.append(button(chosen, swapKeys[i], i))
-      })
-      const cancel = make('button', 'shared-cancel', fingers() ? tr('取消') : tr('{key} 取消', { key: keyName('B') }))
-      cancel.onclick = () => { this.selection = null; this.render() }
-      list.append(cancel)
-    } else {
-      for (const key of ['a', 'b', 'x', 'y']) if (layout.keys[key]) list.append(button(layout.keys[key], key))
-      if (layout.pages > 1) {
-        const more = make('button', 'shared-cancel', tr('‹ › 换一组 {page}/{pages}', { page: layout.page + 1, pages: layout.pages }))
-        more.onclick = () => this.turn(1)
-        list.append(more)
-      }
-      const signature = this.cards.find(card => card.kind === 'signature')
-      if (signature) list.append(button(signature, 'LB'))
+    for (const key of ['a', 'b', 'x', 'y']) if (layout.keys[key]) list.append(button(layout.keys[key], key))
+    if (layout.pages > 1) {
+      const more = make('button', 'shared-cancel', tr('‹ › 换一组 {page}/{pages}', { page: layout.page + 1, pages: layout.pages }))
+      more.onclick = () => this.turn(1)
+      list.append(more)
     }
-    this.root.replaceChildren(header, roster, ...(title ? [title] : []), list)
+    const signature = this.cards.find(card => card.kind === 'signature')
+    if (signature) list.append(button(signature, 'LB'))
+    this.root.replaceChildren(header, roster, list)
   }
   // Charge of the ultimate: percentage, expected time and bar.
   chargeRow(el, cardNow) {
@@ -386,9 +532,16 @@ export class SharedHand {
     track.append(fill)
     el.append(status, track)
     this.live.push(() => {
-      const card = cardNow(), percent = Math.max(0, Math.min(100, card.charge?.percent || 0))
+      const card = cardNow(), { on = false, first = '', left = 0, busy = false } = this.data.tandem || {}
+      // One thing at a time: while a card is lit against an attack (busy) this one asks for nothing. A press still counts.
+      const asked = !on || !this.playable || busy && first !== 'me' ? '' : first || 'both', waits = asked === 'me' || asked === 'friend'
+      // While somebody waits the bar shows how long still.
+      const percent = waits ? Math.round(Math.min(1, left / .9) * 100) : Math.max(0, Math.min(100, card.charge?.percent || 0))
       const ready = this.playable && card.targets.some(t => t.ok)
-      put(status, ready ? fingers() ? tr('可释放') : tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
+      if ((el.dataset.tandem || '') !== asked) el.dataset.tandem = asked
+      const key = keyName('LB')
+      put(status, asked === 'both' ? fingers() ? tr('两边一起点，一起放！') : tr('两边一起按，一起放！你按 {key}', { key }) : asked === 'me' ? tr('等队友一起…')
+        : asked === 'friend' ? fingers() ? tr('队友在等你，快点这里！') : tr('队友在等你，快按 {key}！', { key }) : ready ? fingers() ? tr('可释放') : tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
         ? tr('{percent}% · 预计 {seconds} 秒', { percent, seconds: card.charge?.seconds || 0 })
         : '100% · ' + (reasonText[card.targets[0]?.reason] || tr('等待行动')))
       if (el.dataset.ready !== String(ready)) el.dataset.ready = ready
@@ -397,21 +550,23 @@ export class SharedHand {
       track.setAttribute('aria-valuenow', String(percent))
     })
   }
-  press(id, index = -1) {
+  targets(card) {
+    return card.kind === 'swap' ? card.targets.filter(t => t.target.unit_id === this.framed) : card.targets
+  }
+  // Both ultimates at once: offered, and this player has not pressed yet for the partner on the field; whoever came in
+  // after the first press can be pressed for as well. Then even one that is not charged can go.
+  get together() {
+    return !!this.data?.tandem?.on && (this.data.tandem.first !== 'me' || this.pressedFor !== this.data.active)
+  }
+  press(id) {
     if (!this.playable) return
     const card = this.cards.find(c => c.id === id)
-    if (!card) return
-    if (card.kind === 'swap' && index < 0) {
-      if (card.targets.some(t => t.ok)) {
-        this.selection = id
-        this.render()
-      }
-      return
-    }
-    const target = index < 0 ? card.targets.find(t => t.ok) : card.targets[index]
-    if (!target?.ok) return
-    this.selection = null
-    this.send('card', {card_id: id, target: target.target})
+    if (card?.kind === 'signature' && this.data.tandem?.on && !this.together) return
+    const target = card && this.targets(card).find(t => t.ok || card.kind === 'signature' && this.together)
+    // Two who try their ultimates together before either is charged see that they were heard, and that it is too early.
+    if (!target) return card?.kind === 'signature' && this.data.tandem?.pair && this.refuse(id)
+    if (card.kind === 'signature') this.pressedFor = this.data.active
+    this.send('card', {card_id: id, target: target.target}, card.kind)
     this.render()
   }
   turn(step) {
@@ -420,24 +575,13 @@ export class SharedHand {
     this.page = (page + step + pages) % pages
     this.render()
   }
+  // Left and right always choose who comes in; no hand of the adventure has more cards than keys.
   input(press, nav = null) {
+    if (nav === 'left' || nav === 'right') this.step(nav === 'right' ? 1 : -1)
     if (!this.playable) return
-    if (!this.selection && (nav === 'left' || nav === 'right')) this.turn(nav === 'right' ? 1 : -1)
     if (press.lb) {
-      this.selection = null
       const signature = this.cards.find(card => card.kind === 'signature')
       if (signature) this.press(signature.id)
-      this.render()
-      return
-    }
-    if (this.selection) {
-      if (press.b) {
-        this.selection = null
-        this.render()
-        return
-      }
-      const index = swapKeys.findIndex(key => press[key])
-      if (index >= 0) this.press(this.selection, index)
       return
     }
     const {keys} = faceKeys(this.cards, this.page)

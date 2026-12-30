@@ -2,13 +2,14 @@
 from math import dist
 
 from battle.encounter import member
-from battle.readiness import BATTLE_SIZE
+from battle.readiness import BATTLE_SIZE, GOALS, lack
 from battle.trainers import player_names, rival_name
 from battle.trials import POWER, Trial, active_slots
 from creatures.field_data import FORMS, ROOT
 from field.awake import dozes
+from field.dialogue import PRESS
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
-from i18n import say
+from i18n import listing, say
 from stories.chapter5 import PARTNER_WAIT
 from stories.fog import FAR
 from stories import scenes
@@ -85,6 +86,11 @@ class Challenges:
         decide. Whoever is nearby runs over then. In solo play the companion helps.
         """
         beside = team and self.side_by_side(i, key)
+        if team and self.both_chose(i):
+            self.request(i, key, team)
+            if self.fights[1-i]:
+                self.come_over(i)
+            return
         if team and self.takes_along(i, key):
             self.request(i, key, team, ask=False)
             if self.fights[1-i]:
@@ -94,26 +100,37 @@ class Challenges:
         if beside and self.invite and self.invite['before'] == i:
             self.invite['over'] = True
 
+    def both_chose(self, i):
+        """Whether the two have just held the same answer (dialogue.agree): nobody is asked again. One whose friend
+        sleeps answered alone."""
+        j = 1-i
+        return self.agreed and not self.offline[j] and not dozes(self, j) and not self.results[j]
+
     def takes_along(self, i, key):
-        """Whether a battle that only two can fight begins without asking: the friend here has put the controller
-        down, nobody would answer, and there is no way to go alone."""
+        """Whether a battle that only two can fight begins without asking: the friend, wherever they are, has put the
+        controller down, nobody would answer, and there is no way to go alone. As for a lost connection (request)."""
         j, site = 1-i, SPOTS.get(key, {})
         return bool((site.get('duo') or site.get('coop_only')) and not self.offline[j] and dozes(self, j)
-                    and self.players[j]['region'] == self.players[i]['region'] and not self.fights[j]
+                    and not self.fights[j]
                     and not self.held(j) and not self.players[j].get('battling') and not self.town_busy(j)
-                    and not self.players[j].get('ride') and not scenes.cuts(self, i))
+                    and not scenes.cuts(self, i))
 
     def come_over(self, i):
         """The friend runs over, so that both stand at the place when the battle is over."""
         here, friend = self.players[i], self.players[1-i]
-        if dist(here['pos'], friend['pos']) > 72:
+        if (friend['region'] == here['region'] and not friend.get('ride')
+                and dist(here['pos'], friend['pos']) > 72):
             spot = self.companion_landing(here['pos'], here['region'], 1-i, back=friend['pos'])
             friend['pos'] = self.with_a_way_back(1-i, spot, here['region'])
 
     def fight_buttons(self, i):
-        """The two ways into a story battle. Together comes first."""
-        return [['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '和好友一起上'],
-                ['fight', '自己上']]
+        """The two ways into a story battle, in the order of every battle (ways_in)."""
+        return self.ways_in([['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '和好友一起上'],
+                             ['fight', '自己上']])
+
+    def ways_in(self, ways):
+        """Together comes first with a friend at hand, last for one player alone, everywhere: the same key means the same."""
+        return ways[::-1] if self.solo else ways
 
     def one_way(self, i, point):
         """With a friend at hand a story battle shows only the shared way: nobody is left outside,
@@ -155,7 +172,8 @@ class Challenges:
         return dict(point, buttons=[list(row) for row in kept], shut=shut) if shut else dict(point, buttons=[list(row) for row in kept])
 
     def after_loss(self, i, site):
-        """One line on where to go on after a lost battle of the story. The leaders of gyms say it themselves."""
+        """One line on where to go on after a lost battle of the story. The leaders of gyms say it themselves.
+        Where the journal has a goal for it (readiness.GOALS), the level and whether the team is ready come from there."""
         if site['kind'] not in ('boss', 'gym_staff', 'legend') or site.get('stand') or site.get('starter_only'):
             return None
         team = [self.books[i][n] for n in active_slots(self, i)]
@@ -165,6 +183,13 @@ class Challenges:
             return '能带三只上场呢。电脑箱里还有伙伴，在「队伍」里带上它们，一起来。'
         if len(team) < BATTLE_SIZE:
             return say('能带三只上场呢。去草丛里再抓 {n} 只，一起来。', n=BATTLE_SIZE-len(team)-home)
+        if site['id'] in GOALS:
+            short = lack(self, i, site['id'], team)
+            if short and short.what == 'swap':
+                return say('换{who}上场，再来一次！', who=listing([FORMS[mon['form']] for mon in short.who]))
+            if short:
+                return say('先去草丛里练一练，三只都到 {level} 级再来。', level=short.level)
+            return '三只都练得够了。歇一口气，再来一次！'
         if min(mon['level'] for mon in team) < site['level']:
             return say('先去草丛里练一练，三只都到 {level} 级再来。', level=site['level'])
         return say('换几只不怕它的伙伴，再来试试。')
@@ -217,7 +242,10 @@ class Challenges:
             if not self.wake(j):
                 return
             self.invite = None
-        if not team or self.solo or self.offline[j] or not ask:
+        settled = self.both_chose(i)
+        if settled and team:
+            self.invite = None
+        if not team or self.solo or self.offline[j] or not ask or settled:
             if duel and self.offline[j] and not self.solo:
                 return self.notice(i, '等好友回来再约战吧。')
             return self.begin_trial(i, key, team, rival2, rival3)
@@ -238,6 +266,11 @@ class Challenges:
         self.invite = dict(host=who, before=i, id=key, ticket=self.ticket, until=self.now+OPEN, rival2=rival2,
                            rival3=rival3, name=DUELS[key]['name'] if duel
                            else say('共同挑战 · {name}', name=site.get('foe') or site['name']))
+        held = self.pressing_on[j]
+        if held and held[0] in pages and held[1] == 'coop' and self.now-held[2] < PRESS:
+            # The friend is holding down the same answer: that is a yes, and their page need not ask them again.
+            self.pressing_on[j] = None
+            return self.reply(j, [self.ticket, True])
         self.notice(who, '邀请已送到。')
         # An open dialogue hides the invitation bar. Close it when the friend is talking to the
         # same person; otherwise send a notice.

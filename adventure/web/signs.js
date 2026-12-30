@@ -178,7 +178,9 @@ export function minimap(canvas,o) {
     const keep=players.filter((p,k)=>k===seat||p.region===region&&(solo||!p.offline)).map(p=>pos?.[players.indexOf(p)]||p.pos)
       .map(q=>[X(q[0])-6,Y(q[1])-6,X(q[0])+6,Y(q[1])+6])
     if(o.goal) { const x=X(o.goal.x*tile+12), y=Y(o.goal.y*tile+12); keep.push([x-8,y-18,x+8,y-5]) }
-    writeNames(g,W,H,gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate)]),keep)
+    const sights=(o.sights||[]).map(q=>[X(q.x*tile+12),Y(q.y*tile+12),q.name])
+    for(const [x,y] of sights) { g.fillStyle='#132b33'; g.beginPath(); g.arc(x,y,5,0,Math.PI*2); g.fill(); g.fillStyle='#ffb7a0'; g.beginPath(); g.arc(x,y,3.5,0,Math.PI*2); g.fill() }
+    writeNames(g,W,H,[...gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate)]),...sights],keep)
   }
   // Exits and doors.
   for(const gate of gates){
@@ -306,7 +308,7 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     tile.dataset.terrain=p.kind
     tile.style.gridColumn=p.x+1
     tile.style.gridRow=p.y+1
-    tile.setAttribute('aria-label',p.name+'，'+(here?tr('当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索，石碑未解锁'):revealed?tr('可前往，石碑未解锁'):tr('石碑未解锁')))
+    tile.setAttribute('aria-label',p.name+'，'+(here?tr('当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('去过，石碑还没点亮，不能快速旅行'):tr('还没去过，不能快速旅行')))
     if(selectable) {
       tile.type='button'
       tile.onclick=()=>onSelect(p.z)
@@ -319,11 +321,11 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     const label=document.createElement('strong')
     label.textContent=p.name
     const status=document.createElement('small')
-    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('石碑没点亮'):tr('未解锁')
+    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('石碑没点亮'):tr('还没去过')
     // On the map of the menu nobody travels: a press on a lit place says where they can, on another one what is missing.
     if(elsewhere) {
       tile.type='button'
-      tile.onclick=()=>{ tile.classList.add('told');if(!open){status.textContent=tr('石碑没点亮');return}status.textContent=tr('要到石碑前');tile.setAttribute('aria-label',p.name+'，'+tr('在任意已点亮的石碑前，都能快速旅行到这里')) }
+      tile.onclick=()=>{ tile.classList.add('told');if(!open){status.textContent=explored.has(p.z)?tr('先去点亮石碑'):tr('还没去过');return}status.textContent=tr('要到石碑前');tile.setAttribute('aria-label',p.name+'，'+tr('在任意已点亮的石碑前，都能快速旅行到这里')) }
     }
     tile.append(icon,label,status)
     board.append(tile)

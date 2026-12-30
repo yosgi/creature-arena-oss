@@ -179,6 +179,11 @@ class StoryOrder(unittest.TestCase):
                     for row in f.seen:
                         row['fog_tag'] = 1
                     continue
+                if goal['id'] == 'valley_track':  # no gate: the old path out of the valley
+                    f.panel = [None, None]
+                    f.travel_track(0, next(n for n, row in enumerate(TRACKS) if row[0] == 'village'))
+                    self.assertEqual(Z('mist_pines'), f.players[0]['region'], done)
+                    continue
                 if goal['z'] == z:
                     part = next(parts, None)
                     self.assertIsNotNone(part, (done, goal))

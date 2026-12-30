@@ -303,13 +303,13 @@ function readKeys(map) {
   for (const k of [...Object.keys(BUTTONS), 'left', 'right']) out.held[k] = keyDown(map[k])
   return out
 }
-// One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
+// One picture of the whole screen, whoever presses (not while they fight): Back / Share on a controller, 1 or 0 on the
 // keyboard (P is 2P's ball key).
-const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
+const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
-  if (p.press.back) camera.take()
+  if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()
   p.press.back = false
   return p
 }
@@ -348,7 +348,7 @@ const sharedHeader = document.getElementById('sharedBattleHeader')
 const sharedTitle = document.getElementById('sharedBattleTitle')
 const sharedToggle = document.getElementById('sharedBattleToggle')
 let sharedId = '', splitMatch = '', sharedDrawAt = 0, checkedSource = null, sharedWaitAt = 0
-let rendererSeat = 0, pendingSource = null
+let rendererSeat = 0, pendingSource = null, headerAt = 0
 const introSteps = new Map()
 sharedToggle.onclick = () => {
   splitMatch = splitMatch === sharedId ? '' : sharedId
@@ -420,6 +420,13 @@ function sharedLayout(a, b, one, two, now) {
   // While the battle loads there is nothing to split yet, and it would cover the seats' bars.
   const titled = same && (active || splitMatch === sharedId)
   if (sharedHeader.hidden === titled) sharedHeader.hidden = !titled
+  if (titled && now - headerAt > 400) {
+    // Under the bar of the left side, which a large interface or a longer language makes higher.
+    headerAt = now
+    const left = document.getElementById(document.body.dataset.swapped === undefined ? 'p1' : 'p2')
+    const bar = left?.contentDocument?.getElementById('encounterBar')?.getBoundingClientRect()
+    sharedHeader.style.setProperty('--under', Math.max(76, Math.ceil(bar?.bottom || 0) + 8) + 'px')
+  }
   const copy = active && !arenaShells
   if (sharedArena.hidden === copy) sharedArena.hidden = !copy
   a?.sharedBattleLayout(active)
@@ -487,10 +494,21 @@ let joinAt = 0, joinWait = 3000
 // Each player's half, HUD and dialogs keep their side of the screen (world/couch_sides.js), also in battles.
 const sides = createSides()
 let swapped = false // 1P is on the right
+let joint = false // a battle of both, until its results are closed
+const inBattle = q => !!q?.fight || ['wildFight', 'wildResult'].includes(q?.kind)
 function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
-  const both = [one, two]
-  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  const both = [one, two], fighting = both.some(inBattle), taken = both.some(q => q?.menu || q?.busy || q?.told)
+  const side = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), told: both.some(q => q?.told), fight: fighting, fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  // In a battle of both 1P has the left half, as in the arena and on the keyboard, and keeps it on the page of the
+  // results. Two battles of their own stay where they began: nothing moves until the last result is closed.
+  if (one?.fight && two?.fight && one.fightId && one.fightId === two.fightId) {
+    joint = true
+    swapped = false
+  } else if (!fighting && !(joint && taken)) {
+    joint = false
+    swapped = side // the rule of the map again
+  }
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }
@@ -600,10 +618,17 @@ function step(now) {
   const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
   const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
-  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos, useCore && hostCore.apart())
+  const apart = !!(useCore && hostCore.apart())
+  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos, apart)
+  // A cut runs between the two: a text for both is then said on each side (field/toast_place.js).
+  if (document.body.hasAttribute('data-apart') !== (merged && apart)) document.body.toggleAttribute('data-apart', !!(merged && apart))
   ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
-  const beside = splitBattle(layout, one, two, swapped)
-  if ((document.body.dataset.splitBattle || '') !== beside) document.body.dataset.splitBattle = beside
+  const beside = splitBattle([a, b].map(x => !!(x && guard(() => x.inBattle()))), swapped)
+  if ((document.body.dataset.splitBattle || '') !== beside) {
+    if (beside) camera.clear() // also when only one of the two begins to fight
+    document.body.dataset.splitBattle = beside
+    camera.refresh()
+  }
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) {

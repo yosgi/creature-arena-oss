@@ -342,7 +342,7 @@ class WorksTest(test_bay_story.BayStoryTest):
         """Nobody has heard anything of this evening yet."""
         for i in (0, 1):
             self.f.panel[i], self.f.unread[i] = None, []
-            for key in [k for k in self.f.seen[i] if k.removeprefix('once:') in STANDS or k == 'bay_tried']:
+            for key in [k for k in self.f.seen[i] if k.removeprefix('once:') in STANDS or k in ('bay_tried', 'bay_ready')]:
                 del self.f.seen[i][key]
 
     def assertTogether(self, key):

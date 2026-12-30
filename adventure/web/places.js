@@ -302,7 +302,7 @@ function furnishing(art,[kind,col,row,cols,rows]) {
       r(x+3,y+3,w-6,h-8,'#f3d9a4')
       for(let k=0;k<cols;k++){const u=x+12+k*24;o(u,b,7,8,'#ffffff');o(u-2,b-3,2,2,'#f6c8a8');glow(u,b,18,'#ffd97a66')}
       break
-    case '票价牌':
+    case '菜单牌':
       box('#24453f')
       r(x+5,y+6,w-10,3,cream);for(let j=0;j<3;j++)r(x+6,y+14+j*9,w-14-j*5,2,'#e9f2d8')
       o(x+w-10,y+9,3,3,'#e66a3b')
