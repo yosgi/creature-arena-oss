@@ -1367,7 +1367,7 @@ class BothStroke(Village):
             for i in (0, 1):
                 near = dist(f.valley_fox.pos, f.players[i]['pos'])
                 had[i] += .1*bool(pet and pet[1] < 4 and near < 67)
-                if f.notices[i] and f.notices[i][1] == V.PET_JOINED:
+                if f.notices[i] and f.notices[i][1] in (V.PET_JOINED, V.PET_BOTH):
                     told.add(i)
         self.run_for(1)
         self.assertEqual([V.DAWN]*2, [p and p[0] for p in f.panel])  # both are asked, at about the same time
