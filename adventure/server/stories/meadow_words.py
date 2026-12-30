@@ -130,8 +130,7 @@ class MeadowWords:
             point['text'] = self.tide_lines(self.page(
                 point['ticket'], lambda: (UP_LINES if way in UP_LINES and self.road_awake() else NAPPING)[way]))
             if FED not in self.flags and self.team_has(i, 'bread'):
-                point['buttons'] = ([['mead_snack', '给它带了面包']]
-                                    + [b for b in point['buttons'] if b[0] != 'recommend'])
+                point['buttons'] = [['mead_snack', '给它带了面包'], *point['buttons']]
         return point
 
     def result_rows(self, i):

@@ -646,22 +646,6 @@ msgstr "Shiny"
 msgid "队伍已满，先选一只换下来。"
 msgstr "Your team is full. Choose someone to swap out first."
 
-#: server/field/party.py
-msgid "你的编队已经是推荐的样子了。"
-msgstr "Your team is already the suggested one."
-
-#: server/field/party.py
-msgid "已调整编队，首发{mon}。"
-msgstr "Team changed. {mon} goes first."
-
-#: server/field/party.py
-msgid "换上：{names}。"
-msgstr "In: {names}."
-
-#: server/field/party.py
-msgid "回电脑箱：{names}。"
-msgstr "Back to the PC Box: {names}."
-
 #: server/field/points.py
 msgid "刚才的动静消失了。"
 msgstr "Whatever it was, it's gone."

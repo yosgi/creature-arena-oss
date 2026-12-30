@@ -362,10 +362,6 @@ msgstr "1 ball"
 msgid "独自挑战"
 msgstr "Battle alone"
 
-#: server/field/panels.py server/stories/north_talks.py
-msgid "推荐编队"
-msgstr "Suggest a team"
-
 #: server/field/party.py server/stories/fog.py server/stories/school.py server/stories/valley.py
 msgid "同伴"
 msgstr "your friend"

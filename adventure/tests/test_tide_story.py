@@ -1259,18 +1259,13 @@ class TideStoryTest(unittest.TestCase):
         f.party[0][:] = [0, 2]
         f.now += 601
         self.assertFalse(again())
-        # The button in her talk leads straight on.
-        self.assertIn('recommend', [k for k, _ in f.actions(0)['buttons']])
-        self.resolve(0, 'recommend')
-        self.assertEqual('tide', f.panel[0][0])
-        self.assertTrue(f.actions(0)['on'])
         # A battle ends the talk.
         self.resolve(0, 'fight')
         self.assertTrue(f.fights[0])
         self.assertIsNone(f.page_team[0])
 
     def test_who_read_together_goes_on_together(self):
-        """Whoever of the two takes the recommended team, both pages go on; the friend who comes later
+        """Whoever of the two changes their team, both pages go on; the friend who comes later
         has a page of their own that has nothing to go on with (web/field/dialogue.js)."""
         for seat in (0, 1):
             f = self.setup_game()
@@ -1284,7 +1279,8 @@ class TideStoryTest(unittest.TestCase):
             f.tick(.05)
             self.assertFalse(any(f.view(i)['trip']['point'].get('on') for i in (0, 1)))
             before = f.panel[0][1]
-            f.act(seat, 'resolve', [before, 'recommend'])
+            f.party[seat][:] = [0, 1]
+            f.inspect(0, 'tide')
             for _ in range(3):  # also in the moment before the friend listens again
                 for i in (0, 1):
                     point = f.view(i)['trip']['point']

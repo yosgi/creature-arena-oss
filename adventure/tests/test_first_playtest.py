@@ -153,43 +153,30 @@ class OwnTeam(Town):
         f.panel[0] = ('maple', f.ticket)
         f.panel[1], f.listen[1], f.mirror[1] = f.panel[0], 0, f.panel[0]
 
-    def test_whoever_presses_it_gets_the_suggested_team(self):
+    def test_a_page_from_before_that_asks_for_the_suggested_team_changes_nothing(self):
+        """The button is gone. An old page, or the same request twice, is turned down without a word."""
         for seat in (0, 1):
             with self.subTest(seat=seat):
                 self.setUp()
                 self.talk()
-                f, other = self.f, 1-seat
-                before, theirs = list(f.party[seat]), list(f.party[other])
-                self.assertIn('recommend', [cmd for cmd, _ in f.point_of(seat)['buttons']])
-                f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
-                self.assertNotEqual(before, f.party[seat])
-                self.assertEqual(theirs, f.party[other])
+                f = self.f
+                self.assertEqual(['coop'], [cmd for cmd, _ in f.point_of(seat)['buttons']])
+                before = [list(p) for p in f.party], [p['lead'] for p in f.players], list(f.panel), list(f.notices)
+                for _ in range(2):
+                    f.act(seat, 'resolve', [f.panel[seat][1], 'recommend'])
+                self.assertEqual(before, ([list(p) for p in f.party], [p['lead'] for p in f.players], list(f.panel), list(f.notices)))
 
-    def test_the_suggestion_never_brings_in_somebody_much_weaker_and_names_who_changes(self):
-        """A level 1 starter took the place of a level 13, and only the first one was named."""
+    def test_the_team_can_be_changed_by_hand_before_a_battle(self):
+        """Leave the talk, change it in the menu, and she goes on where she was."""
         self.talk()
-        f, book = self.f, self.f.books[0]
-        del book[1:]
-        rows = [('gengar', 12), ('sandshrew', 13), ('ampharos', 13), ('ninetales', 11), ('charizard', 13), ('snorlax', 2), ('charmander', 1), ('machamp', 11)]
-        rows = [(k, n) for k, n in rows if k in FORMS]
-        for form, level in rows:
-            f.add_mon(0, dict(book[0], form=form, key=form, level=level), card=False)
-        f.party[0][:] = [n for n in range(1, len(book)) if book[n]['form'] not in ('charmander', 'machamp')]
-        f.manage(0, ['lead', f.party[0][0]])
-        was = list(f.party[0])
-        f.pressing = 0
-        try:
-            f.use_suggested(0, 'maple')
-        finally:
-            f.pressing = None
-        now = f.party[0]
-        self.assertNotIn('charmander', [book[n]['form'] for n in now])
-        self.assertIn('sandshrew', [book[n]['form'] for n in now])
-        said = str(f.notices[0][1])
-        for n in set(now) ^ set(was):
-            self.assertIn('%s Lv.%d' % (FORMS[book[n]['form']], book[n]['level']), said)
-        self.assertTrue(set(now) ^ set(was))  # the machamp for the small snorlax
-        self.assertEqual(now, f.suggested(0, 'maple'))  # and that is that
+        f = self.f
+        f.act(0, 'dismiss', None)
+        f.act(0, 'team', ['lead', 2])
+        self.assertEqual(2, f.party[0][0])
+        f.act(0, 'site', 'maple')
+        f.tick(.05)
+        self.assertEqual('maple', f.panel[0] and f.panel[0][0])
+        self.assertIn('coop', [cmd for cmd, _ in f.point_of(0)['buttons']])
 
     def test_the_ball_of_whoever_asks_is_spent(self):
         self.talk()

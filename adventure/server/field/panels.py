@@ -280,9 +280,6 @@ class Panels:
             buttons += ways
         if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
-        # Last, for it is not always there: the other answers keep their keys (web/choices.js).
-        if self.could_suggest(i, key):
-            buttons.append(['recommend', '推荐编队'])
         return buttons
 
     def resolve(self, i, value):
@@ -318,9 +315,6 @@ class Panels:
             return self.trail_wait(i, key)
         if cmd in ('fight', 'coop'):
             return self.story_fight(i, key, cmd == 'coop')
-        if cmd == 'recommend':
-            self.use_suggested(i, key)
-            return self.inspect(i, key)
         if cmd == 'befriend':
             return self.befriend(i, key, s)
         if key in self.flags or key in self.busy_sites:
