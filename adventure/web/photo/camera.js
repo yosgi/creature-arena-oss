@@ -1,7 +1,7 @@
 // The camera: a small button at the left edge, one key, and what happens when it is pressed. The
 // page only puts the picture together (compose.js); encoding runs in a worker.
 import { tr } from '../i18n.js'
-import { compose } from './compose.js'
+import { compose, thumbSize } from './compose.js'
 import { store, reason } from './store.js'
 
 const AGAIN = 700 // ms between two pictures
@@ -19,14 +19,12 @@ function encode(bitmap) {
   return new Promise(resolve => {
     const id = ++asked
     waiting.set(id, resolve)
-    worker.postMessage({ id, bitmap }, [bitmap])
+    worker.postMessage({ id, bitmap, thumb: thumbSize(bitmap.width, bitmap.height) }, [bitmap])
   })
 }
 // Older WebKit without OffscreenCanvas: toBlob, which encodes in the background too.
 async function encodeHere(canvas) {
-  const small = document.createElement('canvas')
-  small.width = 320
-  small.height = Math.max(16, Math.round(320 * canvas.height / canvas.width))
+  const { w, h } = thumbSize(canvas.width, canvas.height), small = plain(w, h)
   small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height)
   const blob = (from, quality) => new Promise((resolve, reject) => from.toBlob(b => (b ? resolve(b) : reject(Error('empty'))), 'image/jpeg', quality))
   const [photo, thumb] = await Promise.all([blob(canvas, .92), blob(small, .8)])
@@ -62,11 +60,16 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
   const lit = new Set() // the light and the picture on the screen now
   let stage = 0 // goes up with every battle: what a picture from before it would still show is left out
   let last = -AGAIN, busy = false, told = false, noteTimer = 0, warmed = false
-  // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same.
+  let flying = 0, due = null // pictures on their way to the button, and what is to be read once they are there
+  // A battle begins: nothing of a picture taken just before lies over it. It is saved all the same. That one could not be
+  // kept is still to be said: it comes once there is room for it.
   function clear() {
     stage++
     lit.forEach(el => el.remove())
     lit.clear()
+    flying = 0
+    clearTimeout(noteTimer)
+    if (due?.saved) due = null
     note.hidden = true
   }
   // Called with every state too: at the start of a battle the button goes at once, and after it it is back.
@@ -74,6 +77,7 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     const off = !ready()
     if (off && !button.hidden) clear()
     if (button.hidden !== off) button.hidden = off
+    if (!off && due && note.hidden && !flying) say(due.text, due.saved)
     return off
   }
   setInterval(() => {
@@ -94,11 +98,19 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     ;(await encode(canvas.transferToImageBitmap())).small?.close()
   }
 
-  function say(text) {
+  // The picture flies over the place of the note: nothing is said before it has landed, and what stands there when the
+  // next one starts comes back after it. saved: this is the one line that is told once. It never takes the place of a
+  // picture that could not be kept, or they would believe that all of them were; it is told after a later one.
+  function say(text, saved = false) {
+    if (saved && due && !due.saved) return
     clearTimeout(noteTimer)
+    due = { text, saved }
+    const waits = !!flying || !ready()
+    note.hidden = waits
+    if (waits) return
+    if (saved) told = true
     note.textContent = text
-    note.hidden = false
-    noteTimer = setTimeout(() => { note.hidden = true }, 2600)
+    noteTimer = setTimeout(() => { note.hidden = true; due = null }, 2600)
   }
   function flash() {
     const el = document.createElement('div')
@@ -114,6 +126,9 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     el.className = 'photoFly'
     parent.append(el)
     lit.add(el)
+    flying++
+    clearTimeout(noteTimer)
+    note.hidden = true
     const r = el.getBoundingClientRect(), x = to.left + to.width / 2 - r.left - r.width / 2, y = to.top + to.height / 2 - r.top - r.height / 2
     const frames = still() ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }]
       : [{ transform: 'scale(1.1) rotate(-2deg)', opacity: 0 }, { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .16 },
@@ -121,6 +136,7 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
     el.animate(frames, { duration: 1150 }).finished.finally(() => {
       el.remove()
       if (!lit.delete(el)) return
+      if (!--flying && due) say(due.text, due.saved)
       if (!still()) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 })
     })
   }
@@ -149,14 +165,11 @@ export function createCamera({ parent, ready, look, sound, keys, covered = () =>
       if (at === stage) fly(got.small)
       else got.small.close?.()
       await (await store()).save({ place: got.shot.place, names: got.shot.names }, got.thumb, got.photo)
-      if (!told && at === stage) {
-        say(tr('存进相册了，标题页可以看。'))
-        told = true
-      }
+      if (!told && at === stage) say(tr('存进相册了，标题页可以看。'), true)
       return true
     } catch (e) {
       console.error('photo', e)
-      if (at === stage) say(reason(e))
+      say(reason(e))
       return false
     } finally {
       busy = false

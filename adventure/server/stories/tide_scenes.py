@@ -49,7 +49,7 @@ class TideScenes:
     """Mixed into TideStory."""
 
     def init_tide_scenes(self):
-        self.tide_scene = None  # dict(kind, at, seats, start, marks), and after: what it leads to instead
+        self.tide_scene = None  # dict(kind, at, seats, start, marks), and after: what it leads to instead, lasts: how long then
         self.tide_moment = None  # dict(kind, at, seats), and until when eating was cut short
         self.tide_errand = None  # what Uncle Qiao is running for: dict(steps, act, wait)
         self.tide_away = True  # a trainer was gone, or the save was just opened: tide_resume()
@@ -160,7 +160,7 @@ class TideScenes:
         if (s['kind'] in ('shoot', 'write') and errand and errand['steps']
                 and self.now-s['go'] < QIAO_LATE):
             s['at'] = max(s['at'], self.now+.3)  # no picture without the camera, no letter without paper
-        if self.now-s['at'] >= SCENES[s['kind']]:
+        if self.now-s['at'] >= s.get('lasts', SCENES[s['kind']]):
             self.tide_end()
 
     def tide_end(self):
@@ -365,7 +365,9 @@ class TideScenes:
         for name, row, spans in (('scene', self.tide_scene, SCENES), ('moment', self.tide_moment, MOMENTS)):
             if row and z == row.get('z', TOWN):  # coins also change hands inside the lighthouse
                 out[name] = dict(kind=row['kind'], at=round(row['at'], 2), seats=row['seats'],
-                                 span=spans[row['kind']])
+                                 span=row.get('lasts', spans[row['kind']]))
+                if 'after' in row:
+                    out[name]['dusk'] = True
                 if 'until' in row:
                     out[name]['until'] = round(row['until'], 2)
                 out['now'] = round(self.now, 2)

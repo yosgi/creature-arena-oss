@@ -78,6 +78,9 @@ function drawGuide(tab){
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
       '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>'+(go?'<button class="gold" id="goGoal">'+tr('现在就去')+' ›</button>':''):
       '<p>' + tr('这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。') + '</p>')+'</section>'
+    // What waits besides the main road, such as the evening with Ampharos. It stays until that is over.
+    const aside=a.lamp?.aside
+    if(aside&&goal?.id!=='lamplight')body.insertAdjacentHTML('beforeend','<section class="journalHint aside"><h4>'+esc(aside.name)+'</h4><p>'+esc(aside.hint)+'</p></section>')
     if(go)$('goGoal').onclick=()=>{ $('fieldSheet').close();send('goal') }
     // What there is around here follows on the same page.
     const p=state.players[seat].pos
@@ -173,5 +176,5 @@ export function toGoal(){
   if($('goGoal'))requestAnimationFrame(()=>{ if($('goGoal')&&$('fieldSheet').open){pad.clear();$('goGoal').focus({preventScroll:true})} })
 }
 export function guideKey(a){
-  return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,!!a.school?.four,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.lamp?.aside?.hint,eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,!!a.school?.four,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }

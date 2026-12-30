@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import struct
 import subprocess
 import unittest
 from pathlib import Path
@@ -30,6 +31,21 @@ class PhotoView(unittest.TestCase):
             self.assertAlmostEqual(w/h, s['pw']/s['ph'], delta=.02)
             self.assertLessEqual(max(s['w'], s['h']), 2100)
             self.assertGreaterEqual(s['pw'], min(w, 1900))
+
+    def test_the_small_picture_fits_the_album_of_the_server(self):
+        """A phone held upright could keep no picture: the small one was higher than the server takes."""
+        # A phone upright and on its side, a computer, and one half of a narrow window.
+        for w, h, ratio in ((390, 844, 3), (844, 390, 3), (1280, 720, 1), (320, 900, 1)):
+            with self.subTest((w, h)):
+                full, small = self.run_node(f'const a=c.sizes({w},{h},{ratio});out([a,c.thumbSize(a.w,a.h)])')
+                self.assertAlmostEqual(full['w']/full['h'], small['w']/small['h'], delta=.01)
+                self.assertGreaterEqual(max(small['w'], small['h']), 320)
+                jpeg = (b'\xff\xd8\xff\xc0'+struct.pack('>HBHHB', 11, 8, small['h'], small['w'], 1)+b'\1\x11\0\xff\xda\0\2data\xff\xd9')
+                self.assertEqual((small['w'], small['h']), photos.check_picture(jpeg, photos.MAX_THUMB, 640))
+        # Both ways of making it ask for this size, and the album shows all of it.
+        self.assertEqual(2, (WEB / 'photo/camera.js').read_text('utf-8').count('thumbSize(')) # the worker and older browsers
+        self.assertNotIn('320', (WEB / 'photo/encode_worker.js').read_text('utf-8'))
+        self.assertRegex((WEB / 'css/photo.css').read_text('utf-8'), r'\.albumGrid :is\(img,canvas\) \{[^}]*object-fit:contain')
 
     def test_upload_is_what_the_server_reads(self):
         sent = self.run_node("""
@@ -130,11 +146,11 @@ class NotInABattle(unittest.TestCase):
         """The picture flew over the opening of the battle, and "saved" stood there. It is saved all the same."""
         source = (WEB / 'photo/camera.js').read_text('utf-8')
         body = source[source.index('export function createCamera'):].replace('export ', '', 1)
-        for how in ('never', 'before the picture is ready', 'while it flies', 'while it says so', 'only the friend'):
+        for how in ('never', 'one more', 'before the picture is ready', 'while it flies', 'while it says so', 'only the friend'):
             with self.subTest(how):
                 got = self.node(self.CAMERA+"""
-                  const how=%s, there=new Set(), saved=[], AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=String, offscreen=()=>false
-                  const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(()=>{})}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
+                  const how=%s, there=new Set(), saved=[], flights=[], AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=String, offscreen=()=>false
+                  const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(done=>flights.push(done))}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
                   const plain=page, compose=page
                   document.createElement=page
                   const parent={append:(...a)=>a.forEach(e=>there.add(e))}
@@ -146,11 +162,57 @@ class NotInABattle(unittest.TestCase):
                   const camera=createCamera({parent,ready:()=>on,look:()=>({place:'',names:[]}),sound(){},keys:()=>'P'})
                   const begins=()=>{ if(how==='only the friend') camera.clear(); else { on=false; camera.refresh() } }
                   performance.now=()=>1e6
+                  const look=()=>[saved.length,[...there].filter(e=>/photoFl/.test(e.className)).length,![...there].find(e=>e.id==='photoNote').hidden]
+                  const land=async()=>{ flights.splice(0).forEach(done=>done()); for(let n=0;n<9;n++) await null }
                   await camera.take()
-                  if(how==='while it says so'||how==='only the friend') begins()
-                  const seen=[...there].filter(e=>/photoFl/.test(e.className)).length, note=[...there].find(e=>e.id==='photoNote')
-                  console.log(JSON.stringify([saved.length,seen,!note.hidden]))""" % (json.dumps(how), body))
-                self.assertEqual([1, 2, True] if how == 'never' else [1, 0, False], got)
+                  const flies=look()
+                  if(how==='only the friend') begins()
+                  await land()
+                  const out=[flies,look()]
+                  if(how==='while it says so') { begins(); out.push(look()) }
+                  if(how==='one more') { performance.now=()=>2e6; await camera.take(); out.push(look()); await land(); out.push(look()) }
+                  console.log(JSON.stringify(out))""" % (json.dumps(how), body))
+                # The picture lies over the place of the note while it flies: the note waits until it has landed.
+                flies, reads, gone = [1, 2, False], [1, 0, True], [1, 0, False]
+                self.assertEqual({'never': [flies, reads], 'one more': [flies, reads, [2, 2, False], [2, 0, True]], 'only the friend': [flies, gone],
+                                  'while it says so': [flies, reads, gone]}.get(how, [gone, gone]), got)
+
+    def test_a_picture_that_could_not_be_kept_is_always_said(self):
+        """The next one was kept, and "saved" took the place of it; or a battle began, and it was never said."""
+        source = (WEB / 'photo/camera.js').read_text('utf-8')
+        body = source[source.index('export function createCamera'):].replace('export ', '', 1)
+        got = self.node(self.CAMERA+"""
+          const there=new Set(), AGAIN=600, ICON='', tr=s=>s, still=()=>false, reason=()=>'no', offscreen=()=>false, out=[]
+          let flights=[], on=true, keeps=false, time=1e6, timers=new Map(), id=0, during=()=>{}
+          const page=()=>{ const e={...el(),remove(){there.delete(e)},animate:()=>({finished:new Promise(done=>flights.push(done))}),getBoundingClientRect:()=>({left:0,top:0,width:9,height:9}),getContext:()=>({drawImage(){}})}; return e }
+          const plain=page, compose=page
+          document.createElement=page
+          console.error=()=>{}
+          globalThis.setTimeout=f=>{timers.set(++id,f);return id}; globalThis.clearTimeout=n=>timers.delete(n)
+          performance.now=()=>time
+          const encodeHere=async()=>({small:page(),thumb:1,photo:1})
+          const store=async()=>({save:async()=>{ during(); if(!keeps) throw Error('disk') }})
+          %s
+          const make=()=>{ there.clear(); flights=[]; timers.clear(); on=true; during=()=>{}; return createCamera({parent:{append:(...a)=>a.forEach(e=>there.add(e))},ready:()=>on,look:()=>({place:'',names:[]}),sound(){},keys:()=>'P'}) }
+          const said=()=>{ const e=[...there].find(e=>e.id==='photoNote'); return e.hidden?'':e.textContent }
+          const land=async()=>{ flights.splice(0).forEach(done=>done()); for(let n=0;n<9;n++) await null }
+          const over=()=>{ const all=[...timers.values()]; timers.clear(); all.forEach(f=>f()) } // the note has been read
+          const take=(camera,ok)=>{ time+=1e4; keeps=ok; return camera.take() }
+          let camera=make()                       // the first is lost, the second kept, both still in the air
+          await take(camera,false); await take(camera,true); out.push(said()); await land(); out.push(said())
+          await take(camera,true); await land(); out.push(said()); over()
+          await take(camera,true); await land(); out.push(said()); over(); out.push(said())
+          for(const friend of [false,true]) {     // a battle begins while it is being saved: of both, or of the friend alone
+            camera=make()
+            during=()=>{ if(friend) camera.clear(); else { on=false; camera.refresh() } }
+            await take(camera,false); await land(); out.push(friend||said())
+            on=true; camera.refresh(); out.push(said()); over(); camera.refresh(); out.push(said())
+          }
+          camera=make()                           // it was on screen when the battle began
+          await take(camera,false); await land(); on=false; camera.refresh(); out.push(said()); on=true; camera.refresh(); out.push(said())
+          console.log(JSON.stringify(out))""" % body)
+        kept = '存进相册了，标题页可以看。'
+        self.assertEqual(['', 'no', 'no', kept, '', '', 'no', '', True, 'no', '', '', 'no'], got)
 
     def test_whoever_fights_takes_none_with_the_key(self):
         self.assertIn('if (p.press.back && !guard(() => api(i)?.inBattle?.())) camera.take()', (WEB / 'couch.js').read_text('utf-8'))
@@ -166,6 +228,9 @@ class NotInABattle(unittest.TestCase):
             # Nor does the light of the shutter reach the battle: it ends at the middle on that side.
             self.assertIn(f'body[data-split-battle={half}] .photoFlash {{ {half}:50% }}', css)
         self.assertLess(css.index('.photoFlash { position:fixed; inset:0'), css.index('[data-split-battle=left] .photoFlash'))
+        # The note keeps to that half as well, with large text too.
+        self.assertRegex(css, r'body\[data-split-battle=left\] #photoNote \{ left:calc\(50% \+')
+        self.assertIn('body:is([data-split-battle=left],[data-split-battle=right]) #photoNote { max-width:min(360px,calc((50% - 26px - 54px*var(--ui))/var(--ui))) }', css)
         for gone in ('shared-battle', '.combat', 'data-battle'):  # there is no button in a battle that needs a place
             self.assertNotIn(gone, css)
 

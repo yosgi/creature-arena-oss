@@ -66,6 +66,24 @@ class Sides(unittest.TestCase):
           out([swaps(past),past.indexOf(true),swaps(above),swaps(busy),swaps(battle)])""")
         self.assertEqual([1, 25, 0, 0, 0], got)
 
+    def test_above_one_another_the_first_player_keeps_the_left(self):
+        """The upper half was 1P's, a little to the right of 2P, and the menu of 2P stood in its left corner."""
+        got = node(PLAY + """
+          const up={dy:400}, open=play([[5,30,one],[400,-150,up]]), first=play([[1,-150,up]])
+          // From beside to above: once, soon after, also when both stop there; and back again, only by walking.
+          const turn=play([[5,-300],[200,-150,up],[200,-300],[60,-300,{walk}]])
+          out([open.some(Boolean),first[0],swaps(turn),turn[4],(turn.indexOf(false)-5)*50,turn[404],turn.at(-1)])""")
+        self.assertEqual([False, False, 2, True], got[:4])
+        self.assertTrue(1900 <= got[4] <= 2100, got)
+        self.assertEqual([False, True], got[5:])
+
+    def test_between_the_two_everything_stays(self):
+        got = node(PLAY + """
+          // They walk on for a minute while the line swings to and fro, never as far as either side.
+          const sway=k=>-(270+45*Math.sin(k/7)), up={dy:400,walk}
+          out([play([[5,-300],[1200,sway,up]]),play([[5,30],[1200,sway,up]])].map(q=>[swaps(q),q.at(-1)]))""")
+        self.assertEqual([[0, True], [0, False]], got)
+
     def test_walking_round_each_other_changes_nothing(self):
         got = node(PLAY + """
           const round=play([[5,30],[1200,k=>90*Math.cos(k/12),{walk}]])

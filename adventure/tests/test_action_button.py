@@ -573,6 +573,15 @@ class ActionButton(unittest.TestCase):
         self.assertIn("setLabel($('joinWild'),'duel',tr('一起打')", dock)
         self.assertNotIn('wildJoinBar', ''.join(p.read_text(encoding='utf-8') for p in [WEB / 'field.js', *WEB.glob('css/*.css')]))
 
+    def test_the_negatives_have_the_key_while_the_journal_sends_them_there(self):
+        """In the photo studio the shop had the key on that spot, and nobody found what Ampharos waits for."""
+        source = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
+        line = next(row for row in source.splitlines() if row.startswith('export const deskFirst'))
+        run = subprocess.run(['node', '-e', 'const deskNear=true, interactPick={kind:"inspect"};'+line.replace('export ', '')
+                              + ';console.log(JSON.stringify([{counter:1},{counter:1,trip:{lamp:{at:[[4,7]]}}},{counter:1,trip:{lamp:{item:"x"}}}].map(deskFirst)))'],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual('[true,false,true]', run.stdout.strip(), run.stderr)
+
     def test_the_last_press_on_a_result_opens_no_menu(self):
         """One press more on "continue" opened "together with the friend" over the talk after the gym."""
         source = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')

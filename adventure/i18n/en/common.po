@@ -106,6 +106,10 @@ msgstr "Self-service counter"
 msgid "金币 +{qty}"
 msgstr "+{qty} {qty|coin|coins}"
 
+#: server/activities/map_play.py server/stories/lamplight.py
+msgid "起身"
+msgstr "Get up"
+
 #: server/activities/map_play.py server/activities/valley_play.py
 msgid "叮。"
 msgstr "Ting."

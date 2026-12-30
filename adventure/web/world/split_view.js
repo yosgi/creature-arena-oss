@@ -11,7 +11,9 @@ import { mainPart, union } from './subjects.js'
 const PAD = 7 // world pixels between a trainer and the line
 const TURN = .5, STAY = .35, WAIT = .2 // seconds
 const SIDE = 34 // how far a trainer stays from the edge of an upright half
-const CROSSED = .25 // how far the line has turned to the wrong side for the panels
+// How far the line has turned to the wrong side for the panels before the halves stand upright, and until when they do. One
+// half above the other fits panels on either side (FLAT and STEEP in couch_sides.js).
+const CROSSED = .66, UNCROSSED = .45
 const OVER = 40 // how far the box of one may reach into the half of the other
 const BESIDE = 40 // room a trainer keeps beside the window of the other one, for their hint and partner
 const ease = k => k * k * (3 - 2 * k)
@@ -128,7 +130,7 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const body = (ats, i) => bodyAt([people[i].at[0] - ats[i][0], people[i].at[1] - ats[i][1]], people[i])
   // The two stand the other way round than their panels: the halves keep to the panels until these change.
   const wrong = right === null ? 0 : right ? -ux : ux
-  const crossed = upright.crossed = can && bodies && k > (upright.crossed ? 0 : .3) && wrong > (upright.crossed ? 0 : CROSSED)
+  const crossed = upright.crossed = can && bodies && k > (upright.crossed ? 0 : .3) && wrong > (upright.crossed ? UNCROSSED : CROSSED)
   const open = can && bodies && (boxes.length || windows.length || crossed)
   // The box of one over the half of the other hides the ground they walk on, also where they do not stand.
   const reaches = ({ seat, 0: l, 1: a, 2: r, 3: b }) => seat !== undefined && Math.max(...[[l, a], [r, a], [l, b], [r, b]].map(([x, y]) => (seat ? -1 : 1) * ((x - w / 2) * ux + (y - h / 2) * uy))) > OVER

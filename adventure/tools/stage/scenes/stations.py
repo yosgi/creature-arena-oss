@@ -13,10 +13,10 @@ def station(n, zone, x, y, hour=10):
 
 def lamp(s):
     """Below the lighthouse in the evening, with the old photo and everything read for Ampharos."""
-    from stories.lamplight import LAMP_ROOMS
+    from stories.lamplight import LAMP_KEY
     station(3, 'tide_town', 21, 38, 18.5)(s)
     for finds in s.f.finds:
-        finds.update(LAMP_ROOMS)
+        finds.update(LAMP_KEY)
 
 
 SCENES = {

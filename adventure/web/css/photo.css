@@ -28,7 +28,8 @@
 /* There are no pictures of a battle (game/photo.js). While only the left half of a split screen fights, the button moves to
    the half on the map, and its picture stays there. */
 body[data-split-battle=left] #photoButton { left:calc(50% + 10px) }
-body[data-split-battle=left] #photoNote { left:calc(50% + 10px + 54px*var(--ui)); max-width:calc(50% - 90px) }
+body[data-split-battle=left] #photoNote { left:calc(50% + 10px + 54px*var(--ui)) }
+body:is([data-split-battle=left],[data-split-battle=right]) #photoNote { max-width:min(360px,calc((50% - 26px - 54px*var(--ui))/var(--ui))) }
 body[data-split-battle=left] .photoFlash { left:50% }
 body[data-split-battle=right] .photoFlash { right:50% }
 body[data-split-battle=left] .photoFly { left:75% }
@@ -47,7 +48,7 @@ dialog#album footer button { min-width:104px; min-height:44px }
 dialog#album footer button:not(.gold) { color:#fff1ce }
 .albumGrid { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); grid-auto-rows:max-content; align-content:start; gap:12px; padding:6px }
 .albumGrid > button { display:grid; gap:5px; padding:7px 7px 6px; text-align:left; color:#2b3a40; background:#fbf4e2; border:1px solid #d8c79a; border-radius:6px; box-shadow:0 2px 0 #0005; content-visibility:auto; contain-intrinsic-size:auto 212px }
-.albumGrid :is(img,canvas) { display:block; width:100%; aspect-ratio:1.5; object-fit:cover; background:#d9cda9; border-radius:3px }
+.albumGrid :is(img,canvas) { display:block; width:100%; aspect-ratio:1.5; object-fit:contain; background:#d9cda9; border-radius:3px }
 .albumGrid b { font-size:14px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .albumGrid small { font-size:12.5px; color:#6d6a58 }
 .albumEmpty { flex:1; display:grid; place-content:center; gap:8px; text-align:center; font-size:17px; line-height:1.7 }

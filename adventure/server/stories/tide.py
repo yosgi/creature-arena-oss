@@ -18,7 +18,6 @@ from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, Dra
 from stories import gym_practice, scenes, tide_folk, tide_people
 from stories.bay_data import GIVEN as PHOTO_GIVEN
 from stories.episode import COMMON, Episode, Once
-from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, TOWN, Z, center, counter_cell
@@ -417,7 +416,7 @@ class TideStory(TideScenes, DragonPhoto):
                     text = CLUE[1] + '\n' + text
                 buttons.append(['pet', '和它打个招呼'])
                 # Keep this clue about the rescue on its own; the harbour story continues from it.
-                if self.tide_badge_ready(i):
+                if self.lamp_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])
                 elif PHOTO_GIVEN in self.flags and self.seen[i].get('lamplight') != 'done':
                     text += '\n' + self.tide_evening_hint(i)  # nobody guessed that there is an evening to come
@@ -463,10 +462,6 @@ class TideStory(TideScenes, DragonPhoto):
             speaker, words = spoken(line) or ('旁白', line)
             dialogue.append(dict(speaker=speaker or title, text=words))
         return dict(point, dialogue=dialogue)
-
-    def tide_badge_ready(self, i):
-        return (self.seen[i].get('lamplight') != 'done' and LAMP_KEY <= self.finds[i]
-                and len(self.finds[i] & LAMP_ROOMS) >= 4 and 18 <= self.life.hour(self.now) < 21)
 
     def tide_valid_panel(self, i, key):
         if key in ('tide_opening', 'tide_reveal', 'tide_departure', 'tide_outcome', 'meadow_mill',
@@ -769,11 +764,7 @@ class TideStory(TideScenes, DragonPhoto):
         """What is still open with Ampharos after the bread: the old photo, then the evening beside it."""
         if PHOTO_GIVEN not in self.flags:
             return '把沉船里找到的旧照拿给它看看。它也许认得照片上的人。'
-        if not LAMP_KEY <= self.finds[i]:
-            return '看看灯塔、照相馆和沉船底舱里的旧物，也许能知道它在等谁。'
-        if len(self.finds[i] & LAMP_ROOMS) < 4:
-            return '再去风车或面包房看看那里的旧物，然后傍晚来陪它坐一会儿。'
-        return '傍晚六点到九点，来灯塔下陪它坐一会儿。'
+        return self.lamp_hint()
 
     def tide_goal(self, i):
         story = self.tide_story

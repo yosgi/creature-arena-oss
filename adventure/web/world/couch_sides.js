@@ -1,6 +1,7 @@
 // On which side of the screen each player's half, buttons and boxes are. In one picture 1P is always on the left and
-// 2P on the right, like their hands on the keyboard, wherever the two stand. Only where the picture parts do the sides
-// follow the places: each half then shows its trainer where they really are, and nothing between the two is cut twice.
+// 2P on the right, like their hands on the keyboard, wherever the two stand. Only where the picture parts into a left and
+// a right half do the sides follow the places: each half then shows its trainer where they really are. With one half above
+// the other neither is left or right, and 1P keeps the left; in between, everything stays as it is.
 // When the halves come together 1P goes back to the left once the picture has stayed whole for a while: two who part and
 // meet again and again see the panels change once at most.
 // The halves open the right way round and stay so; they change only when the two have walked past each other and go on
@@ -9,8 +10,10 @@
 // creature to throw at. Another room keeps the sides; in a battle of both 1P is on the left (couch.js).
 // While the sides and the places differ, the halves stand upright on the sides (split_view.js).
 const APART = 40 // world pixels to the wrong side that count
-const LEVEL = .4 // above one another is neither way round
-const TILT = .2 // the same when the picture parts: less than turns the halves upright (CROSSED in split_view.js)
+// How far they stand beside each other, for each pixel above each other. Up to FLAT the upper left corner of the screen
+// belongs to whoever is above (as wide as 16:9); from STEEP on there is a left and a right half. The line turns the halves
+// upright only beyond that (CROSSED in split_view.js).
+const FLAT = .55, STEEP = .8
 export const CHANGE = 2000 // ms walked the other way round
 export const WHOLE = 2000 // ms in one picture before 1P is on the left again
 const STEP = 60 // world pixels in one frame: put somewhere else, not walked
@@ -38,17 +41,21 @@ export function createSides() {
       return right
     }
     const dx = b[0] - a[0]
+    const slope = Math.abs(dx) / Math.max(1, Math.abs(b[1] - a[1])), flat = slope <= FLAT
+    const wanted = flat ? false : slope >= STEEP ? dx < 0 : right
     // The very first picture has no sides to keep yet.
-    if (first && !open) { right = dx < 0; first = false; return right }
+    if (first && !open) { right = wanted; first = false; return right }
     if (opens) walked = 0
     if (told || open && (opens || moved > .05)) owed = true
     if ((opens || owed && now - stepped < REST) && !open && !told) {
       owed = false
-      if (Math.abs(dx) >= TILT * Math.abs(b[1] - a[1])) { right = dx < 0; return right }
+      right = wanted
+      return right
     }
-    const wrong = (right ? dx > APART : dx < -APART) && Math.abs(dx) >= LEVEL * Math.abs(b[1] - a[1])
+    const wrong = wanted !== right && (flat || Math.abs(dx) > APART)
     if (!wrong || open || told) walked = 0
-    else if (now - stepped < REST) {
+    // One above the other they need not go on walking: 1P would wait on the right for as long as both stand there.
+    else if (flat || now - stepped < REST) {
       walked += dt
       if (walked >= CHANGE) { right = !right; walked = 0 }
     }
