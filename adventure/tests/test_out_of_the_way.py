@@ -90,7 +90,7 @@ class OutOfTheWay(unittest.TestCase):
         at = game.index('const next = new Map()')
         body = game[at:game.index('// What A does', at)]
         got = self.run_node("""
-          const button=(id,inside)=>({id,closest:s=>inside && s==='dialog #requestBar'})
+          const button=(id,inside)=>({id,dataset:{},closest:s=>inside && s==='dialog #requestBar'})
           const shown=inside=>{ const on=true, els={acceptTrip:button('acceptTrip',inside),declineTrip:button('declineTrip',inside),primary:button('primary')}
             const PAD_KEYS=[['A',['primary']],['B',['declineTrip']],['RT',['acceptTrip']]], padEl=id=>els[id], pad={visible:el=>!!el}
             """+body+"""

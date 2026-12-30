@@ -18,15 +18,17 @@ from types import SimpleNamespace
 from typing import Callable, Optional
 
 from battle.trials import Trial
+from field.somebody import SOMEBODY
 from presses import FULL, Log, stand_near
 from rooms import rewind
 from rooms.room import Room
 from rooms.sending import Sending
 from rooms.session import Adventure
 from world.places import SPOTS
-from world.regions import GATES, REGION_IDS, center
+from world.regions import GATES, REGION_IDS, cell, center
 
 BUTTONS = 4  # pressed on a page that has become old
+WALKS = 10  # seconds of the game that somebody may stand in the way when the story is told, before they walk on
 LIMIT = 1200  # seconds of the game until "go now" has to be at the end
 
 
@@ -143,7 +145,7 @@ def go_now(case, course, solo, seed=1):
             if course.over(f):
                 f.tick(.2)
                 send(f)
-                case.assertEqual([], closed(f, course), 'closed after the story')
+                case.assertEqual([], still_closed(f, course), 'closed after the story')
                 return f.now-begun
             for i in (0,) if solo else (0, 1):
                 if f.now >= ready[i]:
@@ -170,6 +172,29 @@ def closed(f, course):
                 if not any(dist((s['x'], s['y']), at) < 3 for at in walk):
                     out.append((REGION_IDS[z], i, s['id']))
     return out
+
+
+def standing(f, name, at):
+    """Who closes this cell and can walk away again. Nobody for ground, things, and the large creatures that stay for good."""
+    z = REGION_IDS.index(name)
+    if type(at) is not tuple or at not in f.people_cells(z):
+        return []
+    here = [(s['id'], s.get('stays')) for s in (f.place_now(s, z) for s in SOMEBODY.get(z, ())) if s and (s['x'], s['y']) == at]
+    if any(stays for _, stays in here):
+        return []
+    rows = [(key, row) for value in vars(f).values() if isinstance(value, dict) for key, row in value.items()]
+    return sorted({key for key, _ in here} | {str(key) for key, row in rows if isinstance(row, dict) and row.get('pos')
+                                              and row.get('region', z) == z and cell(row['pos']) == at}) or ['somebody']
+
+
+def still_closed(f, course):
+    """closed(), with who is in the way. While it is only people or partners on their way the game goes on, for WALKS seconds."""
+    until = f.now+WALKS
+    while True:
+        out = [(*row, *standing(f, row[0], row[1])) for row in closed(f, course)]
+        if not out or f.now >= until or any(len(row) < 3 or type(row[1]) is not tuple for row in out):
+            return out
+        f.tick(.1)
 
 
 def comes(case, make, z, at, key, seconds=60):

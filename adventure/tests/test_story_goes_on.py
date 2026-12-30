@@ -9,7 +9,8 @@ import test_north_story as mountain
 import test_red_rock_valley_presses as valley
 from presses import FULL, equip
 from stories import maple_story as ms, maple_town as mt, north_data as nd, school as sc, valley_words as vw
-from story_course import Course, comes, go_now, keep_open
+from stories.north_data import MUBO
+from story_course import WALKS, Course, comes, go_now, keep_open, still_closed
 from world.north_map import BRIDGE
 from world.regions import TILE, center, sign_landing
 
@@ -167,6 +168,40 @@ class GoNow(unittest.TestCase):
                 for seed in range(1, 4 if FULL else 2):
                     with self.subTest(name, solo=solo, seed=seed):
                         go_now(self, course, solo, seed)
+
+
+class InTheWay(unittest.TestCase):
+    """What the end of "go now" says about a cell of the bridge that nobody can enter."""
+
+    def bridge(self):
+        f = on_mountain('done')(False)
+        f.tick(.1)
+        self.assertEqual([], still_closed(f, COURSES['mountain']))
+        return f, max(BRIDGE), f.now
+
+    def stands(self, f, at, leaves):
+        begun = f.now
+        f.north_plan = lambda key: (at if key == MUBO and f.now-begun < leaves else (38, 6), 'wait', 0)
+        f.north_folk_of(MUBO).update(pos=center(*at), goal=at, path=[], moving=False)
+        f.now += .3  # who stands where is worked out a few times in a second
+
+    def test_a_thing_is_told_at_once(self):
+        f, at, now = self.bridge()
+        walls = f.walls
+        f.walls = lambda i, z: {*walls(i, z), at}
+        self.assertEqual(([('north_wind', at)], now), (still_closed(f, COURSES['mountain']), f.now))
+
+    def test_whoever_stays_there_is_told_with_their_name(self):
+        f, at, now = self.bridge()
+        self.stands(f, at, 999)
+        self.assertEqual([('north_wind', at, MUBO)], still_closed(f, COURSES['mountain']))
+        self.assertGreaterEqual(f.now-now, WALKS)
+
+    def test_whoever_walks_on_is_waited_for(self):
+        f, at, now = self.bridge()
+        self.stands(f, at, 3)
+        self.assertEqual([], still_closed(f, COURSES['mountain']))
+        self.assertGreater(f.now-now, 2)
 
 
 class ByItself(unittest.TestCase):
