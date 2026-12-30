@@ -157,6 +157,8 @@ CARDS = {
         (COUNTED, '等了很多年，终于有人数到了十。'),
         (END, TOGETHER, '和你们一起放学了。'),
         (END, STAY, '留在校舍看门，等人来玩。'),
+        # Where the evening of the fourth figure begins (pines_seek.py), without saying what happens there.
+        (END, (TOGETHER, STAY), '天一黑，就老往雾松林那棵老松树的影子里瞧。'),
     ]),
     'xiaosui': dict(name='小穗', look=18, zone='mist_pines', line='风车草原的孩子，沿放学小路来找阿影玩，负责数数。', moments=[
         (END, STAY, '每次都数到十，一个数也不跳。'),

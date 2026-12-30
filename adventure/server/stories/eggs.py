@@ -106,6 +106,7 @@ class Egg:
     cast: dict = default(default_factory=dict)
     hush: str = ''  # to who wants a wild battle meanwhile; a neutral sentence without it
     own: bool = False  # written for the person of the story itself
+    bond: str = ''  # only this partner of a story plays it, not another one of the same form
     props: dict = default(default_factory=dict)  # {name: (x, y[, 'flat'])}
     hint: int = 7  # cells
     reach: int = 46  # pixels

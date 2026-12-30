@@ -37,6 +37,8 @@ class EggHints:
         mon = self.books[seat][slot]
         take = None if mon.get('released') else egg.who.get(mon['form'])
         bond = mon.get('bond')
+        if egg.bond and bond != egg.bond:
+            return None
         if take and bond and not egg.own and any(c.bond == bond for c in egg.cast.values()):
             return None
         return take
