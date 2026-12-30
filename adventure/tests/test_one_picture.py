@@ -98,11 +98,11 @@ while(at[0][0]<960){at=[[at[0][0]+3,640],at[1]];frame()} frame(120); res.push(W.
 while(at[0][0]>700){at=[[at[0][0]-3,640],at[1]];frame()} frame(120); res.push(off())
 out(res)"""
 
-# One stops below the other where the pictures have begun to part and no line is to be seen yet, goes on, and comes back.
+# One stops beside the other where the pictures have begun to part and no line is to be seen yet, goes on, and comes back.
 STOPS = FRAMES+"""
 at=[[957,560],[900,600]]; now+=30; frame(150)
 const res=[[W.partedHalves(),W.seenApart(),right]], look=()=>res.push([W.partedHalves(),W.seenApart(),right])
-const go=(step,until)=>{ for(let n=0;n<200&&!until();n++){at=[at[0],[900,at[1][1]+step]];frame()} }
+const go=(step,until)=>{ for(let n=0;n<300&&!until();n++){at=[at[0],[at[1][0]-step,600]];frame()} }
 go(2,()=>W.partedHalves()); frame(180); look()
 go(2,W.seenApart); frame(3); look()
 go(-2,()=>!W.seenApart()); look(); frame(180); look()
@@ -179,7 +179,7 @@ class OnePicture(unittest.TestCase):
 
     def test_pictures_that_begin_to_part_are_one_until_it_is_seen(self):
         """It looked like one picture, with the menu and the buttons of 1P on the right."""
-        # The first player stands above and further right: parted, seen, 1P on the right.
+        # The first player stands further right: parted, seen, 1P on the right.
         self.assertEqual([[False, False, False], [True, False, False], [True, True, True], [True, False, True], [True, False, False]],
                          draw(game('ranch', ((40, 26), (41, 26))), STOPS))
 
