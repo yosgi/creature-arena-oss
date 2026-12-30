@@ -477,7 +477,7 @@ class SaidOnce(Town):
         f = self.f
         f.tide_story.update(active=True, met=True, heard=True, accepted=True, choice=list(choice))
         f.flags['lake_home'] = '1'
-        f.finds[0].update(lamplight.LAMP_ROOMS)
+        f.finds[0].update(lamplight.LAMP_KEY)
         s = SPOTS['lamplight']
         for i, dx in ((0, -1), (1, 1)):
             f.players[i].update(region=s['z'], pos=center(s['x']+dx, s['y']+1))
@@ -699,10 +699,12 @@ class OldPhoto(Town):
         spec = importlib.util.spec_from_file_location('stage_server', path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        for played in (True, False):  # as the story leaves it, and from the starting point the players used
-            with self.subTest(played=played):
+        # As the story leaves it, and from the starting point the players used; with a friend, and alone.
+        for played, solo in ((True, False), (False, False), (True, True), (False, True)):
+            with self.subTest(played=played, solo=solo):
                 self.setUp()
                 f = self.f
+                f.solo = solo
                 f.tide_story['letters'] = None
                 module.Stage.station(SimpleNamespace(f=f, quiet=lambda: None), 3)
                 if played:
@@ -715,18 +717,118 @@ class OldPhoto(Town):
                 self.press(Z('tide_town'), 'lamplight', 'give_photo')
                 self.assertIn(bay_data.GIVEN, f.flags)
                 self.assertEqual(bay_data.LAMP, f.panel[0][0])
-                self.assertIn('旧物', f.tide_goal_location(0, 'lamplight')['next'])
-                self.assertIn('旧物', self.dragon())  # and it says so itself
-                for room in ('lighthouse', 'photo_studio', 'wreck_hold', 'bakery'):
-                    self.look_at(Z('room.'+room))
-                    self.assertIn(Z('room.'+room), f.finds[0], room)
-                self.assertIn('傍晚六点', f.tide_goal_location(0, 'lamplight')['next'])
+                words = [str(row['text']) for row in f.actions(0)['dialogue']]
+                self.assertIn('电龙的旧底片', words[-1], 'the next step is said at once')
+                self.assertNotIn('傍晚', words[-1])
+                self.assertIn('电龙的旧底片', self.dragon())  # and it says so again itself
+                self.assertEqual(['灯塔里小桌上的「电龙的旧照片」', '照相馆柜台右端的「电龙的旧底片」'], self.open_things(0))
+                self.look_at(Z('room.photo_studio'))
+                self.press(Z('room.lighthouse'), 'old_photo', 'continue')
+                self.assertEqual([], self.open_things(0))
                 f.life.offset += (12-f.life.hour(f.now)) % 24*HOUR
-                self.assertIn('傍晚六点', self.dragon())
+                self.assertIn('傍晚六点到九点', self.aside(0))
+                self.assertIn('傍晚六点到九点', self.dragon())
+                self.assertNotIn('stay', [b[0] for b in f.actions(0)['buttons']])
                 f.life.offset += (18.5-f.life.hour(f.now)) % 24*HOUR
+                self.assertIn('太阳正在落山', self.aside(0))
                 self.press(Z('tide_town'), 'lamplight', 'stay')
-                self.run_for(9)
+                self.run_for(11)
                 self.assertEqual('done', f.seen[0]['lamplight'])
+                self.assertIsNone(self.aside(0))
+
+    # ---- The second entry of the journal ----
+    def aside(self, i):
+        lamp = self.f.trip_view(i).get('lamp', {})
+        return str(lamp['aside']['hint']) if 'aside' in lamp else None
+
+    def open_things(self, i):
+        return [thing for thing in ('灯塔里小桌上的「电龙的旧照片」', '照相馆柜台右端的「电龙的旧底片」', '沉船底舱墙上的「黄铜铭牌」')
+                if thing in self.aside(i)]
+
+    def given(self, hour=10):
+        f = self.f
+        f.tide_story.update(active=True, met=True, heard=True, accepted=True, choice=['keep', 'keep'], letters=None)
+        f.flags.update({'lake_home': '1', bay_data.PHOTO: '1', bay_data.GIVEN: '1', 'tide_photo': '1'})
+        f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
+
+    def dragon_spot(self, i):
+        f = self.f
+        f.players[i].update(region=Z('tide_town'))
+        return next(s for s in f.trip_view(i)['spots'] if s['id'] == 'lamplight')
+
+    def test_each_of_the_two_looks_at_one_thing_and_it_counts_for_both(self):
+        f = self.f
+        self.given()
+        goal = f.goal(0)
+        self.assertNotEqual('lamplight', goal and goal['id'], 'the main road goes on beside it')
+        self.assertFalse(self.dragon_spot(0)['done'], 'not ticked before the evening')
+        studio, light = Z('room.photo_studio'), Z('room.lighthouse')
+        x, y = MAPS[studio]['inspect']
+        f.players[1].update(region=studio, pos=center(x, y+1))
+        self.assertEqual(([[x, y]], '电龙的旧底片'), tuple(f.trip_view(1)['lamp'][k] for k in ('at', 'item')))
+        s = SPOTS['old_photo']
+        f.players[0].update(region=light, pos=center(s['x'], s['y']+1))
+        self.assertEqual('电龙的旧照片', next(str(q['name']) for q in f.trip_view(0)['spots'] if q['id'] == 'old_photo'))
+        self.assertTrue(next(q for q in f.trip_view(0)['spots'] if q['id'] == 'old_photo')['first'], 'before the stove')
+        f.act(1, 'interact', 'inspect')
+        self.run_for(1)
+        for i in range(2):
+            self.assertEqual(['灯塔里小桌上的「电龙的旧照片」'], self.open_things(i))
+        self.assertNotIn('at', f.trip_view(1)['lamp'])
+        f.panel = [None, None]
+        f.act(0, 'site', 'old_photo')
+        self.run_for(1)
+        for i in range(2):
+            self.assertIn('傍晚六点到九点', self.aside(i))
+
+    def test_whoever_sits_there_may_get_up_earlier(self):
+        f = self.f
+        self.given(18.5)
+        f.finds[1].update(lamplight.LAMP_KEY)  # an older save, looked at by the friend alone
+        self.dragon()
+        f.act(0, 'resolve', [f.panel[0][1], 'stay'])
+        self.run_for(.3)
+        scene = f.tide_scene
+        self.assertTrue(f.trip_view(0)['tide']['scene']['dusk'])
+        rise = lambda i: any(s['id'] == lamplight.RISE for s in f.spots_for(i, Z('tide_town')))
+        f.act(1, 'site', lamplight.RISE)
+        self.assertIs(scene, f.tide_scene, 'not by the press that began it')
+        self.run_for(scene['at']+6.5-f.now)
+        self.assertIs(scene, f.tide_scene, 'time for the sea')
+        self.assertTrue(rise(0) and rise(1))
+        f.act(1, 'site', lamplight.RISE)
+        self.assertIsNone(f.tide_scene)
+        self.assertIn(lamplight.LAMP_END, [str(row['text']) for row in f.actions(0)['dialogue']])
+        self.assertFalse(rise(0))
+
+    def test_an_older_save_goes_on_and_gives_nothing_twice(self):
+        f = self.f
+        self.given(18.5)
+        f.finds[0].add(Z('room.photo_studio'))
+        f.seen[1]['old_photo'] = '小桌上的旧照片'
+        self.assertTrue(f.lamp_ready(0) and f.lamp_ready(1))
+        f.seen[0]['lamplight'] = 'done'
+        coins = list(f.life.coins)
+        f.lamp_answer(0)
+        f.lamp_answer(1)
+        f.lamp_answer(1)
+        self.assertEqual([coins[0], coins[1]+20], f.life.coins)
+        self.assertTrue(self.dragon_spot(0)['done'])
+
+    def test_the_photo_in_the_bag_comes_before_the_evening(self):
+        f = self.f
+        self.given(18.5)
+        del f.flags[bay_data.GIVEN]
+        for finds in f.finds:
+            finds.update(lamplight.LAMP_KEY)
+        self.assertFalse(f.lamp_ready(0))
+        self.dragon()
+        self.assertIn('give_photo', [b[0] for b in f.actions(0)['buttons']])
+        f.act(0, 'resolve', [f.panel[0][1], 'give_photo'])
+        self.run_for(.3)
+        self.assertIn('太阳正在落山', str(f.actions(0)['dialogue'][-1]['text']))
+        self.dragon()
+        self.assertIn('stay', [b[0] for b in f.actions(0)['buttons']])
 
 
 class Reeds(Town):

@@ -162,6 +162,7 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
       { kind: clothes, x: 288, y: 119, of: 4, o: { size: [70, 70, 35, 62] } },
       { kind: 'counter', x: 72, y: 191, of: 5, o: { w: 96, h: 18, hex: '#b98a72', front: '#7a5468', stripe: '#9a6b9c', glass: null, key: 'frames' } },
       { kind: albums, x: 66, y: 192, up: 21, o: { size: [80, 30, 40, 24] } },
+      { kind: negatives, x: 108, y: 193, up: 19, o: { size: [30, 26, 15, 22] } },
       { kind: softbox, x: 157, y: 134, o: { size: [36, 80, 18, 72] } }, { kind: softbox, x: 254, y: 134, o: { size: [36, 80, 18, 72], flip: true } },
       { kind: 'rug', x: 204, y: 141, flat: true, o: { w: 62, h: 26, hex: '#b04a64', trim: '#f1d9b0', round: true } },
       { kind: 'hanging', x: 128, y: 214, up: 128, o: { hex: '#8a6078' } },
@@ -351,6 +352,13 @@ function clothes(p) {
   for (const x of [-30, 28]) p.post(x, -48, 3, 48, WOOD, 0); p.fill(-32, -50, 65, 3, WOOD, 4); p.fill(-32, -48, 65, 1, WOOD, 1); p.edge()
   ;[['#d9869a', 30], ['#4f8f92', 25], ['#e0a83c', 27], ['#5b6fa8', 31], ['#c9503f', 14]].forEach(([hex, h], k) => { const x = -22 + k * 11; p.line(x, -48, x, -45, IRON, 3); for (let j = 0; j < h; j++) { const w = (j < 4 ? 2 + j * .6 : 4 + j * .09) * (k === 4 ? .75 : 1); for (let i = -w; i <= w; i++) p.set(x + i, -45 + j, K(hex)[i < -w * .4 ? 5 : i > w * .5 ? 2 : (i + 20) % 4 === 0 ? 2 : 3]) } if (k % 2 === 0) p.fill(x - 3, -34, 7, 2, CREAM, 4) })
   for (const x of [-18, -4, 12]) { p.fill(x, -5, 8, 4, DARK, 3); p.fill(x, -2, 9, 2, DARK, 1) } p.edge().shadow(0, 0, 34, 4)
+}
+// What one looks at here (inspect): a strip of old negatives leaning at the end of the counter, Ampharos on the middle one.
+function negatives(p) {
+  p.fill(-11, -17, 23, 17, '#2f2a33', 4); p.edge()
+  range(6, k => { p.fill(-10 + k * 4, -16, 2, 1, CREAM, 4); p.fill(-10 + k * 4, -2, 2, 1, CREAM, 4) })
+  for (const x of [-10, -3, 4]) p.fill(x, -13, 6, 9, '#c98a4a', x === -3 ? 5 : 3)
+  p.fill(-1, -11, 2, 2, '#4a3020', 3); p.fill(-1, -9, 3, 4, '#4a3020', 3); p.fill(2, -7, 1, 1, '#fff2b8', 5)
 }
 function albums(p) { const f = (x, hex, sky) => { p.fill(x, -16, 13, 16, hex, 4); p.fill(x, -1, 13, 1, hex, 1); p.fill(x + 2, -14, 9, 11, sky, 4); p.fill(x + 2, -8, 9, 5, sky, 2) }; f(-34, GOLD, '#dfe8ea'); f(-17, '#8a6078', '#ece0cf'); f(0, '#4f8f92', '#dfe8ea'); p.edge() ; range(3, k => p.fill(19 - k, -4 - k * 4, 15, 4, ['#c9503f', '#4f7f92', '#d9a85a'][k], 3)); range(3, k => p.fill(20 - k, -2 - k * 4, 14, 1, CREAM, 4)); p.edge() }
 function softbox(p, { flip } = {}) { const s = flip ? -1 : 1; for (const a of [-7, 7, 0]) p.line(0, -10, a, 0, IRON, 2, 2); p.fill(-1, -48, 2, 40, IRON, 3); for (let y = -16; y <= 16; y++) for (let x = -11; x <= 11; x++) { const d = Math.hypot(x / 11, y / 16); if (d <= 1) p.set(x + s * 2, -54 + y, K(d > .85 ? '#8a6078' : '#fff3d8')[d > .85 ? 2 : (x * s > 2 ? 5 : 4)]) } p.edge().shadow(0, 0, 11, 3) }

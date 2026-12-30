@@ -295,6 +295,7 @@ browser does: `f.act(i, 'heard', ticket)` before the button.
 | `shuts(f, gate)` | `True` while a door is closed: the browser shows neither its name nor a prompt. Use `bars` as well. |
 | `bars(f, i, gate)` | `True` keeps the trainer on this side. |
 | `crossed(f, i, origin, z)` | The trainer entered another zone. |
+| `skip(f, i, action, value)` | Asked while `holds` keeps this trainer still. `True` when the input ended that scene. |
 | `act(f, i, action, value)` | `True` when the story used up an input. |
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
 | `playing` (`f`) | The regions, in a tuple, where a scene is still being watched, the gaps between its parts included; else something false. The news of an open road waits for it, and nothing wild attacks there. |

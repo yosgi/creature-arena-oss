@@ -105,7 +105,7 @@ export function begin(trip, talks, players, t) {
   const spot = trip?.spots?.find(s => s.id === 'lamplight')
   const talk = talks.find(o => o.spot === 'lamplight' || CUES[o.spot])
   let key = talk?.spot || ''
-  if (key === 'lamplight') key = tide?.heard ? spot && !spot.done ? 'back' : key : tide && !tide.met ? 'meet' : key
+  if (key === 'lamplight') key = tide?.heard ? spot && !spot.fed && !tide.kept ? 'back' : key : tide && !tide.met ? 'meet' : key
   const line = talk?.line ?? -1
   if (now.key !== key || now.line !== line) {
     if (upright(now.key, now.line) && !key) posed = t
@@ -198,7 +198,8 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
     else { face = 0; frame = 1; glow = 1; emote = EMOTES.heart }
   } else if (scene?.kind === 'sit') {
     // It bends down to them, has a look at both and then stays there with its eyes shut.
-    if (age > 2 && age < 5.2) { face = 6; frame = 1; glow = 1; if (age > 2.3 && age < 4.9) bowed = age < 3.3 ? OPEN : SHUT }
+    if (scene.dusk && age > 5.2) { frame = 1; glow = blinks(age - 5.2) ? 1 : .15 } // back to the sea: three short ones, and something answers (above)
+    else if (age > 2 && age < 5.2) { face = 6; frame = 1; glow = 1; if (age > 2.3 && age < 4.9) bowed = age < 3.3 ? OPEN : SHUT }
   } else if (scene?.kind === 'shoot') {
     frame = age > 3.3 && age < 4 ? 2 : 1; glow = 1
     face = 0 // as in the last words before it
@@ -241,6 +242,9 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
   if (emote) drawEmote(c, emote, x, y, t, 52)
   return true
 }
+
+// Three short lights in a second.
+const blinks = k => k >= 0 && k < 1.05 && k % .35 < .2
 
 // ---- The two trainers ----
 function poseOf(i) {
@@ -465,6 +469,18 @@ export function above(art, c, view, people, seats, t) {
       c.font = 'bold 20px system-ui'; c.textAlign = 'center'; c.lineWidth = 4
       c.strokeStyle = INK.k; c.fillStyle = INK.Y
       c.strokeText(3 - left, at[0], at[1] - 42); c.fillText(3 - left, at[0], at[1] - 42)
+      c.restore()
+    }
+  }
+  // An evening beside it: far out on the water something answers. Maybe only a wave.
+  if (s.scene?.dusk && s.dragon) {
+    const k = s.scene.age - 6.25, [x, y] = [s.dragon[0] - 62, s.dragon[1] + 118]
+    if (k > 0) {
+      const g = blinks(k) ? 1 : .12
+      c.save(); c.globalAlpha *= g
+      art.glow(x, y, 20, '#fff0b4cc')
+      c.fillStyle = '#fffbe2'; c.fillRect(x - 1, y - 2, 3, 3)
+      c.fillStyle = '#fff0b488'; for (const [n, w] of [[3, 9], [6, 6], [9, 3]]) c.fillRect(x - w / 2, y + n, w, 1)
       c.restore()
     }
   }

@@ -198,6 +198,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 self.menus[i] = self.now if value[1] else None
             return  # reading or in a menu
         if self.held(i):
+            any(skip(self, i, action, value) for skip in hooks('skip'))
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)

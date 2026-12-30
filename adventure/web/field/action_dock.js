@@ -81,6 +81,9 @@ const facingTo=(p,q)=>{
   return Math.hypot(dx,dy)<FACE_TO_FACE || facingTarget(p.face,dx,dy)
 }
 // joining: the friend's battle that this trainer may join now, or nothing.
+// The thing at the end of a counter, and the shop on the same spot: the shop has the key, unless the journal sends them
+// to look at that thing (stories/lamplight.py).
+export const deskFirst=a=>!!a.counter && deskNear && interactPick?.kind==='inspect' && !a.trip?.lamp?.at
 export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const a=s.scene, peer=s.players[1-me]
   const fishing=!!a.lines[me], watches=!!a.trip?.mead?.crowd?.includes(me), full=!!a.trip?.hands||busyHands(a.play,me)||watches
@@ -92,7 +95,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
     riding:s.players[me].ride ? mounts.onLand(s.players[me]) ? 'land' : 'water' : false,
-    counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
+    counter:deskFirst(a) ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary
   const rides=fishing||full?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target),performance.now(),crowded)

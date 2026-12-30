@@ -692,18 +692,6 @@ msgid "把沉船里找到的旧照拿给它看看。它也许认得照片上的�
 msgstr "Show it the old photo from the shipwreck. It may know the person in it."
 
 #: server/stories/tide.py
-msgid "看看灯塔、照相馆和沉船底舱里的旧物，也许能知道它在等谁。"
-msgstr "Look at the old things in the lighthouse, the photo studio and the hold of the wreck. They may tell you who it's waiting for."
-
-#: server/stories/tide.py
-msgid "再去风车或面包房看看那里的旧物，然后傍晚来陪它坐一会儿。"
-msgstr "Look at the old things in the windmill or the bakery too, then come and sit with it in the evening."
-
-#: server/stories/tide.py
-msgid "傍晚六点到九点，来灯塔下陪它坐一会儿。"
-msgstr "Come to the lighthouse between six and nine in the evening and sit with it for a while."
-
-#: server/stories/tide.py
 msgid "灯塔亮着，船就找得到家。"
 msgstr "As long as the light is on, boats can find their way home."
 

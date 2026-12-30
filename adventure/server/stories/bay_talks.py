@@ -191,7 +191,10 @@ class BayTalks:
         elif key == NORTH:
             title, rows = '沉船底舱', NORTH_LINES
         elif key == LAMP:
+            # What comes next is said at once: nobody thinks of asking it a second time.
             title, rows = '电龙', LAMP_LINES
+            if self.page(ticket, lambda: self.lamp_open(i), 'next'):
+                rows = (*rows, ('旁白', self.page(ticket, self.lamp_hint, 'hint')))
         elif key == LIZI:
             title = '砾子'
             rows = (('砾子', '那伙人走得急，舱门都没关。里面好像还有别人待过。'),)

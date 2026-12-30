@@ -103,6 +103,7 @@ class Episode:
     shuts: Hook = None  # (field, gate) -> True while this door is closed and not offered
     bars: Hook = None  # (field, i, gate) -> True to keep the trainer on this side
     crossed: Hook = None  # (field, i, origin, z): after a trainer changed zone
+    skip: Hook = None  # (field, i, action, value) -> True when this ends the scene that holds the trainer (holds)
     act: Hook = None  # (field, i, action, value) -> True when the story used up this input
     holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
     seated: Hook = None  # (field, i) -> True while the trainer can act but not walk

@@ -1042,7 +1042,7 @@ class Text(Helpers, unittest.TestCase):
         """
         f = field()
         tide = Z('tide_town')
-        f.finds[0].update(lamplight.LAMP_ROOMS)
+        f.finds[0].update(lamplight.LAMP_KEY)
         f.life.offset = 18 * HOUR - f.now
         s = places.SPOTS['lamplight']
         f.players[0].update(region=tide, pos=center(s['x'], s['y']))

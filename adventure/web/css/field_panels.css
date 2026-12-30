@@ -4,6 +4,7 @@
 .indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
 /* Cutscenes hide the buttons on the map (Shipwreck Bay). */
 #ui.in-scene #fieldNav, #ui.in-scene #stick, #ui.in-scene #actionDock { visibility:hidden }
+#ui.in-scene.may-rise #actionDock { visibility:visible }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }

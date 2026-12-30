@@ -284,7 +284,7 @@ export function promptNear(x,y) {
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   // Nobody buys from behind the counter.
   const behind=map.room?.keeper && map.inspect && y<map.inspect[1]*tile
-  if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
+  if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',state.scene.trip?.lamp?.item||map.item)
   gates()
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
