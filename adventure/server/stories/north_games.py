@@ -6,13 +6,14 @@ through north_go and north_give.
 """
 from math import atan2, cos, dist, pi, sin
 
-from stories.north_data import (ASIDE, BLOW, CALM_IN, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
+from stories.north_data import (ACT, ASIDE, BLOW, CALM_IN, CATCH, DEN_MID, FIELD_MID, FLIGHT, FOUND, GATE_POST, HATCH, HOME, LIES, LOGS,
                                 NAILS, NEARBY, NOOKS, NORTH, NUAN, PEN_MID, QIU, QUIET, SCARE, SHEEP_START, SHIELD, SLIP,
-                                SLOPE_MID, SOUTH, STUDS, TEA, TIE, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
+                                SLOPE_MID, SOUTH, SPOT_KEYS, STUDS, TEA, TIED, TUFT_START, WIND, WIND_EASE, WIND_GUST, WIND_PERIOD,
                                 WIND_WARN)
 from world import north_map as nm
 from world.boxes import Aside
-from world.regions import MAPS, PASSABLE, cell, center, clear
+from world.places import SPOTS
+from world.regions import GATES, MAPS, PASSABLE, SIGNS, cell, center, clear
 
 BEAM_HINT = '横梁歪着呢，就等你了。按「扶一把」！'
 NAIL_HINT = '轮到你了。按「敲一下」！'
@@ -100,13 +101,17 @@ class NorthGames:
         a, b, c, d = nm.FIELD
         if not (self.north_penned(self.players[crew[0]]['pos']) or a-2 <= x <= c+2 and b-2 <= y <= d+2):
             # An open gate can still be called shut from out there, where nobody and nothing else wants the button.
-            here = self.players[crew[0]]['pos']
-            if not self.n_gate or any(dist(here, q) < 72 for q in (
-                    *(t['pos'] for t in self.n_tufts), *(self.north_folk_of(k)['pos'] for k in (QIU, TIE, NUAN)))):
+            if not self.n_gate or self.north_wanted(self.players[crew[0]]['pos']):
                 return None
         if QIU+'_met' not in self.flags and dist(self.players[crew[0]]['pos'], self.north_folk_of(QIU)['pos']) < 72:
             return None  # she comes first: only she tells how the herding goes
         return crew[0]
+
+    def north_wanted(self, here):
+        """Whether something else at this place wants the button: somebody, a thing, a door, a road or the stone."""
+        spots = [self.north_point(dict(SPOTS[k])) for k in SPOT_KEYS if k != ACT and self.visible_spot(SPOTS[k])]
+        at = [(s['x'], s['y']) for s in (*spots, *GATES[WIND])]+[SIGNS[WIND][1:3]]
+        return any(dist(here, center(*q)) < 72 for q in at)
 
     def north_herding(self):
         """Whether the herding goes on: somebody was asked for it, or has begun by themselves."""

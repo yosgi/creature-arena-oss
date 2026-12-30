@@ -668,6 +668,10 @@ class Bridge(unittest.TestCase):
             run(f, .1)
             self.assertEqual('gate', (f.trip_view(0)['north'].get('helper') or [0]*5)[4], (x, y))
             self.assertEqual('喊关门', str(verb(f, 0)), (x, y))
+        for k in (MUBO, 'stone', TUFTS[1]):  # but beside somebody or something the button is theirs
+            put(f, 0, SPOTS[k]['x'], SPOTS[k]['y']+1)
+            self.assertNotEqual('喊关门', str(verb(f, 0)), k)
+        put(f, 0, 29, 21)
         tap(f, 0)
         self.assertFalse(f.n_gate)
         self.assertEqual('gate', f.trip_view(0)['north']['helper'][4])  # a sheep is in: it goes on
