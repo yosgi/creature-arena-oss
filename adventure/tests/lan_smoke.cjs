@@ -105,6 +105,7 @@ async function readQR(locator) {
     // Join by address and code in a separate room.
     await host.goto(local + '/')
     await host.reload()
+    await host.click('#newTrip') // there is an adventure to go on with now
     await host.click('#modeFriends')
     await host.click('#explore')
     const second = await host.innerText('#roomcode')

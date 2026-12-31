@@ -174,12 +174,14 @@ strong,
 .home > button {
   font-size: 19px;
 }
-.home > .mode {
+.home > .mode,
+.lan-menu .mode {
   display: grid;
   gap: 1px;
   padding: 7px 12px;
 }
-.home .mode small { font-size: 13px; color: #cfe3e0 }
+.mode small { font-size: 13px; color: #cfe3e0 }
+.lan-menu .mode b { font-size: 17px }
 .home .mode.gold small { color: #4d3614 }
 /* A name never breaks: what does not fit beside the others gets a line of its own. */
 .home .row { flex-wrap: wrap; align-items: stretch }
@@ -193,7 +195,8 @@ strong,
 .languages > button[aria-pressed='true'] { color: #ffe9ac; border-color: #ffe9ac }
 /* Wide spacing suits a few large characters; words in other scripts fall apart with it. */
 html:not([lang^='zh']) :is(.home h3, .hero h1, .hero p) { letter-spacing: normal }
-.home #journal,
+.home #collected,
+.home #languages,
 .home #archives,
 .home #openAlbum,
 .home #modes {

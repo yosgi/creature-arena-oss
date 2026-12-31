@@ -59,20 +59,30 @@ export function home() {
   const arena = window.webkit?.messageHandlers?.arena
   const { prior, archive } = savesFor(couchSeat === 1, rawGet)
   const saves = archive.length ? btn('archives', (prior ? tr('其他存档') : tr('存档')) + ' · ' + archive.length, 'lite') : ''
-  const pick = (id, name, note, cls = '') =>
-    '<button id="' + id + '" class="mode ' + cls + '"><b>' + name + '</b><small>' + note + '</small></button>'
+  // Whoever has an adventure already goes on with it: the ways to begin another, what was collected
+  // and the languages wait behind one button each.
   ui.innerHTML = '<div class="home">' + (couchSeat
     ? '<h3>' + tr('同屏双人') + '</h3>' + (prior ? btn('resume', tr('继续冒险') + ' · ' + prior, 'gold') : '') +
-      btn('explore', tr('开始新冒险'), prior ? '' : 'gold') + saves + btn('openAlbum', tr('相册'), 'lite') + btn('modes', tr('返回选模式'), 'lite')
-    : '<h3>' + tr('潮汐镇') + '</h3>' + (prior ? pick('resume', tr('继续冒险'), saveLabel(prior, rawGet), 'gold') : '') +
-      pick('modeSolo', tr('单人冒险'), tr('AI 同伴陪你一起'), prior ? '' : 'gold') + (canCouch() ? pick('modeCouch', tr('同屏双人'), tr('一台电脑两个人')) : '') +
-      pick('modeFriends', tr('好友联机'), tr('各用各的设备')) +
-      (arena ? pick('openArena', tr('对战竞技场'), tr('组队闯关、孵蛋、收集图鉴')) : '') + '<div class="row">' +
-      btn('journal', tr('首发伙伴　{seen} / {all}', { seen: discoveries.size, all: partners.length }), 'lite') + btn('openAlbum', tr('相册'), 'lite') + saves + '</div>') +
-    languageRow() + '</div>' + (couchSeat ? '<p class="couchNote"><b>2P</b>' + tr('会自动加入 · 第二个手柄按任意键就能接管') + '</p>' : '')
+      btn('explore', tr('开始新冒险'), prior ? '' : 'gold') + saves + btn('openAlbum', tr('相册'), 'lite') + btn('modes', tr('返回选模式'), 'lite') + languageRow()
+    : '<h3>' + tr('潮汐镇') + '</h3>' + (prior
+      ? pick('resume', tr('继续冒险'), saveLabel(prior, rawGet), 'gold') +
+        pick('newTrip', tr('开始新冒险'), canCouch() ? tr('单人、同屏双人、好友联机') : tr('单人、好友联机'))
+      : modePicks('gold')) +
+      (arena ? pick('openArena', tr('对战竞技场'), tr('组队闯关、孵蛋、收集图鉴')) : '') + '<div class="row">' + saves +
+      btn('collected', tr('收藏'), 'lite') + (prior ? btn('languages', tr('语言'), 'lite') : '') + '</div>' + (prior ? '' : languageRow())) +
+    '</div>' + (couchSeat ? '<p class="couchNote"><b>2P</b>' + tr('会自动加入 · 第二个手柄按任意键就能接管') + '</p>' : '')
   fillLanguages(ui)
-  on('journal', () => journal())
   on('openAlbum', () => openAlbum())
+  on('newTrip', () => {
+    openPanel('<h3>' + tr('开始新冒险') + '</h3>' + modePicks())
+    onModes()
+  })
+  on('collected', () => {
+    const dlg = openPanel('<h3>' + tr('收藏') + '</h3>' +
+      btn('journal', tr('首发伙伴　{seen} / {all}', { seen: discoveries.size, all: partners.length })) + btn('openAlbum', tr('相册')))
+    for (const [id, open] of [['journal', journal], ['openAlbum', openAlbum]]) on(id, () => { dlg.close(); retirePanel(dlg); open() })
+  })
+  on('languages', () => fillLanguages(openPanel('<h3>' + tr('语言') + '</h3>' + languageRow())))
   on('archives',()=>{
     const dlg=openPanel('<h3>' + tr('冒险存档') + '</h3>' + archive.map(k=>btn('save'+k,saveLabel(k,rawGet))).join(''))
     for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);resume(k)})
@@ -80,13 +90,26 @@ export function home() {
   on('explore', () => connect(''))
   on('resume', () => resume(prior))
   on('modes', () => parent.location.assign(pageUrl('./', parent.location.search)))
+  onModes()
+  on('openArena', () => arena.postMessage(''))
+}
+const pick = (id, name, note, cls = '') =>
+  '<button id="' + id + '" class="mode ' + cls + '"><b>' + name + '</b><small>' + note + '</small></button>'
+// The ways to begin an adventure, on the title page itself or in a panel over it.
+const modePicks = (first = '') => pick('modeSolo', tr('单人冒险'), tr('AI 同伴陪你一起'), first) +
+  (canCouch() ? pick('modeCouch', tr('同屏双人'), tr('一台电脑两个人')) : '') + pick('modeFriends', tr('好友联机'), tr('各用各的设备'))
+function onModes() {
+  const leave = () => {
+    const dlg = $('modeSolo').closest('dialog')
+    if (dlg) { dlg.close(); retirePanel(dlg) }
+  }
   on('modeSolo', () => {
+    leave()
     updateSession({ mode: 'solo' })
     connect('')
   })
   on('modeCouch', () => location.assign(pageUrl('./couch.html', location.search)))
-  on('modeFriends', friendsMenu)
-  on('openArena', () => arena.postMessage(''))
+  on('modeFriends', () => { leave(); friendsMenu() })
 }
 // A phone screen is too small for two players.
 function canCouch() {
