@@ -146,6 +146,9 @@ export function preferred(list) {
   // The wardrobe starts on what is worn.
   const worn = list.find(el => el.matches('[data-outfit][aria-pressed=true]'))
   if (worn) return worn
+  // The choice of language starts on the one in use, or a second A would change it.
+  const spoken = list.find(el => el.matches('.lan-menu .languages > [aria-pressed=true]'))
+  if (spoken) return spoken
   // A shop starts on "back": whoever goes on pressing A after the talk must not buy anything (shopRests).
   const out = list.find(el => el.id === 'closeSheet')
   if (out && list.some(el => el.matches('[data-buy], #purchase') && !minor(el))) return out

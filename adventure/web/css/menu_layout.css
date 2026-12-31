@@ -38,8 +38,9 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 .selection { grid-template-rows:auto minmax(0,1fr) auto auto }
 #ui[data-kind=wildResult] .battle-result:has(.gainList[data-paged]) { display:flex; flex-direction:column; max-height:94%; overflow:hidden }
 #ui[data-kind=wildResult] .battle-result .gainList[data-paged] { flex:1 1 auto; min-height:0; max-height:calc(52*var(--vh)) }
-dialog.lan-menu:has(.stack[data-paged]) { display:flex; flex-direction:column; overflow:hidden }
-dialog.lan-menu .stack[data-paged] { min-height:0; overflow:hidden }
+/* From the moment it opens: display changes with a delay, and the list would be measured at its full height. */
+dialog.lan-menu[open]:has(.stack[data-paged], button[id^=save]) { display:flex; flex-direction:column; overflow:hidden }
+dialog.lan-menu .stack:is([data-paged], :has(> button[id^=save])) { min-height:0; overflow:hidden }
 @media(max-height:560px) {
   #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:calc(94*var(--vh)); padding:8px }
   #fieldSheet #fieldMenuTabs { margin-bottom:4px; padding:5px 0 }

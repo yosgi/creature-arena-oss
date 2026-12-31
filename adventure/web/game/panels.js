@@ -2,6 +2,7 @@
 import { tr } from '../i18n.js'
 import { $, ui } from './page.js'
 import { beep } from './sound.js'
+import * as pad from '../pad.js'
 import { firstPlace, readingTime, saidThere } from '../field/toast_place.js'
 
 let toastTimer
@@ -65,12 +66,20 @@ export function retirePanel(dialog) {
   const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200
   setTimeout(() => { if (!dialog.open) dialog.remove() }, delay)
 }
+// Where the mark was before each panel, so that it goes back there and not to the first button.
+const openers = new WeakMap()
 export function openPanel(contents) {
+  const at = pad.marked(), host = at?.closest('dialog')
   const dialog = document.createElement('dialog')
   dialog.className = 'card lan-menu'
   dialog.innerHTML = '<div class="stack">' + contents + btn('lanClose', tr('返回'), 'lite') + '</div>'
   ui.appendChild(dialog)
-  dialog.onclose = () => retirePanel(dialog)
+  openers.set(dialog, host ? openers.get(host) : at)
+  dialog.onclose = () => {
+    retirePanel(dialog)
+    const from = openers.get(dialog), page = document.documentElement
+    if ((page.hasAttribute('data-gamepad') || page.dataset.couch) && pad.visible(from) && !document.querySelector('dialog[open]')) pad.mark(from)
+  }
   on('lanClose', () => dialog.close())
   dialog.showModal()
   return dialog

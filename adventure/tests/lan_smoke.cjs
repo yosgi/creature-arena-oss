@@ -124,6 +124,7 @@ async function readQR(locator) {
       await peer.goto(lanOrigin + '/')
       await peer.reload()
     }
+    if (!regular) await peer.tap('#newTrip')
     await peer.tap('#modeFriends')
     await peer.fill('#invite', second)
     await peer.tap('#join')

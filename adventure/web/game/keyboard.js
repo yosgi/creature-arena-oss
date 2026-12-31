@@ -35,10 +35,12 @@ function menuKey(e, k, root) {
     // Still held from walking or from the page before: it moves nothing here until it is pressed anew.
     if (!e.repeat) wentDown[k] = root
     else if (wentDown[k] !== root) return true
-    const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
+    // A panel just opened: the browser shows its first button, the mark is still on the one that opened it.
+    const from = cur || (root.contains(document.activeElement) && list.find(el => el === document.activeElement))
+    const next = from ? pad.step(list, from, ARROWS[k]) : pad.preferred(list) || list[0]
     if (dialog && field.scrollGuide(ARROWS[k], next)) return true
     if (next) pad.mark(next)
-    else if (cur && sideways(root, ARROWS[k])) beep(640, 0.04, 0, 0.04)
+    else if (from && sideways(root, ARROWS[k])) beep(640, 0.04, 0, 0.04)
     return true
   }
   if (k !== 'e' && k !== 'enter' && k !== ' ') return false
