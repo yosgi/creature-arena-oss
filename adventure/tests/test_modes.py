@@ -93,6 +93,22 @@ class SoloBattleKeys(unittest.TestCase):
 
 
 class ModeWiring(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'node 不可用')
+    def test_up_and_down_on_the_title_page_miss_no_line(self):
+        """The narrow buttons in the last rows are off the middle, and the pad went past them."""
+        script = ("import {step} from '"+(WEB/'pad.js').as_uri()+"'\n"
+                  "const home={contains:e=>e.home}\n"
+                  "const el=(name,left,top,w,h,inside=true)=>({name,home:inside,closest:s=>inside&&s==='.home'?home:null,"
+                  "getBoundingClientRect:()=>({left,top,right:left+w,bottom:top+h,width:w,height:h})})\n"
+                  "const all=[el('friends',146,405,294,67),el('arena',146,485,294,67),el('journal',146,566,183,45),el('album',339,566,101,45),"
+                  "el('saves',146,621,294,45),el('zh',220,680,58,40),el('en',286,680,80,40),el('music',1020,12,60,40,false)]\n"
+                  "const go=(from,dir)=>step(all,all.find(e=>e.name===from),dir)?.name||null\n"
+                  "console.log(JSON.stringify([go('friends','down'),go('arena','down'),go('journal','down'),go('album','down'),"
+                  "go('saves','up'),go('album','up'),go('en','up'),go('journal','right')]))")
+        done = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(['arena', 'journal', 'saves', 'saves', 'journal', 'arena', 'saves', 'album'], json.loads(done.stdout))
+
     def test_title_offers_all_modes(self):
         self.assertIn('/modes.js', FILES)
         game = (WEB/'game/title.js').read_text()

@@ -162,10 +162,15 @@ export function step(list, from, dir) {
   // Sideways out of a grid or a row of settings only to what is beside it: at the edge the page
   // turns instead.
   const grid = vx && from.closest('#crew #wildList, .peopleGrid, .wardrobeChoices, #inventory, .albumGrid, .prefRow')
+  // On the title page up and down go line by line, although a narrow button is far from the middle.
+  const menu = vy && from.closest('.home')
+  const gap = b => vy > 0 ? b.top - a.bottom : a.top - b.bottom
+  const line = menu ? Math.min(...list.filter(el => el !== from && menu.contains(el)).map(el => gap(centre(el)[2])).filter(d => d >= -4)) : Infinity
   let best = null, score = Infinity
   for (const el of list) {
     if (el === from) continue
     const [u, v, b] = centre(el)
+    if (line < Infinity && !(menu.contains(el) && gap(b) <= line + 8)) continue
     // Compare edges, not centres, so wide buttons can be reached sideways.
     const along = vx ? (vx > 0 ? b.left - a.right : a.left - b.right) : (vy > 0 ? b.top - a.bottom : a.top - b.bottom)
     const centreAlong = (u - x) * vx + (v - y) * vy
