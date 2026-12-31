@@ -144,7 +144,7 @@ strong,
   left: 10%;
   top: 48%;
   transform: translateY(-50%);
-  width: max(min(38%, 365px), 230px);
+  width: max(min(38%, 365px), 294px); /* at least as wide as its buttons */
   display: grid;
   gap: 14px;
   text-align: center;
@@ -626,6 +626,13 @@ html:not([lang^='zh']) :is(.home h3, .hero h1, .hero p) { letter-spacing: normal
   .mission {
     font-size: 14px;
   }
+}
+/* In a low window the names alone, or the title and the languages would leave the screen. */
+@media (max-height: 680px) {
+  .home .mode small { display: none }
+}
+@media (max-height: 680px) and (min-aspect-ratio: 4/5) {
+  .home { top: 50% }
 }
 @media (max-height: 620px) {
   .card {
