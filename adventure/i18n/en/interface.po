@@ -1691,7 +1691,7 @@ msgstr "Scan to join this room"
 msgid "同一 Wi-Fi 扫码加入"
 msgstr "On the same Wi-Fi? Scan to join"
 
-#: web/game/language_choice.js web/game/settings.js
+#: web/game/language_choice.js web/game/settings.js web/game/title.js
 msgid "语言"
 msgstr "Language"
 
@@ -2060,16 +2060,12 @@ msgid "返回选模式"
 msgstr "Change mode"
 
 #: web/game/title.js
-msgid "AI 同伴陪你一起"
-msgstr "An AI friend comes along"
+msgid "单人、同屏双人、好友联机"
+msgstr "Solo, shared screen or with a friend"
 
 #: web/game/title.js
-msgid "一台电脑两个人"
-msgstr "Two players, one computer"
-
-#: web/game/title.js
-msgid "各用各的设备"
-msgstr "Each on your own device"
+msgid "单人、好友联机"
+msgstr "Solo or with a friend"
 
 #: web/game/title.js
 msgid "对战竞技场"
@@ -2078,6 +2074,10 @@ msgstr "Battle Arena"
 #: web/game/title.js
 msgid "组队闯关、孵蛋、收集图鉴"
 msgstr "Team battles, eggs and the Pokédex"
+
+#: web/game/title.js
+msgid "收藏"
+msgstr "Collection"
 
 #: web/game/title.js
 msgid "会自动加入"
@@ -2090,6 +2090,18 @@ msgstr "press any button on a second controller to take over"
 #: web/game/title.js
 msgid "冒险存档"
 msgstr "Saved adventures"
+
+#: web/game/title.js
+msgid "AI 同伴陪你一起"
+msgstr "An AI friend comes along"
+
+#: web/game/title.js
+msgid "一台电脑两个人"
+msgstr "Two players, one computer"
+
+#: web/game/title.js
+msgid "各用各的设备"
+msgstr "Each on your own device"
 
 #: web/game/title.js
 msgid "和不在身边的好友玩：点屏幕顶部菜单「冒险 → 线上冒险」（⌘2），再选好友联机。"

@@ -35,7 +35,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     assert.equal(await p.locator('#create').count(),0)
     assert.doesNotMatch(await p.innerText('.home'), /剧情冒险|第一章|第二章/)
     await shot('home')
-    await p.tap('#journal', { trial: true })
+    await p.tap('#collected', { trial: true })
     await p.setViewportSize({ width: 667, height: 375 })
     await shot('home-wide')
     await p.tap('#modeSolo', { trial: true })
