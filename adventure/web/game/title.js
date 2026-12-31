@@ -67,8 +67,8 @@ export function home() {
     : '<h3>' + tr('潮汐镇') + '</h3>' + (prior ? pick('resume', tr('继续冒险'), saveLabel(prior, rawGet), 'gold') : '') +
       pick('modeSolo', tr('单人冒险'), tr('AI 同伴陪你一起'), prior ? '' : 'gold') + (canCouch() ? pick('modeCouch', tr('同屏双人'), tr('一台电脑两个人')) : '') +
       pick('modeFriends', tr('好友联机'), tr('各用各的设备')) +
-      (arena ? pick('openArena', tr('对战竞技场'), tr('组队闯关、孵蛋、收集图鉴')) : '') + '<div class="row">' + saves +
-      btn('journal', tr('首发伙伴　{seen} / {all}', { seen: discoveries.size, all: partners.length }), 'lite') + btn('openAlbum', tr('相册'), 'lite') + '</div>') +
+      (arena ? pick('openArena', tr('对战竞技场'), tr('组队闯关、孵蛋、收集图鉴')) : '') + '<div class="row">' +
+      btn('journal', tr('首发伙伴　{seen} / {all}', { seen: discoveries.size, all: partners.length }), 'lite') + btn('openAlbum', tr('相册'), 'lite') + saves + '</div>') +
     languageRow() + '</div>' + (couchSeat ? '<p class="couchNote"><b>2P</b>' + tr('会自动加入 · 第二个手柄按任意键就能接管') + '</p>' : '')
   fillLanguages(ui)
   on('journal', () => journal())

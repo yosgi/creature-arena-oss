@@ -181,7 +181,9 @@ strong,
 }
 .home .mode small { font-size: 13px; color: #cfe3e0 }
 .home .mode.gold small { color: #4d3614 }
-.home .row > button { flex: 1 }
+/* A name never breaks: what does not fit beside the others gets a line of its own. */
+.home .row { flex-wrap: wrap; align-items: stretch }
+.home .row > button { flex: 1 1 auto; white-space: nowrap }
 .home .gold {
   margin-top: 22px;
 }
