@@ -28,7 +28,8 @@ const out=v=>{process.stdout.write(JSON.stringify(v));process.exit(0)}
 
 def node(body):
     script = SETUP % (json.dumps(WEB.as_uri()+'/'), json.dumps(json.dumps(INFO['info.json'])))+body
-    got = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+    # Through standard input: Linux allows only 128 KB for one argument.
+    got = subprocess.run(['node', '--input-type=module', '-'], input=script, capture_output=True, text=True, timeout=60)
     if got.returncode or got.stderr:
         raise AssertionError(got.stderr[-2000:])
     return json.loads(got.stdout)
