@@ -24,7 +24,8 @@ HERE = {k: s for k, s in P.SPOTS.items() if s['z'] == RANCH}
 
 
 def node(js):
-    out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+    # Through standard input: Linux allows only 128 KB for one argument.
+    out = subprocess.run(['node', '--input-type=module', '-'], input=js, capture_output=True, text=True, timeout=60)
     if out.returncode:
         raise AssertionError(out.stderr[-1500:])
     return json.loads(out.stdout)

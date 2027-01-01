@@ -69,7 +69,8 @@ class Tables(unittest.TestCase):
           const bare={json.dumps(kinds)}.filter(k=>{{const p=propSprite(k,0);return !p||!p.data.some((v,n)=>n%4===3&&v===255)}})
           const flat={json.dumps(grounds)}.filter(k=>!GROUND[k]&&!PIXELS[k])
           console.log(JSON.stringify([bare,flat]))'''
-        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+        # Through standard input: Linux allows only 128 KB for one argument.
+        out = subprocess.run(['node', '--input-type=module', '-'], input=js, capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
         self.assertEqual([[], []], json.loads(out.stdout))
 
@@ -114,7 +115,7 @@ class Tables(unittest.TestCase):
           }}
           for(const pose of {json.dumps(POSES)}) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
           console.log('ok')'''
-        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=120)
+        out = subprocess.run(['node', '--input-type=module', '-'], input=js, capture_output=True, text=True, timeout=120)
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))
 
 
@@ -132,7 +133,7 @@ class MapFiles(unittest.TestCase):
         """A kind that only one side knows would show the red house instead."""
         js = f'''import {{HOUSES}} from {json.dumps((WEB / 'maps/index.js').as_uri())}
           console.log(JSON.stringify(Object.entries(HOUSES).map(([k,h])=>[k,'plate' in h,h.paint.length])))'''
-        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+        out = subprocess.run(['node', '--input-type=module', '-'], input=js, capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
         used = {b[2] for m in MAPS for b in m['buildings']}
         for kind, plate, parts in json.loads(out.stdout):
