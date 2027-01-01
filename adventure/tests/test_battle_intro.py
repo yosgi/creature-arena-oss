@@ -15,7 +15,8 @@ WEB = Path(__file__).resolve().parents[1] / 'web'
 
 def node(body):
     code = f"import * as m from {json.dumps((WEB / 'battle_intro.js').as_uri())};const out=(()=>{{{body}}})();console.log(JSON.stringify(out))"
-    run = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=30)
+    # Through standard input: Linux allows only 128 KB for one argument.
+    run = subprocess.run(['node', '--input-type=module', '-'], input=code, capture_output=True, text=True, timeout=30)
     if run.returncode:
         raise AssertionError(run.stderr)
     return json.loads(run.stdout)
