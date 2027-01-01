@@ -51,6 +51,11 @@ func developer_mode_requested() -> bool:
 	return _js_string("(function(){var l=window.location;return ['localhost','127.0.0.1','[::1]'].includes(l.hostname)&&new URLSearchParams(l.search).get('dev')==='1'?'yes':'';})()") == "yes"
 
 
+# The project website serves only this game: no story, no move gallery and no game server. Its page says so.
+func solo_only() -> bool:
+	return is_web() and _js_string("window.soloOnly===true?'yes':''") == "yes"
+
+
 func get_pathname() -> String:
 	if not is_web():
 		return ""

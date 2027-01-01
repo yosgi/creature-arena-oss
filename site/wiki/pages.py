@@ -78,11 +78,13 @@ class Site:
         page = target/'index.html'
         text = page.read_text(encoding='utf-8')
         # The export expects to be at the root of its server, and leaves the size of its picture to
-        # the page. 900x1600 is sharp on phones without using too much of their memory.
+        # the page. 900x1600 is sharp on phones without using too much of their memory. soloOnly hides
+        # the menu entries for the story, the move gallery and online rooms, which are not on this site.
         for old, new in (
                 ('<base href="/">', ''),
                 ('<canvas id="canvas">', '<canvas id="canvas" width="900" height="1600">'),
-                ('</head>', '<link rel="stylesheet" href="../../static/game.css"></head>')):
+                ('</head>', '<link rel="stylesheet" href="../../static/game.css">'
+                            '<script>window.soloOnly = true</script></head>')):
             if old not in text:
                 raise ValueError(f'{self.options.game}/index.html: {old} not found')
             text = text.replace(old, new, 1)
