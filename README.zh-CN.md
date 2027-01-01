@@ -13,7 +13,7 @@ Creature Arena（游戏内标题 *Pokémon Rumblefield*）是一个粉丝自制�
 
 **Mac 用户**可以直接在[发布页](https://github.com/yosgi/creature-arena-oss/releases)下载 App，需要 macOS 13 或更新的系统。它没有在苹果注册，第一次打开会被系统拦住：先试着打开一次，再到“系统设置 → 隐私与安全性”里点“仍要打开”。
 
-**用浏览器**可以在[网站](https://yosgi.github.io/creature-arena-oss/zh/play/)上玩单人自动对战。
+**用浏览器**可以在[网站](https://siqi-liu.com/creature-arena-oss/zh/play/)上玩单人自动对战。
 
 联机还没有公开的服务器。想改游戏，或者在其他系统上玩剧情冒险，就从这个仓库启动：
 

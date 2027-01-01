@@ -19,7 +19,7 @@ Creature Arena (in-game title: *Pokémon Rumblefield*) is a fan-made game with t
 later. macOS blocks it the first time, because it is not registered with Apple: try to open it once, then
 choose Open Anyway under System Settings, Privacy & Security.
 
-**In a browser**, the [website](https://yosgi.github.io/creature-arena-oss/en/play/) has the auto-battler for one player.
+**In a browser**, the [website](https://siqi-liu.com/creature-arena-oss/en/play/) has the auto-battler for one player.
 
 There is no public server for online play yet. To change the game, or to play the story on another system,
 start it from this repository:
