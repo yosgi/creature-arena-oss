@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import posixpath
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -107,6 +109,17 @@ class BuiltSite(unittest.TestCase):
                 checked += 1
                 self.assertTrue((path.parent/name).is_file(), f'{path.name} imports {name}')
         self.assertGreater(checked, 4)
+
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_portraits_load_and_keep_the_language_of_the_page(self):
+        page = """const root = { lang: 'en' }
+            globalThis.document = { documentElement: root, querySelectorAll: () => [] }
+            await import(process.argv[1])
+            console.log(root.lang)"""
+        (self.out.parent/'package.json').write_text('{"type": "module"}')
+        run = subprocess.run(['node', '--input-type=module', '-e', page, (self.out/'static/people.js').as_uri()],
+                             capture_output=True, text=True)
+        self.assertEqual(run.stdout.strip(), 'en', run.stderr)
 
     def test_the_game_runs_from_its_folder(self):
         self.assertNotIn('<base', (self.out/'play/battle/index.html').read_text())
