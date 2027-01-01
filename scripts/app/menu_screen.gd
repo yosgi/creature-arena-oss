@@ -50,6 +50,7 @@ var eggs_button: Button
 var saves_button: Button
 var move_gallery_button: Button
 var developer_mode := false
+var solo_only := false   # hides everything that needs a server
 var developer_label: Label
 var title_label: Label
 var subtitle_label: Label
@@ -115,7 +116,7 @@ func _ready() -> void:
 		solo_requested.emit())
 	# The web build opens the story through WebBridge's origin: in the same tab on this site, or in a new tab from itch.io, whose
 	# package does not contain it. The Mac app starts on the story's title page, so there it leads back.
-	if OS.has_feature("web"):
+	if OS.has_feature("web") and not solo_only:
 		var story_button := _entry(play, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
 		story_button.pressed.connect(func() -> void:
 			ui_sound.emit("ui_click")
@@ -130,7 +131,7 @@ func _ready() -> void:
 		ui_sound.emit("ui_click")
 		training_requested.emit())
 	friend_button = _entry(play, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
-	friend_button.visible = not developer_mode
+	friend_button.visible = not developer_mode and not solo_only
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
@@ -170,7 +171,7 @@ func _ready() -> void:
 		ui_sound.emit("ui_click")
 		saves_requested.emit())
 	save_row.add_child(saves_button)
-	if OS.has_feature("web") or OS.has_feature("rumblefield_mac"):
+	if (OS.has_feature("web") and not solo_only) or OS.has_feature("rumblefield_mac"):
 		move_gallery_button = UiStyle.make_button("", UiStyle.GREEN, 30, 96)
 		move_gallery_button.name = "MoveGallery"
 		move_gallery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

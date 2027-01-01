@@ -122,7 +122,9 @@ class BuiltSite(unittest.TestCase):
         self.assertEqual(run.stdout.strip(), 'en', run.stderr)
 
     def test_the_game_runs_from_its_folder(self):
-        self.assertNotIn('<base', (self.out/'play/battle/index.html').read_text())
+        page = (self.out/'play/battle/index.html').read_text()
+        self.assertNotIn('<base', page)
+        self.assertIn('window.soloOnly = true', page)
         self.assertIn('../../play/battle/', self.pages['en/play/index.html'].links)
 
     def test_english_pages_hold_no_chinese(self):

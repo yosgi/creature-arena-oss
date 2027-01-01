@@ -62,6 +62,7 @@ var solo_hub_path := SOLO_HUB_PATH
 var pve_preview_path := PVE_PREVIEW_PATH
 var pve_session_factory: Callable  # (begin_result) -> solo challenge session or null; SoloSession.setup_pve when not set
 var developer_mode := false
+var solo_only := false   # the project website: no game server, so no rooms and no cloud saves
 var progress = null          # progress_service.gd, loaded on first use and shared by all solo screens
 var cloud_save = null
 var sprites = null
@@ -104,6 +105,7 @@ func _ready() -> void:
 	var command_dev := OS.is_debug_build() and "--dev" in args
 	var browser_dev: bool = bridge.has_method("developer_mode_requested") and bridge.developer_mode_requested()
 	developer_mode = developer_mode or command_dev or browser_dev
+	solo_only = solo_only or (bridge.has_method("solo_only") and bridge.solo_only())
 	_diag("app-start", "web" if bridge.is_web() else "desktop")
 	if settings == null:
 		settings = SettingsStore.new(bridge)
@@ -134,6 +136,7 @@ func _ready() -> void:
 			room_api.protocol_version = protocol_version
 			add_child(room_api)
 			api = room_api
+	if not developer_mode and not solo_only:
 		cloud_save = CloudSaveClient.new()
 		cloud_save.name = "CloudSaveClient"
 		add_child(cloud_save)
@@ -262,6 +265,7 @@ func show_menu() -> void:
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
 	menu.developer_mode = developer_mode
+	menu.solo_only = solo_only
 	menu.solo_requested.connect(show_solo_hub)
 	menu.training_requested.connect(start_training)
 	menu.resume_requested.connect(resume_room_from_ticket)
