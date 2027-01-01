@@ -178,7 +178,9 @@ class Referee(unittest.IsolatedAsyncioTestCase):
                     if state['elapsed'] == last:
                         held = {side: n+1 for side, n in held.items()}
                         for side in held:
-                            if word and held[side] == 4:  # its page says it once, when the time for a press is over
+                            # Its page says so when the time for a press is over. A blow can come early in that time, and
+                            # the referee does not hear a word that comes too soon, so it is said until the wait ends.
+                            if word and held[side] >= 4:
                                 seat = ('a1', 'a2').index(side)
                                 game.passes[seat] = dict(seat=seat, prompt=lit[side])
                     last = state['elapsed']
