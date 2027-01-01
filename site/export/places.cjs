@@ -15,7 +15,7 @@ const TILE = 24
 // Where the camera looks, in tiles, and the time of day in minutes.
 const VIEWS = {
   tide_town: [33, 29, 600],
-  windmill_meadow: [33, 22, 600],
+  windmill_meadow: [33, 16, 600],
   ranch: [40, 30, 600],
   starfall_lake: [29, 38, 600],
   fog_woods: [34, 24, 600],
@@ -31,7 +31,7 @@ async function main() {
   const info = await (await fetch(url + 'info.json')).json()
   const ids = info.field.regionIds, creatures = new Set(Object.keys(info.sprites))
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const page = await browser.newPage({ viewport: { width: 1200, height: 675 } })
+  const page = await browser.newPage({ viewport: { width: 1200, height: 675 }, locale: 'zh-CN' })
   page.setDefaultTimeout(9000)
   await page.route('**/*.png', route =>
     creatures.has(path.basename(new URL(route.request().url()).pathname, '.png'))
@@ -43,7 +43,8 @@ async function main() {
     await route.fulfill({ response: reply, body: text.replace(call, 'updateSession({ state: window.__scene ? window.__scene(data) : data,') })
   })
   await page.goto(url)
-  for (const button of ['#modeSolo', '#solo', '#pick1', '#ok']) await page.locator(button).click()
+  // The game covers the page while the battle engine gets ready.
+  for (const button of ['#modeSolo', '#solo', '#pick1', '#ok']) await page.locator(button).click({ timeout: 60000 })
   await page.waitForSelector('#atlas')
   fs.mkdirSync(OUT, { recursive: true })
   for (const id of wanted.length ? wanted : Object.keys(VIEWS)) {

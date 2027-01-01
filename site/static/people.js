@@ -1,8 +1,11 @@
 // Draws the people of the story with the drawing code of the game, which the build copies next to
 // this file.
-import { CELL, OUTFIT_LOOKS, SHEET, lookOf, paintTrainer } from './trainer_art.js'
-import { drawHat } from './gear_art.js'
-import { portrait as villager } from './valley.js'
+const language = document.documentElement.lang
+const { CELL, OUTFIT_LOOKS, SHEET, lookOf, paintTrainer } = await import('./trainer_art.js')
+const { drawHat } = await import('./gear_art.js')
+const { portrait: villager } = await import('./valley.js')
+// The game's language module, which these load, marks the page with the language of the game.
+document.documentElement.lang = language
 
 const TALL = 32, WIDE = 24, LEFT = (CELL - WIDE) / 2 // the head and what is on it, without side tails
 const FRONT = 3 // fourth group of six frames, see trainer_art.js

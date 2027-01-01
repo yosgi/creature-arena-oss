@@ -4,6 +4,7 @@ from functools import partial
 import html
 import json
 import posixpath
+import re
 import shutil
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -11,6 +12,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from wiki import ROOT, SITE, dex, project, sprites, story, updates
 from wiki.texts import Texts
 
+WEB = (ROOT/'adventure/web').resolve()
 LANGUAGES = ('zh', 'en')
 HTML_LANGUAGE = {'zh': 'zh-CN', 'en': 'en'}
 # Pages of the main menu: path, key of the title.
@@ -18,8 +20,8 @@ MENU = (('updates/', 'nav.updates'), ('story/', 'nav.story'), ('people/', 'nav.p
         ('dex/', 'nav.dex'), ('moves/', 'nav.moves'), ('join/', 'nav.join'),
         ('code/', 'nav.code'))
 # Modules of the story adventure that draw its people; the website uses them unchanged.
-DRAWING = ('trainer_art.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js', 'gear_art.js', 'face_marks.js',
-           'tide_folk_looks.js', 'valley.js', 'world/watcher.js')
+DRAWING = ('trainer_art.js', 'gear_art.js', 'valley.js')
+IMPORT = re.compile(r"""^(?:import|export)\b[^'"=()]*['"](\.\.?/[^'"]+)""", re.M)
 
 
 @dataclass
@@ -50,9 +52,10 @@ class Site:
         if out.exists():
             shutil.rmtree(out)
         shutil.copytree(SITE/'static', out/'static')
-        for name in DRAWING:
-            (out/'static'/name).parent.mkdir(exist_ok=True)
-            shutil.copy2(ROOT/'adventure/web'/name, out/'static'/name)
+        for source in drawing_modules():
+            target = out/'static'/source.relative_to(WEB)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
         if self.options.game:
             self._copy_game()
         for creature in self.dex.creatures:
@@ -177,6 +180,17 @@ class Site:
         rows = ''.join(f'<url><loc>{html.escape(base)}/{path}</loc></url>' for path in self.paths)
         self._write('sitemap.xml', '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns='
                     f'"http://www.sitemaps.org/schemas/sitemap/0.9">{rows}</urlset>\n')
+
+
+def drawing_modules():
+    """The modules in DRAWING and every module they import, directly or not."""
+    found, waiting = set(), [(WEB/name).resolve() for name in DRAWING]
+    while waiting:
+        module = waiting.pop()
+        if module not in found:
+            found.add(module)
+            waiting += [(module.parent/name).resolve() for name in IMPORT.findall(module.read_text(encoding='utf-8'))]
+    return sorted(found)
 
 
 def place_picture(zone):
