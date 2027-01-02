@@ -60,7 +60,7 @@ const SPEED_TRAIL_SAMPLE := 0.055
 const SPEED_TRAIL_MAX := 18
 const FLASH_ALPHA := 0.5
 const CROWDED_DENSITY := 0.4        # 2v2 or five or more units on screen: low-effect outlines and fewer simultaneous effects
-const SLOWMO_SCALE := 0.35          # starting time scale, easing back to 1
+const SLOWMO_SCALE := 0.25          # starting time scale, easing back to 1
 const END_DIM := Color(0.04, 0.06, 0.09, 0.38)   # the arena fades to this colour after a defeat
 
 var _transitions: UnitTransitions
@@ -756,6 +756,7 @@ func handle_event(ev: Dictionary) -> void:
 			_tele.erase(str(ev.get("id", "")))
 		"damage":
 			_impacts.on_damage(ev)
+			_ending.note_damage(ev)
 			_timing.handle(ev)
 		"heal":
 			_recovery.on_heal(ev)
@@ -992,6 +993,7 @@ func _process(delta: float) -> void:
 	_sync_units(delta)
 	_timing.update(real)
 	_ending.sync_story()
+	_ending.tick()
 	_comeback.process(delta)
 	_gym.sync(delta)
 	_recovery.flush_periodic_totals()

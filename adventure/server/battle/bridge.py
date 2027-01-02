@@ -30,6 +30,9 @@ SPARE_LIMIT = 15
 GRACE = 3
 # Characters of one card press. All that wait for a step must fit into a line of referee.gd.
 CARD_LIMIT = 2000
+# Seconds that a battle stays on the screen after the last blow: who struck, the fall and the cheer (RESULT_BEAT in
+# scripts/ui/hud_layout.gd, CHEER_AT in scripts/view/arena_ending.gd).
+ENDING = 2.4
 
 
 def log_path(name):
@@ -183,6 +186,7 @@ class Match:
         self.frames = None
         self.over = 0
         self.winner = ''
+        self.knocked_out = False
         self.lock = False
         self.closed = False
         self.failure = ''  # why the battle is unavailable, with the last lines of the engine
@@ -353,6 +357,8 @@ class Match:
             scenery.paint(frame, self.look)
         self.winner = reply['winner']
         if self.winner:
+            self.knocked_out = any(event.get('type') == 'battle_ended' and event.get('reason') == 'knockout'
+                                   for frame in self.frames for event in frame.get('events', ()))
             self.close()
 
     async def tick(self):

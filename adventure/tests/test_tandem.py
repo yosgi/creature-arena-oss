@@ -85,6 +85,9 @@ class Engine(unittest.IsolatedAsyncioTestCase):
                     stage.lead(form, 24, seat)
             f.begin_trial(0, 'canyon_gym', True)
             game = f.fights[0].game
+            for party in game.spec['parties'][:2]:  # one that faints in these few steps ends the offer
+                for mon in party:
+                    mon['health'] *= 5
             for seat in (0, 1):
                 f.act(seat, 'load', None)
             await started(self, f, 0, game)

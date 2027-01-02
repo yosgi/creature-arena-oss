@@ -2182,20 +2182,32 @@ func _test_scene_moments() -> void:
 		var ghosts: Array = view.get("_ghosts")
 		_check(ghosts.size() == ghosts_before + 1 and (ghosts[-1] as Dictionary).has("to") and (ghosts[-1] as Dictionary).has("recall"), tag + " partner return: pulled back into a partner-coloured ball")
 		await process_frame
-		# Victory: slow motion, K.O. banner and gold flash; full effects add a circle, stars and
-		# confetti. The winner jumps twice, and all of it ends within 1 s so the result is not
-		# delayed
+		# Victory: the last blow in slow motion with a line that names it, then the body stays down, and only after
+		# the fall the K.O. banner, gold flash, circle, stars, confetti and two jumps of the winner
 		_clear_layers(view)
 		var foe: String = str(sim.active["opponent"])
 		sim.units[foe].hp = 0
 		sim.units[foe].state = "fainted"
+		var hero := str(sim.active["player"])
+		view.handle_event({"type": "damage", "source_id": hero, "target_id": foe, "move_id": "", "amount": 9, "hp": 0, "max_hp": 100})
 		view.handle_event({"type": "unit_fainted", "unit_id": foe, "side": "opponent"})
 		sim.force_end("A")
 		_drain(sim, view)
 		var beat: Dictionary = view.get_end_beat()
 		_check(view.get_end_outcome() == "victory" and bool(beat.get("ko", false)), tag + " victory: outcome + K.O. banner (%s)" % beat)
 		_check(view.get_time_scale() < 0.5, tag + " victory: final hit plays in slow motion")
-		_check(view.get_flash_alpha() > 0.0, tag + " victory: flash")
+		view.handle_event({"type": "barrel_warning", "barrel_id": "late", "position": Vector2(100, 100), "land_in": 1.0})
+		_tick_view(view, DT)
+		_check(view.get_barrel_state("late").is_empty(), tag + " victory: no barrel is announced after the last blow")
+		_check((beat.get("blow", {}) as Dictionary).get("target_id", "") == foe and view._ending.blow_text() != "", tag + " victory: the last blow is named")
+		_check(view.get_flash_alpha() <= 0.0 and (beat["winners"] as Array).is_empty(), tag + " victory: no cheer before the fall is seen")
+		_check((view.get("_camera_target_zoom") > 1.05) != low, tag + " victory: the camera moves in on the blow")
+		while float(view.get_end_beat()["t"]) < 1.36:
+			_tick_view(view, DT)
+		beat = view.get_end_beat()
+		_check(view.get_unit_view(foe).is_drawable(), tag + " victory: whoever fell is still on the ground")
+		_check(view.get_flash_alpha() > 0.0, tag + " victory: flash after the fall")
+		_check(view.get_unit_view(foe).knock.length() > 10.0, tag + " victory: whoever fell was thrown back")
 		_check((beat["winners"] as Array).has(str(sim.active["player"])), tag + " victory: viewer's active unit celebrates")
 		_check(_layer_has(fx, EffectLayer.Kind.DEBRIS, "confetti") != low, tag + " victory: confetti only in full effects")
 		total += _effect_total(view)
@@ -2205,7 +2217,10 @@ func _test_scene_moments() -> void:
 			_tick_view(view, DT)
 			hopped = hopped or winner_v.hop_height > 0.0
 		_check(hopped, tag + " victory: winner hops")
-		_check(is_equal_approx(view.get_time_scale(), 1.0), tag + " victory: slow motion ends within a second")
+		_check(is_equal_approx(view.get_time_scale(), 1.0), tag + " victory: slow motion is over at the cheer")
+		for i in 60:
+			_tick_view(view, DT)
+		_check(view.get_unit_view(foe).is_drawable(), tag + " victory: the body does not fade before the result")
 		await process_frame
 		spawned[tag] = total
 		view.free()

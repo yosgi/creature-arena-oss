@@ -4,7 +4,7 @@ import math
 from secrets import randbelow
 
 from battle import scenery
-from battle.bridge import Match
+from battle.bridge import ENDING, Match
 from creatures.growth import CURVES, MAX_LEVEL, REQUIREMENTS, SPECIES, scaled_xp, requirements
 
 
@@ -193,5 +193,5 @@ class Encounter:
         if self.game.winner:
             self.outcome = {'A': 'victory', 'B': 'loss',
                             'draw': 'draw'}.get(self.game.winner, 'error')
-            self.delay = .45 if self.outcome != 'error' else 0
+            self.delay = 0 if self.outcome == 'error' else ENDING if self.game.knocked_out else .45
         return None

@@ -1,6 +1,6 @@
 """One referee and one authoritative outcome, even when two browsers are playing."""
 from battle import comeback, scenery
-from battle.bridge import Match
+from battle.bridge import ENDING, Match
 from battle.encounter import member
 from battle.formation import rating
 from battle.readiness import BATTLE_SIZE, GOALS, up_to_it
@@ -264,6 +264,7 @@ class Trial:
         self.game.meta['count'] = 2
         self.loading = 0
         self.outcome = None
+        self.delay = 0
         self.retreated = None
         self.used = {i: {self.slots[i][0]} for i in self.seats}
 
@@ -323,6 +324,9 @@ class Trial:
     async def tick(self, rng):
         if self.retreated is not None:
             return 'retreat'
+        if self.outcome:
+            self.delay -= .075
+            return self.outcome if self.delay <= 0 else None
         if not all(self.game.meta['mounted']):
             self.loading += .075
             if self.loading > 90:
@@ -338,4 +342,5 @@ class Trial:
                     self.used[i].add(self.slots[i][frame['state']['units'][uid]['slot']])
         if self.game.winner:
             self.outcome = self.game.winner
-            return self.outcome
+            self.delay = ENDING if self.game.knocked_out else 0
+            return None if self.delay else self.outcome

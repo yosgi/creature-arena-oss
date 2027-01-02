@@ -1,32 +1,81 @@
 extends RefCounted
 
-# The end of a battle: outcome, slow motion, victory hop and banner, plus the beats and lines of story battles
-# (story_stand.gd), which may end without a winner.
+# The end of a battle: the last blow in slow motion with a line that names it, the fall, then the banner and the victory
+# hop. Also the beats and lines of story battles (story_stand.gd), which may end without a winner.
 
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
+const UnitView := preload("res://scripts/view/unit_view.gd")
 const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 
 const VICTORY_GOLD := Color("ffd76a")
 
+# Real seconds after the last blow. Until then the field belongs to the blow and the fall. HudLayout.RESULT_BEAT and
+# ENDING in adventure/server/battle/bridge.py leave time for what comes after it.
+const CHEER_AT := 1.35
+const BLOW_ZOOM := 1.22
+const KNOCK_TIME := 0.5
+
 const STORY_LEAVE := 4.2      # must match story_stand.LEAVE_TIME
 const STORY_MIST := Color("cfe3ec")
 const STORY_LAMP := Color("ffe27a")
 
 var _stage: ArenaStage
+var _last_blow: Dictionary = {}   # the last damage event that took all HP
 
 
 func _init(p_stage: ArenaStage) -> void:
 	_stage = p_stage
 
 
-# Slams in and fades within about a second, just as the HUD result panel covers it.
+func note_damage(ev: Dictionary) -> void:
+	if int(ev.get("amount", 0)) > 0 and int(ev.get("hp", 1)) <= 0:
+		_last_blow = ev
+
+
+# "X's move knocked out Y", or the status that did it. "" when nobody was knocked out.
+func blow_text() -> String:
+	var ev: Dictionary = _stage._end_beat.get("blow", {})
+	var foe = _stage.sim.units.get(str(ev.get("target_id", ""))) if _stage.sim != null else null
+	if foe == null:
+		return ""
+	var cfg: Dictionary = _stage._cfg
+	var params := {"foe": BattleText.unit_ref(foe, cfg)}
+	if str(ev.get("status", "")) != "":
+		params["status"] = BattleText.status_ref(str(ev["status"]))
+		return BattleText.t("battle.ending.status", params)
+	var by = _stage.sim.units.get(str(ev.get("source_id", "")))
+	if by == null:
+		return ""
+	params["name"] = BattleText.unit_ref(by, cfg)
+	var move := str(ev.get("move_id", ""))
+	if _stage._move(move).is_empty():
+		return BattleText.t("battle.ending.plain", params)
+	params["move"] = BattleText.move_ref(move, cfg)
+	return BattleText.t("battle.ending.blow", params)
+
+
+func draw_blow(font: Font, k: float) -> void:
+	if not _stage._end_beat.has("blow") or float(_stage._end_beat["t"]) >= CHEER_AT:
+		return
+	var text := blow_text()
+	if text != "":
+		_stage.draw_battle_text(font, k, text, VICTORY_GOLD if str(_stage._end_beat["outcome"]) == "victory" else ArenaStage.MUTED_TEXT, 0.0)
+
+
+# The half of the field where nobody lies.
+func _banner_height() -> float:
+	var hit = _stage._views.get(str((_stage._end_beat.get("blow", {}) as Dictionary).get("target_id", "")))
+	return 0.76 if hit != null and hit.position.y < _stage.arena_size.y * 0.5 else 0.24
+
+
+# Slams in once the fall is over and fades within about a second, above the fighters so that it does not hide them.
 func draw_ko_banner(font: Font, k: float) -> void:
 	if not bool(_stage._end_beat.get("ko", false)):
 		return
-	var t := float(_stage._end_beat["t"])
-	if t >= 1.1:
+	var t := float(_stage._end_beat["t"]) - CHEER_AT
+	if t < 0.0 or t >= 1.1:
 		return
 	var victory := str(_stage._end_beat["outcome"]) == "victory"
 	var pop := 1.0 + 0.8 * maxf(0.0, 1.0 - t / 0.14)
@@ -35,7 +84,7 @@ func draw_ko_banner(font: Font, k: float) -> void:
 	var raw := BattleText.t("battle.fx.knockout")
 	var text := BattleText.shown(font, raw)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var c := _stage._disp_to_screen(_stage.arena_size * 0.5)
+	var c := _stage.field_rect.position + _stage.field_rect.size * Vector2(0.5, _banner_height())
 	var band_h := float(px) * 1.25 / pop
 	_stage._overlay.draw_rect(Rect2(_stage.field_rect.position.x, c.y - band_h * 0.5, _stage.field_rect.size.x, band_h), Color(0.04, 0.06, 0.09, (0.5 if victory else 0.4) * a))
 	if victory:
@@ -62,7 +111,7 @@ func _end_outcome(ev: Dictionary) -> String:
 	return "defeat"
 
 
-# Everything here finishes within a second, because the HUD opens the result panel after RESULT_BEAT.
+# First the blow and the fall, then _cheer at CHEER_AT. The HUD opens the result panel after RESULT_BEAT.
 # Low-effect mode keeps the slow motion, K.O. banner, flash and rings, and drops atlas art and confetti.
 func on_battle_ended(ev: Dictionary) -> void:
 	_stage._beam_locks.clear()
@@ -72,13 +121,61 @@ func on_battle_ended(ev: Dictionary) -> void:
 	# driven_off: the story opponent retreated on its own, so there is no victory to celebrate.
 	if outcome == "draw" or str(ev.get("reason", "")) == "driven_off":
 		return
-	var low := _stage.is_low_effects()
 	var victory := outcome == "victory"
 	if str(ev.get("reason", "")) == "knockout":
 		_stage._slowmo_t = ArenaStage.SLOWMO_LIFE
 		_stage._end_beat["ko"] = true
-	if not victory:
+		_show_blow()
+	elif victory:
+		_cheer()
+
+
+# The one who struck holds the pose, the camera moves in on both, and whoever fell stays on the ground.
+func _show_blow() -> void:
+	for side in TeamView.sides(_stage.sim):
+		for uid in _stage.sim.teams.get(side, []):
+			var fallen = _stage._views.get(str(uid))
+			if fallen != null and fallen.alive_view and fallen.faint_time >= 0.0 and fallen.faint_time < UnitView.FAINT_HOLD_TIME:
+				fallen.stay_down = true
+	var hit = _stage._views.get(str(_last_blow.get("target_id", "")))
+	if hit == null or not hit.stay_down:
 		return
+	_stage._end_beat["blow"] = _last_blow
+	var points: Array[Vector2] = [hit.position]
+	var by = _stage._views.get(str(_last_blow.get("source_id", "")))
+	if by != null and by != hit and by.is_drawable() and by.faint_time < 0.0 and str(_last_blow.get("status", "")) == "":
+		# Thrown clear of the one who struck, who would otherwise hide the fall.
+		var away: Vector2 = hit.position - by.position
+		var push := clampf((hit.radius + by.radius) * 2.2 - away.length(), 16.0, 90.0)
+		var to: Vector2 = hit.position + (away.normalized() if away.length() > 1.0 else Vector2.RIGHT) * push
+		var edge: Vector2 = Vector2.ONE * (hit.radius + 12.0)
+		_stage._end_beat["knock"] = to.clamp(edge, _stage.arena_size - edge) - hit.position
+		points = [hit.position + _stage._end_beat["knock"], by.position]
+		by.on_clash_won(0.45)
+		_stage._fx.spawn_ring(by.position, 10.0, 52.0, _stage._side_color(by.side), 4.5, 0.5, 0.45)
+	if _stage.is_low_effects():
+		return
+	_stage._camera_charge_left = 0.0
+	_stage._interaction_camera_until = 0.0
+	_stage._frame_camera(hit.position.lerp(points[-1], 0.35), BLOW_ZOOM, points)
+	_stage._camera_hold = CHEER_AT
+
+
+# Called every frame with real time.
+func tick() -> void:
+	if _stage._end_beat.has("knock"):
+		var hit = _stage._views.get(str((_stage._end_beat["blow"] as Dictionary)["target_id"]))
+		if hit != null:
+			hit.knock = (_stage._end_beat["knock"] as Vector2) * ease(clampf(float(_stage._end_beat["t"]) / KNOCK_TIME, 0.0, 1.0), 0.35)
+	if _stage._end_beat.has("blow") or bool(_stage._end_beat.get("ko", false)):
+		if not _stage._end_beat.has("cheered") and float(_stage._end_beat["t"]) >= CHEER_AT:
+			_stage._end_beat["cheered"] = true
+			if str(_stage._end_beat["outcome"]) == "victory":
+				_cheer()
+
+
+func _cheer() -> void:
+	var low := _stage.is_low_effects()
 	_stage._flash_t = ArenaStage.FLASH_LIFE
 	_stage._flash_color = Color("fff1c4")
 	_stage._shake_t = ArenaStage.SHAKE_LIFE * 0.5
@@ -172,9 +269,9 @@ func draw_story(font: Font, k: float) -> void:
 	_stage.draw_battle_line(font, k, key, STORY_LAMP if helper != null else Color("bfe8ff"), 0.66 if p >= 0.0 else 0.0)
 
 
-# Two hops, starting 0.3 s into the ending, 0.34 s each.
+# Two hops of 0.34 s each, 0.3 s after the cheer begins.
 func victory_hop(t: float) -> float:
-	var ht := t - 0.3
+	var ht := t - 0.3 - (CHEER_AT if bool(_stage._end_beat.get("ko", false)) else 0.0)
 	if ht <= 0.0 or ht >= 0.68:
 		return 0.0
 	return 16.0 * sin(PI * fposmod(ht, 0.34) / 0.34)

@@ -121,6 +121,9 @@ func sync_barrels(delta: float) -> void:
 		var b: Dictionary = _stage._barrels[id]
 		if str(b["state"]) == "warning" and not present.has(id):
 			b["time_left"] = float(b["time_left"]) - delta
+		if str(b["state"]) == "warning" and not _stage._end_beat.is_empty():
+			_stage._barrels.erase(id)   # the battle is decided: it will not land any more
+			continue
 		if bool(b["seen"]) and not present.has(id):
 			# Already gone from the snapshot; barrel_broken may still arrive later in remote mode.
 			_stage._barrels.erase(id)
