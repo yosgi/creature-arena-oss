@@ -166,7 +166,7 @@
     "battle.fx.partner_out": "BACK",
     "battle.ending.blow": "{name}'s {move} knocked out {foe}!",
     "battle.ending.plain": "{name} knocked out {foe}!",
-    "battle.ending.status": "{foe} was knocked out by {status}!",
+    "battle.ending.status": "{foe} fainted ({status})!",
     "battle.fx.knockout": "K.O.!",
     "battle.fx.evolved": "Evolved! {name}",
     "battle.fx.auto_unlocked": "Auto signature unlocked",

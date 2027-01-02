@@ -322,11 +322,12 @@ class Trial:
             self.game.action(self.seats.index(i), action, value)
 
     async def tick(self, rng):
-        if self.retreated is not None:
-            return 'retreat'
+        # First of all: a retreat may come in during the very step that decides the battle.
         if self.outcome:
             self.delay -= .075
             return self.outcome if self.delay <= 0 else None
+        if self.retreated is not None:
+            return 'retreat'
         if not all(self.game.meta['mounted']):
             self.loading += .075
             if self.loading > 90:

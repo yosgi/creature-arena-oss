@@ -1,5 +1,6 @@
 """The last blow, the fall and the cheer are seen before a battle closes, in the field as in a gym."""
 import re
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -8,6 +9,7 @@ from battle.encounter import Encounter, member
 from battle.trials import Trial
 from creatures.field_data import unit
 from field.wild import Field
+from rooms.room import Room
 from world.places import SPOTS
 
 STEP = .075
@@ -54,6 +56,54 @@ class LastBlow(unittest.IsolatedAsyncioTestCase):
         for fight, outcome in ((self.wild(), 'loss'), (self.trial(), 'B')):
             with self.subTest(fight=type(fight).__name__):
                 self.assertEqual(outcome, (await self.seconds(fight, 'B', 'knockout', press=True))[0])
+
+    async def test_a_retreat_during_the_deciding_step_comes_too_late(self):
+        for fight, outcome in ((self.wild(), 'victory'), (self.trial(), 'A')):
+            with self.subTest(fight=type(fight).__name__):
+                fight.game.meta.update(loaded=[True, True], mounted=[True, True])
+                with over('A', 'knockout'):
+                    decide = Match.advance
+
+                    async def pressed(match):
+                        fight.act(0, 'retreat', None)
+                        match.closed = False
+                        await decide(match)
+                    with mock.patch.object(Match, 'advance', pressed):
+                        await fight.tick(None)
+                    told = [await fight.tick(None) for _ in range(60)]
+                self.assertEqual(outcome, next(filter(None, told)))
+
+    def decided_duel(self):
+        room = Room()
+        game = room.game
+        for i in (0, 1):
+            game.act(i, dict(rev=game.revision, action='ok', value=dict(name='小'+str(i), look=i)))
+        for i in (0, 1):
+            game.choose(i, [i])
+        room.clients = [SimpleNamespace(closed=False)] * 2
+        game.field.act(0, 'duel', None)
+        game.field.act(1, 'reply', [game.field.invite['ticket'], True])
+        duel = game.field.fights[0]
+        duel.outcome, duel.delay = 'A', ENDING
+        return room, duel
+
+    def test_the_winner_keeps_the_win_when_the_loser_leaves(self):
+        for how in ('waits', 'retreats', 'server stops'):
+            with self.subTest(how):
+                room, duel = self.decided_duel()
+                field = room.game.field
+                with mock.patch.object(field, 'finish_trial', wraps=field.finish_trial) as finish:
+                    room.clients = [room.clients[0], None]
+                    if how == 'retreats':
+                        room.act(0, dict(action='retreat'))
+                    elif how == 'server stops':
+                        room.shut()
+                    else:
+                        self.assertTrue(room.settle_decided())
+                    self.assertFalse(room.settle_decided())
+                finish.assert_called_once_with(duel, 'A')
+                self.assertEqual([None, None], field.fights)
+                self.assertTrue(all(field.results))
 
     async def test_other_ends_do_not_wait_for_a_fall(self):
         for fight in (self.wild(), self.trial()):

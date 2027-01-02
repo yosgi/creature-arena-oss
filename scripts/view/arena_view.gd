@@ -253,6 +253,7 @@ func setup(p_sim, p_sprites) -> void:
 	_ult_flash_until = -10.0
 	_ult_log.clear()
 	_end_beat = {}
+	_ending.reset()
 	_slowmo_t = 0.0
 	_time = 0.0
 	_sprite_trim_at = 0.0

@@ -143,6 +143,13 @@ class MockHud extends Control:
 	signal exit_requested()
 	signal layout_changed(field_rect: Rect2)
 	var banner := ""
+	var intro := 0.0   # of the result panel: 1 once the end of the battle has been seen
+
+	func is_overlay_visible() -> bool:
+		return true
+
+	func get_result_intro_progress() -> float:
+		return intro
 
 	func setup(_sim, _viewer_side: String) -> void:
 		pass
@@ -813,7 +820,10 @@ func _test_session(locale: String) -> void:
 	_check(not egg.is_empty() and solo.get_banner() == Loc.t("progress.battle.egg", {"egg": EggUi.egg_label(str(egg["tier"])), "duration": EggUi.duration_text(int(egg["duration_sec"]))}), "[%s] third completed battle banner shows the egg (%s)" % [locale, solo.get_banner()])
 	_check(solo.get_banner().contains(Loc.t("progress.egg.stars." + str(egg.get("tier", "common")))), "[%s] egg banner has tier stars" % locale)
 	screen._process(0.0)
-	await create_timer(1.95).timeout
+	await create_timer(0.3).timeout
+	_check(screen.find_child("SaveDialog", false, false) == null, "[%s] the reward waits for the end of the battle to be seen" % locale)
+	hud.intro = 1.0
+	await create_timer(0.3).timeout
 	var reward = screen.find_child("SaveDialog", false, false)
 	_check(reward != null and reward.kind == "adventure_reward" and str(outcomes[-1]["dex_form"]) != "",
 		"[%s] battle opens the two-part discovery and egg-mark reward" % locale)

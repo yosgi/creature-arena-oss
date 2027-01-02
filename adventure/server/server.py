@@ -24,8 +24,7 @@ async def run(app):
     bridge.SPARE.enable()
     yield
     for room in app['rooms'].values():
-        room.save()
-        room.close_matches()
+        room.shut()
     # Save first, then stop the spare referee; failing to stop it must not block the exit.
     try:
         await asyncio.wait_for(bridge.SPARE.close(), 5)

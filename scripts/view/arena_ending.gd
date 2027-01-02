@@ -29,13 +29,17 @@ func _init(p_stage: ArenaStage) -> void:
 	_stage = p_stage
 
 
+func reset() -> void:
+	_last_blow = {}
+
+
 func note_damage(ev: Dictionary) -> void:
 	if int(ev.get("amount", 0)) > 0 and int(ev.get("hp", 1)) <= 0:
 		_last_blow = ev
 
 
 # "X's move knocked out Y", or the status that did it. "" when nobody was knocked out.
-func blow_text() -> String:
+func blow_text(with_move := true) -> String:
 	var ev: Dictionary = _stage._end_beat.get("blow", {})
 	var foe = _stage.sim.units.get(str(ev.get("target_id", ""))) if _stage.sim != null else null
 	if foe == null:
@@ -50,7 +54,7 @@ func blow_text() -> String:
 		return ""
 	params["name"] = BattleText.unit_ref(by, cfg)
 	var move := str(ev.get("move_id", ""))
-	if _stage._move(move).is_empty():
+	if not with_move or _stage._move(move).is_empty():
 		return BattleText.t("battle.ending.plain", params)
 	params["move"] = BattleText.move_ref(move, cfg)
 	return BattleText.t("battle.ending.blow", params)
@@ -60,6 +64,9 @@ func draw_blow(font: Font, k: float) -> void:
 	if not _stage._end_beat.has("blow") or float(_stage._end_beat["t"]) >= CHEER_AT:
 		return
 	var text := blow_text()
+	# Long names on a phone: rather without the move than cut off.
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > _stage.field_rect.size.x * 0.88:
+		text = blow_text(false)
 	if text != "":
 		_stage.draw_battle_text(font, k, text, VICTORY_GOLD if str(_stage._end_beat["outcome"]) == "victory" else ArenaStage.MUTED_TEXT, 0.0)
 

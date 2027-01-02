@@ -70,8 +70,7 @@ async def serve(reader, forgiving=False):
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         for room in app['rooms'].values():
-            room.save()
-            room.close_matches()
+            room.shut()
 
 
 async def main():
