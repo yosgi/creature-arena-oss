@@ -100,7 +100,7 @@ const ULT_SHAKE_MAX := 1.3          # pulses take the larger strength instead of
 const ULT_WHITE_FLASH := Color("fffaf0")
 const ULT_HEAL_FLASH := Color("ffe9a3")
 const ULT_GUARD_FLASH := Color("c4ecff")
-const SLOWMO_LIFE := 0.55           # real seconds of slow motion after the final blow
+const SLOWMO_LIFE := 1.1            # real seconds of slow motion after the final blow
 
 const CURATED_SIGNATURE_SCENES := [
 	"silver_wingbeat", "boulder_roll", "leek_dive", "fire_bloom", "fire_glyph", "galloping_fire", "pincer_toss",
@@ -134,7 +134,7 @@ var _barrel_radius := 16.0
 # id -> {pos (world), state, time_left, sim_tl, warn, hp, max_hp, shown_hp, flash, land_t, wobble, seen}
 var _barrels: Dictionary = {}
 var _partner_fx_at: Dictionary = {}   # unit_id -> _time; partner_summoned and unit_spawned may both arrive for one entrance
-var _end_beat: Dictionary = {}        # battle_ended sequence: {outcome: victory / defeat / draw, t: real seconds, winners: [unit_id], ko}
+var _end_beat: Dictionary = {}        # battle_ended sequence: {outcome: victory / defeat / draw, t: real seconds, winners: [unit_id], ko, blow: the last damage event}
 var _slowmo_t := 0.0                  # real seconds of slow motion left
 var _time := 0.0
 var _ground: Node2D
@@ -375,7 +375,7 @@ func _sim_terrain() -> String:
 func get_auto_countdown(unit_id: String) -> float:
 	var u = _unit(unit_id)
 	var v = _views.get(unit_id)
-	if u == null or v == null:
+	if u == null or v == null or not _end_beat.is_empty():
 		return -1.0
 	if _active_id(str(u.side)) != unit_id or not bool(u.is_on_field()) or str(u.state) == "channeling" or str(u.state) == "entering":
 		return -1.0

@@ -292,7 +292,9 @@ func _dispatch_events() -> void:
 
 
 func _show_adventure_rewards(reward: Dictionary) -> void:
-	await get_tree().create_timer(0.65).timeout
+	# After the last blow and the fall, or sooner when the player taps through them.
+	while is_inside_tree() and hud != null and hud.is_overlay_visible() and hud.get_result_intro_progress() < 1.0:
+		await get_tree().process_frame
 	if not is_inside_tree() or session == null or session.run_id != reward["run_id"]:
 		return
 	var progress = session.progress

@@ -155,6 +155,27 @@ class Room:
                 if f:
                     f.game.close()
 
+    def settle_decided(self):
+        """End the battles that are won and only still show it (bridge.ENDING), because the players are gone or
+        the server stops. Return whether there was one.
+        """
+        field, decided = self.game.field, False
+        for fight in {id(f): f for f in (field.fights if field else ()) if f}.values():
+            if fight.outcome:
+                field.finish(fight.host, fight.outcome)
+                decided = self.change = True
+        return decided
+
+    def shut(self):
+        """The server stops."""
+        try:
+            self.settle_decided()
+            self.save()
+        except Exception:
+            # Half a result must not be stored: the last autosave stays.
+            logging.exception('Settling the battles of a room')
+        self.close_matches()
+
     def stored(self):
         """Save and return whether the room can leave memory without losing anything."""
         if not self.path or self.count_matches():
@@ -233,6 +254,9 @@ class Room:
     def perform(self, i, action):
         name = action.get('action')
         duel = self.paused_duel()
+        if duel and duel.outcome:
+            self.settle_decided()
+            duel = None
         if duel and name == 'retreat' and i in duel.seats:
             # The friend dropped out mid-duel. Let the one still here walk away instead of waiting.
             return self.end_duel(duel, '约战已取消，好友断线了。')
@@ -363,6 +387,8 @@ async def loop(app):
                     r.change |= r.game.tick(dt if fast else .075)
                     if r.game.field and counter%substeps == 0:
                         r.step_field(True)
+                elif r.game.field and r.settle_decided():
+                    r.save()
                 elif r.game.field and r.count_matches():
                     if r.absent is None:
                         r.absent = now

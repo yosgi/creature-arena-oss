@@ -149,6 +149,7 @@ func draw_overlay() -> void:
 			_draw_reward_icon(Vector2(at2.x - icon_w * 0.55, sp2.y - float(size_px) * 0.35), float(size_px) * 0.45, icon, a)
 		_stage._note_text(size_px)
 		BattleText.draw_text(_stage._overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
+	_ending.draw_blow(font, k)
 	_ending.draw_ko_banner(font, k)
 	_ending.draw_story(font, k)
 	_stage._timing.draw(font, k, name_tags.shown())

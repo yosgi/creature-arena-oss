@@ -286,6 +286,8 @@ class Encounters:
             return
         timing.prepare(self, fight)
         outcome = await fight.tick(self.rng)
+        if isinstance(fight, Trial) and fight.outcome and fight.away is None:
+            fight.away = list(self.offline)
         comeback.settle(self, fight)
         timing.settle(self, fight)
         if isinstance(fight, Encounter):

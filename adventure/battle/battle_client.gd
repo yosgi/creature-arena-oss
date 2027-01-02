@@ -37,6 +37,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var _picked_at := -INF
 	var tandem := {}           # the double ultimate (scripts/battle/tandem.gd): {on, first: "me" | "friend" | "", left, busy}
 	var page_hand := false     # the page draws the cards beside the field; then nothing of the hand belongs on it
+	const PAGE_RESULT := 6.0   # seconds
 	const TAB := 84.0          # a finger's room for each reserve, above the card of the switch
 
 	func _init() -> void:
@@ -79,6 +80,14 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 			queue_redraw()
 		_was_lit = on
 		follow()
+
+	# The page shows its own result once the referee lets go. The panel here only helps if that never comes.
+	func _show_result(winner: String, reason: String, time_sec: float, winner_team: String = "", intro: bool = true) -> void:
+		super._show_result(winner, reason, time_sec, winner_team, intro)
+		_result_at = _clock + PAGE_RESULT
+
+	func skip_result_intro() -> void:
+		pass
 
 	# Who can be framed, in the order of the team.
 	func reserves() -> Array:

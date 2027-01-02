@@ -52,7 +52,7 @@ const FEEDBACK_SECONDS := 2.6
 const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "aborted", "driven_off"]
 # After a knockout the arena gets this long for its ending before the result panel opens. The overlay already blocks input,
 # and a tap skips straight to the panel. Other endings open the panel at once.
-const RESULT_BEAT := {"victory": 0.75, "defeat": 0.6}
+const RESULT_BEAT := {"victory": 2.4, "defeat": 2.2}   # the last blow, the fall and the cheer (arena_ending.gd) come first
 const RESULT_INTRO := 0.28              # backdrop fades in while the panel bounces (victory) or drops slightly (defeat)
 
 # The cards stand beside the arena when the window is wide enough. The adventure keeps them below it, because its frame has

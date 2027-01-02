@@ -107,6 +107,8 @@ var _soft_hit_flash := false
 var shake_timer := 0.0
 var enter_timer := 0.0
 var enter_hold := 0.0            # above 0 while the ball is in flight: sprite hidden, enter_timer paused
+var knock := Vector2.ZERO      # display offset: thrown back by the last blow
+var stay_down := false          # beaten by the last blow: the body lies there until the battle is left
 var faint_time := -1.0           # 0 or more while the faint animation plays
 var hp_ratio := 1.0
 var veil := 1.0                 # 1 = normal; story battles fade a leaving unit into the mist (set by ArenaView from sim.story_view)
@@ -294,7 +296,7 @@ func snap_to(display_pos: Vector2) -> void:
 
 func update(delta: float, u, keep_attack_pose := false) -> void:
 	hold_attack_pose = keep_attack_pose
-	target_position = to_display(_vec(u.position))
+	target_position = to_display(_vec(u.position)) + knock
 	if remote and position.distance_to(target_position) <= REMOTE_SNAP_DIST:
 		position += (target_position - position) * (1.0 - exp(-REMOTE_RATE * delta))
 	else:
@@ -388,7 +390,7 @@ func update(delta: float, u, keep_attack_pose := false) -> void:
 	anim_time += vd * anim_rate * ctrl_rate * (WALK_ANIM_RATE * float(motion.profile.walk_rate) if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
 		faint_time += delta
-		if faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
+		if not stay_down and faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
 			alive_view = false
 	# The bar follows quickly and the white trail drops later.
 	hp_shown = move_toward(hp_shown, hp_ratio, delta * 2.5)
@@ -599,6 +601,8 @@ func start_enter(ball: float = 0.0) -> void:
 	motion.cancel()
 	enter_timer = ENTER_TIME
 	enter_hold = maxf(0.0, ball)
+	stay_down = false
+	knock = Vector2.ZERO
 	alive_view = true
 	faint_time = -1.0
 	evolution_cue = 0.0
@@ -857,7 +861,7 @@ func current_alpha() -> float:
 		a *= p
 		if int(enter_timer * 20.0) % 2 == 0:
 			a *= 0.45
-	if faint_time >= 0.0:
+	if faint_time >= 0.0 and not stay_down:
 		var fade_start := _faint_total() + FAINT_HOLD_TIME
 		if faint_time > fade_start:
 			a *= clampf(1.0 - (faint_time - fade_start) / FAINT_FADE_TIME, 0.0, 1.0)

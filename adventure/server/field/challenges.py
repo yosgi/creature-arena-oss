@@ -472,6 +472,7 @@ class Challenges:
 
     def finish_trial(self, trial, outcome):
         trial.game.close()
+        away = trial.away or self.offline
         site = trial.site
         k = site['id']
         elite = site['kind'] == 'elite'
@@ -558,10 +559,10 @@ class Challenges:
                     self.refresh_caps(i)
                     # A seat played by the AI for an absent friend writes no keepsake; that waits
                     # until they win together.
-                    if site.get('duo') and not self.offline[i]:
+                    if site.get('duo') and not away[i]:
                         # In solo play this is the rival, by name. When the AI stands in for an
                         # absent friend, do not use the friend's name.
-                        mate = ('AI 同伴' if not self.solo and self.offline[1-i]
+                        mate = ('AI 同伴' if not self.solo and away[1-i]
                                 else self.partner_name(i))
                         self.keep(i, 'maple_badge', '第一枚双人徽章',
                                   say('{badge} · 和{mate}一起在{name}拿到。', badge=site['badge'],
