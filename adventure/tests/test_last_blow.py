@@ -19,8 +19,8 @@ def over(winner, reason):
     """The last step of a match, as the referee reports it."""
     async def advance(match):
         match.take(dict(winner=winner, packets=[dict(
-            side='player', events=[dict(type='battle_ended', reason=reason)],
-            state=dict(active={}, units={}, terrain='neutral'))]))
+            side=side, events=[dict(type='battle_ended', reason=reason)],
+            state=dict(active={}, units={}, terrain='neutral')) for side in ('a1', 'a2')]))
     return mock.patch.object(Match, 'advance', advance)
 
 
@@ -104,6 +104,25 @@ class LastBlow(unittest.IsolatedAsyncioTestCase):
                 finish.assert_called_once_with(duel, 'A')
                 self.assertEqual([None, None], field.fights)
                 self.assertTrue(all(field.results))
+
+    async def test_both_keep_the_memory_of_a_win_together_when_they_leave_during_the_ending(self):
+        field = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=5)
+        trial = field.fights[0] = field.fights[1] = Trial(field, 0, SPOTS['maple'], True)
+        trial.game.meta.update(loaded=[True, True], mounted=[True, True])
+        with over('A', 'knockout'):
+            await field.advance(0)
+        self.assertEqual('A', trial.outcome)
+        field.offline = [True, True]
+        field.finish(0, trial.outcome)
+        for seat in (0, 1):
+            self.assertTrue(field.keepsake(seat, 'maple_badge'))
+
+    def test_half_a_result_is_not_saved_when_the_server_stops(self):
+        room, _ = self.decided_duel()
+        with mock.patch.object(room.game.field, 'finish', side_effect=ValueError), \
+                mock.patch.object(room, 'save') as save, self.assertLogs(level='ERROR'):
+            room.shut()
+        save.assert_not_called()
 
     async def test_other_ends_do_not_wait_for_a_fall(self):
         for fight in (self.wild(), self.trial()):

@@ -265,6 +265,7 @@ class Trial:
         self.loading = 0
         self.outcome = None
         self.delay = 0
+        self.away = None  # field.offline when it was decided: who leaves during the ending was there
         self.retreated = None
         self.used = {i: {self.slots[i][0]} for i in self.seats}
 

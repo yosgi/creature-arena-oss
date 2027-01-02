@@ -170,9 +170,10 @@ class Room:
         """The server stops."""
         try:
             self.settle_decided()
+            self.save()
         except Exception:
+            # Half a result must not be stored: the last autosave stays.
             logging.exception('Settling the battles of a room')
-        self.save()
         self.close_matches()
 
     def stored(self):
